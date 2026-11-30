@@ -13,6 +13,7 @@ import 'package:nous/src/features/pdv/services/loja/pedidos_repositorio_loja.dar
 import 'package:nous/src/features/pdv/services/loja/movimentos_repositorio_loja.dart';
 import 'package:nous/src/features/pdv/services/loja/pagamentos_repositorio_loja.dart';
 import 'package:nous/src/features/pdv/services/loja/referencias_repositorio_loja.dart';
+import 'package:nous/src/features/pdv/services/loja/turnos_repositorio_loja.dart';
 
 class LojasService {
   LojasService._();
@@ -57,6 +58,7 @@ class LojasService {
         await db.delete('pedidos', where: 'loja_id = ?', whereArgs: [id]);
         await db.delete('movimentos_estoque', where: 'loja_id = ?', whereArgs: [id]);
         await db.delete('pagamentos_funcionarios', where: 'loja_id = ?', whereArgs: [id]);
+        await db.delete('turnos_caixa', where: 'loja_id = ?', whereArgs: [id]);
         await db.delete('lojas', where: 'id = ?', whereArgs: [id]);
         await db.delete('referencias_loja', where: 'loja_id = ?', whereArgs: [id]);
       }
@@ -101,10 +103,18 @@ class LojasService {
         executor: db,
       );
 
-      final lojaBruta = Loja.fromJson(lojaMap).copyWith(
+      final turnos = await TurnosRepositorioLoja.carregarParaMemoria(
+        lojaId,
+        executor: db,
+      );
+
+      final lojaDesserializada = Loja.fromJson(lojaMap);
+      final lojaBruta = lojaDesserializada.copyWith(
         pedidosLoja: pedidos,
         movimentosEstoque: movimentos,
         pagamentosFuncionarios: pagamentos,
+        turnosCaixa:
+            turnos.isNotEmpty ? turnos : lojaDesserializada.turnosCaixa,
       );
       final loja = sanitizarCaminhosImagens(lojaBruta);
       listaLojas.add(loja);
@@ -183,10 +193,18 @@ class LojasService {
       executor: db,
     );
 
-    final lojaBruta = Loja.fromJson(lojaMap).copyWith(
+    final turnos = await TurnosRepositorioLoja.carregarParaMemoria(
+      lojaId,
+      executor: db,
+    );
+
+    final lojaDesserializada = Loja.fromJson(lojaMap);
+    final lojaBruta = lojaDesserializada.copyWith(
       pedidosLoja: pedidos,
       movimentosEstoque: movimentos,
       pagamentosFuncionarios: pagamentos,
+      turnosCaixa:
+          turnos.isNotEmpty ? turnos : lojaDesserializada.turnosCaixa,
     );
     return sanitizarCaminhosImagens(lojaBruta);
   }
@@ -214,6 +232,8 @@ class LojasService {
               where: 'loja_id = ?', whereArgs: [lId]);
           await txn.delete('pagamentos_funcionarios',
               where: 'loja_id = ?', whereArgs: [lId]);
+          await txn.delete('turnos_caixa',
+              where: 'loja_id = ?', whereArgs: [lId]);
         }
         await txn.delete('lojas', where: 'cpf_dono = ?', whereArgs: [cpf]);
       } else {
@@ -231,6 +251,8 @@ class LojasService {
               where: 'loja_id = ?', whereArgs: [lId]);
           await txn.delete('pagamentos_funcionarios',
               where: 'loja_id = ?', whereArgs: [lId]);
+          await txn.delete('turnos_caixa',
+              where: 'loja_id = ?', whereArgs: [lId]);
         }
         await txn.delete(
           'lojas',
@@ -245,7 +267,8 @@ class LojasService {
         final lojaBaseMap = Map<String, dynamic>.from(lojaMap)
           ..['pedidosLoja'] = const []
           ..['movimentosEstoque'] = const []
-          ..['pagamentosFuncionarios'] = const [];
+          ..['pagamentosFuncionarios'] = const []
+          ..['turnosCaixa'] = const [];
 
         await txn.insert(
           'lojas',
@@ -277,8 +300,14 @@ class LojasService {
           loja.pagamentosFuncionarios,
         );
 
-        // Proteção Soberana Local-First: nunca deleta pedidos, estoque ou pagamentos
-        // existentes no banco SQLite por omissão na lista em memória!
+        await TurnosRepositorioLoja.salvarLote(
+          txn,
+          loja.id,
+          loja.turnosCaixa,
+        );
+
+        // Proteção Soberana Local-First: nunca deleta pedidos, estoque, pagamentos
+        // ou turnos existentes no banco SQLite por omissão na lista em memória!
       }
     });
   }
@@ -326,6 +355,8 @@ class LojasService {
         await txn.delete('movimentos_estoque',
             where: 'loja_id = ?', whereArgs: [l.id]);
         await txn.delete('pagamentos_funcionarios',
+            where: 'loja_id = ?', whereArgs: [l.id]);
+        await txn.delete('turnos_caixa',
             where: 'loja_id = ?', whereArgs: [l.id]);
       }
       await txn.delete('lojas', where: 'cpf_dono = ?', whereArgs: [cpf]);
@@ -379,7 +410,8 @@ class LojasService {
       final lojaBaseMap = Map<String, dynamic>.from(lojaMap)
         ..['pedidosLoja'] = const []
         ..['movimentosEstoque'] = const []
-        ..['pagamentosFuncionarios'] = const [];
+        ..['pagamentosFuncionarios'] = const []
+        ..['turnosCaixa'] = const [];
 
       await txn.insert(
         'lojas',
@@ -408,6 +440,12 @@ class LojasService {
         txn,
         lojaConsolidada.id,
         lojaConsolidada.pagamentosFuncionarios,
+      );
+
+      await TurnosRepositorioLoja.salvarLote(
+        txn,
+        lojaConsolidada.id,
+        lojaConsolidada.turnosCaixa,
       );
     });
   }
@@ -438,6 +476,7 @@ class LojasService {
       await PedidosRepositorioLoja.excluirTodosDaLoja(lojaId, executor: txn);
       await MovimentosRepositorioLoja.excluirTodosDaLoja(lojaId, executor: txn);
       await PagamentosRepositorioLoja.excluirTodosDaLoja(lojaId, executor: txn);
+      await TurnosRepositorioLoja.excluirTodosDaLoja(lojaId, executor: txn);
     });
   }
 

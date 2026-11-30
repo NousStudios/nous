@@ -79,6 +79,8 @@ class Loja {
   final double? latitude;
   final double? longitude;
   final DateTime? dadosAtualizadosEm;
+  final DateTime? atualizadaEm;
+  final bool excluido;
 
   /// Retorna o estado real do layout expandido respeitando o dispositivo ativo.
   /// Em celulares (Android e iOS), retorna sempre falso para prevenir desaparecimento de botões.
@@ -145,6 +147,8 @@ class Loja {
     this.latitude,
     this.longitude,
     this.dadosAtualizadosEm,
+    this.atualizadaEm,
+    this.excluido = false,
   });
 
   Loja copyWith({
@@ -201,6 +205,8 @@ class Loja {
     double? latitude,
     double? longitude,
     DateTime? dadosAtualizadosEm,
+    DateTime? atualizadaEm,
+    bool? excluido,
   }) {
     return Loja(
       id: id,
@@ -262,6 +268,8 @@ class Loja {
       latitude: latitude ?? this.latitude,
       longitude: longitude ?? this.longitude,
       dadosAtualizadosEm: dadosAtualizadosEm ?? this.dadosAtualizadosEm,
+      atualizadaEm: atualizadaEm ?? this.atualizadaEm,
+      excluido: excluido ?? this.excluido,
     );
   }
 
@@ -330,6 +338,9 @@ class Loja {
       if (longitude != null) 'longitude': longitude,
       if (dadosAtualizadosEm != null)
         'dadosAtualizadosEm': dadosAtualizadosEm!.toIso8601String(),
+      if (atualizadaEm != null)
+        'atualizadaEm': atualizadaEm!.toIso8601String(),
+      'excluido': excluido,
     };
   }
 
@@ -473,6 +484,10 @@ class Loja {
       dadosAtualizadosEm: json['dadosAtualizadosEm'] != null
           ? DateTime.tryParse(json['dadosAtualizadosEm'] as String)
           : null,
+      atualizadaEm: json['atualizadaEm'] != null
+          ? DateTime.tryParse(json['atualizadaEm'] as String)
+          : null,
+      excluido: json['excluido'] as bool? ?? false,
     );
   }
 

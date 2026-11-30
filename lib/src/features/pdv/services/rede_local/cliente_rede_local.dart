@@ -369,6 +369,7 @@ class ClienteRedeLocal {
       ipServidor: _ipServidor,
       portaServidor: _portaServidor,
       pedido: pedido,
+      lojaId: pedido.lojaId.isNotEmpty ? pedido.lojaId : _lojaSincronizada?.id,
     );
     if (!enviadoRest && estaConectado.value) {
       enviarMensagemRaw({

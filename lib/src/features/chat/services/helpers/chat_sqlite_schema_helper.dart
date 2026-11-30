@@ -36,7 +36,9 @@ class ChatSqliteSchemaHelper {
         assinatura TEXT DEFAULT '',
         resposta_a_id TEXT DEFAULT '',
         resposta_a_texto TEXT DEFAULT '',
-        resposta_a_autor TEXT DEFAULT ''
+        resposta_a_autor TEXT DEFAULT '',
+        excluido INTEGER NOT NULL DEFAULT 0,
+        atualizada_em TEXT
       );
     ''');
 
@@ -58,6 +60,8 @@ class ChatSqliteSchemaHelper {
       'ALTER TABLE mensagens_chat ADD COLUMN resposta_a_id TEXT DEFAULT "";',
       'ALTER TABLE mensagens_chat ADD COLUMN resposta_a_texto TEXT DEFAULT "";',
       'ALTER TABLE mensagens_chat ADD COLUMN resposta_a_autor TEXT DEFAULT "";',
+      'ALTER TABLE mensagens_chat ADD COLUMN excluido INTEGER NOT NULL DEFAULT 0;',
+      'ALTER TABLE mensagens_chat ADD COLUMN atualizada_em TEXT;',
     ];
     for (final sql in alteracoesMensagens) {
       try {

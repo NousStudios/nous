@@ -107,6 +107,8 @@ class TurnoCaixa {
   final List<MovimentoCaixa> movimentacoes;
   final StatusTurnoCaixa status;
   final String observacao;
+  final DateTime? atualizadaEm;
+  final bool excluido;
 
   const TurnoCaixa({
     required this.id,
@@ -121,6 +123,8 @@ class TurnoCaixa {
     this.movimentacoes = const [],
     this.status = StatusTurnoCaixa.aberto,
     this.observacao = '',
+    this.atualizadaEm,
+    this.excluido = false,
   });
 
   factory TurnoCaixa.abrir({
@@ -165,6 +169,8 @@ class TurnoCaixa {
     List<MovimentoCaixa>? movimentacoes,
     StatusTurnoCaixa? status,
     String? observacao,
+    DateTime? atualizadaEm,
+    bool? excluido,
   }) {
     return TurnoCaixa(
       id: id ?? this.id,
@@ -179,6 +185,8 @@ class TurnoCaixa {
       movimentacoes: movimentacoes ?? this.movimentacoes,
       status: status ?? this.status,
       observacao: observacao ?? this.observacao,
+      atualizadaEm: atualizadaEm ?? this.atualizadaEm,
+      excluido: excluido ?? this.excluido,
     );
   }
 
@@ -196,6 +204,9 @@ class TurnoCaixa {
       'movimentacoes': movimentacoes.map((m) => m.toJson()).toList(),
       'status': status.name,
       'observacao': observacao,
+      if (atualizadaEm != null)
+        'atualizadaEm': atualizadaEm!.toIso8601String(),
+      'excluido': excluido,
     };
   }
 
@@ -213,6 +224,9 @@ class TurnoCaixa {
     final dataFechamento = dataFechamentoStr != null
         ? DateTime.tryParse(dataFechamentoStr)
         : null;
+    final atualizadaEmStr = json['atualizadaEm'] as String?;
+    final atualizadaEm =
+        atualizadaEmStr != null ? DateTime.tryParse(atualizadaEmStr) : null;
 
     final movsJson = json['movimentacoes'] as List<dynamic>? ?? const [];
     final movimentacoes = movsJson
@@ -232,6 +246,8 @@ class TurnoCaixa {
       movimentacoes: movimentacoes,
       status: status,
       observacao: json['observacao'] as String? ?? '',
+      atualizadaEm: atualizadaEm,
+      excluido: json['excluido'] as bool? ?? false,
     );
   }
 }

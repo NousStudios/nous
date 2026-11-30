@@ -321,30 +321,30 @@ class ConsolidadorLojaLocal {
     final listaTurnos = turnosMesclados.values.toList()
       ..sort((a, b) => a.dataAbertura.compareTo(b.dataAbertura));
 
-    // 12. Movimentos de Estoque (preserva quitação mais recente)
+    // 12. Movimentos de Estoque (LWW + Tombstone + quitação mais recente)
     final estoqueMesclado = <String, MovimentoEstoque>{};
     for (final m in lojaLocal.movimentosEstoque) {
       estoqueMesclado[m.id] = m;
     }
     for (final m in lojaNova.movimentosEstoque) {
       final existente = estoqueMesclado[m.id];
-      if (existente == null || (m.pago && !existente.pago)) {
-        estoqueMesclado[m.id] = m;
-      }
+      estoqueMesclado[m.id] = existente == null
+          ? m
+          : mesclarDoisMovimentosEstoque(existente, m);
     }
     final listaEstoque = estoqueMesclado.values.toList()
       ..sort((a, b) => b.dataHora.compareTo(a.dataHora));
 
-    // 13. Pagamentos de Funcionários (preserva quitação mais recente)
+    // 13. Pagamentos de Funcionários (LWW + Tombstone + quitação mais recente)
     final pagamentosMesclados = <String, PagamentoFuncionario>{};
     for (final pg in lojaLocal.pagamentosFuncionarios) {
       pagamentosMesclados[pg.id] = pg;
     }
     for (final pg in lojaNova.pagamentosFuncionarios) {
       final existente = pagamentosMesclados[pg.id];
-      if (existente == null || (pg.pago && !existente.pago)) {
-        pagamentosMesclados[pg.id] = pg;
-      }
+      pagamentosMesclados[pg.id] = existente == null
+          ? pg
+          : mesclarDoisPagamentosFuncionario(existente, pg);
     }
     final listaPagamentos = pagamentosMesclados.values.toList()
       ..sort((a, b) => b.dataHora.compareTo(a.dataHora));
@@ -531,9 +531,64 @@ class ConsolidadorLojaLocal {
     );
   }
 
-  /// Mescla soberana de dois pedidos com o mesmo ID respeitando a máquina de estados,
-  /// quitações e integridade de itens e comentários.
+  /// Resolve conflito LWW + Tombstone entre duas versões [a] e [b].
+  /// Retorna `true` se [b] deve vencer, `false` se [a] deve vencer,
+  /// ou `null` se houver empate/ausência de timestamps que exija regra específica.
+  static bool? _bVencePorLwwOuTombstone({
+    required DateTime? atualizadaEmA,
+    required bool excluidoA,
+    required DateTime? atualizadaEmB,
+    required bool excluidoB,
+  }) {
+    if (excluidoA || excluidoB) {
+      if (excluidoA && excluidoB) {
+        if (atualizadaEmA != null && atualizadaEmB != null) {
+          if (atualizadaEmB.isAfter(atualizadaEmA)) return true;
+          if (atualizadaEmA.isAfter(atualizadaEmB)) return false;
+          return null;
+        }
+        if (atualizadaEmB != null && atualizadaEmA == null) return true;
+        if (atualizadaEmA != null && atualizadaEmB == null) return false;
+        return null;
+      }
+      if (excluidoA && !excluidoB) {
+        if (atualizadaEmA != null &&
+            atualizadaEmB != null &&
+            atualizadaEmB.isAfter(atualizadaEmA)) {
+          return true;
+        }
+        return false;
+      }
+      if (!excluidoA && excluidoB) {
+        if (atualizadaEmA != null &&
+            atualizadaEmB != null &&
+            atualizadaEmA.isAfter(atualizadaEmB)) {
+          return false;
+        }
+        return true;
+      }
+    }
+
+    if (atualizadaEmA != null && atualizadaEmB != null) {
+      if (atualizadaEmB.isAfter(atualizadaEmA)) return true;
+      if (atualizadaEmA.isAfter(atualizadaEmB)) return false;
+    }
+
+    return null;
+  }
+
+  /// Mescla soberana de dois pedidos com o mesmo ID respeitando LWW, tombstones,
+  /// máquina de estados, quitações e integridade de itens e comentários.
   static PedidoLoja mesclarDoisPedidos(PedidoLoja a, PedidoLoja b) {
+    final lww = _bVencePorLwwOuTombstone(
+      atualizadaEmA: a.atualizadaEm,
+      excluidoA: a.excluido,
+      atualizadaEmB: b.atualizadaEm,
+      excluidoB: b.excluido,
+    );
+    if (lww != null) return lww ? b : a;
+    if (a.excluido && b.excluido) return b;
+
     int pesoStatus(StatusPedido s) {
       switch (s) {
         case StatusPedido.novo:
@@ -601,12 +656,24 @@ class ConsolidadorLojaLocal {
       comentarioAutorNome: nomeAutorFinal,
       comentarioAutorEmail: emailAutorFinal,
       comentarioDataHora: dataHoraComentarioFinal,
+      atualizadaEm: a.atualizadaEm ?? b.atualizadaEm,
     );
   }
 
-  /// Mescla soberana de dois turnos de caixa com o mesmo ID, preservando todas as
-  /// movimentações (sangrias e suprimentos) de ambos os nós e priorizando o estado fechado.
+  /// Mescla soberana de dois turnos de caixa com o mesmo ID, respeitando LWW e tombstones,
+  /// preservando todas as movimentações (sangrias e suprimentos) e priorizando o estado fechado.
   static TurnoCaixa mesclarDoisTurnosCaixa(TurnoCaixa a, TurnoCaixa b) {
+    final lww = _bVencePorLwwOuTombstone(
+      atualizadaEmA: a.atualizadaEm,
+      excluidoA: a.excluido,
+      atualizadaEmB: b.atualizadaEm,
+      excluidoB: b.excluido,
+    );
+    if (lww != null && (a.excluido || b.excluido)) {
+      return lww ? b : a;
+    }
+    if (a.excluido && b.excluido) return b;
+
     final mapaMovs = <String, MovimentoCaixa>{
       for (final m in a.movimentacoes) m.id: m,
     };
@@ -617,7 +684,9 @@ class ConsolidadorLojaLocal {
       ..sort((x, y) => x.dataHora.compareTo(y.dataHora));
 
     final TurnoCaixa base;
-    if (a.aberto && !b.aberto) {
+    if (lww != null) {
+      base = lww ? b : a;
+    } else if (a.aberto && !b.aberto) {
       base = b;
     } else if (!a.aberto && b.aberto) {
       base = a;
@@ -625,6 +694,43 @@ class ConsolidadorLojaLocal {
       base = b;
     }
 
-    return base.copyWith(movimentacoes: movsMescladas);
+    return base.copyWith(
+      movimentacoes: movsMescladas,
+      atualizadaEm: base.atualizadaEm ?? a.atualizadaEm ?? b.atualizadaEm,
+    );
+  }
+
+  /// Mescla dois movimentos de estoque respeitando LWW, tombstones e quitação.
+  static MovimentoEstoque mesclarDoisMovimentosEstoque(
+    MovimentoEstoque a,
+    MovimentoEstoque b,
+  ) {
+    final lww = _bVencePorLwwOuTombstone(
+      atualizadaEmA: a.atualizadaEm,
+      excluidoA: a.excluido,
+      atualizadaEmB: b.atualizadaEm,
+      excluidoB: b.excluido,
+    );
+    if (lww != null) return lww ? b : a;
+    if (a.excluido && b.excluido) return b;
+    if (b.pago && !a.pago) return b;
+    return a;
+  }
+
+  /// Mescla dois pagamentos de funcionário respeitando LWW, tombstones e quitação.
+  static PagamentoFuncionario mesclarDoisPagamentosFuncionario(
+    PagamentoFuncionario a,
+    PagamentoFuncionario b,
+  ) {
+    final lww = _bVencePorLwwOuTombstone(
+      atualizadaEmA: a.atualizadaEm,
+      excluidoA: a.excluido,
+      atualizadaEmB: b.atualizadaEm,
+      excluidoB: b.excluido,
+    );
+    if (lww != null) return lww ? b : a;
+    if (a.excluido && b.excluido) return b;
+    if (b.pago && !a.pago) return b;
+    return a;
   }
 }

@@ -44,13 +44,19 @@ class RoteadorChat {
       try {
         final cpf = request.uri.queryParameters['cpf'];
         final lojaId = request.uri.queryParameters['lojaId'];
+        final desde = request.uri.queryParameters['desde'];
         final mensagens = await ChatService.obterMensagensParaSincronizacao(
           cpf: cpf,
           lojaId: lojaId,
         );
+        final filtradas = _filtrarPorDesde(
+          mensagens,
+          desde,
+          const ['atualizada_em', 'atualizadaEm', 'data_hora', 'dataHora'],
+        );
         ServidorRedeLocal.responderJson(
           request,
-          {'sucesso': true, 'mensagens': mensagens},
+          {'sucesso': true, 'mensagens': filtradas},
         );
         return true;
       } catch (e) {
@@ -68,14 +74,26 @@ class RoteadorChat {
       try {
         final cpf = request.uri.queryParameters['cpf'];
         final lojaId = request.uri.queryParameters['lojaId'];
+        final desde = request.uri.queryParameters['desde'];
         final conversas = await ChatService.obterConversasParaSincronizacao(
           cpf: cpf,
           lojaId: lojaId,
         );
+        final filtradas = _filtrarPorDesde(
+          conversas,
+          desde,
+          const [
+            'atualizado_em',
+            'atualizadaEm',
+            'atualizada_em',
+            'data_hora_ultima_mensagem',
+            'criado_em',
+          ],
+        );
         final excluidas = await ChatService.obterIdsConversasExcluidas();
         ServidorRedeLocal.responderJson(request, {
           'sucesso': true,
-          'conversas': conversas,
+          'conversas': filtradas,
           'excluidas': excluidas,
         });
         return true;
@@ -175,5 +193,29 @@ class RoteadorChat {
     }
 
     return false;
+  }
+
+  static List<Map<String, dynamic>> _filtrarPorDesde(
+    List<Map<String, dynamic>> registros,
+    String? desdeStr,
+    List<String> chavesData,
+  ) {
+    if (desdeStr == null || desdeStr.trim().isEmpty) return registros;
+    final desde = DateTime.tryParse(desdeStr.trim());
+    if (desde == null) return registros;
+    final desdeUtc = desde.toUtc();
+    return registros.where((r) {
+      String? raw;
+      for (final k in chavesData) {
+        final v = r[k]?.toString().trim();
+        if (v != null && v.isNotEmpty) {
+          raw = v;
+          break;
+        }
+      }
+      if (raw == null) return false;
+      final dt = DateTime.tryParse(raw);
+      return dt != null && !dt.toUtc().isBefore(desdeUtc);
+    }).toList();
   }
 }

@@ -70,6 +70,10 @@ class ChatSqliteMensagemMapper {
       respostaAId: r['resposta_a_id'] as String? ?? '',
       respostaATexto: r['resposta_a_texto'] as String? ?? '',
       respostaAAutor: r['resposta_a_autor'] as String? ?? '',
+      atualizadaEm: r['atualizada_em'] != null
+          ? DateTime.tryParse(r['atualizada_em'] as String)?.toLocal()
+          : null,
+      excluido: (r['excluido'] as int? ?? 0) == 1,
     );
   }
 

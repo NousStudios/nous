@@ -11,6 +11,7 @@ import 'package:nous/src/features/pdv/models/dispositivo_loja_info.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
+import 'package:nous/src/features/pdv/services/outbox_pdv_service.dart';
 import 'package:nous/src/features/pdv/services/rede_local/helpers/delta_loja_helper.dart';
 import 'package:nous/src/features/pdv/services/rede_local/helpers/resolvedor_url_rede.dart';
 import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.dart';
@@ -38,8 +39,11 @@ class EnvioHttpClienteHelper {
     required Future<Loja> Function(Loja) prepararLojaComUploads,
     bool imediato = false,
   }) async {
-    if (ipServidor == null || portaServidor == null || !conectado) return false;
     if (aplicandoAtualizacaoRemota) return false;
+    if (ipServidor == null || portaServidor == null || !conectado) {
+      await _enfileirarLojaOutbox(loja);
+      return false;
+    }
 
     _timerDebounceEnvioLoja?.cancel();
 
@@ -69,9 +73,13 @@ class EnvioHttpClienteHelper {
           '[ClienteRedeLocal] Sincronização da loja "${loja.nome}" enviada ao balcão: '
           '${ok ? "Sucesso" : "Falha (${response.statusCode})"}',
         );
+        if (!ok) {
+          await _enfileirarLojaOutbox(loja);
+        }
         return ok;
       } catch (e) {
         debugPrint('[ClienteRedeLocal] Erro ao enviar atualização da loja ao servidor: $e');
+        await _enfileirarLojaOutbox(loja);
         return false;
       }
     }
@@ -86,6 +94,18 @@ class EnvioHttpClienteHelper {
       if (!completer.isCompleted) completer.complete(res);
     });
     return completer.future;
+  }
+
+  Future<void> _enfileirarLojaOutbox(Loja loja) async {
+    if (loja.id.isEmpty) return;
+    await OutboxPdvService.enfileirarEvento(
+      id: 'loja_${loja.id}',
+      entidadeTipo: 'loja',
+      entidadeId: loja.id,
+      lojaId: loja.id,
+      tipoEvento: 'loja_atualizada',
+      payload: DeltaLojaHelper.compactarParaRede(loja).toJson(),
+    );
   }
 
   /// Consulta no servidor balcão o status atualizado de pedidos locais ausentes no snapshot.

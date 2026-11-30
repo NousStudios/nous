@@ -231,6 +231,8 @@ class PedidoLoja {
   final String canceladoPorNome;
   final bool estoqueEstornado;
   final String lojaId;
+  final DateTime? atualizadaEm;
+  final bool excluido;
 
   const PedidoLoja({
     required this.id,
@@ -266,6 +268,8 @@ class PedidoLoja {
     this.canceladoPorNome = '',
     this.estoqueEstornado = false,
     this.lojaId = '',
+    this.atualizadaEm,
+    this.excluido = false,
   });
 
   List<PagamentoParcial> get todosPagamentos {
@@ -320,6 +324,8 @@ class PedidoLoja {
     String? nomeVendedor,
     String? cnpjVendedor,
     String? lojaId,
+    DateTime? atualizadaEm,
+    bool? excluido,
   }) {
     return PedidoLoja(
       id: id,
@@ -363,6 +369,8 @@ class PedidoLoja {
       canceladoPorNome: canceladoPorNome ?? this.canceladoPorNome,
       estoqueEstornado: estoqueEstornado ?? this.estoqueEstornado,
       lojaId: lojaId ?? this.lojaId,
+      atualizadaEm: atualizadaEm ?? this.atualizadaEm,
+      excluido: excluido ?? this.excluido,
     );
   }
 
@@ -401,12 +409,16 @@ class PedidoLoja {
       'canceladoPorNome': canceladoPorNome,
       'estoqueEstornado': estoqueEstornado,
       'lojaId': lojaId,
+      if (atualizadaEm != null)
+        'atualizadaEm': atualizadaEm!.toIso8601String(),
+      'excluido': excluido,
     };
   }
 
   factory PedidoLoja.fromJson(Map<String, dynamic> json) {
     final dataHoraComentario = json['comentarioDataHora'] as String?;
     final dataHoraCancelamentoStr = json['dataHoraCancelamento'] as String?;
+    final atualizadaEmStr = json['atualizadaEm'] as String?;
     return PedidoLoja(
       id: json['id'] as String,
       numero: json['numero'] as int,
@@ -453,6 +465,9 @@ class PedidoLoja {
       canceladoPorNome: json['canceladoPorNome'] as String? ?? '',
       estoqueEstornado: json['estoqueEstornado'] as bool? ?? false,
       lojaId: json['lojaId'] as String? ?? '',
+      atualizadaEm:
+          atualizadaEmStr == null ? null : DateTime.tryParse(atualizadaEmStr),
+      excluido: json['excluido'] as bool? ?? false,
     );
   }
 }

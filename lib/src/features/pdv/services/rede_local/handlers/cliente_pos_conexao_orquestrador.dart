@@ -12,7 +12,9 @@ import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/referencia_loja.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:nous/src/features/pdv/services/lojas_service.dart';
+import 'package:nous/src/features/pdv/services/outbox_pdv_service.dart';
 import 'package:nous/src/features/pdv/services/rede_local/cliente_rede_local.dart';
+import 'package:nous/src/features/pdv/services/rede_local/despachante_cliente_rede.dart';
 import 'package:nous/src/features/timeline/services/timeline_service.dart';
 
 /// Orquestrador de tarefas assíncronas executadas logo após a conexão do cliente ao balcão.
@@ -136,6 +138,17 @@ class ClientePosConexaoOrquestrador {
       await ChatService.drenarFilaDeSaida();
       await ConvitesService.drenarPendenciasOffline();
       await NotificacoesProvider.instanciaAtiva?.drenarDispensasOffline();
+      unawaited(
+        OutboxPdvService.drenarPendentes(
+          lojaId: idLojaSincronizada,
+          despachante: (evento) => DespachanteClienteRede.despacharEventoOutbox(
+            ipServidor: ipServidor,
+            portaServidor: portaServidor,
+            evento: evento,
+            cpfRemetente: cpfLogado,
+          ),
+        ),
+      );
       ClienteRedeLocal().enviarEventoWs({'tipo': 'solicitar_avaliacoes_sync'});
       final avalLocais = await AvaliacoesProdutoService.exportarTodasParaSync();
       if (avalLocais.isNotEmpty) {

@@ -126,7 +126,9 @@ class MescladorEntidadesRede {
           mapaPedidos[pLocal.id] = mesclado;
           if (mesclado.status != existente.status ||
               mesclado.quitado != existente.quitado ||
-              mesclado.valorPago != existente.valorPago) {
+              mesclado.valorPago != existente.valorPago ||
+              mesclado.excluido != existente.excluido ||
+              mesclado.atualizadaEm != existente.atualizadaEm) {
             houveCura = true;
           }
         }
@@ -140,9 +142,18 @@ class MescladorEntidadesRede {
     };
     for (final mLocal in lojaLocal.movimentosEstoque) {
       final existente = mapaMovimentos[mLocal.id];
-      if (existente == null || (mLocal.pago && !existente.pago)) {
+      if (existente == null) {
         mapaMovimentos[mLocal.id] = mLocal;
         houveCura = true;
+      } else {
+        final mesclado = ConsolidadorLojaLocal.mesclarDoisMovimentosEstoque(
+          existente,
+          mLocal,
+        );
+        if (!identical(mesclado, existente)) {
+          mapaMovimentos[mLocal.id] = mesclado;
+          houveCura = true;
+        }
       }
     }
     final movimentosMesclados = mapaMovimentos.values.toList()
@@ -156,9 +167,19 @@ class MescladorEntidadesRede {
     };
     for (final pgLocal in lojaLocal.pagamentosFuncionarios) {
       final existente = mapaPagamentos[pgLocal.id];
-      if (existente == null || (pgLocal.pago && !existente.pago)) {
+      if (existente == null) {
         mapaPagamentos[pgLocal.id] = pgLocal;
         houveCura = true;
+      } else {
+        final mesclado =
+            ConsolidadorLojaLocal.mesclarDoisPagamentosFuncionario(
+          existente,
+          pgLocal,
+        );
+        if (!identical(mesclado, existente)) {
+          mapaPagamentos[pgLocal.id] = mesclado;
+          houveCura = true;
+        }
       }
     }
     final pagamentosMesclados = mapaPagamentos.values.toList()
@@ -180,7 +201,9 @@ class MescladorEntidadesRede {
         final mesclado =
             ConsolidadorLojaLocal.mesclarDoisTurnosCaixa(tExistente, tLocal);
         if (mesclado.aberto != tExistente.aberto ||
-            mesclado.movimentacoes.length != tExistente.movimentacoes.length) {
+            mesclado.movimentacoes.length != tExistente.movimentacoes.length ||
+            mesclado.excluido != tExistente.excluido ||
+            mesclado.atualizadaEm != tExistente.atualizadaEm) {
           mapaTurnos[tLocal.id] = mesclado;
           houveCura = true;
         }

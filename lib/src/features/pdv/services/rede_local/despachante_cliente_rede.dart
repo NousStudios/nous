@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:nous/src/core/services/atualizacao_service.dart';
 import 'package:nous/src/core/services/changelog_service.dart';
+import 'package:nous/src/core/services/gerador_id.dart';
 import 'package:nous/src/features/chat/models/mensagem_chat.dart';
 import 'package:nous/src/features/chat/services/chat_e2ee_service.dart';
 import 'package:nous/src/features/pdv/models/dispositivo_loja_info.dart';
@@ -13,6 +14,7 @@ import 'package:nous/src/features/pdv/models/mesa_loja.dart';
 import 'package:nous/src/features/pdv/models/movimento_estoque.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/services/imagem_service.dart';
+import 'package:nous/src/features/pdv/services/outbox_pdv_service.dart';
 import 'package:nous/src/features/pdv/services/rede_local/helpers/resolvedor_url_rede.dart';
 import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.dart';
 
@@ -20,13 +22,30 @@ import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.da
 class DespachanteClienteRede {
   const DespachanteClienteRede();
 
-  /// Envia um pedido para o servidor via HTTP REST
+  /// Envia um pedido para o servidor via HTTP REST (com fallback para Outbox offline).
   Future<bool> enviarPedido({
     required String? ipServidor,
     required int? portaServidor,
     required PedidoLoja pedido,
+    String? lojaId,
+    bool enfileirarSeFalhar = true,
   }) async {
-    if (ipServidor == null || portaServidor == null) return false;
+    final payload = pedido.toJson();
+    final lojaDestino =
+        (lojaId != null && lojaId.isNotEmpty) ? lojaId : pedido.lojaId;
+    if (ipServidor == null || portaServidor == null) {
+      if (enfileirarSeFalhar) {
+        await OutboxPdvService.enfileirarEvento(
+          id: pedido.id.isNotEmpty ? 'pedido_${pedido.id}' : 'evt_${gerarIdUnico()}',
+          entidadeTipo: 'pedido',
+          entidadeId: pedido.id,
+          lojaId: lojaDestino,
+          tipoEvento: 'pedido_atualizado',
+          payload: payload,
+        );
+      }
+      return false;
+    }
     try {
       final client = HttpClient()..connectionTimeout = const Duration(seconds: 4);
       final request = await client.postUrl(
@@ -37,23 +56,62 @@ class DespachanteClienteRede {
         ),
       );
       request.headers.contentType = ContentType.json;
-      request.write(jsonEncode(pedido.toJson()));
+      request.write(jsonEncode(payload));
       final response = await request.close();
-      return response.statusCode == HttpStatus.ok;
+      final ok = response.statusCode == HttpStatus.ok;
+      if (!ok && enfileirarSeFalhar) {
+        await OutboxPdvService.enfileirarEvento(
+          id: pedido.id.isNotEmpty ? 'pedido_${pedido.id}' : 'evt_${gerarIdUnico()}',
+          entidadeTipo: 'pedido',
+          entidadeId: pedido.id,
+          lojaId: lojaDestino,
+          tipoEvento: 'pedido_atualizado',
+          payload: payload,
+        );
+      }
+      return ok;
     } catch (e) {
       debugPrint('[DespachanteClienteRede] Erro ao enviar pedido ao servidor: $e');
+      if (enfileirarSeFalhar) {
+        await OutboxPdvService.enfileirarEvento(
+          id: pedido.id.isNotEmpty ? 'pedido_${pedido.id}' : 'evt_${gerarIdUnico()}',
+          entidadeTipo: 'pedido',
+          entidadeId: pedido.id,
+          lojaId: lojaDestino,
+          tipoEvento: 'pedido_atualizado',
+          payload: payload,
+        );
+      }
       return false;
     }
   }
 
-  /// Envia uma movimentação de estoque realizada no celular para o servidor
+  /// Envia uma movimentação de estoque realizada no celular para o servidor (com fallback para Outbox offline).
   Future<bool> enviarMovimentoEstoque({
     required String? ipServidor,
     required int? portaServidor,
     required MovimentoEstoque mov,
     String? lojaId,
+    bool enfileirarSeFalhar = true,
   }) async {
-    if (ipServidor == null || portaServidor == null) return false;
+    final payload = mov.toJson();
+    if (lojaId != null && lojaId.isNotEmpty) {
+      payload['lojaId'] = lojaId;
+    }
+    final lojaDestino = lojaId ?? '';
+    if (ipServidor == null || portaServidor == null) {
+      if (enfileirarSeFalhar) {
+        await OutboxPdvService.enfileirarEvento(
+          id: mov.id.isNotEmpty ? 'mov_${mov.id}' : 'evt_${gerarIdUnico()}',
+          entidadeTipo: 'movimento_estoque',
+          entidadeId: mov.id,
+          lojaId: lojaDestino,
+          tipoEvento: 'movimento_estoque',
+          payload: payload,
+        );
+      }
+      return false;
+    }
     try {
       final client = HttpClient()..connectionTimeout = const Duration(seconds: 4);
       final request = await client.postUrl(
@@ -64,27 +122,62 @@ class DespachanteClienteRede {
         ),
       );
       request.headers.contentType = ContentType.json;
-      final payload = mov.toJson();
-      if (lojaId != null && lojaId.isNotEmpty) {
-        payload['lojaId'] = lojaId;
-      }
       request.write(jsonEncode(payload));
       final response = await request.close();
-      return response.statusCode == HttpStatus.ok;
+      final ok = response.statusCode == HttpStatus.ok;
+      if (!ok && enfileirarSeFalhar) {
+        await OutboxPdvService.enfileirarEvento(
+          id: mov.id.isNotEmpty ? 'mov_${mov.id}' : 'evt_${gerarIdUnico()}',
+          entidadeTipo: 'movimento_estoque',
+          entidadeId: mov.id,
+          lojaId: lojaDestino,
+          tipoEvento: 'movimento_estoque',
+          payload: payload,
+        );
+      }
+      return ok;
     } catch (e) {
       debugPrint('[DespachanteClienteRede] Erro ao enviar estoque ao servidor: $e');
+      if (enfileirarSeFalhar) {
+        await OutboxPdvService.enfileirarEvento(
+          id: mov.id.isNotEmpty ? 'mov_${mov.id}' : 'evt_${gerarIdUnico()}',
+          entidadeTipo: 'movimento_estoque',
+          entidadeId: mov.id,
+          lojaId: lojaDestino,
+          tipoEvento: 'movimento_estoque',
+          payload: payload,
+        );
+      }
       return false;
     }
   }
 
-  /// Envia atualização de mesa para o servidor central
+  /// Envia atualização de mesa para o servidor central (com fallback para Outbox offline).
   Future<bool> enviarMesa({
     required String? ipServidor,
     required int? portaServidor,
     required MesaLoja mesa,
     String? lojaId,
+    bool enfileirarSeFalhar = true,
   }) async {
-    if (ipServidor == null || portaServidor == null) return false;
+    final payload = mesa.toJson();
+    if (lojaId != null && lojaId.isNotEmpty) {
+      payload['lojaId'] = lojaId;
+    }
+    final lojaDestino = lojaId ?? '';
+    if (ipServidor == null || portaServidor == null) {
+      if (enfileirarSeFalhar) {
+        await OutboxPdvService.enfileirarEvento(
+          id: mesa.id.isNotEmpty ? 'mesa_${mesa.id}' : 'evt_${gerarIdUnico()}',
+          entidadeTipo: 'mesa',
+          entidadeId: mesa.id,
+          lojaId: lojaDestino,
+          tipoEvento: 'mesa_atualizada',
+          payload: payload,
+        );
+      }
+      return false;
+    }
     try {
       final client = HttpClient()..connectionTimeout = const Duration(seconds: 4);
       final request = await client.postUrl(
@@ -95,17 +188,85 @@ class DespachanteClienteRede {
         ),
       );
       request.headers.contentType = ContentType.json;
-      final payload = mesa.toJson();
-      if (lojaId != null && lojaId.isNotEmpty) {
-        payload['lojaId'] = lojaId;
-      }
       request.write(jsonEncode(payload));
       final response = await request.close();
-      return response.statusCode == HttpStatus.ok;
+      final ok = response.statusCode == HttpStatus.ok;
+      if (!ok && enfileirarSeFalhar) {
+        await OutboxPdvService.enfileirarEvento(
+          id: mesa.id.isNotEmpty ? 'mesa_${mesa.id}' : 'evt_${gerarIdUnico()}',
+          entidadeTipo: 'mesa',
+          entidadeId: mesa.id,
+          lojaId: lojaDestino,
+          tipoEvento: 'mesa_atualizada',
+          payload: payload,
+        );
+      }
+      return ok;
     } catch (e) {
       debugPrint('[DespachanteClienteRede] Erro ao enviar mesa ao servidor: $e');
+      if (enfileirarSeFalhar) {
+        await OutboxPdvService.enfileirarEvento(
+          id: mesa.id.isNotEmpty ? 'mesa_${mesa.id}' : 'evt_${gerarIdUnico()}',
+          entidadeTipo: 'mesa',
+          entidadeId: mesa.id,
+          lojaId: lojaDestino,
+          tipoEvento: 'mesa_atualizada',
+          payload: payload,
+        );
+      }
       return false;
     }
+  }
+
+  /// Despacha um evento persistido no [OutboxPdvService] para o endpoint REST correspondente.
+  static Future<bool> despacharEventoOutbox({
+    required String ipServidor,
+    required int portaServidor,
+    required Map<String, dynamic> evento,
+    String? cpfRemetente,
+  }) async {
+    final entidadeTipo = evento['entidade_tipo']?.toString() ?? '';
+    final String? caminho = switch (entidadeTipo) {
+      'pedido' => '/api/pedido',
+      'movimento_estoque' => '/api/movimento_estoque',
+      'mesa' => '/api/mesa',
+      'loja' => '/api/loja/atualizar',
+      _ => null,
+    };
+    if (caminho == null) return false;
+
+    final payload = evento['payload'];
+    final Map<String, dynamic> corpo;
+    if (payload is Map<String, dynamic>) {
+      corpo = payload;
+    } else if (payload is Map) {
+      corpo = Map<String, dynamic>.from(payload);
+    } else {
+      final raw = evento['payload_json']?.toString() ?? '';
+      if (raw.isEmpty) return false;
+      corpo = Map<String, dynamic>.from(jsonDecode(raw) as Map);
+    }
+
+    final client = HttpClient()
+      ..connectionTimeout = Duration(seconds: entidadeTipo == 'loja' ? 15 : 5);
+    final request = await client.postUrl(
+      ResolvedorUrlRede.montarUriHttp(
+        hostOuIp: ipServidor,
+        porta: portaServidor,
+        caminho: caminho,
+      ),
+    );
+    request.headers.contentType = ContentType.json;
+    if (entidadeTipo == 'loja' && cpfRemetente != null) {
+      final cpfLimpo = cpfRemetente.replaceAll(RegExp(r'\D'), '');
+      if (cpfLimpo.isNotEmpty) {
+        request.headers.set('x-cpf-remetente', cpfLimpo);
+      }
+    }
+    request.write(jsonEncode(corpo));
+    final response = await request.close();
+    await response.drain<void>();
+    return response.statusCode == HttpStatus.ok;
   }
 
   /// Verifica se o balcão possui atualizações do sistema ou APK disponível para download

@@ -30,6 +30,8 @@ class MensagemChat {
   final String respostaAId;
   final String respostaATexto;
   final String respostaAAutor;
+  final DateTime? atualizadaEm;
+  final bool excluido;
 
   const MensagemChat({
     required this.id,
@@ -61,6 +63,8 @@ class MensagemChat {
     this.respostaAId = '',
     this.respostaATexto = '',
     this.respostaAAutor = '',
+    this.atualizadaEm,
+    this.excluido = false,
   });
 
   MensagemChat copyWith({
@@ -93,6 +97,8 @@ class MensagemChat {
     String? respostaAId,
     String? respostaATexto,
     String? respostaAAutor,
+    DateTime? atualizadaEm,
+    bool? excluido,
   }) {
     return MensagemChat(
       id: id ?? this.id,
@@ -124,6 +130,8 @@ class MensagemChat {
       respostaAId: respostaAId ?? this.respostaAId,
       respostaATexto: respostaATexto ?? this.respostaATexto,
       respostaAAutor: respostaAAutor ?? this.respostaAAutor,
+      atualizadaEm: atualizadaEm ?? this.atualizadaEm,
+      excluido: excluido ?? this.excluido,
     );
   }
 
@@ -158,6 +166,8 @@ class MensagemChat {
       'respostaAId': respostaAId,
       'respostaATexto': respostaATexto,
       'respostaAAutor': respostaAAutor,
+      'atualizadaEm': atualizadaEm?.toIso8601String(),
+      'excluido': excluido,
     };
   }
 
@@ -228,6 +238,9 @@ class MensagemChat {
 
     final dataHoraStr =
         json['dataHora'] as String? ?? json['data_hora'] as String?;
+    final atualizadaEmStr =
+        json['atualizadaEm'] as String? ?? json['atualizada_em'] as String?;
+    final excluido = json['excluido'] == true || json['excluido'] == 1;
 
     return MensagemChat(
       id: json['id'] as String? ?? '',
@@ -289,6 +302,10 @@ class MensagemChat {
       respostaAAutor: json['respostaAAutor'] as String? ??
           json['resposta_a_autor'] as String? ??
           '',
+      atualizadaEm: atualizadaEmStr != null
+          ? DateTime.tryParse(atualizadaEmStr)?.toLocal()
+          : null,
+      excluido: excluido,
     );
   }
 }

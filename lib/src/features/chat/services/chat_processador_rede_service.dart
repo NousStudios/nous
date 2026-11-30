@@ -146,7 +146,21 @@ class ChatProcessadorRedeService {
         );
         final convId = (payloadMensagem['conversaId'] as String?) ??
             (rows.isNotEmpty ? (rows.first['conversa_id'] as String? ?? '') : '');
-        await db.delete('mensagens_chat', where: 'id = ?', whereArgs: [msgIdBruto]);
+        final rawAtz = (payloadMensagem['atualizadaEm'] as String? ??
+                payloadMensagem['atualizada_em'] as String? ??
+                '')
+            .trim();
+        final atualizadaEm =
+            rawAtz.isNotEmpty ? rawAtz : DateTime.now().toIso8601String();
+        await db.update(
+          'mensagens_chat',
+          {
+            'excluido': 1,
+            'atualizada_em': atualizadaEm,
+          },
+          where: 'id = ?',
+          whereArgs: [msgIdBruto],
+        );
         await ChatMensagensService.recalcularUltimaMensagemConversa(db, convId);
         aoNotificar();
         return;
@@ -158,12 +172,19 @@ class ChatProcessadorRedeService {
             payloadMensagem['texto'] as String? ??
             '';
         final hist = payloadMensagem['historicoEdicoes'];
+        final rawAtz = (payloadMensagem['atualizadaEm'] as String? ??
+                payloadMensagem['atualizada_em'] as String? ??
+                '')
+            .trim();
+        final atualizadaEm =
+            rawAtz.isNotEmpty ? rawAtz : DateTime.now().toIso8601String();
         await db.update(
           'mensagens_chat',
           {
             'texto': novoTexto,
             'editada': 1,
             if (hist != null) 'historico_edicoes': jsonEncode(hist),
+            'atualizada_em': atualizadaEm,
           },
           where: 'id = ?',
           whereArgs: [msgIdBruto],

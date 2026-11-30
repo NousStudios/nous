@@ -144,7 +144,9 @@ class OutboxMidiaService {
                   subpasta: 'timeline_midias',
                 );
 
-          if (remoto.isNotEmpty) {
+          if (remoto.isNotEmpty &&
+              remoto != local &&
+              remoto != caminhoOriginal) {
             await _atualizarEntidadeComCaminhoRemoto(
               tipo: tipo,
               entidadeId: entidadeId,

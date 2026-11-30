@@ -1,0 +1,152 @@
+import 'dart:convert';
+import 'package:nous/src/core/services/banco_dados_service.dart';
+import 'package:nous/src/features/pdv/models/turno_caixa.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+class TurnosRepositorioLoja {
+  static const int limitePadraoMemoria = 40;
+
+  static Future<List<TurnoCaixa>> carregarParaMemoria(
+    String lojaId, {
+    DatabaseExecutor? executor,
+    int limite = limitePadraoMemoria,
+  }) async {
+    final db = executor ?? await BancoDadosService.db;
+    final rowsAbertos = await db.query(
+      'turnos_caixa',
+      where: 'loja_id = ? AND aberto = 1',
+      whereArgs: [lojaId],
+      orderBy: 'data_abertura DESC',
+    );
+    final rowsFechados = await db.query(
+      'turnos_caixa',
+      where: 'loja_id = ? AND aberto = 0',
+      whereArgs: [lojaId],
+      orderBy: 'data_abertura DESC',
+      limit: limite,
+    );
+
+    final turnos = <TurnoCaixa>[
+      ...rowsAbertos.map(
+        (r) => TurnoCaixa.fromJson(jsonDecode(r['dados_json'] as String)),
+      ),
+      ...rowsFechados.map(
+        (r) => TurnoCaixa.fromJson(jsonDecode(r['dados_json'] as String)),
+      ),
+    ];
+    turnos.sort((a, b) => b.dataAbertura.compareTo(a.dataAbertura));
+    return turnos;
+  }
+
+  static Future<void> salvarLote(
+    DatabaseExecutor executor,
+    String lojaId,
+    List<TurnoCaixa> turnos,
+  ) async {
+    if (turnos.isEmpty) return;
+
+    for (final turno in turnos) {
+      final dadosJson = jsonEncode(turno.toJson());
+      await executor.insert(
+        'turnos_caixa',
+        {
+          'id': turno.id,
+          'loja_id': lojaId,
+          'aberto': turno.aberto ? 1 : 0,
+          'data_abertura': turno.dataAbertura.toIso8601String(),
+          'dados_json': dadosJson,
+        },
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    }
+  }
+
+  static Future<void> excluirPorId(
+    String lojaId,
+    String turnoId, {
+    DatabaseExecutor? executor,
+  }) async {
+    final db = executor ?? await BancoDadosService.db;
+    await db.delete(
+      'turnos_caixa',
+      where: 'loja_id = ? AND id = ?',
+      whereArgs: [lojaId, turnoId],
+    );
+  }
+
+  static Future<void> excluirTodosDaLoja(
+    String lojaId, {
+    DatabaseExecutor? executor,
+  }) async {
+    final db = executor ?? await BancoDadosService.db;
+    await db.delete(
+      'turnos_caixa',
+      where: 'loja_id = ?',
+      whereArgs: [lojaId],
+    );
+  }
+
+  static Future<List<TurnoCaixa>> carregarPaginado({
+    required String lojaId,
+    int limite = 50,
+    int offset = 0,
+    DateTime? dataInicio,
+    DateTime? dataFim,
+  }) async {
+    final db = await BancoDadosService.db;
+    final condicoes = <String>['loja_id = ?'];
+    final args = <dynamic>[lojaId];
+
+    if (dataInicio != null) {
+      condicoes.add('data_abertura >= ?');
+      args.add(dataInicio.toIso8601String());
+    }
+    if (dataFim != null) {
+      condicoes.add('data_abertura <= ?');
+      args.add(dataFim.toIso8601String());
+    }
+
+    final rows = await db.query(
+      'turnos_caixa',
+      where: condicoes.join(' AND '),
+      whereArgs: args,
+      orderBy: 'data_abertura DESC',
+      limit: limite,
+      offset: offset,
+    );
+
+    return rows
+        .map((r) => TurnoCaixa.fromJson(jsonDecode(r['dados_json'] as String)))
+        .toList();
+  }
+
+  static Future<int> contarTotal({
+    required String lojaId,
+    DateTime? dataInicio,
+    DateTime? dataFim,
+  }) async {
+    final db = await BancoDadosService.db;
+    final condicoes = <String>['loja_id = ?'];
+    final args = <dynamic>[lojaId];
+
+    if (dataInicio != null) {
+      condicoes.add('data_abertura >= ?');
+      args.add(dataInicio.toIso8601String());
+    }
+    if (dataFim != null) {
+      condicoes.add('data_abertura <= ?');
+      args.add(dataFim.toIso8601String());
+    }
+
+    final resultado = await db.rawQuery(
+      'SELECT COUNT(*) as total FROM turnos_caixa WHERE ${condicoes.join(' AND ')}',
+      args,
+    );
+
+    if (resultado.isEmpty) return 0;
+    final valor = resultado.first['total'];
+    if (valor is int) return valor;
+    if (valor is num) return valor.toInt();
+    return 0;
+  }
+}

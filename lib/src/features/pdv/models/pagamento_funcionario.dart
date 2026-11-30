@@ -11,6 +11,8 @@ class PagamentoFuncionario {
   final String nomeAutor;
   final String formaPagamento;
   final bool pago;
+  final DateTime? atualizadaEm;
+  final bool excluido;
 
   const PagamentoFuncionario({
     required this.id,
@@ -23,6 +25,8 @@ class PagamentoFuncionario {
     this.nomeAutor = '',
     this.formaPagamento = 'Dinheiro',
     this.pago = true,
+    this.atualizadaEm,
+    this.excluido = false,
   });
 
   factory PagamentoFuncionario.novo({
@@ -60,6 +64,8 @@ class PagamentoFuncionario {
     String? nomeAutor,
     String? formaPagamento,
     bool? pago,
+    DateTime? atualizadaEm,
+    bool? excluido,
   }) {
     return PagamentoFuncionario(
       id: id ?? this.id,
@@ -72,6 +78,8 @@ class PagamentoFuncionario {
       nomeAutor: nomeAutor ?? this.nomeAutor,
       formaPagamento: formaPagamento ?? this.formaPagamento,
       pago: pago ?? this.pago,
+      atualizadaEm: atualizadaEm ?? this.atualizadaEm,
+      excluido: excluido ?? this.excluido,
     );
   }
 
@@ -87,6 +95,9 @@ class PagamentoFuncionario {
       'nomeAutor': nomeAutor,
       'formaPagamento': formaPagamento,
       'pago': pago,
+      if (atualizadaEm != null)
+        'atualizadaEm': atualizadaEm!.toIso8601String(),
+      'excluido': excluido,
     };
   }
 
@@ -104,6 +115,10 @@ class PagamentoFuncionario {
       nomeAutor: json['nomeAutor'] as String? ?? '',
       formaPagamento: json['formaPagamento'] as String? ?? 'Dinheiro',
       pago: json['pago'] as bool? ?? true,
+      atualizadaEm: json['atualizadaEm'] != null
+          ? DateTime.tryParse(json['atualizadaEm'] as String)
+          : null,
+      excluido: json['excluido'] as bool? ?? false,
     );
   }
 }

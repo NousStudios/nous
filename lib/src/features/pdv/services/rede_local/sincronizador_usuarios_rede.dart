@@ -1,20 +1,17 @@
-import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:nous/src/features/auth/models/usuario_nous.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
-import 'package:nous/src/features/auth/services/contas_excluidas_service.dart';
 import 'package:nous/src/features/auth/services/contas_nous_service.dart';
-import 'package:nous/src/features/chat/services/resolvedor_foto_chat.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/referencia_loja.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
-import 'package:nous/src/features/pdv/services/dados_locais_service.dart';
-import 'package:nous/src/features/pdv/services/imagem_service.dart';
 import 'package:nous/src/features/pdv/services/lojas_service.dart';
 import 'package:nous/src/features/pdv/services/rede_local/helpers/resolvedor_url_rede.dart';
+import 'package:nous/src/features/pdv/services/rede_local/helpers/sincronizador_usuarios_fotos_helper.dart';
+import 'package:nous/src/features/pdv/services/rede_local/helpers/sincronizador_usuarios_mesclagem_helper.dart';
 import 'package:nous/src/features/pdv/services/rede_local/reconciliador_loja_rede.dart';
 import 'package:nous/src/features/pdv/services/rede_local/transferencia_arquivos_rede.dart';
 
@@ -23,6 +20,8 @@ import 'package:nous/src/features/pdv/services/rede_local/transferencia_arquivos
 class SincronizadorUsuariosRede {
   final TransferenciaArquivosRede _transferencia;
   final ReconciliadorLojaRede _reconciliador;
+  late final SincronizadorUsuariosFotosHelper _fotosHelper =
+      SincronizadorUsuariosFotosHelper(_transferencia);
 
   bool _sincronizandoPerfisLojas = false;
   bool get sincronizandoPerfisLojas => _sincronizandoPerfisLojas;
@@ -35,48 +34,15 @@ class SincronizadorUsuariosRede {
 
   /// Mescla duas fichas de usuário preservando dados preenchidos, validações
   /// criptográficas, chaves e personalizações sociais de ambas as pontas.
-  UsuarioNous mesclarUsuarios(UsuarioNous local, UsuarioNous remoto) {
-    final mesclada = local.mesclarCom(remoto);
-    final fotoFinal = (local.foto.isNotEmpty && ImagemService.existe(local.foto))
-        ? local.foto
-        : (remoto.foto.isNotEmpty ? remoto.foto : mesclada.foto);
-    return fotoFinal == mesclada.foto
-        ? mesclada
-        : mesclada.copyWith(foto: fotoFinal);
-  }
+  UsuarioNous mesclarUsuarios(UsuarioNous local, UsuarioNous remoto) =>
+      SincronizadorUsuariosMesclagemHelper.mesclarUsuarios(local, remoto);
 
   /// Obtém o caminho físico existente e válido de uma foto local para um CPF específico
   Future<String?> obterFotoLocalValidaPorCpf(
     String cpf, {
     PdvProvider? pdvProvider,
-  }) async {
-    final cpfLimpo = cpf.replaceAll(RegExp(r'\D'), '');
-    if (cpfLimpo.isEmpty) return null;
-
-    final conta = await ContasNousService.buscarPorCpf(cpfLimpo);
-    if (conta != null && conta.foto.isNotEmpty) {
-      final resolvida = ImagemService.resolverCaminhoExistente(conta.foto);
-      if (resolvida != null) return resolvida;
-    }
-
-    final fotoCli = pdvProvider?.buscarFotoClientePorCpf(cpfLimpo);
-    if (fotoCli != null && fotoCli.isNotEmpty) {
-      final resolvida = ImagemService.resolverCaminhoExistente(fotoCli);
-      if (resolvida != null) return resolvida;
-    }
-
-    try {
-      final dadosAuto =
-          await DadosLocaisService.buscarPorDocumento(cpfLimpo);
-      if (dadosAuto != null && dadosAuto.foto.isNotEmpty) {
-        final resolvida =
-            ImagemService.resolverCaminhoExistente(dadosAuto.foto);
-        if (resolvida != null) return resolvida;
-      }
-    } catch (_) {}
-
-    return null;
-  }
+  }) =>
+      _fotosHelper.obterFotoLocalValidaPorCpf(cpf, pdvProvider: pdvProvider);
 
   /// Cura ativamente lacunas de fotos de membros/usuários reportadas pelo servidor balcão
   Future<void> curarFotosUsuariosAusentesNoServidor({
@@ -84,45 +50,14 @@ class SincronizadorUsuariosRede {
     required int? portaServidor,
     required List<String> cpfsAusentes,
     PdvProvider? pdvProvider,
-  }) async {
-    if (ipServidor == null || portaServidor == null || cpfsAusentes.isEmpty) {
-      return;
-    }
-
-    for (final cpfBruto in cpfsAusentes) {
-      final cpfLimpo = cpfBruto.replaceAll(RegExp(r'\D'), '');
-      if (cpfLimpo.isEmpty) continue;
-
-      final fotoFisicaLocal = await obterFotoLocalValidaPorCpf(
-        cpfLimpo,
+  }) =>
+      _fotosHelper.curarFotosUsuariosAusentesNoServidor(
+        ipServidor: ipServidor,
+        portaServidor: portaServidor,
+        cpfsAusentes: cpfsAusentes,
+        enviarUsuario: enviarUsuario,
         pdvProvider: pdvProvider,
       );
-      if (fotoFisicaLocal != null) {
-        debugPrint(
-          '[SincronizadorUsuariosRede] Autocura mútua: servidor balcão reportou ausência de foto física para CPF $cpfLimpo. Enviando foto local...',
-        );
-        var conta = await ContasNousService.buscarPorCpf(cpfLimpo);
-        if (conta == null) {
-          final dadosAuto =
-              await DadosLocaisService.buscarPorDocumento(cpfLimpo);
-          conta = UsuarioNous(
-            cpf: cpfLimpo,
-            nome: dadosAuto?.nome ?? 'Usuário',
-            apelido: dadosAuto?.apelido ?? '',
-            dataNascimento: dadosAuto?.dataNascimento ?? '',
-            foto: fotoFisicaLocal,
-          );
-        } else {
-          conta = conta.copyWith(foto: fotoFisicaLocal);
-        }
-        await enviarUsuario(
-          ipServidor: ipServidor,
-          portaServidor: portaServidor,
-          usuario: conta,
-        );
-      }
-    }
-  }
 
   /// Envia a Identidade do Usuário (dados cadastrais, apelido e foto) atualizada para o servidor balcão
   Future<bool> enviarUsuario({
@@ -132,34 +67,11 @@ class SincronizadorUsuariosRede {
   }) async {
     if (ipServidor == null || portaServidor == null) return false;
     try {
-      var usuarioParaEnvio = usuario;
-      if (usuario.foto.isNotEmpty && !ImagemService.ehAsset(usuario.foto)) {
-        final fotoNoServidor =
-            await _transferencia.enviarUploadImagemParaServidor(
-          ipServidor: ipServidor,
-          portaServidor: portaServidor,
-          caminhoLocal: usuario.foto,
-        );
-        if (fotoNoServidor.isNotEmpty && fotoNoServidor != usuario.foto) {
-          usuarioParaEnvio = usuarioParaEnvio.copyWith(foto: fotoNoServidor);
-        }
-      }
-      if (usuario.fotoPublica.isNotEmpty &&
-          usuario.fotoPublica != usuario.foto &&
-          !ImagemService.ehAsset(usuario.fotoPublica)) {
-        final fotoPublicaServidor =
-            await _transferencia.enviarUploadImagemParaServidor(
-          ipServidor: ipServidor,
-          portaServidor: portaServidor,
-          caminhoLocal: usuario.fotoPublica,
-        );
-        if (fotoPublicaServidor.isNotEmpty &&
-            fotoPublicaServidor != usuario.fotoPublica) {
-          usuarioParaEnvio = usuarioParaEnvio.copyWith(
-            fotoPublica: fotoPublicaServidor,
-          );
-        }
-      }
+      final usuarioParaEnvio = await _fotosHelper.prepararUploadsFotosUsuario(
+        ipServidor: ipServidor,
+        portaServidor: portaServidor,
+        usuario: usuario,
+      );
 
       final client =
           HttpClient()..connectionTimeout = const Duration(seconds: 4);
@@ -186,14 +98,6 @@ class SincronizadorUsuariosRede {
   }
 
   /// Consulta um usuário no servidor central por CPF
-  static bool _remotoEhMaisRecente(String remotoIso, String localIso) {
-    final dtR = DateTime.tryParse(remotoIso);
-    if (dtR == null) return false;
-    final dtL = DateTime.tryParse(localIso);
-    if (dtL == null) return true;
-    return dtR.isAfter(dtL);
-  }
-
   Future<UsuarioNous?> buscarUsuarioRemoto({
     required String? ipServidor,
     required int? portaServidor,
@@ -230,57 +134,20 @@ class SincronizadorUsuariosRede {
               ? mesclarUsuarios(local, usuarioRemoto)
               : usuarioRemoto;
 
-          if (usuarioRemoto.foto.isNotEmpty &&
-              (!ImagemService.existe(contaFinal.foto) ||
-                  (local != null &&
-                      usuarioRemoto.foto != local.foto &&
-                      _remotoEhMaisRecente(
-                          usuarioRemoto.atualizadoEm, local.atualizadoEm)))) {
-            final novaFotoLocal = await _transferencia.baixarImagemRemota(
-              caminhoRemoto: usuarioRemoto.foto,
-              ipServidor: ipServidor,
-              portaServidor: portaServidor,
-              cpf: usuarioRemoto.cpf,
-            );
-            if (novaFotoLocal.isNotEmpty &&
-                ImagemService.existe(novaFotoLocal)) {
-              contaFinal = contaFinal.copyWith(foto: novaFotoLocal);
-            }
-          }
+          contaFinal = await _fotosHelper.baixarFotosRemotasSeNecessario(
+            ipServidor: ipServidor,
+            portaServidor: portaServidor,
+            usuarioRemoto: usuarioRemoto,
+            contaFinal: contaFinal,
+            contaLocal: local,
+            cpfParaRegistro: contaFinal.cpf,
+          );
 
-          if (usuarioRemoto.fotoPublica.isNotEmpty &&
-              (!ImagemService.existe(contaFinal.fotoPublica) ||
-                  (local != null &&
-                      usuarioRemoto.fotoPublica != local.fotoPublica &&
-                      _remotoEhMaisRecente(
-                          usuarioRemoto.atualizadoEm, local.atualizadoEm)))) {
-            final fotoPubLocal = await _transferencia.baixarImagemRemota(
-              caminhoRemoto: usuarioRemoto.fotoPublica,
-              ipServidor: ipServidor,
-              portaServidor: portaServidor,
-              cpf: usuarioRemoto.cpf,
-            );
-            if (fotoPubLocal.isNotEmpty &&
-                ImagemService.existe(fotoPubLocal)) {
-              contaFinal = contaFinal.copyWith(fotoPublica: fotoPubLocal);
-            }
-          }
-
-          if (contaFinal.fotoExibicao.isNotEmpty &&
-              ImagemService.existe(contaFinal.fotoExibicao)) {
-            ResolvedorFotoChat.instancia.registrarFoto(
-              contaFinal.cpf,
-              contaFinal.fotoExibicao,
-            );
-          } else {
-            ResolvedorFotoChat.instancia.registrarFoto(contaFinal.cpf, '');
-          }
-
-          await ContasNousService.salvar(contaFinal);
-          authProvider?.atualizarContaNoCache(contaFinal);
-          pdvProvider?.sincronizarFotoUsuarioEmClientes(
-            contaFinal.cpf,
-            contaFinal.fotoExibicao,
+          await SincronizadorUsuariosMesclagemHelper
+              .persistirENotificarContaMesclada(
+            conta: contaFinal,
+            authProvider: authProvider,
+            pdvProvider: pdvProvider,
           );
           return contaFinal;
         }
@@ -330,59 +197,22 @@ class SincronizadorUsuariosRede {
               ? mesclarUsuarios(contaLocal, usuarioRemoto)
               : usuarioRemoto;
 
-          if (usuarioRemoto.foto.isNotEmpty &&
-              (!ImagemService.existe(contaFinal.foto) ||
-                  (contaLocal != null &&
-                      usuarioRemoto.foto != contaLocal.foto &&
-                      _remotoEhMaisRecente(usuarioRemoto.atualizadoEm,
-                          contaLocal.atualizadoEm)))) {
-            final novaFotoLocal = await _transferencia.baixarImagemRemota(
-              caminhoRemoto: usuarioRemoto.foto,
-              ipServidor: ipServidor,
-              portaServidor: portaServidor,
-              cpf: cpf,
-            );
-            if (novaFotoLocal.isNotEmpty &&
-                ImagemService.existe(novaFotoLocal)) {
-              contaFinal = contaFinal.copyWith(foto: novaFotoLocal);
-            }
-          }
-
-          if (usuarioRemoto.fotoPublica.isNotEmpty &&
-              (!ImagemService.existe(contaFinal.fotoPublica) ||
-                  (contaLocal != null &&
-                      usuarioRemoto.fotoPublica != contaLocal.fotoPublica &&
-                      _remotoEhMaisRecente(usuarioRemoto.atualizadoEm,
-                          contaLocal.atualizadoEm)))) {
-            final novaFotoPubLocal = await _transferencia.baixarImagemRemota(
-              caminhoRemoto: usuarioRemoto.fotoPublica,
-              ipServidor: ipServidor,
-              portaServidor: portaServidor,
-              cpf: cpf,
-            );
-            if (novaFotoPubLocal.isNotEmpty &&
-                ImagemService.existe(novaFotoPubLocal)) {
-              contaFinal = contaFinal.copyWith(fotoPublica: novaFotoPubLocal);
-            }
-          }
-
-          if (contaFinal.fotoExibicao.isNotEmpty &&
-              ImagemService.existe(contaFinal.fotoExibicao)) {
-            ResolvedorFotoChat.instancia.registrarFoto(
-              cpf,
-              contaFinal.fotoExibicao,
-            );
-          } else {
-            ResolvedorFotoChat.instancia.registrarFoto(cpf, '');
-          }
-
-          await ContasNousService.salvar(contaFinal);
-          auth?.atualizarContaNoCache(contaFinal);
-          pdvProvider?.sincronizarFotoUsuarioEmClientes(
-            contaFinal.cpf,
-            contaFinal.fotoExibicao,
+          contaFinal = await _fotosHelper.baixarFotosRemotasSeNecessario(
+            ipServidor: ipServidor,
+            portaServidor: portaServidor,
+            usuarioRemoto: usuarioRemoto,
+            contaFinal: contaFinal,
+            contaLocal: contaLocal,
+            cpfParaRegistro: cpf,
           );
-          await auth?.recarregarConta();
+
+          await SincronizadorUsuariosMesclagemHelper
+              .persistirENotificarContaMesclada(
+            conta: contaFinal,
+            authProvider: auth,
+            pdvProvider: pdvProvider,
+            forcarRecarregarConta: true,
+          );
           debugPrint(
             '[SincronizadorUsuariosRede] Identidade sincronizada do balcão com sucesso: CPF $cpf (${contaFinal.nome})',
           );
@@ -404,7 +234,6 @@ class SincronizadorUsuariosRede {
   }) async {
     if (ipServidor == null || portaServidor == null) return;
     try {
-      final cpfsServidor = <String>{};
       final usuariosServidorPorCpf = <String, UsuarioNous>{};
 
       // 0. Consulta todos os usuários disponíveis no servidor balcão
@@ -423,43 +252,11 @@ class SincronizadorUsuariosRede {
           final dadosUsuarios =
               jsonDecode(bodyUsuarios) as Map<String, dynamic>;
 
-          final listaExcluidos =
-              (dadosUsuarios['excluidos'] as List<dynamic>?) ?? [];
-          final cpfsExcluidosServidor = <String>{};
-          for (final ex in listaExcluidos) {
-            if (ex is Map<String, dynamic>) {
-              final reg = ContaExcluidaNous.fromMap(ex);
-              final cNorm = reg.cpf.replaceAll(RegExp(r'\D'), '');
-              if (cNorm.isNotEmpty) {
-                cpfsExcluidosServidor.add(cNorm);
-                await ContasExcluidasService.salvarRegistro(reg);
-              }
-            }
-          }
-
-          // Envia para o servidor eventuais exclusões locais que ele ainda não conhece
-          final excluidosLocais = await ContasExcluidasService.carregarTodas();
-          final faltantesNoServidor = excluidosLocais
-              .where((e) => !cpfsExcluidosServidor
-                  .contains(e.cpf.replaceAll(RegExp(r'\D'), '')))
-              .toList();
-          if (faltantesNoServidor.isNotEmpty) {
-            try {
-              final clientPostEx =
-                  HttpClient()..connectionTimeout = const Duration(seconds: 4);
-              final reqPostEx = await clientPostEx.postUrl(uriUsuarios);
-              reqPostEx.headers.contentType = ContentType.json;
-              reqPostEx.add(
-                utf8.encode(
-                  jsonEncode({
-                    'excluidos':
-                        faltantesNoServidor.map((e) => e.toJson()).toList(),
-                  }),
-                ),
-              );
-              await reqPostEx.close();
-            } catch (_) {}
-          }
+          await SincronizadorUsuariosMesclagemHelper
+              .sincronizarExcluidosComServidor(
+            uriUsuarios: uriUsuarios,
+            dadosUsuarios: dadosUsuarios,
+          );
 
           await ContasNousService.varrerECorrigirBanco();
           await authProvider?.carregarCacheContas();
@@ -472,73 +269,28 @@ class SincronizadorUsuariosRede {
               final cpfLimpo = u.cpf.replaceAll(RegExp(r'\D'), '');
               if (cpfLimpo.length == 11 &&
                   u.nome.toLowerCase() != 'blackview') {
-                cpfsServidor.add(cpfLimpo);
                 usuariosServidorPorCpf[cpfLimpo] = u;
                 final existente = await ContasNousService.buscarPorCpf(u.cpf);
                 var mesclada =
                     existente == null ? u : mesclarUsuarios(existente, u);
 
-                if (u.foto.isNotEmpty &&
-                    (!ImagemService.existe(mesclada.foto) ||
-                        (existente != null &&
-                            u.foto != existente.foto &&
-                            _remotoEhMaisRecente(
-                                u.atualizadoEm, existente.atualizadoEm)))) {
-                  final fotoBaixada = await _transferencia.baixarImagemRemota(
-                    caminhoRemoto: u.foto,
-                    ipServidor: ipServidor,
-                    portaServidor: portaServidor,
-                    cpf: u.cpf,
-                  );
-                  if (fotoBaixada.isNotEmpty &&
-                      ImagemService.existe(fotoBaixada)) {
-                    mesclada = mesclada.copyWith(foto: fotoBaixada);
-                  }
-                }
-                if (u.fotoPublica.isNotEmpty &&
-                    (!ImagemService.existe(mesclada.fotoPublica) ||
-                        (existente != null &&
-                            u.fotoPublica != existente.fotoPublica &&
-                            _remotoEhMaisRecente(
-                                u.atualizadoEm, existente.atualizadoEm)))) {
-                  final fotoPubBaixada =
-                      await _transferencia.baixarImagemRemota(
-                    caminhoRemoto: u.fotoPublica,
-                    ipServidor: ipServidor,
-                    portaServidor: portaServidor,
-                    cpf: u.cpf,
-                  );
-                  if (fotoPubBaixada.isNotEmpty &&
-                      ImagemService.existe(fotoPubBaixada)) {
-                    mesclada = mesclada.copyWith(fotoPublica: fotoPubBaixada);
-                  }
-                }
-
-                if (mesclada.fotoExibicao.isNotEmpty &&
-                    ImagemService.existe(mesclada.fotoExibicao)) {
-                  ResolvedorFotoChat.instancia.registrarFoto(
-                    u.cpf,
-                    mesclada.fotoExibicao,
-                  );
-                } else {
-                  ResolvedorFotoChat.instancia.registrarFoto(u.cpf, '');
-                }
-
-                await ContasNousService.salvar(mesclada);
-                authProvider?.atualizarContaNoCache(mesclada);
-                pdvProvider?.sincronizarFotoUsuarioEmClientes(
-                  mesclada.cpf,
-                  mesclada.fotoExibicao,
+                mesclada = await _fotosHelper.baixarFotosRemotasSeNecessario(
+                  ipServidor: ipServidor,
+                  portaServidor: portaServidor,
+                  usuarioRemoto: u,
+                  contaFinal: mesclada,
+                  contaLocal: existente,
+                  cpfParaRegistro: u.cpf,
                 );
-                pdvProvider?.sincronizarDadosUsuarioEmLojas(mesclada);
 
-                final cpfAtivo = pdvProvider?.cpfAtual ??
-                    authProvider?.contaAtual?.cpf ??
-                    authProvider?.cpf;
-                if (cpfAtivo != null &&
-                    cpfAtivo.replaceAll(RegExp(r'\D'), '') == cpfLimpo) {
-                  await authProvider?.recarregarConta();
-                }
+                await SincronizadorUsuariosMesclagemHelper
+                    .persistirENotificarContaMesclada(
+                  conta: mesclada,
+                  authProvider: authProvider,
+                  pdvProvider: pdvProvider,
+                  sincronizarEmLojas: true,
+                  recarregarContaSeAtiva: true,
+                );
               }
             }
           }
@@ -555,21 +307,10 @@ class SincronizadorUsuariosRede {
         final cpfLimpo = conta.cpf.replaceAll(RegExp(r'\D'), '');
         if (cpfLimpo.isEmpty) continue;
         final srv = usuariosServidorPorCpf[cpfLimpo];
-        final precisaEnviar = srv == null ||
-            (conta.foto.isNotEmpty && ImagemService.existe(conta.foto)) ||
-            (conta.fotoPublica.isNotEmpty &&
-                ImagemService.existe(conta.fotoPublica) &&
-                srv.fotoPublica.isEmpty) ||
-            conta.biografia != srv.biografia ||
-            conta.apelidoPublico != srv.apelidoPublico ||
-            conta.nomePublico != srv.nomePublico ||
-            conta.links.length != srv.links.length ||
-            conta.emails.length != srv.emails.length ||
-            conta.seguindo.length != srv.seguindo.length ||
-            conta.validacoes.length != srv.validacoes.length ||
-            (conta.atualizadoEm.isNotEmpty &&
-                conta.atualizadoEm != srv.atualizadoEm);
-        if (precisaEnviar) {
+        if (SincronizadorUsuariosMesclagemHelper.contaLocalPrecisaEnvio(
+          conta,
+          srv,
+        )) {
           await enviarUsuario(
             ipServidor: ipServidor,
             portaServidor: portaServidor,
@@ -688,10 +429,13 @@ class SincronizadorUsuariosRede {
               if (pdvProvider != null) {
                 await pdvProvider.adicionarOuAtualizarLoja(lojaConsolidada);
               }
-              await _extrairContasNousDeLoja(lojaConsolidada);
+              await SincronizadorUsuariosMesclagemHelper
+                  .extrairContasNousDeLoja(lojaConsolidada);
               houveAlteracao = true;
             } catch (e) {
-              debugPrint('[SincronizadorUsuariosRede] Erro ao processar loja recebida: $e');
+              debugPrint(
+                '[SincronizadorUsuariosRede] Erro ao processar loja recebida: $e',
+              );
             }
           }
 
@@ -719,55 +463,5 @@ class SincronizadorUsuariosRede {
     } finally {
       _sincronizandoPerfisLojas = false;
     }
-  }
-
-  static Future<void> _extrairContasNousDeLoja(Loja loja) async {
-    if (loja.id == 'loja_nous_coletiva') return;
-    try {
-      for (final m in loja.membros) {
-        final mCpf = m.cpf.replaceAll(RegExp(r'\D'), '');
-        final nomeLower = m.nome.trim().toLowerCase();
-        if (mCpf.length == 11) {
-          final existente = await ContasNousService.buscarPorCpf(mCpf);
-          if (existente == null &&
-              m.nome.trim().isNotEmpty &&
-              nomeLower != 'blackview' &&
-              nomeLower != 'celular' &&
-              nomeLower != 'usuário nous' &&
-              nomeLower != 'usuario nous') {
-            await ContasNousService.salvar(
-              UsuarioNous(
-                cpf: mCpf,
-                nome: m.nome.trim(),
-                apelido: m.nome.trim(),
-                dataNascimento: '',
-              ),
-            );
-          }
-        }
-      }
-      for (final c in loja.clientesLoja) {
-        final cCpf = c.cnpj.replaceAll(RegExp(r'\D'), '');
-        if (cCpf.length == 11) {
-          final existente = await ContasNousService.buscarPorCpf(cCpf);
-          if (existente == null &&
-              c.nome.trim().isNotEmpty &&
-              c.nome.toLowerCase() != 'blackview' &&
-              c.nome.toLowerCase() != 'celular') {
-            await ContasNousService.salvar(
-              UsuarioNous(
-                cpf: cCpf,
-                nome: c.nome.trim(),
-                apelido: c.nome.trim(),
-                foto: c.foto,
-                dataNascimento: '',
-              ),
-            );
-          } else if (existente != null && existente.foto.isEmpty && c.foto.isNotEmpty) {
-            await ContasNousService.salvar(existente.copyWith(foto: c.foto));
-          }
-        }
-      }
-    } catch (_) {}
   }
 }

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:nous/src/core/services/preferencias_soberanas_service.dart';
 import 'package:nous/src/features/auth/services/contas_nous_service.dart';
 import 'package:nous/src/features/chat/models/mensagem_chat.dart';
 import 'package:nous/src/features/chat/services/chat_service.dart';
@@ -21,6 +22,7 @@ class SincronizadorChatBalcao {
     required int portaServidor,
     String? cpfUsuario,
     String? lojaId,
+    DateTime? desde,
   }) async {
     try {
       final client = HttpClient()
@@ -32,6 +34,24 @@ class SincronizadorChatBalcao {
       if (lojaId != null && lojaId.isNotEmpty) {
         queryParams['lojaId'] = lojaId;
       }
+
+      final chaveCursor =
+          'chat_ultima_sync_${ipServidor}_${portaServidor}_${queryParams['cpf'] ?? ''}_${lojaId ?? ''}';
+      DateTime? desdeEfetivo = desde;
+      if (desdeEfetivo == null) {
+        try {
+          final rawDesde =
+              await PreferenciasSoberanasService.obterTexto(chaveCursor);
+          if (rawDesde != null && rawDesde.isNotEmpty) {
+            desdeEfetivo = DateTime.tryParse(rawDesde);
+          }
+        } catch (_) {}
+      }
+      if (desdeEfetivo != null) {
+        queryParams['desde'] = desdeEfetivo.toIso8601String();
+      }
+      final inicioSyncIso = DateTime.now().toIso8601String();
+      bool mensagensSincronizadasOk = false;
 
       // 1. Baixar conversas e grupos registrados no balcão
       try {
@@ -109,6 +129,7 @@ class SincronizadorChatBalcao {
       final resp = await req.close();
 
       if (resp.statusCode == HttpStatus.ok) {
+        mensagensSincronizadasOk = true;
         final body = await utf8.decodeStream(resp);
         final dados = jsonDecode(body) as Map<String, dynamic>;
         if (dados['sucesso'] == true && dados['mensagens'] is List) {
@@ -120,6 +141,21 @@ class SincronizadorChatBalcao {
           for (final item in lista) {
             if (item is Map<String, dynamic>) {
               var msg = MensagemChat.fromJson(item);
+              if (msg.excluido) {
+                final db = await ChatService.obterDb();
+                final atzIso =
+                    (msg.atualizadaEm ?? DateTime.now()).toIso8601String();
+                final alterados = await db.update(
+                  'mensagens_chat',
+                  {'excluido': 1, 'atualizada_em': atzIso},
+                  where: 'id = ?',
+                  whereArgs: [msg.id],
+                );
+                if (alterados > 0) {
+                  mensagensNovas++;
+                }
+                continue;
+              }
               final remCpf = ChatService.normalizarCpf(msg.remetenteId);
               final destCpf = ChatService.normalizarCpf(msg.destinatarioId);
               final souDest = meuCpfNorm.isNotEmpty &&
@@ -211,6 +247,15 @@ class SincronizadorChatBalcao {
           await reqSync.close();
         }
       } catch (_) {}
+
+      if (mensagensSincronizadasOk) {
+        try {
+          await PreferenciasSoberanasService.salvarTexto(
+            chaveCursor,
+            inicioSyncIso,
+          );
+        } catch (_) {}
+      }
 
       ChatService.notificarAlteracao();
     } catch (e) {
@@ -309,10 +354,12 @@ class SincronizadorChatBalcao {
         c['data_hora_ultima_mensagem'] ??
         c['dataHoraUltimaMensagem'] ??
         DateTime.now().toIso8601String();
+    final remotoAtzRaw =
+        (c['atualizado_em'] ?? c['atualizadaEm'] ?? '').toString().trim();
+    final remotoAtzDt =
+        remotoAtzRaw.isNotEmpty ? DateTime.tryParse(remotoAtzRaw) : null;
     final atzEm =
-        c['atualizado_em'] ??
-        c['atualizadaEm'] ??
-        DateTime.now().toIso8601String();
+        remotoAtzRaw.isNotEmpty ? remotoAtzRaw : DateTime.now().toIso8601String();
 
     String participantesJson = '[]';
     if (c['participantes_json'] is String &&
@@ -366,6 +413,7 @@ class SincronizadorChatBalcao {
         'titulo',
         'ultima_mensagem',
         'data_hora_ultima_mensagem',
+        'atualizado_em',
         'foto',
         'fixada',
         'arquivada',
@@ -387,6 +435,15 @@ class SincronizadorChatBalcao {
         (c['favorita'] as int?) ?? ((c['favorita'] == true) ? 1 : 0);
     if (existentes.isNotEmpty) {
       final ex = existentes.first;
+      // LWW: não sobrescreve conversa local mais recente que a recebida
+      final localAtzRaw = (ex['atualizado_em'] as String? ?? '').trim();
+      final localAtzDt =
+          localAtzRaw.isNotEmpty ? DateTime.tryParse(localAtzRaw) : null;
+      if (localAtzDt != null &&
+          remotoAtzDt != null &&
+          localAtzDt.toUtc().isAfter(remotoAtzDt.toUtc())) {
+        return false;
+      }
       if (ex['titulo'] == tit &&
           ex['ultima_mensagem'] == ultMsg &&
           ex['data_hora_ultima_mensagem'] == ultData &&

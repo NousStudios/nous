@@ -59,6 +59,7 @@ class BancoDadosService {
             await db.rawQuery('PRAGMA journal_mode = WAL;');
             await db.execute('PRAGMA synchronous = NORMAL;');
           } catch (_) {}
+          await _garantirTabelasAuxiliares(db);
         },
         onCreate: (db, versao) async {
           await _criarTabelas(db);
@@ -243,6 +244,38 @@ class BancoDadosService {
     ''');
     await db.execute(
         'CREATE INDEX IF NOT EXISTS idx_convites_cpf ON convites (cpf_destinatario);');
+
+    await _garantirTabelasAuxiliares(db);
+  }
+
+  static Future<void> _garantirTabelasAuxiliares(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS turnos_caixa (
+        id TEXT PRIMARY KEY,
+        loja_id TEXT NOT NULL,
+        aberto INTEGER NOT NULL,
+        data_abertura TEXT NOT NULL,
+        dados_json TEXT NOT NULL
+      );
+    ''');
+    await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_turnos_loja_data ON turnos_caixa (loja_id, data_abertura DESC);');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS outbox_eventos (
+        id TEXT PRIMARY KEY,
+        entidade_tipo TEXT NOT NULL,
+        entidade_id TEXT NOT NULL,
+        loja_id TEXT NOT NULL,
+        tipo_evento TEXT NOT NULL,
+        payload_json TEXT NOT NULL,
+        criado_em TEXT NOT NULL,
+        tentativas INTEGER NOT NULL DEFAULT 0,
+        ultimo_erro TEXT
+      );
+    ''');
+    await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_outbox_eventos_loja ON outbox_eventos (loja_id, criado_em ASC);');
   }
 
   static int _primeiroValorInteiro(List<Map<String, Object?>> list) {

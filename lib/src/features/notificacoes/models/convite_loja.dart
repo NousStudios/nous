@@ -24,6 +24,8 @@ class ConviteLoja {
   final StatusConvite status;
   final TipoNotificacao tipo;
   final String dadoSolicitado;
+  final DateTime? atualizadaEm;
+  final bool excluido;
 
   const ConviteLoja({
     required this.id,
@@ -38,6 +40,8 @@ class ConviteLoja {
     this.status = StatusConvite.pendente,
     this.tipo = TipoNotificacao.conviteEntrada,
     this.dadoSolicitado = '',
+    this.atualizadaEm,
+    this.excluido = false,
   });
 
   ConviteLoja copyWith({
@@ -45,6 +49,8 @@ class ConviteLoja {
     TipoNotificacao? tipo,
     String? cpfDonoOriginal,
     String? dadoSolicitado,
+    DateTime? atualizadaEm,
+    bool? excluido,
   }) {
     return ConviteLoja(
       id: id,
@@ -59,6 +65,8 @@ class ConviteLoja {
       status: status ?? this.status,
       tipo: tipo ?? this.tipo,
       dadoSolicitado: dadoSolicitado ?? this.dadoSolicitado,
+      atualizadaEm: atualizadaEm ?? this.atualizadaEm,
+      excluido: excluido ?? this.excluido,
     );
   }
 
@@ -76,6 +84,8 @@ class ConviteLoja {
       'status': status.name,
       'tipo': tipo.name,
       'dadoSolicitado': dadoSolicitado,
+      'atualizadaEm': atualizadaEm?.toIso8601String(),
+      'excluido': excluido,
     };
   }
 
@@ -105,6 +115,8 @@ class ConviteLoja {
         orElse: () => TipoNotificacao.conviteEntrada,
       ),
       dadoSolicitado: json['dadoSolicitado'] as String? ?? '',
+      atualizadaEm: DateTime.tryParse(json['atualizadaEm'] as String? ?? ''),
+      excluido: json['excluido'] as bool? ?? false,
     );
   }
 }

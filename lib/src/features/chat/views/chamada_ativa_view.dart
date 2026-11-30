@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:nous/src/features/chat/models/chamada_sessao.dart';
 import 'package:nous/src/features/chat/services/chamada_historico_service.dart';
-import 'package:nous/src/features/chat/services/chamada_tela_helper.dart';
 import 'package:nous/src/features/chat/services/chamada_webrtc_service.dart';
+import 'package:nous/src/features/chat/views/dialogs/dialog_participantes_chamada.dart';
+import 'package:nous/src/features/chat/views/widgets/barra_controles_chamada.dart';
 import 'package:nous/src/features/pdv/services/imagem_service.dart';
 
 class ChamadaAtivaView extends StatefulWidget {
@@ -304,7 +305,11 @@ class _ChamadaAtivaViewState extends State<ChamadaAtivaView> {
                       ),
                       IconButton(
                         tooltip: 'Participantes e Mute',
-                        onPressed: () => _abrirPainelParticipantes(sessaoAtual),
+                        onPressed: () => DialogParticipantesChamada.mostrar(
+                          context,
+                          sessao: sessaoAtual,
+                          service: _service,
+                        ),
                         icon: const Icon(
                           Icons.people_outline_rounded,
                           color: Colors.white,
@@ -320,7 +325,10 @@ class _ChamadaAtivaViewState extends State<ChamadaAtivaView> {
                   left: 20,
                   right: 20,
                   bottom: 30,
-                  child: _buildBarraControles(sessaoAtual, ehVideo),
+                  child: BarraControlesChamada(
+                    sessao: sessaoAtual,
+                    service: _service,
+                  ),
                 ),
               ],
             ),
@@ -428,349 +436,6 @@ class _ChamadaAtivaViewState extends State<ChamadaAtivaView> {
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildBarraControles(ChamadaSessao sessao, bool ehVideo) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1E2838).withValues(alpha: 0.85),
-        borderRadius: BorderRadius.circular(32),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.15),
-          width: 1,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.4),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-        children: [
-          // 1. Mute Microfone
-          _botaoAcao(
-            icone: _service.microfoneMutado
-                ? Icons.mic_off_rounded
-                : Icons.mic_rounded,
-            ativo: !_service.microfoneMutado,
-            corAtiva: Colors.white24,
-            corIcone:
-                _service.microfoneMutado ? Colors.redAccent : Colors.white,
-            tooltip: _service.microfoneMutado ? 'Desmutar' : 'Silenciar',
-            onTap: () {
-              setState(() {
-                _service.alternarMicrofone();
-              });
-            },
-          ),
-
-          // 2. Viva-Voz
-          _botaoAcao(
-            icone: _service.vivaVozAtivo
-                ? Icons.volume_up_rounded
-                : Icons.volume_down_rounded,
-            ativo: _service.vivaVozAtivo,
-            corAtiva: Colors.white24,
-            corIcone: Colors.white,
-            tooltip: 'Viva-Voz',
-            onTap: () {
-              setState(() {
-                _service.alternarVivaVoz();
-              });
-            },
-          ),
-
-          // 3. Mudar para Chamada de Vídeo / Ligar ou Desligar Câmera (disponível em toda chamada)
-          _botaoAcao(
-            icone: (_service.cameraDesativada || !sessao.videoHabilitado || sessao.compartilhandoTela)
-                ? Icons.videocam_off_rounded
-                : Icons.videocam_rounded,
-            ativo: sessao.videoHabilitado && !sessao.compartilhandoTela && !_service.cameraDesativada,
-            corAtiva: Colors.white24,
-            corIcone: (sessao.videoHabilitado && !sessao.compartilhandoTela && !_service.cameraDesativada)
-                ? Colors.white
-                : Colors.white70,
-            tooltip: (sessao.videoHabilitado && !sessao.compartilhandoTela && !_service.cameraDesativada)
-                ? 'Desligar Vídeo'
-                : 'Mudar para Vídeo',
-            onTap: () async {
-              await _service.alternarCamera();
-              if (mounted) setState(() {});
-            },
-          ),
-
-          // 4. Transmitir Tela (estilo Discord - Windows e Android)
-          _botaoAcao(
-            icone: sessao.compartilhandoTela
-                ? Icons.stop_screen_share_rounded
-                : Icons.screen_share_rounded,
-            ativo: sessao.compartilhandoTela,
-            corAtiva: const Color(0xFF2E7D32),
-            corIcone: Colors.white,
-            tooltip: sessao.compartilhandoTela
-                ? 'Parar Transmissão de Tela'
-                : 'Transmitir Tela',
-            onTap: () async {
-              final estavaCompartilhando = sessao.compartilhandoTela;
-              String? sourceId;
-              if (!estavaCompartilhando) {
-                final fontes = await ChamadaTelaHelper.listarFontesDesktop();
-                if (fontes.length > 1 && mounted) {
-                  sourceId = await _selecionarFonteTela(fontes);
-                  if (sourceId == null) return;
-                }
-              }
-              final ativo = await _service.alternarCompartilhamentoTela(
-                sourceId: sourceId,
-              );
-              if (!mounted) return;
-              if (!estavaCompartilhando && !ativo) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Não foi possível iniciar o compartilhamento de tela.'),
-                  ),
-                );
-              }
-              setState(() {});
-            },
-          ),
-
-          // 5. Inverter Câmera (apenas quando a câmera estiver ativa)
-          if (sessao.videoHabilitado &&
-              !_service.cameraDesativada &&
-              !sessao.compartilhandoTela)
-            _botaoAcao(
-              icone: Icons.cameraswitch_rounded,
-              ativo: true,
-              corAtiva: Colors.white24,
-              corIcone: Colors.white,
-              tooltip: 'Inverter Câmera',
-              onTap: () {
-                _service.alternarCameraFrontalTraseira();
-              },
-            ),
-
-          // 4. Encerrar Chamada (Botão Vermelho)
-          InkWell(
-            onTap: () async {
-              await _service.encerrarChamada(notificarRede: true);
-              if (mounted) {
-                Navigator.of(context).maybePop();
-              }
-            },
-            borderRadius: BorderRadius.circular(30),
-            child: Container(
-              width: 56,
-              height: 56,
-              decoration: const BoxDecoration(
-                color: Colors.redAccent,
-                shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.redAccent,
-                    blurRadius: 16,
-                    spreadRadius: 1,
-                  ),
-                ],
-              ),
-              child: const Icon(
-                Icons.call_end_rounded,
-                color: Colors.white,
-                size: 28,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Future<String?> _selecionarFonteTela(
-    List<DesktopCapturerSource> fontes,
-  ) {
-    return showDialog<String>(
-      context: context,
-      builder: (ctx) => Dialog(
-        backgroundColor: const Color(0xFF1A222E),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth: 460,
-            maxHeight: MediaQuery.sizeOf(ctx).height * 0.80,
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Text(
-                  'Escolha a tela ou janela para transmitir',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Flexible(
-                  child: ListView.builder(
-                    shrinkWrap: true,
-                    itemCount: fontes.length,
-                    itemBuilder: (_, i) {
-                      final f = fontes[i];
-                      return ListTile(
-                        leading: Icon(
-                          f.type == SourceType.Screen
-                              ? Icons.desktop_windows_rounded
-                              : Icons.web_asset_rounded,
-                          color: Colors.white70,
-                        ),
-                        title: Text(
-                          f.name,
-                          style: const TextStyle(color: Colors.white),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        onTap: () => Navigator.pop(ctx, f.id),
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Future<void> _abrirPainelParticipantes(ChamadaSessao sessao) async {
-    final idsParticipantes = <String>{
-      if (sessao.destinatarioId.isNotEmpty) sessao.destinatarioId,
-      ...sessao.participantesIds,
-      ..._service.streamsVideoRemotos.value.map((s) => s.id),
-    }.toList();
-
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => ValueListenableBuilder<Set<String>>(
-        valueListenable: _service.participantesMutadosLocalmente,
-        builder: (_, mutados, _) => Dialog(
-          backgroundColor: const Color(0xFF1A222E),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: 420,
-              maxHeight: MediaQuery.sizeOf(ctx).height * 0.80,
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Text(
-                    'Participantes na Chamada',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  if (idsParticipantes.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.all(16),
-                      child: Text(
-                        'Aguardando participantes conectarem...',
-                        style: TextStyle(color: Colors.white70),
-                      ),
-                    )
-                  else
-                    Flexible(
-                      child: ListView.builder(
-                        shrinkWrap: true,
-                        itemCount: idsParticipantes.length,
-                        itemBuilder: (_, i) {
-                          final pid = idsParticipantes[i];
-                          final mutado = mutados.contains(pid);
-                          return ListTile(
-                            leading: const CircleAvatar(
-                              backgroundColor: Colors.white12,
-                              child: Icon(
-                                Icons.person_rounded,
-                                color: Colors.white70,
-                              ),
-                            ),
-                            title: Text(
-                              pid == sessao.destinatarioId
-                                  ? sessao.destinatarioNome
-                                  : pid,
-                              style: const TextStyle(color: Colors.white),
-                            ),
-                            trailing: IconButton(
-                              tooltip: mutado
-                                  ? 'Desmutar participante para mim'
-                                  : 'Mutar participante para mim',
-                              icon: Icon(
-                                mutado
-                                    ? Icons.volume_off_rounded
-                                    : Icons.volume_up_rounded,
-                                color: mutado
-                                    ? Colors.redAccent
-                                    : Colors.greenAccent,
-                              ),
-                              onPressed: () =>
-                                  _service.alternarMuteParticipante(pid),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _botaoAcao({
-    required IconData icone,
-    required bool ativo,
-    required Color corAtiva,
-    required Color corIcone,
-    required String tooltip,
-    required VoidCallback onTap,
-  }) {
-    return Tooltip(
-      message: tooltip,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(24),
-        child: Container(
-          width: 48,
-          height: 48,
-          decoration: BoxDecoration(
-            color: ativo ? corAtiva : Colors.white10,
-            shape: BoxShape.circle,
-          ),
-          child: Icon(
-            icone,
-            color: corIcone,
-            size: 22,
-          ),
         ),
       ),
     );

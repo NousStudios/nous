@@ -19,6 +19,8 @@ class MovimentoEstoque {
   final CategoriaMovimentoEstoque categoria;
   final String formaPagamento;
   final bool pago;
+  final DateTime? atualizadaEm;
+  final bool excluido;
 
   const MovimentoEstoque({
     required this.id,
@@ -35,6 +37,8 @@ class MovimentoEstoque {
     this.categoria = CategoriaMovimentoEstoque.ajuste,
     this.formaPagamento = '',
     this.pago = true,
+    this.atualizadaEm,
+    this.excluido = false,
   });
 
   factory MovimentoEstoque.novo({
@@ -84,6 +88,8 @@ class MovimentoEstoque {
     CategoriaMovimentoEstoque? categoria,
     String? formaPagamento,
     bool? pago,
+    DateTime? atualizadaEm,
+    bool? excluido,
   }) {
     return MovimentoEstoque(
       id: id ?? this.id,
@@ -100,6 +106,8 @@ class MovimentoEstoque {
       categoria: categoria ?? this.categoria,
       formaPagamento: formaPagamento ?? this.formaPagamento,
       pago: pago ?? this.pago,
+      atualizadaEm: atualizadaEm ?? this.atualizadaEm,
+      excluido: excluido ?? this.excluido,
     );
   }
 
@@ -125,6 +133,9 @@ class MovimentoEstoque {
       'categoria': categoria.name,
       'formaPagamento': formaPagamento,
       'pago': pago,
+      if (atualizadaEm != null)
+        'atualizadaEm': atualizadaEm!.toIso8601String(),
+      'excluido': excluido,
     };
   }
 
@@ -156,6 +167,10 @@ class MovimentoEstoque {
       categoria: categoria,
       formaPagamento: json['formaPagamento'] as String? ?? '',
       pago: json['pago'] as bool? ?? true,
+      atualizadaEm: json['atualizadaEm'] != null
+          ? DateTime.tryParse(json['atualizadaEm'] as String)
+          : null,
+      excluido: json['excluido'] as bool? ?? false,
     );
   }
 }

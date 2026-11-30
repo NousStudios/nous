@@ -12,6 +12,69 @@ import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.da
 class ConvitesService {
   ConvitesService._();
 
+  static const String _chaveTombstones = 'convites_excluidos_tombstones';
+
+  static Future<Map<String, DateTime>> _carregarTombstones() async {
+    try {
+      final raw = await PreferenciasSoberanasService.obterTexto(_chaveTombstones);
+      if (raw == null || raw.isEmpty) return <String, DateTime>{};
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return <String, DateTime>{};
+      final resultado = <String, DateTime>{};
+      for (final entry in decoded.entries) {
+        final id = entry.key.toString();
+        final dt = DateTime.tryParse(entry.value?.toString() ?? '');
+        if (id.isNotEmpty && dt != null) {
+          resultado[id] = dt;
+        }
+      }
+      return resultado;
+    } catch (_) {
+      return <String, DateTime>{};
+    }
+  }
+
+  static Future<void> _salvarTombstones(Map<String, DateTime> tombstones) async {
+    try {
+      final map = <String, String>{
+        for (final entry in tombstones.entries)
+          entry.key: entry.value.toIso8601String(),
+      };
+      await PreferenciasSoberanasService.salvarTexto(
+        _chaveTombstones,
+        jsonEncode(map),
+      );
+    } catch (_) {}
+  }
+
+  static Future<void> _registrarTombstone(
+    String conviteId, {
+    DateTime? data,
+  }) async {
+    if (conviteId.isEmpty) return;
+    final tombstones = await _carregarTombstones();
+    final alvo = data ?? DateTime.now();
+    final anterior = tombstones[conviteId];
+    if (anterior == null || alvo.isAfter(anterior)) {
+      tombstones[conviteId] = alvo;
+      await _salvarTombstones(tombstones);
+    }
+  }
+
+  static bool _deveIgnorarPorTombstone(
+    ConviteLoja convite,
+    Map<String, DateTime> tombstones,
+  ) {
+    if (convite.excluido) return true;
+    final tombstoneEm = tombstones[convite.id];
+    if (tombstoneEm == null) return false;
+    final referenciaTemporal = convite.atualizadaEm ?? convite.dataHora;
+    if (referenciaTemporal.isAfter(tombstoneEm)) {
+      return false;
+    }
+    return true;
+  }
+
   static Future<List<ConviteLoja>> carregar(String cpf) async {
     final db = await BancoDadosService.db;
     final cpfLimpo = CpfValidator.onlyDigits(cpf);
@@ -20,22 +83,56 @@ class ConvitesService {
       where: 'cpf_destinatario = ? OR cpf_destinatario = ?',
       whereArgs: [cpfLimpo, cpf],
     );
-    return rows
-        .map((r) =>
-            ConviteLoja.fromJson(jsonDecode(r['dados_json'] as String)))
-        .toList();
+    final tombstones = await _carregarTombstones();
+    final resultado = <ConviteLoja>[];
+    for (final r in rows) {
+      final convite = ConviteLoja.fromJson(
+        jsonDecode(r['dados_json'] as String) as Map<String, dynamic>,
+      );
+      if (!_deveIgnorarPorTombstone(convite, tombstones)) {
+        resultado.add(convite);
+      }
+    }
+    return resultado;
   }
 
   static Future<void> salvar(String cpf, List<ConviteLoja> convites) async {
     final db = await BancoDadosService.db;
     final cpfLimpo = CpfValidator.onlyDigits(cpf);
+    final tombstones = await _carregarTombstones();
+    var tombstonesAlterados = false;
+    final validos = <ConviteLoja>[];
+
+    for (final c in convites) {
+      if (c.excluido) {
+        final alvo = c.atualizadaEm ?? DateTime.now();
+        final anterior = tombstones[c.id];
+        if (anterior == null || alvo.isAfter(anterior)) {
+          tombstones[c.id] = alvo;
+          tombstonesAlterados = true;
+        }
+        continue;
+      }
+      if (_deveIgnorarPorTombstone(c, tombstones)) {
+        continue;
+      }
+      if (tombstones.remove(c.id) != null) {
+        tombstonesAlterados = true;
+      }
+      validos.add(c);
+    }
+
+    if (tombstonesAlterados) {
+      await _salvarTombstones(tombstones);
+    }
+
     await db.transaction((txn) async {
       await txn.delete(
         'convites',
         where: 'cpf_destinatario = ? OR cpf_destinatario = ?',
         whereArgs: [cpfLimpo, cpf],
       );
-      for (final c in convites) {
+      for (final c in validos) {
         await txn.insert(
           'convites',
           {
@@ -57,6 +154,29 @@ class ConvitesService {
   }) async {
     final db = await BancoDadosService.db;
     final cpfLimpo = CpfValidator.onlyDigits(cpf);
+    final tombstones = await _carregarTombstones();
+
+    if (convite.excluido) {
+      await _registrarTombstone(
+        convite.id,
+        data: convite.atualizadaEm,
+      );
+      await db.delete(
+        'convites',
+        where: '(cpf_destinatario = ? OR cpf_destinatario = ?) AND id = ?',
+        whereArgs: [cpfLimpo, cpf, convite.id],
+      );
+      return;
+    }
+
+    if (_deveIgnorarPorTombstone(convite, tombstones)) {
+      return;
+    }
+
+    if (tombstones.remove(convite.id) != null) {
+      await _salvarTombstones(tombstones);
+    }
+
     await db.insert(
       'convites',
       {
@@ -78,6 +198,7 @@ class ConvitesService {
   }) async {
     final db = await BancoDadosService.db;
     final cpfLimpo = CpfValidator.onlyDigits(cpf);
+    await _registrarTombstone(conviteId);
     await db.delete(
       'convites',
       where: '(cpf_destinatario = ? OR cpf_destinatario = ?) AND id = ?',

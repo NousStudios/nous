@@ -241,9 +241,10 @@ class ChatMensagensService {
           .toList();
     } catch (_) {}
 
+    final agoraIso = DateTime.now().toIso8601String();
     historico.add({
       'texto': textoAntigo,
-      'dataHora': DateTime.now().toIso8601String(),
+      'dataHora': agoraIso,
     });
 
     await db.update(
@@ -252,6 +253,7 @@ class ChatMensagensService {
         'texto': textoFinal,
         'editada': 1,
         'historico_edicoes': jsonEncode(historico),
+        'atualizada_em': agoraIso,
       },
       where: 'id = ?',
       whereArgs: [id],
@@ -270,6 +272,7 @@ class ChatMensagensService {
       'conversaId': r['conversa_id'],
       'novoTexto': textoFinal,
       'historicoEdicoes': historico,
+      'atualizadaEm': agoraIso,
     });
   }
 
@@ -295,7 +298,16 @@ class ChatMensagensService {
     }
 
     final conversaId = rows.first['conversa_id'] as String? ?? '';
-    await db.delete('mensagens_chat', where: 'id = ?', whereArgs: [id]);
+    final agoraIso = DateTime.now().toIso8601String();
+    await db.update(
+      'mensagens_chat',
+      {
+        'excluido': 1,
+        'atualizada_em': agoraIso,
+      },
+      where: 'id = ?',
+      whereArgs: [id],
+    );
     await recalcularUltimaMensagemConversa(db, conversaId);
 
     aoNotificar();
@@ -304,6 +316,7 @@ class ChatMensagensService {
       'tipo': 'mensagem_excluida',
       'id': id,
       'conversaId': conversaId,
+      'atualizadaEm': agoraIso,
     });
     return true;
   }
@@ -317,7 +330,7 @@ class ChatMensagensService {
     try {
       final ultimas = await db.query(
         'mensagens_chat',
-        where: 'conversa_id = ?',
+        where: 'conversa_id = ? AND (excluido = 0 OR excluido IS NULL)',
         whereArgs: [conversaId],
         orderBy: 'data_hora DESC',
         limit: 1,
@@ -368,6 +381,7 @@ class ChatMensagensService {
           'AND remetente_id NOT LIKE \'loja_%\' '
           'AND remetente_id != \'\' '
           'AND tipo NOT IN (\'mensagem_entregue\', \'mensagens_lidas\') '
+          'AND (excluido = 0 OR excluido IS NULL) '
           'AND conversa_id NOT IN (SELECT id FROM conversas_excluidas) '
           'AND lida = 0$condicaoAtiva',
       whereArgs: [
@@ -408,6 +422,7 @@ class ChatMensagensService {
           'AND remetente_id NOT IN (?, ?, ?) '
           'AND remetente_id != \'\' '
           'AND tipo NOT IN (\'mensagem_entregue\', \'mensagens_lidas\') '
+          'AND (excluido = 0 OR excluido IS NULL) '
           'AND conversa_id NOT IN (SELECT id FROM conversas_excluidas) '
           'AND lida = 0$condicaoAtiva',
       whereArgs: [

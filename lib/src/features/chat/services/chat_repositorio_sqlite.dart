@@ -83,7 +83,8 @@ class ChatRepositorioSqlite {
       final idInverso = 'user_${c2}_user_$c1';
       rows = await db.query(
         'mensagens_chat',
-        where: 'conversa_id = ? OR conversa_id = ?',
+        where:
+            '(conversa_id = ? OR conversa_id = ?) AND (excluido = 0 OR excluido IS NULL)',
         whereArgs: [conversaId, idInverso],
         orderBy: 'data_hora ASC, id ASC',
         limit: limite,
@@ -92,7 +93,7 @@ class ChatRepositorioSqlite {
     } else {
       rows = await db.query(
         'mensagens_chat',
-        where: 'conversa_id = ?',
+        where: 'conversa_id = ? AND (excluido = 0 OR excluido IS NULL)',
         whereArgs: [conversaId],
         orderBy: 'data_hora ASC, id ASC',
         limit: limite,
@@ -207,7 +208,7 @@ class ChatRepositorioSqlite {
       'mensagens_chat',
       columns: ['id'],
       where:
-          '(destinatario_id = ? OR conversa_id LIKE ?) AND remetente_id NOT IN (?, ?) AND remetente_id != \'\' AND tipo NOT IN (\'mensagem_entregue\', \'mensagens_lidas\') AND lida = 0$condicaoAtiva',
+          '(destinatario_id = ? OR conversa_id LIKE ?) AND remetente_id NOT IN (?, ?) AND remetente_id != \'\' AND tipo NOT IN (\'mensagem_entregue\', \'mensagens_lidas\') AND lida = 0 AND (excluido = 0 OR excluido IS NULL)$condicaoAtiva',
       whereArgs: args,
       limit: 1,
     );
@@ -238,7 +239,7 @@ class ChatRepositorioSqlite {
       'mensagens_chat',
       columns: ['id'],
       where:
-          '(destinatario_id = ? OR conversa_id LIKE ? OR conversa_id LIKE ?) AND remetente_id NOT IN (?, ?, ?) AND remetente_id != \'\' AND tipo NOT IN (\'mensagem_entregue\', \'mensagens_lidas\') AND lida = 0$condicaoAtiva',
+          '(destinatario_id = ? OR conversa_id LIKE ? OR conversa_id LIKE ?) AND remetente_id NOT IN (?, ?, ?) AND remetente_id != \'\' AND tipo NOT IN (\'mensagem_entregue\', \'mensagens_lidas\') AND lida = 0 AND (excluido = 0 OR excluido IS NULL)$condicaoAtiva',
       whereArgs: args,
       limit: 1,
     );
@@ -261,13 +262,13 @@ class ChatRepositorioSqlite {
           ? idVisualizador.substring(5)
           : idVisualizador;
       res = await db.rawQuery(
-        'SELECT COUNT(*) as total FROM mensagens_chat WHERE conversa_id = ? AND lida = 0 AND remetente_id NOT IN (?, ?)',
+        'SELECT COUNT(*) as total FROM mensagens_chat WHERE conversa_id = ? AND lida = 0 AND (excluido = 0 OR excluido IS NULL) AND remetente_id NOT IN (?, ?)',
         [conversaId, idLimpo, 'loja_$idLimpo'],
       );
     } else {
       final idVisNorm = normalizarCpf(idVisualizador);
       res = await db.rawQuery(
-        'SELECT COUNT(*) as total FROM mensagens_chat WHERE conversa_id = ? AND lida = 0 AND remetente_id NOT IN (?, ?, ?)',
+        'SELECT COUNT(*) as total FROM mensagens_chat WHERE conversa_id = ? AND lida = 0 AND (excluido = 0 OR excluido IS NULL) AND remetente_id NOT IN (?, ?, ?)',
         [conversaId, idVisualizador, idVisNorm, 'user_$idVisNorm'],
       );
     }
