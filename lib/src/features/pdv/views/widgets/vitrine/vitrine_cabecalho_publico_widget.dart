@@ -174,7 +174,7 @@ class VitrineCabecalhoPublicoWidget extends StatelessWidget {
             nomeTexto: loja.nome,
             metricas: [
               MetricaPerfilPublico(
-                valor: '${loja.itensLoja.length}',
+                valor: '${loja.itensLoja.where((i) => !i.oculto).length}',
                 rotulo: 'Itens',
               ),
               MetricaPerfilPublico(
@@ -186,6 +186,66 @@ class VitrineCabecalhoPublicoWidget extends StatelessWidget {
                 rotulo: 'Equipe',
               ),
             ],
+          ),
+          const SizedBox(height: 10),
+          Center(
+            child: Wrap(
+              alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: (loja.abertaEfetiva
+                            ? theme.buttonColor
+                            : theme.dangerColor)
+                        .withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: (loja.abertaEfetiva
+                              ? theme.buttonColor
+                              : theme.dangerColor)
+                          .withValues(alpha: 0.55),
+                    ),
+                  ),
+                  child: Text(
+                    loja.abertaEfetiva ? 'Aberta' : 'Fechada',
+                    style: theme.getTextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: loja.abertaEfetiva
+                          ? theme.textColor
+                          : theme.dangerColor,
+                    ),
+                  ),
+                ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.schedule_rounded,
+                      size: 13.5,
+                      color: theme.secondaryTextColor,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      loja.agendamento.ativo
+                          ? loja.agendamento.resumoLegivel
+                          : 'Horário sob controle manual',
+                      style: theme.getTextStyle(
+                        fontSize: 11.5,
+                        color: theme.secondaryTextColor,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
           if (biografiaLoja.isNotEmpty) ...[
             const SizedBox(height: 10),

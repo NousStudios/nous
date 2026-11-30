@@ -11,6 +11,7 @@ import 'package:nous/src/features/pdv/models/referencia_loja.dart';
 import 'package:nous/src/features/pdv/services/dados_locais_service.dart';
 import 'package:nous/src/features/pdv/services/imagem_service.dart';
 import 'package:nous/src/features/pdv/services/lojas_service.dart';
+import 'package:nous/src/features/pdv/services/rede_local/helpers/sincronizador_usuarios_mesclagem_helper.dart';
 import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.dart';
 import 'package:nous/src/features/timeline/services/timeline_service.dart';
 
@@ -120,6 +121,11 @@ class RoteadorUsuarios {
         final contaExistente =
             await ContasNousService.buscarPorCpf(usuario.cpf);
         if (contaExistente != null) {
+          final remotoEhMaisRecente =
+              SincronizadorUsuariosMesclagemHelper.remotoEhMaisRecente(
+            usuario.atualizadoEm,
+            contaExistente.atualizadoEm,
+          );
           final fotoLocalValida = contaExistente.foto.isNotEmpty &&
               ImagemService.existe(contaExistente.foto);
           final fotoRemotaValida =
@@ -128,12 +134,17 @@ class RoteadorUsuarios {
               ImagemService.existe(contaExistente.fotoPublica);
           final fotoPubRemotaValida = usuario.fotoPublica.isNotEmpty &&
               ImagemService.existe(usuario.fotoPublica);
-          usuario = contaExistente.mesclarCom(usuario, priorizarOutro: true);
-          if (!fotoRemotaValida && fotoLocalValida) {
-            usuario = usuario.copyWith(foto: contaExistente.foto);
-          }
-          if (!fotoPubRemotaValida && fotoPubLocalValida) {
-            usuario = usuario.copyWith(fotoPublica: contaExistente.fotoPublica);
+          usuario = contaExistente.mesclarCom(
+            usuario,
+            priorizarOutro: remotoEhMaisRecente,
+          );
+          if (!remotoEhMaisRecente) {
+            if (!fotoRemotaValida && fotoLocalValida) {
+              usuario = usuario.copyWith(foto: contaExistente.foto);
+            }
+            if (!fotoPubRemotaValida && fotoPubLocalValida) {
+              usuario = usuario.copyWith(fotoPublica: contaExistente.fotoPublica);
+            }
           }
         }
 
@@ -223,11 +234,11 @@ class RoteadorUsuarios {
                 await ContasNousService.salvar(u);
                 servidor.pdvProvider?.sincronizarDadosUsuarioEmLojas(u);
               } else {
-                var mesclada = existente.mesclarCom(u);
-                if (existente.foto.isNotEmpty &&
-                    ImagemService.existe(existente.foto)) {
-                  mesclada = mesclada.copyWith(foto: existente.foto);
-                }
+                final mesclada =
+                    SincronizadorUsuariosMesclagemHelper.mesclarUsuarios(
+                  existente,
+                  u,
+                );
                 await ContasNousService.salvar(mesclada);
                 servidor.pdvProvider?.sincronizarDadosUsuarioEmLojas(mesclada);
               }

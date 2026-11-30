@@ -127,6 +127,16 @@ class _BlocoTrabalhadoresStatusWidgetState
     final cpfsAtivos = auth.contasCache
         .map((c) => c.cpf.replaceAll(RegExp(r'\D'), ''))
         .toSet();
+    final totalContasRegistradas = (loja?.membros ?? widget.membrosFallback)
+        .where((m) {
+          final cpfNorm = m.cpf.replaceAll(RegExp(r'\D'), '');
+          if (_cpfsExcluidos.contains(cpfNorm)) return false;
+          if (cpfsAtivos.isNotEmpty && !cpfsAtivos.contains(cpfNorm)) {
+            return false;
+          }
+          return true;
+        })
+        .length;
     final membros = (loja?.membros ?? widget.membrosFallback).where((m) {
       final cpfNorm = m.cpf.replaceAll(RegExp(r'\D'), '');
       if (ehLojaColetivaNous) {
@@ -183,6 +193,46 @@ class _BlocoTrabalhadoresStatusWidgetState
             ],
           ),
           if (ehLojaColetivaNous) ...[
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: theme.backgroundColor.withValues(alpha: 0.55),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: theme.borderColor.withValues(alpha: 0.7),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.people_outline_rounded,
+                    size: 16,
+                    color: theme.secondaryTextColor,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Contas registradas até o momento: $totalContasRegistradas',
+                      style: theme.getTextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: theme.textColor,
+                      ),
+                    ),
+                  ),
+                  if (_termoBusca.isNotEmpty)
+                    Text(
+                      '${membros.length} no filtro',
+                      style: theme.getTextStyle(
+                        fontSize: 11.5,
+                        color: theme.secondaryTextColor,
+                      ),
+                    ),
+                ],
+              ),
+            ),
             const SizedBox(height: 10),
             TextField(
               controller: _buscaCtrl,

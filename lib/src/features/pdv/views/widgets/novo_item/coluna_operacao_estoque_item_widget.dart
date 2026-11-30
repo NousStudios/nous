@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/core/widgets/themed_switch.dart';
 import 'package:nous/src/core/widgets/themed_text_field.dart';
+import 'package:nous/src/features/pdv/models/agendamento_funcionamento.dart';
 import 'package:nous/src/features/pdv/models/item_loja.dart';
 import 'package:nous/src/features/pdv/views/widgets/novo_item/botoes_hover_item_widget.dart';
 import 'package:nous/src/features/pdv/views/widgets/novo_item/estoque_custo_item_widget.dart';
@@ -28,6 +29,12 @@ class ColunaOperacaoEstoqueItemWidget extends StatelessWidget {
   final ValueChanged<bool> onDeliveryAlterado;
   final TextEditingController freteGratisAteController;
   final TextEditingController valorPorKmController;
+  final bool ativo;
+  final ValueChanged<bool> onAtivoAlterado;
+  final bool oculto;
+  final ValueChanged<bool> onOcultoAlterado;
+  final AgendamentoFuncionamento agendamento;
+  final VoidCallback onConfigurarAgendamento;
 
   const ColunaOperacaoEstoqueItemWidget({
     super.key,
@@ -51,6 +58,12 @@ class ColunaOperacaoEstoqueItemWidget extends StatelessWidget {
     required this.onDeliveryAlterado,
     required this.freteGratisAteController,
     required this.valorPorKmController,
+    required this.ativo,
+    required this.onAtivoAlterado,
+    required this.oculto,
+    required this.onOcultoAlterado,
+    required this.agendamento,
+    required this.onConfigurarAgendamento,
   });
 
   String _rotuloUnidade() {
@@ -168,6 +181,110 @@ class ColunaOperacaoEstoqueItemWidget extends StatelessWidget {
             ],
           ),
         ],
+        const SizedBox(height: 14),
+        Divider(color: theme.borderColor.withValues(alpha: 0.5)),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Disponível no catálogo (Ativo)',
+                style: theme.getTextStyle(fontSize: 13),
+              ),
+            ),
+            ThemedSwitch(
+              theme: theme,
+              value: ativo,
+              onChanged: onAtivoAlterado,
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Ocultar da procura e feeds',
+                    style: theme.getTextStyle(fontSize: 13),
+                  ),
+                  Text(
+                    'Não aparece em Busca e Mapa nem nos feeds públicos.',
+                    style: theme.getTextStyle(
+                      fontSize: 11,
+                      color: theme.secondaryTextColor,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            ThemedSwitch(
+              theme: theme,
+              value: oculto,
+              onChanged: onOcultoAlterado,
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: onConfigurarAgendamento,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: theme.backgroundColor.withValues(alpha: 0.4),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: agendamento.ativo
+                    ? theme.buttonColor
+                    : theme.borderColor.withValues(alpha: 0.7),
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.schedule_rounded,
+                  size: 18,
+                  color: agendamento.ativo
+                      ? theme.buttonColor
+                      : theme.secondaryTextColor,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Agendamento automático (ligar/desligar)',
+                        style: theme.getTextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: theme.textColor,
+                        ),
+                      ),
+                      Text(
+                        agendamento.ativo
+                            ? agendamento.resumoLegivel
+                            : 'Desativado (controle manual)',
+                        style: theme.getTextStyle(
+                          fontSize: 11,
+                          color: theme.secondaryTextColor,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 18,
+                  color: theme.secondaryTextColor,
+                ),
+              ],
+            ),
+          ),
+        ),
       ],
     );
   }

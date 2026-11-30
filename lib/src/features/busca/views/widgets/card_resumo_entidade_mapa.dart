@@ -238,20 +238,50 @@ class CardResumoEntidadeMapa extends StatelessWidget {
                             vertical: 2,
                           ),
                           decoration: BoxDecoration(
-                            color: (loja.aberta
+                            color: (loja.abertaEfetiva
                                     ? theme.buttonColor
-                                    : theme.borderColor)
-                                .withValues(alpha: 0.22),
+                                    : theme.dangerColor)
+                                .withValues(alpha: 0.18),
                             borderRadius: BorderRadius.circular(6),
+                            border: Border.all(
+                              color: (loja.abertaEfetiva
+                                      ? theme.buttonColor
+                                      : theme.dangerColor)
+                                  .withValues(alpha: 0.5),
+                            ),
                           ),
                           child: Text(
-                            loja.aberta ? 'Aberta' : 'Fechada',
+                            loja.abertaEfetiva ? 'Aberta' : 'Fechada',
                             style: theme.getTextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.w600,
-                              color: loja.aberta
+                              color: loja.abertaEfetiva
                                   ? theme.textColor
-                                  : theme.secondaryTextColor,
+                                  : theme.dangerColor,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.schedule_rounded,
+                          size: 12,
+                          color: theme.secondaryTextColor,
+                        ),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            loja.agendamento.ativo
+                                ? loja.agendamento.resumoLegivel
+                                : 'Horário sob controle manual',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.getTextStyle(
+                              fontSize: 11,
+                              color: theme.secondaryTextColor,
                             ),
                           ),
                         ),

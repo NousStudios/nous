@@ -107,8 +107,10 @@ class SincronizadorUsuariosFotosHelper {
     required UsuarioNous usuario,
   }) async {
     var usuarioParaEnvio = usuario;
+    String? fotoNoServidor;
+
     if (usuario.foto.isNotEmpty && !ImagemService.ehAsset(usuario.foto)) {
-      final fotoNoServidor =
+      fotoNoServidor =
           await _transferencia.enviarUploadImagemParaServidor(
         ipServidor: ipServidor,
         portaServidor: portaServidor,
@@ -118,20 +120,28 @@ class SincronizadorUsuariosFotosHelper {
         usuarioParaEnvio = usuarioParaEnvio.copyWith(foto: fotoNoServidor);
       }
     }
+
     if (usuario.fotoPublica.isNotEmpty &&
-        usuario.fotoPublica != usuario.foto &&
         !ImagemService.ehAsset(usuario.fotoPublica)) {
-      final fotoPublicaServidor =
-          await _transferencia.enviarUploadImagemParaServidor(
-        ipServidor: ipServidor,
-        portaServidor: portaServidor,
-        caminhoLocal: usuario.fotoPublica,
-      );
-      if (fotoPublicaServidor.isNotEmpty &&
-          fotoPublicaServidor != usuario.fotoPublica) {
+      if (usuario.fotoPublica == usuario.foto &&
+          fotoNoServidor != null &&
+          fotoNoServidor.isNotEmpty) {
         usuarioParaEnvio = usuarioParaEnvio.copyWith(
-          fotoPublica: fotoPublicaServidor,
+          fotoPublica: fotoNoServidor,
         );
+      } else {
+        final fotoPublicaServidor =
+            await _transferencia.enviarUploadImagemParaServidor(
+          ipServidor: ipServidor,
+          portaServidor: portaServidor,
+          caminhoLocal: usuario.fotoPublica,
+        );
+        if (fotoPublicaServidor.isNotEmpty &&
+            fotoPublicaServidor != usuario.fotoPublica) {
+          usuarioParaEnvio = usuarioParaEnvio.copyWith(
+            fotoPublica: fotoPublicaServidor,
+          );
+        }
       }
     }
     return usuarioParaEnvio;

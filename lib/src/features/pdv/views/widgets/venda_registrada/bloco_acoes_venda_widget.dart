@@ -158,8 +158,8 @@ class _BlocoAcoesVendaWidgetState extends State<BlocoAcoesVendaWidget> {
     );
 
     if (confirmou != true) return;
-    widget.onExcluir?.call();
     if (mounted) Navigator.of(context).pop();
+    widget.onExcluir?.call();
   }
 
   Widget _botaoDeAcao(

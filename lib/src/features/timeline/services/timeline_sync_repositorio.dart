@@ -281,17 +281,46 @@ class TimelineSyncRepositorio {
     for (final remota in pubsRemotas) {
       final local = mapaLocais[remota.id];
       if (local == null) {
-        await TimelineRepositorioSqlite.salvarPublicacao(remota);
+        final unicos = remota.visualizadoresUnicosCpfs;
+        await TimelineRepositorioSqlite.salvarPublicacao(
+          remota.copyWith(
+            visualizadoresCpfs: unicos,
+            visualizacoes: unicos.length,
+          ),
+        );
         continue;
       }
+
+      // União de visualizadores únicos e tempos (nunca perde visualização nominal entre nós)
+      final visualizadoresUnidos = <String>{
+        ...local.visualizadoresUnicosCpfs,
+        ...remota.visualizadoresUnicosCpfs,
+      }.toList();
+      final temposUnidos = Map<String, int>.from(local.tempoPorVisualizador);
+      remota.tempoPorVisualizador.forEach((cpf, seg) {
+        final anterior = temposUnidos[cpf] ?? 0;
+        if (seg > anterior) temposUnidos[cpf] = seg;
+      });
 
       final remotaMaisNova = remota.atualizadaEm.isAfter(local.atualizadaEm);
       final empateComExclusao =
           !remota.atualizadaEm.isBefore(local.atualizadaEm) &&
               remota.excluida &&
               !local.excluida;
-      if (remotaMaisNova || empateComExclusao) {
-        await TimelineRepositorioSqlite.salvarPublicacao(remota);
+      final base =
+          (remotaMaisNova || empateComExclusao) ? remota : local;
+      final alterouVisualizadores =
+          visualizadoresUnidos.length != base.visualizadoresUnicosCpfs.length ||
+              base.visualizacoes != visualizadoresUnidos.length;
+
+      if (remotaMaisNova || empateComExclusao || alterouVisualizadores) {
+        await TimelineRepositorioSqlite.salvarPublicacao(
+          base.copyWith(
+            visualizadoresCpfs: visualizadoresUnidos,
+            visualizacoes: visualizadoresUnidos.length,
+            tempoPorVisualizador: temposUnidos,
+          ),
+        );
       }
     }
 

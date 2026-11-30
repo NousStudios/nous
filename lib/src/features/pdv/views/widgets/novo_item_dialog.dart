@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
+import 'package:nous/src/features/pdv/models/agendamento_funcionamento.dart';
 import 'package:nous/src/features/pdv/models/categoria_loja.dart';
 import 'package:nous/src/features/pdv/models/grupo_componentes_loja.dart';
 import 'package:nous/src/features/pdv/models/item_loja.dart';
 import 'package:nous/src/features/pdv/services/imagem_service.dart';
+import 'package:nous/src/features/pdv/views/dialogs/dialog_agendamento_funcionamento.dart';
 import 'package:nous/src/features/pdv/views/widgets/nova_categoria_dialog.dart';
 import 'package:nous/src/features/pdv/views/widgets/novo_grupo_componentes_dialog.dart';
 import 'package:nous/src/features/pdv/views/widgets/novo_item/coluna_identificacao_item_widget.dart';
@@ -116,6 +118,9 @@ class _NovoItemDialogState extends State<NovoItemDialog> {
   bool _calculandoCusto = false;
   TipoItemLoja? _tipo;
   bool _possuiDelivery = false;
+  bool _ativo = true;
+  bool _oculto = false;
+  AgendamentoFuncionamento _agendamento = const AgendamentoFuncionamento();
   UnidadeItemLoja _unidadeBase = UnidadeItemLoja.un;
 
   late final List<CategoriaLoja> _categorias = List.from(widget.categorias);
@@ -160,6 +165,9 @@ class _NovoItemDialogState extends State<NovoItemDialog> {
       }
       _tipo = item.tipo ?? TipoItemLoja.produto;
       _possuiDelivery = item.possuiDelivery;
+      _ativo = item.ativo;
+      _oculto = item.oculto;
+      _agendamento = item.agendamento;
       _unidadeBase = item.unidadeBase;
       _consumoController.text = _formatarNumero(item.consumoPorVenda);
 
@@ -392,6 +400,9 @@ class _NovoItemDialogState extends State<NovoItemDialog> {
             estoqueMinimo: _estoqueMinimoController.text.trim(),
             unidadeBase: _unidadeBase,
             consumoPorVenda: consumo,
+            ativo: _ativo,
+            oculto: _oculto,
+            agendamento: _agendamento,
           )
         : ItemLoja.novo(
             nome: nome,
@@ -408,6 +419,9 @@ class _NovoItemDialogState extends State<NovoItemDialog> {
             estoqueMinimo: _estoqueMinimoController.text.trim(),
             unidadeBase: _unidadeBase,
             consumoPorVenda: consumo,
+            ativo: _ativo,
+            oculto: _oculto,
+            agendamento: _agendamento,
           );
 
     final textoEstoque =
@@ -563,6 +577,26 @@ class _NovoItemDialogState extends State<NovoItemDialog> {
       onDeliveryAlterado: (valor) => setState(() => _possuiDelivery = valor),
       freteGratisAteController: _freteGratisAteController,
       valorPorKmController: _valorPorKmController,
+      ativo: _ativo,
+      onAtivoAlterado: (v) => setState(() => _ativo = v),
+      oculto: _oculto,
+      onOcultoAlterado: (v) => setState(() => _oculto = v),
+      agendamento: _agendamento,
+      onConfigurarAgendamento: () async {
+        final novo = await DialogAgendamentoFuncionamento.mostrar(
+          context,
+          theme: theme,
+          titulo: 'Agendamento do Item',
+          subtitulo:
+              'Defina dias/datas e horários em que o item liga e desliga automaticamente no catálogo.',
+          rotuloInicio: 'Ligar às',
+          rotuloFim: 'Desligar às',
+          inicial: _agendamento,
+        );
+        if (novo != null && mounted) {
+          setState(() => _agendamento = novo);
+        }
+      },
     );
 
     return AlertDialog(

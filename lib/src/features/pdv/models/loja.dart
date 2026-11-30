@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:nous/src/features/pdv/models/agendamento_funcionamento.dart';
 import 'package:nous/src/features/pdv/models/cargo_loja.dart';
 import 'package:nous/src/features/pdv/models/categoria_loja.dart';
 import 'package:nous/src/features/pdv/models/cliente.dart';
@@ -72,7 +73,12 @@ class Loja {
   final bool layoutExpandido;
   final String tipoLayoutMaior;
   final bool aberta;
+  final AgendamentoFuncionamento agendamento;
   final String biografiaPublica;
+
+  /// Retorna `true` se a loja está aberta agora (considerando agendamento automático se ativo).
+  bool get abertaEfetiva =>
+      agendamento.ativo ? agendamento.estaNoPeriodoAtivo(DateTime.now()) : aberta;
   final List<String> linksPublicos;
   final String corFundoPerfilHex;
   final String corDestaquePerfilHex;
@@ -140,6 +146,7 @@ class Loja {
     this.layoutExpandido = false,
     this.tipoLayoutMaior = 'painel_duplo',
     this.aberta = false,
+    this.agendamento = const AgendamentoFuncionamento(),
     this.biografiaPublica = '',
     this.linksPublicos = const [],
     this.corFundoPerfilHex = '',
@@ -198,6 +205,7 @@ class Loja {
     bool? layoutExpandido,
     String? tipoLayoutMaior,
     bool? aberta,
+    AgendamentoFuncionamento? agendamento,
     String? biografiaPublica,
     List<String>? linksPublicos,
     String? corFundoPerfilHex,
@@ -261,6 +269,7 @@ class Loja {
       layoutExpandido: layoutExpandido ?? this.layoutExpandido,
       tipoLayoutMaior: tipoLayoutMaior ?? this.tipoLayoutMaior,
       aberta: aberta ?? this.aberta,
+      agendamento: agendamento ?? this.agendamento,
       biografiaPublica: biografiaPublica ?? this.biografiaPublica,
       linksPublicos: linksPublicos ?? this.linksPublicos,
       corFundoPerfilHex: corFundoPerfilHex ?? this.corFundoPerfilHex,
@@ -330,6 +339,7 @@ class Loja {
       'layoutExpandido': layoutExpandido,
       'tipoLayoutMaior': tipoLayoutMaior,
       'aberta': aberta,
+      'agendamento': agendamento.toJson(),
       'biografiaPublica': biografiaPublica,
       'linksPublicos': linksPublicos,
       'corFundoPerfilHex': corFundoPerfilHex,
@@ -472,6 +482,11 @@ class Loja {
       layoutExpandido: json['layoutExpandido'] as bool? ?? false,
       tipoLayoutMaior: json['tipoLayoutMaior'] as String? ?? 'painel_duplo',
       aberta: json['aberta'] as bool? ?? false,
+      agendamento: json['agendamento'] is Map<String, dynamic>
+          ? AgendamentoFuncionamento.fromJson(
+              json['agendamento'] as Map<String, dynamic>,
+            )
+          : const AgendamentoFuncionamento(),
       biografiaPublica: json['biografiaPublica'] as String? ?? '',
       linksPublicos: (json['linksPublicos'] as List<dynamic>? ?? const [])
           .map((item) => item.toString())

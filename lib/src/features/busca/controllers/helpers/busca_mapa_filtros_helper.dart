@@ -110,7 +110,7 @@ class BuscaMapaFiltrosHelper {
       for (final categoria in loja.categoriasLoja) {
         for (final itemId in categoria.itemIds) {
           final item = itensPorId[itemId];
-          if (item == null) continue;
+          if (item == null || item.oculto) continue;
 
           final ehServico = item.tipo == TipoItemLoja.servico ||
               categoria.tipo == TipoItemLoja.servico;
@@ -133,6 +133,7 @@ class BuscaMapaFiltrosHelper {
 
       // 2. Itens avulsos ou não vinculados a categorias (oculta o que existe APENAS em Grupos de Componentes)
       for (final item in loja.itensLoja) {
+        if (item.oculto) continue;
         final apenasGrupoComponentes =
             idsEmGrupos.contains(item.id) && !idsEmCategorias.contains(item.id);
         if (apenasGrupoComponentes) continue;

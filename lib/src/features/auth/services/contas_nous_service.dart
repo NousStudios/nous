@@ -145,8 +145,9 @@ class ContasNousService {
   /// Varre o SQLite em busca de contas excluídas ou órfãs e corrige inconsistências:
   /// 1. Remove de `contas_usuarios` qualquer CPF presente em `contas_excluidas_nous` ou inválido.
   /// 2. Remove registros duplicados de um mesmo CPF (com e sem máscara) em `contas_usuarios`.
-  /// 3. Expurga membros excluídos ou inexistentes da loja coletiva (`loja_nous_coletiva`).
-  /// 4. Remove referências órfãs de `loja_nous_coletiva` em `referencias_loja`.
+  /// 3. Expurga contaminações de logos de lojas em fotos pessoais (foto e fotoPublica) de usuários.
+  /// 4. Expurga membros excluídos ou inexistentes da loja coletiva (`loja_nous_coletiva`).
+  /// 5. Remove referências órfãs de `loja_nous_coletiva` em `referencias_loja`.
   static Future<int> varrerECorrigirBanco() async {
     var removidos = 0;
     try {
@@ -156,6 +157,22 @@ class ContasNousService {
           .map((e) => CpfValidator.onlyDigits(e.cpf))
           .where((c) => c.isNotEmpty)
           .toSet();
+
+      // Mapeia todas as logos de lojas cadastradas para expurgar contaminação em perfis pessoais
+      final logosLojas = <String>{};
+      try {
+        final rowsLojas = await db.query('lojas', columns: ['dados_json']);
+        for (final r in rowsLojas) {
+          final dStr = r['dados_json'] as String?;
+          if (dStr != null && dStr.isNotEmpty) {
+            try {
+              final lMap = jsonDecode(dStr) as Map<String, dynamic>;
+              final logo = (lMap['logo']?.toString() ?? '').trim();
+              if (logo.isNotEmpty) logosLojas.add(logo);
+            } catch (_) {}
+          }
+        }
+      } catch (_) {}
 
       final rowsContas = await db.query('contas_usuarios');
       final chavesVistas = <String, String>{};
@@ -201,6 +218,30 @@ class ContasNousService {
             );
             removidos++;
             continue;
+          }
+
+          // Expurga contaminação de foto pessoal com logos de lojas
+          if (logosLojas.isNotEmpty) {
+            var fotoModificada = false;
+            final foto = (dados['foto']?.toString() ?? '').trim();
+            final fotoPub = (dados['fotoPublica']?.toString() ?? '').trim();
+            if (foto.isNotEmpty && logosLojas.contains(foto)) {
+              dados['foto'] = '';
+              fotoModificada = true;
+            }
+            if (fotoPub.isNotEmpty && logosLojas.contains(fotoPub)) {
+              dados['fotoPublica'] = '';
+              fotoModificada = true;
+            }
+            if (fotoModificada) {
+              await db.update(
+                'contas_usuarios',
+                {'dados_json': jsonEncode(dados)},
+                where: 'cpf = ?',
+                whereArgs: [chaveLinha],
+              );
+              removidos++;
+            }
           }
         } catch (_) {}
 

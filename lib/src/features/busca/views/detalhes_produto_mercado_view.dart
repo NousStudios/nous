@@ -74,7 +74,7 @@ class _DetalhesProdutoMercadoViewState
   }
 
   void _abrirDialogAdicionarCarrinho(AppTheme theme) {
-    if (!widget.produto.item.ativo) {
+    if (!widget.produto.item.ativoEfetivo) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -257,24 +257,26 @@ class _DetalhesProdutoMercadoViewState
                                         vertical: 4,
                                       ),
                                       decoration: BoxDecoration(
-                                        color: item.ativo
+                                        color: item.ativoEfetivo
                                             ? theme.cardBackgroundColor
                                             : theme.dangerColor
                                                 .withValues(alpha: 0.14),
                                         borderRadius: BorderRadius.circular(20),
                                         border: Border.all(
-                                          color: item.ativo
+                                          color: item.ativoEfetivo
                                               ? theme.borderColor
                                                   .withValues(alpha: 0.7)
                                               : theme.dangerColor,
                                         ),
                                       ),
                                       child: Text(
-                                        item.ativo ? 'Ativo' : 'Indisponível',
+                                        item.ativoEfetivo
+                                            ? 'Ativo'
+                                            : 'Indisponível',
                                         style: theme.getTextStyle(
                                           fontSize: 11,
                                           fontWeight: FontWeight.w600,
-                                          color: item.ativo
+                                          color: item.ativoEfetivo
                                               ? theme.textColor
                                               : theme.dangerColor,
                                         ),
@@ -294,7 +296,7 @@ class _DetalhesProdutoMercadoViewState
                                         ),
                                       ),
                                       child: Text(
-                                        loja.aberta
+                                        loja.abertaEfetiva
                                             ? 'Loja aberta'
                                             : 'Loja fechada',
                                         style: theme.getTextStyle(
@@ -368,7 +370,7 @@ class _DetalhesProdutoMercadoViewState
                                       icon: Container(
                                         padding: const EdgeInsets.all(10),
                                         decoration: BoxDecoration(
-                                          color: item.ativo
+                                          color: item.ativoEfetivo
                                               ? theme.buttonColor
                                               : theme.borderColor
                                                   .withValues(alpha: 0.4),
@@ -377,7 +379,7 @@ class _DetalhesProdutoMercadoViewState
                                         ),
                                         child: Icon(
                                           Icons.add_shopping_cart_rounded,
-                                          color: item.ativo
+                                          color: item.ativoEfetivo
                                               ? theme.buttonTextColor
                                               : theme.secondaryTextColor,
                                           size: 22,
@@ -468,11 +470,11 @@ class _DetalhesProdutoMercadoViewState
                                   height: 46,
                                   child: ElevatedButton.icon(
                                     style: ElevatedButton.styleFrom(
-                                      backgroundColor: item.ativo
+                                      backgroundColor: item.ativoEfetivo
                                           ? theme.buttonColor
                                           : theme.borderColor
                                               .withValues(alpha: 0.4),
-                                      foregroundColor: item.ativo
+                                      foregroundColor: item.ativoEfetivo
                                           ? theme.buttonTextColor
                                           : theme.secondaryTextColor,
                                       shape: RoundedRectangleBorder(
@@ -482,19 +484,19 @@ class _DetalhesProdutoMercadoViewState
                                     onPressed: () =>
                                         _abrirDialogAdicionarCarrinho(theme),
                                     icon: Icon(
-                                      item.ativo
+                                      item.ativoEfetivo
                                           ? Icons.add_shopping_cart_rounded
                                           : Icons.block_rounded,
                                       size: 20,
                                     ),
                                     label: Text(
-                                      item.ativo
+                                      item.ativoEfetivo
                                           ? 'Adicionar ao Carrinho'
                                           : 'Produto Indisponível',
                                       style: theme.getTextStyle(
                                         fontSize: 14.5,
                                         fontWeight: FontWeight.bold,
-                                        color: item.ativo
+                                        color: item.ativoEfetivo
                                             ? theme.buttonTextColor
                                             : theme.secondaryTextColor,
                                       ),

@@ -232,9 +232,14 @@ class AuthContaSincronizacaoHelper {
     required UsuarioNous? contaExistente,
     required String chaveUltimoCpf,
   }) async {
-    final regExcluida = contaExistente != null
-        ? await ContasExcluidasService.registrarExclusao(contaExistente)
-        : null;
+    final contaParaRegistro = contaExistente ??
+        UsuarioNous(
+          cpf: cpfLimpo,
+          nome: '',
+          dataNascimento: '',
+        );
+    final regExcluida =
+        await ContasExcluidasService.registrarExclusao(contaParaRegistro);
 
     await ContasNousService.excluir(cpfLimpo);
 

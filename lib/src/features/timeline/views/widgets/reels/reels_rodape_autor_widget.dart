@@ -210,7 +210,7 @@ class ReelsRodapeAutorWidget extends StatelessWidget {
             Expanded(
               child: Text(
                 publicacao.tipo == TipoFeedSocial.videos
-                    ? '${publicacao.visualizacoes} visualizações • ${formatarDataReels(publicacao.criadaEm)}'
+                    ? '${publicacao.totalVisualizacoesUnicas} visualizações • ${formatarDataReels(publicacao.criadaEm)}'
                     : formatarDataReels(publicacao.criadaEm),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,

@@ -2,13 +2,17 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nous/src/features/auth/models/usuario_nous.dart';
 import 'package:nous/src/features/pdv/models/categoria_loja.dart';
+import 'package:nous/src/features/pdv/models/cliente.dart';
 import 'package:nous/src/features/pdv/models/item_loja.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/mesa_loja.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/models/referencia_loja.dart';
 import 'package:nous/src/features/pdv/models/registro_acao.dart';
+import 'package:nous/src/features/pdv/providers/helpers/pdv_sincronizacao_dados_helper.dart';
+import 'package:nous/src/features/pdv/services/loja/consolidador_loja_local.dart';
 import 'package:nous/src/features/pdv/services/lojas_service.dart';
+import 'package:nous/src/features/pdv/services/rede_local/helpers/sincronizador_usuarios_mesclagem_helper.dart';
 
 void main() {
   group('Sincronização Pan-Dispositivo por CPF', () {
@@ -469,6 +473,127 @@ void main() {
       expect(atualizado.links, equals(['https://coop.br']));
       expect(atualizado.coresPerfil, equals({'destaque': '#AABBCC'}));
       expect(atualizado.chavePublica, equals('pub_ed25519_local'));
+    });
+
+    test('buscarFotoClientePorCpf ignora fotos que coincidam com qualquer logo de loja', () {
+      final tempDir = Directory.systemTemp.createTempSync('nous_foto_test_');
+      final logoProvidenceFile = File('${tempDir.path}/logo_providence.png')..writeAsStringSync('dummy');
+      final logoMarmitariaFile = File('${tempDir.path}/logo_marmitaria.png')..writeAsStringSync('dummy');
+
+      final lojaMarmitaria = Loja(
+        id: 'loja_marmitaria',
+        nome: 'Marmitaria',
+        cpfDonoOriginal: '11122233344',
+        cnpj: '',
+        telefone: '',
+        endereco: '',
+        numero: '',
+        email: '',
+        categorias: '',
+        tags: '',
+        logo: logoMarmitariaFile.path,
+        clientesLoja: [
+          Cliente(
+            id: 'c1',
+            nome: 'Claudiane',
+            cnpj: '99988877766',
+            foto: logoProvidenceFile.path,
+          ),
+        ],
+      );
+
+      final lojaProvidence = Loja(
+        id: 'loja_providence',
+        nome: 'Providência',
+        cpfDonoOriginal: '11122233344',
+        cnpj: '',
+        telefone: '',
+        endereco: '',
+        numero: '',
+        email: '',
+        categorias: '',
+        tags: '',
+        logo: logoProvidenceFile.path,
+      );
+
+      final foto = PdvSincronizacaoDadosHelper.buscarFotoClientePorCpf(
+        [lojaMarmitaria, lojaProvidence],
+        '99988877766',
+      );
+
+      // Não deve retornar a logo da loja Providência como foto da Claudiane, mesmo o arquivo existindo
+      expect(foto, isNull);
+
+      try {
+        tempDir.deleteSync(recursive: true);
+      } catch (_) {}
+    });
+
+    test('mesclarUsuarios respeita Last-Write-Wins (LWW) para foto e fotoPublica', () {
+      const local = UsuarioNous(
+        cpf: '99988877766',
+        nome: 'Claudiane',
+        dataNascimento: '01/01/1990',
+        foto: 'C:/app/fotos/logo_providence.png',
+        fotoPublica: 'C:/app/fotos/logo_providence.png',
+        atualizadoEm: '2026-11-20T10:00:00.000',
+      );
+
+      const remotoMaisRecente = UsuarioNous(
+        cpf: '99988877766',
+        nome: 'Claudiane',
+        dataNascimento: '01/01/1990',
+        foto: 'C:/app/fotos/foto_pessoal_claudiane.png',
+        fotoPublica: 'C:/app/fotos/foto_pessoal_claudiane.png',
+        atualizadoEm: '2026-11-25T15:30:00.000',
+      );
+
+      final mesclado = SincronizadorUsuariosMesclagemHelper.mesclarUsuarios(
+        local,
+        remotoMaisRecente,
+      );
+
+      expect(mesclado.foto, equals('C:/app/fotos/foto_pessoal_claudiane.png'));
+      expect(mesclado.fotoPublica, equals('C:/app/fotos/foto_pessoal_claudiane.png'));
+    });
+
+    test('ConsolidadorLojaLocal respeita LWW na atualização de logo da loja', () {
+      final lojaLocal = Loja(
+        id: 'loja_1',
+        nome: 'Loja Teste',
+        cpfDonoOriginal: '11122233344',
+        cnpj: '',
+        telefone: '',
+        endereco: '',
+        numero: '',
+        email: '',
+        categorias: '',
+        tags: '',
+        logo: 'C:/app/fotos/logo_antiga.png',
+        dadosAtualizadosEm: DateTime.parse('2026-11-20T10:00:00.000'),
+      );
+
+      final lojaRemotaMaisRecente = Loja(
+        id: 'loja_1',
+        nome: 'Loja Teste',
+        cpfDonoOriginal: '11122233344',
+        cnpj: '',
+        telefone: '',
+        endereco: '',
+        numero: '',
+        email: '',
+        categorias: '',
+        tags: '',
+        logo: 'C:/app/fotos/logo_nova.png',
+        dadosAtualizadosEm: DateTime.parse('2026-11-25T12:00:00.000'),
+      );
+
+      final consolidada = ConsolidadorLojaLocal.consolidar(
+        lojaRemotaMaisRecente,
+        lojaLocal,
+      );
+
+      expect(consolidada.logo, equals('C:/app/fotos/logo_nova.png'));
     });
   });
 }

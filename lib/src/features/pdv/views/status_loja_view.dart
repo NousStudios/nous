@@ -10,6 +10,7 @@ import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/membro_loja.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.dart';
+import 'package:nous/src/features/pdv/views/dialogs/dialog_agendamento_funcionamento.dart';
 import 'package:nous/src/features/pdv/views/widgets/status_loja/bloco_resumo_operacional_widget.dart';
 import 'package:nous/src/features/pdv/views/widgets/status_loja/bloco_trabalhadores_status_widget.dart';
 
@@ -124,7 +125,22 @@ class _StatusLojaViewState extends State<StatusLojaView> {
     final loja = context.select<PdvProvider, Loja?>(
       (p) => p.buscarPorId(widget.lojaId),
     );
-    final totalMembros = (loja?.membros ?? widget.membros).length;
+    final ehColetiva = widget.lojaId == PdvProvider.idLojaColetivaNous;
+    final cpfsAtivos = ehColetiva
+        ? context.select<AuthProvider, Set<String>>(
+            (a) => a.contasCache
+                .map((c) => c.cpf.replaceAll(RegExp(r'\D'), ''))
+                .toSet(),
+          )
+        : const <String>{};
+    final listaMembros = loja?.membros ?? widget.membros;
+    final totalMembros = ehColetiva && cpfsAtivos.isNotEmpty
+        ? listaMembros
+            .where(
+              (m) => cpfsAtivos.contains(m.cpf.replaceAll(RegExp(r'\D'), '')),
+            )
+            .length
+        : listaMembros.length;
 
     return Container(
       width: double.infinity,
@@ -176,6 +192,88 @@ class _StatusLojaViewState extends State<StatusLojaView> {
             '$totalMembros ${totalMembros == 1 ? 'membro' : 'membros'}',
             style: theme.getTextStyle(fontSize: 13),
           ),
+          if (!ehColetiva && loja != null) ...[
+            const SizedBox(height: 12),
+            InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: () async {
+                final novo = await DialogAgendamentoFuncionamento.mostrar(
+                  context,
+                  theme: theme,
+                  titulo: 'Horário de Funcionamento da Loja',
+                  subtitulo:
+                      'Configure dias/datas e horários para a loja abrir e fechar automaticamente.',
+                  rotuloInicio: 'Abrir às',
+                  rotuloFim: 'Fechar às',
+                  inicial: loja.agendamento,
+                );
+                if (novo == null || !mounted) return;
+                await context
+                    .read<PdvProvider>()
+                    .atualizarAgendamentoLoja(widget.lojaId, novo);
+                if (mounted && novo.ativo) {
+                  setState(() {
+                    _online = novo.estaNoPeriodoAtivo(DateTime.now());
+                  });
+                }
+              },
+              child: Container(
+                width: double.infinity,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: BoxDecoration(
+                  color: theme.backgroundColor.withValues(alpha: 0.4),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: loja.agendamento.ativo
+                        ? theme.buttonColor
+                        : theme.borderColor.withValues(alpha: 0.7),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.schedule_rounded,
+                      size: 18,
+                      color: loja.agendamento.ativo
+                          ? theme.buttonColor
+                          : theme.secondaryTextColor,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Funcionamento Automático',
+                            style: theme.getTextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: theme.textColor,
+                            ),
+                          ),
+                          Text(
+                            loja.agendamento.ativo
+                                ? loja.agendamento.resumoLegivel
+                                : 'Desativado (controle manual)',
+                            style: theme.getTextStyle(
+                              fontSize: 11.5,
+                              color: theme.secondaryTextColor,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: 18,
+                      color: theme.secondaryTextColor,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
           const SizedBox(height: 14),
           Divider(color: theme.borderColor.withValues(alpha: 0.5)),
           const SizedBox(height: 10),

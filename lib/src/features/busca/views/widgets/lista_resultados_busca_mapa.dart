@@ -270,17 +270,53 @@ class ListaResultadosBuscaMapa extends StatelessWidget {
                           size: 17, color: theme.textColor)
                       : null,
                 ),
-                title: Text(
-                  loja.nome,
-                  style: theme.getTextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: theme.textColor,
-                  ),
+                title: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        loja.nome,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.getTextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: theme.textColor,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: (loja.abertaEfetiva
+                                ? theme.buttonColor
+                                : theme.dangerColor)
+                            .withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        loja.abertaEfetiva ? 'Aberta' : 'Fechada',
+                        style: theme.getTextStyle(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w600,
+                          color: loja.abertaEfetiva
+                              ? theme.textColor
+                              : theme.dangerColor,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
                 subtitle: Text(
-                  subtexto,
-                  maxLines: 1,
+                  loja.agendamento.ativo
+                      ? (subtexto.isNotEmpty
+                          ? '$subtexto • ${loja.agendamento.resumoLegivel}'
+                          : loja.agendamento.resumoLegivel)
+                      : subtexto,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: theme.getTextStyle(
                     fontSize: 11,
@@ -355,13 +391,32 @@ class ListaResultadosBuscaMapa extends StatelessWidget {
                           ),
                   ),
                 ),
-                title: Text(
-                  p.nomeExibicao,
-                  style: theme.getTextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: theme.textColor,
-                  ),
+                title: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        p.nomeExibicao,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.getTextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: p.item.ativoEfetivo
+                              ? theme.textColor
+                              : theme.secondaryTextColor,
+                        ),
+                      ),
+                    ),
+                    if (!p.item.ativoEfetivo)
+                      Text(
+                        'Indisponível',
+                        style: theme.getTextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                          color: theme.dangerColor,
+                        ),
+                      ),
+                  ],
                 ),
                 subtitle: Text(
                   '${p.loja.nome} • ${p.precoTexto} • ${p.distanciaFormatada}',

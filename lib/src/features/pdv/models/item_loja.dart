@@ -1,4 +1,5 @@
 import 'package:nous/src/core/services/gerador_id.dart';
+import 'package:nous/src/features/pdv/models/agendamento_funcionamento.dart';
 
 enum TipoItemLoja { produto, servico }
 
@@ -102,6 +103,12 @@ class ItemLoja {
   final UnidadeItemLoja unidadeBase;
   final double consumoPorVenda;
   final bool ativo;
+  final bool oculto;
+  final AgendamentoFuncionamento agendamento;
+
+  /// Retorna `true` se o item está disponível agora (considerando agendamento automático).
+  bool get ativoEfetivo =>
+      agendamento.ativo ? agendamento.estaNoPeriodoAtivo(DateTime.now()) : ativo;
 
   const ItemLoja({
     required this.id,
@@ -120,6 +127,8 @@ class ItemLoja {
     this.unidadeBase = UnidadeItemLoja.un,
     this.consumoPorVenda = 1.0,
     this.ativo = true,
+    this.oculto = false,
+    this.agendamento = const AgendamentoFuncionamento(),
   });
 
   factory ItemLoja.novo({
@@ -138,6 +147,8 @@ class ItemLoja {
     UnidadeItemLoja unidadeBase = UnidadeItemLoja.un,
     double consumoPorVenda = 1.0,
     bool ativo = true,
+    bool oculto = false,
+    AgendamentoFuncionamento agendamento = const AgendamentoFuncionamento(),
   }) {
     return ItemLoja(
       id: gerarIdUnico(),
@@ -156,6 +167,8 @@ class ItemLoja {
       unidadeBase: unidadeBase,
       consumoPorVenda: consumoPorVenda,
       ativo: ativo,
+      oculto: oculto,
+      agendamento: agendamento,
     );
   }
 
@@ -175,6 +188,8 @@ class ItemLoja {
     UnidadeItemLoja? unidadeBase,
     double? consumoPorVenda,
     bool? ativo,
+    bool? oculto,
+    AgendamentoFuncionamento? agendamento,
   }) {
     return ItemLoja(
       id: id,
@@ -193,6 +208,8 @@ class ItemLoja {
       unidadeBase: unidadeBase ?? this.unidadeBase,
       consumoPorVenda: consumoPorVenda ?? this.consumoPorVenda,
       ativo: ativo ?? this.ativo,
+      oculto: oculto ?? this.oculto,
+      agendamento: agendamento ?? this.agendamento,
     );
   }
 
@@ -214,6 +231,8 @@ class ItemLoja {
       'unidadeBase': unidadeBase.name,
       'consumoPorVenda': consumoPorVenda,
       'ativo': ativo,
+      'oculto': oculto,
+      'agendamento': agendamento.toJson(),
     };
   }
 
@@ -253,6 +272,12 @@ class ItemLoja {
       consumoPorVenda:
           (json['consumoPorVenda'] as num?)?.toDouble() ?? 1.0,
       ativo: json['ativo'] as bool? ?? true,
+      oculto: json['oculto'] as bool? ?? false,
+      agendamento: json['agendamento'] is Map<String, dynamic>
+          ? AgendamentoFuncionamento.fromJson(
+              json['agendamento'] as Map<String, dynamic>,
+            )
+          : const AgendamentoFuncionamento(),
     );
   }
 

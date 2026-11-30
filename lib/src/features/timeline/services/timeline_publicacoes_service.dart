@@ -16,8 +16,6 @@ import 'package:nous/src/features/timeline/services/timeline_sync_service.dart';
 class TimelinePublicacoesService {
   TimelinePublicacoesService._();
 
-  static final Set<String> _visualizadasSessao = {};
-
   static const List<TipoFeedSocial> timelinesPadrao =
       TimelinePublicacaoFeedHelper.timelinesPadrao;
 
@@ -183,26 +181,37 @@ class TimelinePublicacoesService {
     VoidCallback? onNotificar,
   }) async {
     final cpfNorm = TimelineRepositorioSqlite.normalizarCpf(visualizadorCpf ?? '');
-    if (cpfNorm.isEmpty && _visualizadasSessao.contains(pub.id)) return;
-    _visualizadasSessao.add(pub.id);
+    // Unicidade estrita por usuário: não contabiliza visualização sem CPF válido.
+    if (cpfNorm.isEmpty) return;
 
     final atual =
         await TimelineRepositorioSqlite.buscarPublicacaoPorId(pub.id) ?? pub;
-    if (cpfNorm.isNotEmpty && atual.visualizadoresCpfs.contains(cpfNorm)) {
+    final visualizadoresUnicos = atual.visualizadoresCpfs
+        .map(TimelineRepositorioSqlite.normalizarCpf)
+        .where((c) => c.isNotEmpty)
+        .toSet()
+        .toList();
+
+    final jaVisualizou = visualizadoresUnicos.contains(cpfNorm);
+    if (jaVisualizou && atual.visualizacoes == visualizadoresUnicos.length) {
       return;
     }
 
-    final novosVisualizadores = cpfNorm.isNotEmpty
-        ? [...atual.visualizadoresCpfs, cpfNorm]
-        : atual.visualizadoresCpfs;
+    final novosVisualizadores = jaVisualizou
+        ? visualizadoresUnicos
+        : [...visualizadoresUnicos, cpfNorm];
     final origens = Map<String, int>.from(atual.visualizacoesPorOrigem);
-    origens[origem] = (origens[origem] ?? 0) + 1;
-    final total = atual.visualizacoes + 1;
+    if (!jaVisualizou) {
+      origens[origem] = (origens[origem] ?? 0) + 1;
+    }
+    final total = novosVisualizadores.length;
     final mediaAnterior = atual.tempoMedioVisualizacaoSegundos;
-    final novaMedia = total <= 1
-        ? segundosVisualizados
-        : ((mediaAnterior * (total - 1) + segundosVisualizados) / total)
-            .round();
+    final novaMedia = jaVisualizou
+        ? mediaAnterior
+        : (total <= 1
+            ? segundosVisualizados
+            : ((mediaAnterior * (total - 1) + segundosVisualizados) / total)
+                .round());
     final atualizada = atual.copyWith(
       visualizacoes: total,
       visualizadoresCpfs: novosVisualizadores,
@@ -236,9 +245,12 @@ class TimelinePublicacoesService {
 
     final tempos = Map<String, int>.from(atual.tempoPorVisualizador);
     tempos[cpfNorm] = (tempos[cpfNorm] ?? 0) + segundos;
-    final visualizadores = atual.visualizadoresCpfs.contains(cpfNorm)
-        ? atual.visualizadoresCpfs
-        : [...atual.visualizadoresCpfs, cpfNorm];
+    final visualizadoresSet = atual.visualizadoresCpfs
+        .map(TimelineRepositorioSqlite.normalizarCpf)
+        .where((c) => c.isNotEmpty)
+        .toSet()
+      ..add(cpfNorm);
+    final visualizadores = visualizadoresSet.toList();
 
     final somaTempos = tempos.values.fold<int>(0, (a, b) => a + b);
     final novaMedia =
@@ -246,9 +258,7 @@ class TimelinePublicacoesService {
 
     final atualizada = atual.copyWith(
       visualizadoresCpfs: visualizadores,
-      visualizacoes: visualizadores.length > atual.visualizacoes
-          ? visualizadores.length
-          : atual.visualizacoes,
+      visualizacoes: visualizadores.length,
       tempoPorVisualizador: tempos,
       tempoMedioVisualizacaoSegundos: novaMedia,
       atualizadaEm: DateTime.now(),

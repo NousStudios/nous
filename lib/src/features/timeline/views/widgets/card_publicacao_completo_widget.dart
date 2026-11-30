@@ -598,7 +598,7 @@ class _CardPublicacaoCompletoWidgetState
                         ),
                         const SizedBox(width: 3),
                         Text(
-                          '${pub.visualizacoes}',
+                          '${pub.totalVisualizacoesUnicas}',
                           style: theme.getTextStyle(
                             fontSize: 10.5,
                             fontWeight: FontWeight.w600,

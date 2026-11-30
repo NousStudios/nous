@@ -95,7 +95,7 @@ class CardEscritoRodapeWidget extends StatelessWidget {
               ),
               const SizedBox(width: 4),
               Text(
-                '${publicacao.visualizacoes}',
+                '${publicacao.totalVisualizacoesUnicas}',
                 style: theme.getTextStyle(
                   fontSize: 11.5,
                   color: theme.secondaryTextColor,

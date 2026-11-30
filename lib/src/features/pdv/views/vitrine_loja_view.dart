@@ -350,7 +350,7 @@ class _VitrineLojaViewState extends State<VitrineLojaView> {
         }
 
         final categorias = loja.categoriasLoja;
-        final todosItens = loja.itensLoja;
+        final todosItens = loja.itensLoja.where((i) => !i.oculto).toList();
         final grupos = loja.gruposComponentesLoja;
 
         final idsEmCategorias = categorias.expand((c) => c.itemIds).toSet();

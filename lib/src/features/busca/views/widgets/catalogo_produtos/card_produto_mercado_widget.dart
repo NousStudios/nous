@@ -158,30 +158,53 @@ class CardProdutoMercadoWidget extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Expanded(
-                          child: Text(
-                            precoTexto,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.getTextStyle(
-                              fontSize: 14.5,
-                              fontWeight: FontWeight.bold,
-                              color: theme.textColor,
-                            ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                precoTexto,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.getTextStyle(
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.bold,
+                                  color: item.ativoEfetivo
+                                      ? theme.textColor
+                                      : theme.secondaryTextColor,
+                                ),
+                              ),
+                              if (!item.ativoEfetivo)
+                                Text(
+                                  'Indisponível',
+                                  style: theme.getTextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: theme.dangerColor,
+                                  ),
+                                ),
+                            ],
                           ),
                         ),
                         InkWell(
-                          onTap: onAdicionarAoCarrinho,
+                          onTap:
+                              item.ativoEfetivo ? onAdicionarAoCarrinho : null,
                           borderRadius: BorderRadius.circular(8),
                           child: Container(
                             padding: const EdgeInsets.all(7),
                             decoration: BoxDecoration(
-                              color: theme.buttonColor,
+                              color: item.ativoEfetivo
+                                  ? theme.buttonColor
+                                  : theme.borderColor.withValues(alpha: 0.4),
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Icon(
-                              Icons.add_shopping_cart_rounded,
+                              item.ativoEfetivo
+                                  ? Icons.add_shopping_cart_rounded
+                                  : Icons.block_rounded,
                               size: 16,
-                              color: theme.buttonTextColor,
+                              color: item.ativoEfetivo
+                                  ? theme.buttonTextColor
+                                  : theme.secondaryTextColor,
                             ),
                           ),
                         ),

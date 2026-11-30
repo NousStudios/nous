@@ -39,13 +39,19 @@ class ConsolidadorLojaLocal {
 
     // 1. Logo da loja
     String logoFinal = lojaNova.logo;
+    final dtNova = lojaNova.dadosAtualizadosEm;
+    final dtLocal = lojaLocal.dadosAtualizadosEm;
+    final remotoEhMaisRecente = dtNova != null &&
+        (dtLocal == null || dtNova.isAfter(dtLocal));
     if (ImagemService.ehAsset(lojaNova.logo)) {
       logoFinal = lojaNova.logo;
     } else {
       final logoResolvida = ImagemService.resolverCaminhoExistente(lojaNova.logo);
       if (logoResolvida != null) {
         logoFinal = logoResolvida;
-      } else if (lojaLocal.logo.isNotEmpty && ImagemService.existe(lojaLocal.logo)) {
+      } else if (!remotoEhMaisRecente &&
+          lojaLocal.logo.isNotEmpty &&
+          ImagemService.existe(lojaLocal.logo)) {
         logoFinal = ImagemService.ehAsset(lojaLocal.logo)
             ? lojaLocal.logo
             : (ImagemService.resolverCaminhoExistente(lojaLocal.logo) ?? lojaLocal.logo);

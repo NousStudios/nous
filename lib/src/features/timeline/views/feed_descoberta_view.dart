@@ -177,7 +177,7 @@ class _FeedDescobertaViewState extends State<FeedDescobertaView> {
           const {FiltroBuscaMapa.todos},
           latUsuario: _posicaoUsuario?.latitude,
           lonUsuario: _posicaoUsuario?.longitude,
-        ).where((p) => p.item.ativo).toList();
+        ).where((p) => !p.item.oculto).toList();
       }
     }
 

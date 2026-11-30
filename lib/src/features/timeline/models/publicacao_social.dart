@@ -200,6 +200,16 @@ class PublicacaoSocial {
         .toList();
   }
 
+  /// Retorna a lista de CPFs únicos e normalizados que visualizaram esta publicação.
+  List<String> get visualizadoresUnicosCpfs => visualizadoresCpfs
+      .map((c) => c.replaceAll(RegExp(r'\D'), ''))
+      .where((c) => c.isNotEmpty)
+      .toSet()
+      .toList();
+
+  /// Total de visualizações únicas (1 por usuário identificado).
+  int get totalVisualizacoesUnicas => visualizadoresUnicosCpfs.length;
+
   double? get aspectRatioEfetivo {
     switch (padraoExibicao) {
       case PadraoExibicaoMidia.quadrado1x1:

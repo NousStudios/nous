@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:nous/src/features/auth/services/contas_excluidas_service.dart';
 import 'package:nous/src/features/auth/services/contas_nous_service.dart';
 import 'package:nous/src/features/notificacoes/providers/notificacoes_provider.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
@@ -109,17 +110,34 @@ class ServidorWsUpgradeHandler {
 
         final todasContas = await ContasNousService.carregarTodas();
         final contasPayload = todasContas.map((c) => c.toJson()).toList();
+        final contasExcluidas = await ContasExcluidasService.carregarTodas();
+        final excluidasPayload =
+            contasExcluidas.map((e) => e.toJson()).toList();
+        final cpfsExcluidos = contasExcluidas
+            .map((e) => e.cpf.replaceAll(RegExp(r'\D'), ''))
+            .where((c) => c.isNotEmpty)
+            .toSet();
+        final lojaNousFiltrada = lojaNous?.copyWith(
+          membros: lojaNous.membros
+              .where(
+                (m) => !cpfsExcluidos
+                    .contains(m.cpf.replaceAll(RegExp(r'\D'), '')),
+              )
+              .toList(),
+        );
 
         ws.add(
           jsonEncode({
             'tipo': 'dados_iniciais',
             'loja': lojaParaEnvio.toVisaoPublica().toJson(),
-            if (lojaNous != null) 'lojaNousColetiva': lojaNous.toJson(),
+            if (lojaNousFiltrada != null)
+              'lojaNousColetiva': lojaNousFiltrada.toJson(),
             'presencas':
                 obterTodasPresencas().map((p) => p.toJson()).toList(),
             'fotosUsuariosAusentes': fotosUsuariosAusentes,
             'notificacoesDispensadasLoja': dispensadasLoja,
             'contasSincronizadas': contasPayload,
+            'contasExcluidas': excluidasPayload,
           }),
         );
       } else {
@@ -127,15 +145,32 @@ class ServidorWsUpgradeHandler {
             pdvProvider?.buscarPorId(PdvProvider.idLojaColetivaNous);
         final todasContas = await ContasNousService.carregarTodas();
         final contasPayload = todasContas.map((c) => c.toJson()).toList();
+        final contasExcluidas = await ContasExcluidasService.carregarTodas();
+        final excluidasPayload =
+            contasExcluidas.map((e) => e.toJson()).toList();
+        final cpfsExcluidos = contasExcluidas
+            .map((e) => e.cpf.replaceAll(RegExp(r'\D'), ''))
+            .where((c) => c.isNotEmpty)
+            .toSet();
+        final lojaNousFiltrada = lojaNous?.copyWith(
+          membros: lojaNous.membros
+              .where(
+                (m) => !cpfsExcluidos
+                    .contains(m.cpf.replaceAll(RegExp(r'\D'), '')),
+              )
+              .toList(),
+        );
         ws.add(
           jsonEncode({
             'tipo': 'dados_iniciais',
             'loja': null,
-            if (lojaNous != null) 'lojaNousColetiva': lojaNous.toJson(),
+            if (lojaNousFiltrada != null)
+              'lojaNousColetiva': lojaNousFiltrada.toJson(),
             'presencas':
                 obterTodasPresencas().map((p) => p.toJson()).toList(),
             'fotosUsuariosAusentes': <String>[],
             'contasSincronizadas': contasPayload,
+            'contasExcluidas': excluidasPayload,
           }),
         );
       }

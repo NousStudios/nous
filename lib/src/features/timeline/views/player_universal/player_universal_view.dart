@@ -659,7 +659,7 @@ class _PlayerUniversalViewState extends State<PlayerUniversalView> {
           ),
           const SizedBox(height: 2),
           Text(
-            '${pub.autorNome} · ${pub.visualizacoes} visualizações',
+            '${pub.autorNome} · ${pub.totalVisualizacoesUnicas} visualizações',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(

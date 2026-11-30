@@ -385,7 +385,7 @@ class _VisualizadorReelsCompactoWidgetState
               const SizedBox(height: 14),
               Text(
                 pub.tipo == TipoFeedSocial.videos
-                    ? '${pub.visualizacoes} visualizações • ${formatarDataReels(pub.criadaEm)}'
+                    ? '${pub.totalVisualizacoesUnicas} visualizações • ${formatarDataReels(pub.criadaEm)}'
                     : formatarDataReels(pub.criadaEm),
                 style: theme.getTextStyle(
                   fontSize: 11.5,

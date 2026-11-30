@@ -17,13 +17,39 @@ class SincronizadorUsuariosMesclagemHelper {
   /// Mescla duas fichas de usuário preservando dados preenchidos, validações
   /// criptográficas, chaves e personalizações sociais de ambas as pontas.
   static UsuarioNous mesclarUsuarios(UsuarioNous local, UsuarioNous remoto) {
-    final mesclada = local.mesclarCom(remoto);
-    final fotoFinal = (local.foto.isNotEmpty && ImagemService.existe(local.foto))
-        ? local.foto
-        : (remoto.foto.isNotEmpty ? remoto.foto : mesclada.foto);
-    return fotoFinal == mesclada.foto
-        ? mesclada
-        : mesclada.copyWith(foto: fotoFinal);
+    final remotoMaisRecente =
+        remotoEhMaisRecente(remoto.atualizadoEm, local.atualizadoEm);
+    final mesclada =
+        local.mesclarCom(remoto, priorizarOutro: remotoMaisRecente);
+
+    String fotoFinal;
+    String fotoPubFinal;
+
+    if (remotoMaisRecente) {
+      fotoFinal = remoto.foto.isNotEmpty
+          ? remoto.foto
+          : (ImagemService.existe(local.foto) ? local.foto : mesclada.foto);
+      fotoPubFinal = remoto.fotoPublica.isNotEmpty
+          ? remoto.fotoPublica
+          : (ImagemService.existe(local.fotoPublica)
+              ? local.fotoPublica
+              : mesclada.fotoPublica);
+    } else {
+      fotoFinal = (local.foto.isNotEmpty && ImagemService.existe(local.foto))
+          ? local.foto
+          : (remoto.foto.isNotEmpty ? remoto.foto : mesclada.foto);
+      fotoPubFinal =
+          (local.fotoPublica.isNotEmpty && ImagemService.existe(local.fotoPublica))
+              ? local.fotoPublica
+              : (remoto.fotoPublica.isNotEmpty
+                  ? remoto.fotoPublica
+                  : mesclada.fotoPublica);
+    }
+
+    return mesclada.copyWith(
+      foto: fotoFinal,
+      fotoPublica: fotoPubFinal,
+    );
   }
 
   /// Verifica se o timestamp ISO remoto é estritamente posterior ao local.
@@ -162,9 +188,13 @@ class SincronizadorUsuariosMesclagemHelper {
           }
         }
       }
+      final logoLoja = loja.logo.trim();
       for (final c in loja.clientesLoja) {
         final cCpf = c.cnpj.replaceAll(RegExp(r'\D'), '');
         if (cCpf.length == 11) {
+          final cFoto = (c.foto.isNotEmpty && c.foto.trim() != logoLoja)
+              ? c.foto
+              : '';
           final existente = await ContasNousService.buscarPorCpf(cCpf);
           if (existente == null &&
               c.nome.trim().isNotEmpty &&
@@ -175,14 +205,14 @@ class SincronizadorUsuariosMesclagemHelper {
                 cpf: cCpf,
                 nome: c.nome.trim(),
                 apelido: c.nome.trim(),
-                foto: c.foto,
+                foto: cFoto,
                 dataNascimento: '',
               ),
             );
           } else if (existente != null &&
               existente.foto.isEmpty &&
-              c.foto.isNotEmpty) {
-            await ContasNousService.salvar(existente.copyWith(foto: c.foto));
+              cFoto.isNotEmpty) {
+            await ContasNousService.salvar(existente.copyWith(foto: cFoto));
           }
         }
       }

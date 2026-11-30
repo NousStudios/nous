@@ -16,6 +16,7 @@ import 'package:nous/src/features/pdv/services/imagem_service.dart';
 import 'package:nous/src/features/pdv/services/loja/consolidador_loja_local.dart';
 import 'package:nous/src/features/pdv/services/lojas_service.dart';
 import 'package:nous/src/features/pdv/services/rede_local/handlers/cliente_ws_message_handler.dart';
+import 'package:nous/src/features/pdv/services/rede_local/helpers/sincronizador_usuarios_mesclagem_helper.dart';
 
 /// Processa eventos WebSocket de sincronização de loja e entidades operacionais do PDV.
 class ClienteWsLojaSyncHelper {
@@ -156,8 +157,26 @@ class ClienteWsLojaSyncHelper {
       }
     }
 
+    // Processa contas excluídas vindas do servidor antes de mesclar lojaNousColetiva
+    if (dados['contasExcluidas'] is List) {
+      for (final item in (dados['contasExcluidas'] as List)) {
+        if (item is Map<String, dynamic>) {
+          final reg = ContaExcluidaNous.fromMap(item);
+          if (reg.cpf.isNotEmpty) {
+            await ContasExcluidasService.salvarRegistro(reg);
+            await ContasNousService.excluir(reg.cpf);
+          }
+        }
+      }
+    }
+
     if (dados['lojaNousColetiva'] != null && ctx.pdvProvider != null) {
       try {
+        final excluidas = await ContasExcluidasService.carregarTodas();
+        final cpfsExcluidos = excluidas
+            .map((e) => e.cpf.replaceAll(RegExp(r'\D'), ''))
+            .where((c) => c.isNotEmpty)
+            .toSet();
         final lojaNousBruta =
             Loja.fromJson(dados['lojaNousColetiva'] as Map<String, dynamic>);
         final lojaNousAtual =
@@ -165,18 +184,31 @@ class ClienteWsLojaSyncHelper {
         if (lojaNousAtual != null) {
           final membrosCombinados = <String, MembroLoja>{};
           for (final m in lojaNousAtual.membros) {
-            membrosCombinados[m.cpf.replaceAll(RegExp(r'\D'), '')] = m;
+            final cpfNorm = m.cpf.replaceAll(RegExp(r'\D'), '');
+            if (!cpfsExcluidos.contains(cpfNorm)) {
+              membrosCombinados[cpfNorm] = m;
+            }
           }
           for (final m in lojaNousBruta.membros) {
             final cpfNorm = m.cpf.replaceAll(RegExp(r'\D'), '');
-            membrosCombinados[cpfNorm] = m;
+            if (!cpfsExcluidos.contains(cpfNorm)) {
+              membrosCombinados[cpfNorm] = m;
+            }
           }
           final mesclada = lojaNousAtual.copyWith(
             membros: membrosCombinados.values.toList(),
           );
           await ctx.pdvProvider!.adicionarOuAtualizarLoja(mesclada);
         } else {
-          await ctx.pdvProvider!.adicionarOuAtualizarLoja(lojaNousBruta);
+          final membrosLimpos = lojaNousBruta.membros
+              .where(
+                (m) => !cpfsExcluidos
+                    .contains(m.cpf.replaceAll(RegExp(r'\D'), '')),
+              )
+              .toList();
+          await ctx.pdvProvider!.adicionarOuAtualizarLoja(
+            lojaNousBruta.copyWith(membros: membrosLimpos),
+          );
         }
       } catch (e) {
         debugPrint('[ClienteRedeLocal] Erro ao sincronizar lojaNousColetiva: $e');
@@ -223,21 +255,55 @@ class ClienteWsLojaSyncHelper {
             final novaFoto = await ctx.baixarImagemRemota(remota.foto);
             remota = remota.copyWith(foto: novaFoto);
           }
+          if (remota.fotoPublica.isNotEmpty) {
+            final novaFotoPub =
+                await ctx.baixarImagemRemota(remota.fotoPublica);
+            remota = remota.copyWith(fotoPublica: novaFotoPub);
+          }
           await ContasNousService.salvar(remota);
           ctx.authProvider?.atualizarContaNoCache(remota);
           houveMudanca = true;
           continue;
         }
 
-        final fotoFinal = (local.foto.isNotEmpty && ImagemService.existe(local.foto))
-            ? local.foto
-            : (remota.foto.isNotEmpty
-                ? await ctx.baixarImagemRemota(remota.foto)
-                : '');
+        final remotoMaisRecente =
+            SincronizadorUsuariosMesclagemHelper.remotoEhMaisRecente(
+          remota.atualizadoEm,
+          local.atualizadoEm,
+        );
+
+        String fotoFinal;
+        String fotoPubFinal;
+
+        if (remotoMaisRecente) {
+          fotoFinal = remota.foto.isNotEmpty
+              ? await ctx.baixarImagemRemota(remota.foto)
+              : (ImagemService.existe(local.foto) ? local.foto : '');
+          fotoPubFinal = remota.fotoPublica.isNotEmpty
+              ? await ctx.baixarImagemRemota(remota.fotoPublica)
+              : (ImagemService.existe(local.fotoPublica)
+                  ? local.fotoPublica
+                  : '');
+        } else {
+          fotoFinal = (local.foto.isNotEmpty && ImagemService.existe(local.foto))
+              ? local.foto
+              : (remota.foto.isNotEmpty
+                  ? await ctx.baixarImagemRemota(remota.foto)
+                  : '');
+          fotoPubFinal = (local.fotoPublica.isNotEmpty &&
+                  ImagemService.existe(local.fotoPublica))
+              ? local.fotoPublica
+              : (remota.fotoPublica.isNotEmpty
+                  ? await ctx.baixarImagemRemota(remota.fotoPublica)
+                  : '');
+        }
 
         final mesclada = local
-            .mesclarCom(remota, priorizarOutro: true)
-            .copyWith(foto: fotoFinal);
+            .mesclarCom(remota, priorizarOutro: remotoMaisRecente)
+            .copyWith(
+              foto: fotoFinal,
+              fotoPublica: fotoPubFinal,
+            );
 
         await ContasNousService.salvar(mesclada);
         ctx.authProvider?.atualizarContaNoCache(mesclada);

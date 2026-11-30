@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:nous/src/features/auth/models/usuario_nous.dart';
 import 'package:nous/src/features/busca/controllers/helpers/busca_mapa_coordenadas_helper.dart';
 import 'package:nous/src/features/busca/services/mapa_geo_service.dart';
+import 'package:nous/src/features/pdv/models/agendamento_funcionamento.dart';
 import 'package:nous/src/features/pdv/models/cargo_loja.dart';
 import 'package:nous/src/features/pdv/models/categoria_loja.dart';
 import 'package:nous/src/features/pdv/models/cliente.dart';
@@ -38,6 +39,7 @@ import 'package:nous/src/features/pdv/providers/helpers/pdv_permissoes_helper.da
 import 'package:nous/src/features/pdv/providers/helpers/pdv_sessao_rede_helper.dart';
 import 'package:nous/src/features/pdv/providers/helpers/pdv_sincronizacao_dados_helper.dart';
 import 'package:nous/src/features/pdv/services/lojas_service.dart';
+import 'package:nous/src/features/pdv/services/rede_local/cliente_rede_local.dart';
 
 class PdvProvider extends ChangeNotifier {
   final List<Loja> _lojas = [];
@@ -45,6 +47,20 @@ class PdvProvider extends ChangeNotifier {
   bool _modoVisitante = false;
   bool _layoutDesktopGlobal = false;
   String _tipoLayoutDesktopGlobal = 'balcao_operacional';
+  Timer? _timerAgendamentos;
+
+  PdvProvider() {
+    _timerAgendamentos = Timer.periodic(
+      const Duration(seconds: 30),
+      (_) => verificarAgendamentosAutomaticos(),
+    );
+  }
+
+  @override
+  void dispose() {
+    _timerAgendamentos?.cancel();
+    super.dispose();
+  }
 
   String? get cpfAtual => _cpfAtual;
   bool get modoVisitante => _modoVisitante;
@@ -481,6 +497,68 @@ class PdvProvider extends ChangeNotifier {
         id,
         (l) => l.copyWith(aberta: aberta, dadosAtualizadosEm: DateTime.now()),
       );
+
+  Future<void> atualizarAgendamentoLoja(
+    String id,
+    AgendamentoFuncionamento agendamento,
+  ) =>
+      _mutarLojaAsync(
+        id,
+        (l) => l.copyWith(
+          agendamento: agendamento,
+          aberta: agendamento.ativo
+              ? agendamento.estaNoPeriodoAtivo(DateTime.now())
+              : l.aberta,
+          dadosAtualizadosEm: DateTime.now(),
+        ),
+      );
+
+  /// Avalia e aplica agendamentos automáticos (abertura/fechamento de lojas e
+  /// ativação/desativação de itens) para lojas gerenciadas localmente.
+  Future<void> verificarAgendamentosAutomaticos() async {
+    if (ClienteRedeLocal().conectado) return;
+    final agora = DateTime.now();
+    final ids = _lojas
+        .where((l) => l.id != idLojaColetivaNous)
+        .map((l) => l.id)
+        .toList();
+    for (final id in ids) {
+      final loja = buscarPorId(id);
+      if (loja == null) continue;
+
+      bool mudou = false;
+      bool novaAberta = loja.aberta;
+      if (loja.agendamento.ativo) {
+        final deviaAbrir = loja.agendamento.estaNoPeriodoAtivo(agora);
+        if (loja.aberta != deviaAbrir) {
+          novaAberta = deviaAbrir;
+          mudou = true;
+        }
+      }
+
+      bool mudouItens = false;
+      final novosItens = loja.itensLoja.map((item) {
+        if (!item.agendamento.ativo) return item;
+        final deviaAtivar = item.agendamento.estaNoPeriodoAtivo(agora);
+        if (item.ativo != deviaAtivar) {
+          mudouItens = true;
+          return item.copyWith(ativo: deviaAtivar);
+        }
+        return item;
+      }).toList();
+
+      if (mudou || mudouItens) {
+        await _mutarLojaAsync(
+          id,
+          (l) => l.copyWith(
+            aberta: novaAberta,
+            itensLoja: mudouItens ? novosItens : l.itensLoja,
+            dadosAtualizadosEm: DateTime.now(),
+          ),
+        );
+      }
+    }
+  }
 
   void atualizarAcoes(String id, List<RegistroAcao> acoes) =>
       _mutarLoja(id, (l) => l.copyWith(acoes: acoes));

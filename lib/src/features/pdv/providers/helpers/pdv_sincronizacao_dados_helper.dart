@@ -46,12 +46,16 @@ class PdvSincronizacaoDadosHelper {
   static String? buscarFotoClientePorCpf(List<Loja> lojas, String cpf) {
     final digitos = cpf.replaceAll(RegExp(r'[^0-9]'), '');
     if (digitos.isEmpty) return null;
+    final logosLojas = lojas
+        .map((l) => l.logo.trim())
+        .where((logo) => logo.isNotEmpty)
+        .toSet();
     for (final loja in lojas) {
       for (final cliente in loja.clientesLoja) {
         final cDigits = cliente.cnpj.replaceAll(RegExp(r'[^0-9]'), '');
         if (cDigits == digitos &&
             cliente.foto.isNotEmpty &&
-            (loja.logo.isEmpty || cliente.foto != loja.logo) &&
+            !logosLojas.contains(cliente.foto.trim()) &&
             File(cliente.foto).existsSync()) {
           return cliente.foto;
         }

@@ -172,7 +172,7 @@ class _CardProdutoFeedComercioWidgetState
                       ),
                     ),
                     child: Text(
-                      loja.aberta ? 'Aberta' : 'Fechada',
+                      loja.abertaEfetiva ? 'Aberta' : 'Fechada',
                       style: theme.getTextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.w600,

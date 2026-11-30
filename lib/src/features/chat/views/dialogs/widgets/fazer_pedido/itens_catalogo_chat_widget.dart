@@ -160,13 +160,43 @@ class ItensCatalogoChatWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      item.nome,
-                      style: theme.getTextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.bold,
-                        color: theme.textColor,
-                      ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            item.nome,
+                            style: theme.getTextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.bold,
+                              color: item.ativoEfetivo
+                                  ? theme.textColor
+                                  : theme.secondaryTextColor,
+                            ),
+                          ),
+                        ),
+                        if (!item.ativoEfetivo)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: theme.dangerColor.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(
+                                color: theme.dangerColor.withValues(alpha: 0.6),
+                              ),
+                            ),
+                            child: Text(
+                              'Indisponível',
+                              style: theme.getTextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                                color: theme.dangerColor,
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
                     if (cat != null && categoriaSelecionadaId == null)
                       Text(
@@ -220,7 +250,29 @@ class ItensCatalogoChatWidget {
                 ),
               ),
               const SizedBox(width: 6),
-              if (qtdNoCarrinho > 0 && !temComponentesOuVariantes)
+              if (!item.ativoEfetivo)
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: theme.borderColor.withValues(alpha: 0.35),
+                    foregroundColor: theme.secondaryTextColor,
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                  onPressed: null,
+                  child: Text(
+                    'Indisponível',
+                    style: theme.getTextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: theme.secondaryTextColor,
+                    ),
+                  ),
+                )
+              else if (qtdNoCarrinho > 0 && !temComponentesOuVariantes)
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [

@@ -197,6 +197,30 @@ class _ProdutoLojaRowState extends State<ProdutoLojaRow> {
                       ),
               ),
               const SizedBox(width: 3),
+              if (widget.item.oculto)
+                Padding(
+                  padding: const EdgeInsets.only(right: 4),
+                  child: Tooltip(
+                    message: 'Oculto da busca e feeds públicos',
+                    child: Icon(
+                      Icons.visibility_off_outlined,
+                      size: 15,
+                      color: theme.secondaryTextColor,
+                    ),
+                  ),
+                ),
+              if (widget.item.agendamento.ativo)
+                Padding(
+                  padding: const EdgeInsets.only(right: 4),
+                  child: Tooltip(
+                    message: 'Agendado: ${widget.item.agendamento.resumoLegivel}',
+                    child: Icon(
+                      Icons.schedule_rounded,
+                      size: 15,
+                      color: theme.buttonColor,
+                    ),
+                  ),
+                ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
                 decoration: BoxDecoration(

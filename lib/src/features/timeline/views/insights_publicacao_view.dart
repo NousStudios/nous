@@ -139,7 +139,8 @@ class _InsightsPublicacaoViewState extends State<InsightsPublicacaoView> {
   @override
   Widget build(BuildContext context) {
     final theme = widget.theme;
-    final totalVis = _pub.visualizacoes;
+    final visualizadoresUnicos = _pub.visualizadoresUnicosCpfs;
+    final totalVis = visualizadoresUnicos.length;
     final likesCount = _reacoes.isNotEmpty
         ? _reacoes.where((r) => r.tipo == TipoReacaoSocial.like).length
         : widget.totalCurtidas;
