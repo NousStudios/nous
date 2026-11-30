@@ -58,6 +58,65 @@ you. Nous inverts that logic on purpose:
   people using the platform, through the same tools it gives them to run
   their own businesses and organizations.
 
+## Media
+
+The theoretical and political foundation of Nous — including the book
+*Nous* (work in progress) — is written in Brazilian Portuguese and
+available on the [Linktree](https://linktr.ee/nous72) above.
+
+The first piece of media released for this project was **"Ei, TRABALHADOR!
+Este vídeo te INTERESSA!"** ("Hey, WORKER! This video INTERESTS you!"), a
+40-minute video laying out the project in detail. The 22-episode series
+**"Ei, você! Este vídeo te INTERESSA!"** ("Hey, you! This video INTERESTS
+you!") was produced *afterwards*, as a set of shorter, symbolic episodes
+meant to build an audience and direct viewers back to that original,
+longer video.
+
+## Nous Studios & The Brazilian Platformism Ecosystem
+
+**Brazilian Platformism** is not abstract theory: it is a living, practical strategy designed to spark, connect, and empower **worker-managed, bossless enterprises**.
+
+This ecosystem is driven by three interconnected initiatives:
+
+1. **The Technology: The Nous Platform (SuperApp)**  
+   The sovereign open-source tool placing control directly into workers' hands: free point-of-sale, radical financial transparency, and horizontal self-management tools for any local collective or business.
+
+2. **The Living Practice: Laricas**  
+   A real-world commercial enterprise that **already runs on the Nous platform**. Laricas is a self-managed delivery eatery — currently specializing in açaí and cupuaçu and expanding into a full restaurant — built from the ground up on worker self-management, conscious consumption, and openly declared anarcho-communist. Demonstrating the real circulation of value within the working class, Laricas sponsors local street rap battles like the "Batalha dos Vagalumes", directly empowering Hip-Hop culture and community youth so they grow up knowing that it is possible to build alternatives to the existing political organization.
+
+3. **Technological & Cultural Creation: Nous Studios**  
+   The first anarcho-communist tech and game studio in Brazil, dedicated to the highest technical and artistic quality for the people. Its initial conceptual projects, following the stabilization of Nous on a mother server (currently in drafting phase) are:
+   - 📱 **Friends vs Pigs:** A project planned for smartphones.
+   - 🖥️ **Arkhein:** A project planned for computers (PC).
+
+## Contributing & Supporting the Project
+
+This is a beginner-led project, and help is genuinely welcome — code review, architectural feedback, or direct development. Unity of theory, unity of tactics: read the book before you argue about the politics, but the code speaks for itself.
+
+We are actively looking for developers interested in contributing! Join our Discord server via [linktr.ee/nous72](https://linktr.ee/nous72): introduce yourself in the `#apresentação` channel, telling us who you are, your background, and why you are here, and our team will assign you roles and permissions within the community.
+
+### Securing Our Means of Production
+
+To expand this ecosystem with complete political independence, **Nous Studios must own its physical instruments of labor**.
+
+Under our founding standard of **Radical Transparency**, here are our ongoing operational costs and our first production workstation goal:
+
+- **Operational Costs:** AI agents & development tools (**R$ 1,100 / year**) + Dedicated internet connection (**R$ 280 / month**).
+- **Future Legal Protection (INPI Brazil):** ~R$ 440 total for trademark registration + R$ 185 for official software registration.
+- **1st Production Workstation Goal:** **R$ 17,000 (~$3,000 USD)** (Heavy-duty workstation with high-end multi-core CPU, **64 GB DDR5 RAM**, 16 GB VRAM GPU, 2 TB NVMe SSD, 3x 27" IPS monitors on a triple gas-spring arm, and our existing studio desk).
+
+What matters most is **securing each component**. You can contribute financially or by directly donating any individual part:
+
+> **PIX Key (Brazil):**  
+> `nousstudios72@gmail.com`  
+> *(Recipient: Leonardo Tadeu Dalosa)*
+
+*(International contribution channels for foreign currencies will be available soon).*
+
+To arrange the direct donation of any physical hardware part, reach out to `nousstudios72@gmail.com`. Every contribution strengthens technology in the hands of the working class.
+
+---
+
 ## Current Status
 
 Nous is in **active development**, built by a self-taught Brazilian developer — contributions, code review, and honest criticism from experienced developers are genuinely welcome; this project is too large, by design, for one person alone.
@@ -193,47 +252,33 @@ lib/
         ├── auth/             # Citizen identity, CPF anchoring, social profile & granular privacy
         ├── busca/            # Regional discovery & interactive map (BuscaMapaView)
         ├── chat/             # High-performance WhatsApp-style chat, outbox & media sync
+        ├── compras/          # Self-service cart engine & catalogue purchases
         ├── notificacoes/     # Deliberative governance, store-isolated alerts & consent requests
-        └── pdv/              # Complete point of sale, inventory, finance, thermal printing & Wi-Fi mesh
+        ├── pdv/              # Complete point of sale, inventory, finance, thermal printing & Wi-Fi mesh
+        └── timeline/         # Multi-format feeds, reels, audio player, books, stories & interactions
 ```
 
-*(Planned feature modules in the architectural roadmap: `autogestao/`, `banco/`, `delivery/`, and `timeline/`).*
+*(Planned feature modules in the architectural roadmap: `autogestao/`, `banco/`, and `delivery/`).*
 
 Each feature folder follows a strict modular internal structure as it grows:
 `controllers/`, `models/`, `providers/` (with `providers/helpers/`), `services/` (with domain sub-packages such as `impressao/`, `loja/`, `rede_local/handlers/`, `relatorios/`, `montador/`), and `views/` (split into `views/dialogs/` and `views/widgets/`).
 
 ## Roadmap
 
-1. **PDV & Governance Core** — fully functional and continuously evolving. Complete point of sale, local-first Wi-Fi mesh synchronization with Radical Transparency, multi-store order isolation (`PedidoLoja.lojaId`), USB barcode scanning, shift & cash drawer control (`TurnoCaixa`), multi-unit inventory (`un`/`g`/`ml`), sovereign auto-fill, egalitarian financial module, 58mm/80mm thermal printing with bilateral calibration, automatic daily backup, consent-based collective governance, official Windows installer (`dist/Nous_Instalador_v1.0.76_Versao_Teste.exe`), and Android APK (`dist/Nous_Android_v1.0.76_Versao_Teste.apk`).
+1. **PDV & Governance Core** — fully functional and continuously evolving. Complete point of sale, local-first Wi-Fi mesh synchronization with Radical Transparency, multi-store order isolation (`PedidoLoja.lojaId`), USB barcode scanning, shift & cash drawer control (`TurnoCaixa`), multi-unit inventory (`un`/`g`/`ml`), sovereign auto-fill, egalitarian financial module, 58mm/80mm thermal printing with bilateral calibration, automatic daily backup, consent-based collective governance, official Windows installer (`dist/Nous_Instalador_v1.1.64_Versao_Teste.exe`), and Android APK (`dist/Nous_Android_v1.1.64_Versao_Teste.apk`).
 2. **Sovereign Messaging & Internal Chat (`features/chat`)** — fully functional. 0ms optimistic sending, offline outbox queue with automatic retries, 4-stage visual delivery/read receipts (pending clock, 1 gray check, 2 gray checks, and `#34B7F1` blue double-check), conversation pinning & archiving, strict isolation between personal and store chats with bilateral left/right message alignment, centered conversation subject banner, real-time WebSockets, media/order sharing, editing with history, author-only 60s deletion, camera integration, JSON backup, and deliberative mutual-consent chat deletion.
 3. **Citizen Social Profile, Privacy & Discovery (`features/auth` & `features/busca`)** — fully functional. Sovereign `@username`, universal CPF privacy masking (`123.•••.•••-••`) with interactive eye toggle, granular data privacy with permanent owner reveal and deliberative third-party permission requests, and regional discovery & map.
-4. **Social Timeline (`features/timeline`)** — planned.
+4. **Social Network, Timeline & Stories (`features/timeline`)** — fully functional. Multi-format posts (photos in swipeable carousels with zoom, video streaming with native `media_kit` player, audio with chords/lyrics/tabs, native multi-page PDF reader, books, microblog writings), 24h stories with dynamic colored rings and highlights, Instagram-style desktop split-view, post insights, discovery and following feeds, SQLite WAL delta sync with tombstones.
 5. **Autonomous Delivery Network (`features/delivery`)** — planned, with driver-negotiated route pricing and direct dispatch.
 6. **Community Bank & Mutual Credit (`features/banco`)** — planned, including platform-managed public accounts.
 7. **Direct-Democracy Self-Management & Sovereign Ledger (`features/autogestao`)** — planned, for collective rule deliberation, popular votes, and cryptographic immutability.
 8. **Decentralized / federated backend architecture** designed for real-time, social-network-scale traffic.
 
-## Media
+## Nerd Trivia & Project Stats
 
-The theoretical and political foundation of Nous — including the full book
-*Nous* by Leonardo Tadeu Dalosa — is written in Brazilian Portuguese and
-available on the [Linktree](https://linktr.ee/nous72) above.
-
-The first piece of media released for this project was **"Ei, TRABALHADOR!
-Este vídeo te INTERESSA!"** ("Hey, WORKER! This video INTERESTS you!"), a
-40-minute video laying out the project in detail. The 22-episode series
-**"Ei, você! Este vídeo te INTERESSA!"** ("Hey, you! This video INTERESTS
-you!") was produced *afterwards*, as a set of shorter, symbolic episodes
-meant to build an audience and direct viewers back to that original,
-longer video.
-
-## Contributing
-
-This is a beginner-led project, and help is genuinely welcome — code review,
-architecture feedback, or simply pointing out mistakes. Open an issue or a
-pull request. Unity of theory, unity of tactics: read the book before you
-argue about the politics, but the code speaks for itself.
-
+- **Total Production Code (excluding tests & build outputs):** **190,357 lines of Dart code** across **727 source files** inside `lib/`.
+- **Automated Test Suite:** **226 automated tests** executing across **41 test files** in `test/`, validating everything from atomic financial algorithms and zero-knowledge privacy to multi-device mesh synchronization and 4-stage WhatsApp-style messaging.
+- **Pure Local-First Runtime:** 0 cloud dependencies for daily operation, local SQLite engine running in WAL mode (`journal_mode = WAL`), and zero-latency (60 fps) reactive state powered by `Provider`.
 
 ---
 
@@ -309,6 +354,64 @@ propósito:
   ferramentas que ela oferece para administrarem seus próprios negócios e
   organizações.
 
+## Mídia e Fundamentação Política
+
+A fundamentação teórica e política do Nous — incluindo o livro
+*Nous* (obra em produção) — está escrita em português do Brasil e
+disponível no [Linktree](https://linktr.ee/nous72) acima.
+
+O primeiro material divulgado do projeto foi o vídeo **"Ei, TRABALHADOR!
+Este vídeo te INTERESSA!"**, de 40 minutos, apresentando o projeto em
+detalhes. A série de 22 episódios **"Ei, você! Este vídeo te INTERESSA!"**
+foi produzida *depois*, como uma sequência de episódios menores e simbólicos
+pensados para construir audiência e direcionar os espectadores de volta a
+esse vídeo original, mais longo.
+
+## Nous Studios e o Ecossistema do Plataformismo Brasileiro
+
+O **Plataformismo Brasileiro** não é uma teoria distante: é um ecossistema prático e em movimento para fazer surgir, conectar e fortalecer **empresas autogeridas pelos próprios trabalhadores**, eliminando o patrão e a exploração parasitária.
+
+Três iniciativas fundamentais formam esse organismo:
+
+1. **A Tecnologia: Plataforma Nous (SuperApp)**  
+   A ferramenta livre e de código aberto que coloca a gestão diretamente nas mãos de quem produz: ponto de venda gratuito, transparência financeira radical e mecanismos para que qualquer coletivo ou comércio opere com autogestão horizontal.
+
+2. **A Prática no Comércio Real: Laricas**  
+   Uma empresa comercial que **já se utiliza da plataforma Nous em sua operação cotidiana**. O Laricas é um restaurante delivery — atualmente focado em açaí e cupuaçu, em expansão para restaurante geral — concebido desde a raiz nos moldes da autogestão dos trabalhadores e do consumo consciente, também abertamente declarado anarcocomunista. Demonstrando a circulação real de valor dentro da classe trabalhadora, o Laricas patrocina batalhas de rima locais, como a "Batalha dos Vagalumes", fortalecendo diretamente a cultura Hip-Hop e a juventude da comunidade para que se desenvolvam sabendo que é possível criar alternativas à organização política.
+
+3. **A Criação Tecnológica e Cultural: Nous Studios**  
+   A primeira empresa anarcocomunista de tecnologia e games do Brasil, comprometida com a máxima qualidade técnica e artística para o povo. Seus projetos conceituais iniciais, após a estabilização do Nous em um servidor mãe (atualmente em fase de rascunho) são:
+   - 📱 **Friends vs Pigs:** Projeto planejado para smartphones.
+   - 🖥️ **Arkhein:** Projeto planejado para computadores (PC).
+
+## Contribuindo e Apoiando o Projeto
+
+Este é um projeto liderado por um iniciante, e ajuda é genuinamente bem-vinda — revisão de código, feedback de arquitetura ou participação direta no desenvolvimento. Unidade teórica, unidade tática: leia o livro antes de discutir a política, mas o código fala por si só.
+
+Estamos procurando desenvolvedores interessados em ajudar na construção desse ecossistema! Para participar, acesse nosso servidor no Discord através do [linktr.ee/nous72](https://linktr.ee/nous72): ao entrar, apresente-se no canal `#apresentação` escrevendo quem você é, sua experiência e por que está ali, para que possamos nos conhecer e atribuir os seus cargos e acessos dentro da comunidade.
+
+### A Conquista dos Meios de Produção
+
+Para que esse ecossistema floresça com total independência política — sem recorrer a capitais burgueses —, a **Nous Studios precisa conquistar seus próprios instrumentos materiais de trabalho**.
+
+Seguindo o princípio da **Transparência Radical**, estes são os custos operacionais contínuos e a meta para o nosso primeiro posto de desenvolvimento:
+
+- **Custos Operacionais Contínuos:** Agentes de IA e ferramentas (**R$ 1.100,00 / ano**) + Conexão de internet dedicada (**R$ 280,00 / mês**).
+- **Proteção Jurídica Futura (INPI):** ~R$ 440,00 para marca + R$ 185,00 para registro de software.
+- **Meta do 1º Computador de Produção:** **R$ 17.000,00** (Workstation com processador multi-core high-end, **64 GB de RAM DDR5**, placa de vídeo com 16 GB VRAM, SSD NVMe 2TB, 3 monitores de 27" IPS em suporte articulado a gás e a mesa de trabalho já existente).
+
+O que mais importa é **conseguirmos cada um desses itens**. Você pode contribuir financeiramente ou doando diretamente qualquer componente da lista:
+
+> **Chave PIX (E-mail):**  
+> `nousstudios72@gmail.com`  
+> *(Identificação: Leonardo Tadeu Dalosa)*
+
+*(Em breve disponibilizaremos meios para recebimento de contribuições em moedas estrangeiras).*
+
+Para combinar a doação ou envio de algum dos itens físicos diretamente para o estúdio, entre em contato pelo mesmo e-mail: `nousstudios72@gmail.com`. Toda ajuda constrói a soberania tecnológica da classe trabalhadora!
+
+---
+
 ## Estado Atual
 
 O Nous está em **desenvolvimento ativo**, construído por um desenvolvedor autodidata brasileiro — contribuições, revisão de código e críticas honestas de desenvolvedores experientes são muito bem-vindas; este projeto é grande demais, de propósito, para uma pessoa só.
@@ -367,7 +470,7 @@ O núcleo atualmente funcional reúne:
   - **Ação em Massa "Limpar Todas as Notificações"**: Botão dedicado no cabeçalho de `NotificacoesDialog` para dispensar todos os avisos e alertas visíveis com um único clique (`dispensarTodasNaSessao`).
   - Autogestão participativa para membros de lojas com resolução interativa de alertas de estoque crítico diretamente ao tocar no card da notificação, repondo saldo no cofre, gerando auditoria transparente em Ações e sincronizando a tela do PDV em tempo real. Regras anti-despóticas: donos não podem excluir outros donos sem consentimento mútuo; sócios não podem alterar o papel de outros sócios sem aceite explícito.
 - **Soberano, Local-First e de Alta Performance**: 100% autônomo e offline, impulsionado por um banco relacional local SQLite de alta performance (`sqflite_common_ffi` com transações atômicas ACID), migração automática transparente, exportação/importação de backup completo em arquivo JSON único (`file_selector`) com mesclagem inteligente não-destrutiva, desduplicação ativa de perfis por CNPJ, preservação de categoria e backup diário automático silencioso mantido em `%APPDATA%\Nous\backups`.
-- **Distribuição Desktop e Android**: Instalador oficial para Windows (Inno Setup 6) em arquivo `.exe` único ultra-comprimido (`Nous_Instalador_v1.0.76_Versao_Teste.exe`) com regras automáticas de liberação no Windows Defender Firewall (portas TCP 8080 e UDP 45454) e pacote móvel APK (`Nous_Android_v1.0.76_Versao_Teste.apk`) com preservação nativa do estado da tarefa em memória no Android (`singleTask` + `alwaysRetainTaskState`), proteção nativa Win32 C++ contra múltiplas janelas abertas simultaneamente (evitando concorrência no SQLite) e sistema prioritário de verificação de atualizações local-first em background (`AtualizacaoService`).
+- **Distribuição Desktop e Android**: Instalador oficial para Windows (Inno Setup 6) em arquivo `.exe` único ultra-comprimido (`Nous_Instalador_v1.1.64_Versao_Teste.exe`) com regras automáticas de liberação no Windows Defender Firewall (portas TCP 8080 e UDP 45454) e pacote móvel APK (`Nous_Android_v1.1.64_Versao_Teste.apk`) com preservação nativa do estado da tarefa em memória no Android (`singleTask` + `alwaysRetainTaskState`), proteção nativa Win32 C++ contra múltiplas janelas abertas simultaneamente (evitando concorrência no SQLite) e sistema prioritário de verificação de atualizações local-first em background (`AtualizacaoService`).
 - **Sincronização em Rede Wi-Fi Local e Autocura Mútua em Malha Distribuída (`servidor_rede_local.dart` e `cliente_rede_local.dart`)**: Operação simultânea e orgânica entre computador balcão e smartphones na mesma rede Wi-Fi local sem internet, com descoberta automática via broadcast UDP multi-interface (`255.255.255.255` e broadcast de sub-rede para unir cabo Ethernet e rádio Wi-Fi), timeout ágil de conexão (4s) e isolamento absoluto de cofres e pedidos por loja (`PedidoLoja.lojaId`). Toda a aplicação conversa como um organismo unificado: qualquer informação ou foto de perfil/identidade faltante em qualquer nó é curada automaticamente pelo dispositivo que a possui. Validação física e soberana de mídias no host eliminando caminhos fantasmas, propagação instantânea via WebSocket (`usuario_atualizado`), download físico soberano de fotos (`remota_<hash>`), recarga reativa em tempo real da interface em todos os nós pareados, auto-associação de membros e distribuição local-first de instaladores e APKs sem dependência de nuvem.
 
 Os módulos futuros — rede autônoma de entregadores, banco comunitário e autogestão deliberativa — estão planejados e estruturados no roteiro.
@@ -454,42 +557,36 @@ lib/
         ├── auth/             # Identidade cidadã, ancoragem em CPF, perfil social & privacidade
         ├── busca/            # Descoberta regional e mapa interativo (BuscaMapaView)
         ├── chat/             # Mensageria estilo WhatsApp, fila outbox & sincronia de mídias
+        ├── compras/          # Motor de carrinho de autoatendimento e compras por catálogo
         ├── notificacoes/     # Governança deliberativa, alertas isolados por loja & consentimento
-        └── pdv/              # PDV completo, estoque, finanças, impressão térmica & malha Wi-Fi
+        ├── pdv/              # PDV completo, estoque, finanças, impressão térmica & malha Wi-Fi
+        └── timeline/         # Feeds multiformato, reels, reprodutor de áudio, livros, stories & interações
 ```
 
-*(Módulos planejados no roteiro arquitetural: `autogestao/`, `banco/`, `delivery/` e `timeline/`).*
+*(Módulos planejados no roteiro arquitetural: `autogestao/`, `banco/` e `delivery/`).*
 
 Cada pasta de feature segue uma estrutura interna estritamente modular conforme cresce:
 `controllers/`, `models/`, `providers/` (com `providers/helpers/`), `services/` (com subpastas de domínio como `impressao/`, `loja/`, `rede_local/handlers/`, `relatorios/`, `montador/`) e `views/` (dividido em `views/dialogs/` e `views/widgets/`).
 
 ## Roteiro (Roadmap)
 
-1. **Núcleo de PDV e Governança** — totalmente funcional e em evolução contínua. Ponto de venda completo, sincronização Wi-Fi local-first com Transparência Radical, isolamento estrutural de pedidos por loja (`PedidoLoja.lojaId`), proteção anti-sobrescrita de imagens em rede local, leitor de código de barras USB (bipador), controle de turno de caixa (`TurnoCaixa`), estoque multivariado (`un`/`g`/`ml`), clientes e fornecedores com autopreenchimento local soberano, financeiro cooperativo com base estável de divisão igualitária, impressão térmica de 58mm e 80mm universal com calibração bilateral de recuo, backup diário automático silencioso, instalador oficial Windows (`dist/Nous_Instalador_v1.0.76_Versao_Teste.exe`) e pacote APK Android (`dist/Nous_Android_v1.0.76_Versao_Teste.apk`).
+1. **Núcleo de PDV e Governança** — totalmente funcional e em evolução contínua. Ponto de venda completo, sincronização Wi-Fi local-first com Transparência Radical, isolamento estrutural de pedidos por loja (`PedidoLoja.lojaId`), proteção anti-sobrescrita de imagens em rede local, leitor de código de barras USB (bipador), controle de turno de caixa (`TurnoCaixa`), estoque multivariado (`un`/`g`/`ml`), clientes e fornecedores com autopreenchimento local soberano, financeiro cooperativo com base estável de divisão igualitária, impressão térmica de 58mm e 80mm universal com calibração bilateral de recuo, backup diário automático silencioso, instalador oficial Windows (`dist/Nous_Instalador_v1.1.64_Versao_Teste.exe`) e pacote APK Android (`dist/Nous_Android_v1.1.64_Versao_Teste.apk`).
 2. **Mensageria Soberana e Chat Interno (`features/chat`)** — totalmente funcional. Envio instantâneo otimista em 0ms, fila de saída offline (*outbox*) com retentativas automáticas, confirmação visual completa em 4 estágios (relógio pendente, 1 check cinza de envio, 2 checks cinzas de entrega e double check azul `#34B7F1` para mensagens lidas), fixação e arquivamento de conversas, isolamento estrito entre chats pessoais e de loja com intercalação bilateral de lados (esquerda/direita) e título de assunto centralizado, WebSockets em tempo real, envio de fotos, arquivos e comandas interativas de vendas, histórico de edições, exclusão em até 60 segundos, captura rápida com câmera, backup em JSON e exclusão deliberativa mútua.
 3. **Perfil Social Cidadão, Privacidade, Biometria e Busca e Mapa (`features/auth` e `features/busca`)** — totalmente funcional. Identificador soberano `@username`, mascaramento universal de CPF (`123.•••.•••-••`) com botão de olho dinâmico, login automático por biometria em celulares, privacidade granular com revelação local permanente para o titular e solicitação deliberativa para terceiros, e tela interativa **Busca e Mapa** com rotas OSRM, navegação 3D e projetos comunitários.
-4. **Timeline Social (`features/timeline`)** — planejado.
+4. **Rede Social, Timeline e Stories (`features/timeline`)** — totalmente funcional. Publicações multiformato (fotos em carrossel com zoom, vídeos com player nativo, áudio com cifras/letras, leitor PDF multipáginas, livros, escritos), stories de 24h com anéis coloridos e destaques, tela dividida estilo Instagram no desktop, insights de engajamento, feeds Descoberta e Seguindo, sincronização SQLite WAL com tombstones.
 5. **Rede autônoma de entregadores (`features/delivery`)** — planejado, com negociação de rotas pelo próprio trabalhador.
 6. **Banco comunitário e crédito mútuo (`features/banco`)** — planejado, incluindo contas públicas geridas pela plataforma.
 7. **Autogestão deliberativa e Livro-Razão Criptográfico (`features/autogestao`)** — planejado, para votações em urnas soberanas, deliberações de regras coletivas e consenso imutável.
 8. **Arquitetura de backend federada/descentralizada** projetada para tráfego em tempo real em escala social.
 
-## Mídia
+## Curiosidades para Nerds
 
-A fundamentação teórica e política do Nous — incluindo o livro completo
-*Nous*, de Leonardo Tadeu Dalosa — está escrita em português do Brasil e
-disponível no [Linktree](https://linktr.ee/nous72) acima.
+- **Total de Código em Produção (sem contar testes e builds):** **190.357 linhas de código Dart** distribuídas em **727 arquivos** dentro de `lib/`.
+- **Bateria de Testes Automatizados:** **226 testes executados** em **41 arquivos de teste** dentro de `test/`, cobrindo desde contabilidade de ponto de venda, conciliação de caixa e criptografia até sincronização pan-dispositivo e mensageria em malha local.
+- **Motor 100% Local-First:** Zero dependência de nuvem para a operação diária, banco de dados SQLite local em modo WAL (`journal_mode = WAL`), sincronização reativa a 60 fps com `Provider` e malha de autocura peer-to-peer em rede local sem internet.
 
-O primeiro material divulgado do projeto foi o vídeo **"Ei, TRABALHADOR!
-Este vídeo te INTERESSA!"**, de 40 minutos, apresentando o projeto em
-detalhes. A série de 22 episódios **"Ei, você! Este vídeo te INTERESSA!"**
-foi produzida *depois*, como uma sequência de episódios menores e simbólicos
-pensados para construir audiência e direcionar os espectadores de volta a
-esse vídeo original, mais longo.
+## Licença / License
 
-## Contribuindo
+Distribuído sob a licença **GNU Affero General Public License v3.0 (AGPLv3)**. Veja o arquivo [LICENSE](LICENSE) para mais detalhes.
 
-Este é um projeto liderado por um iniciante, e ajuda é genuinamente
-bem-vinda — revisão de código, feedback de arquitetura, ou só apontar erros.
-Abra uma issue ou um pull request. Unidade teórica, unidade tática: leia o
-livro antes de discutir a política, mas o código fala por si só.
+Licensed under the **GNU Affero General Public License v3.0 (AGPLv3)**. See the [LICENSE](LICENSE) file for details.

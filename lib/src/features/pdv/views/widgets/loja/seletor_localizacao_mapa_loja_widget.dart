@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
@@ -222,6 +223,19 @@ class _SeletorLocalizacaoMapaLojaWidgetState
                         : InteractiveFlag.all,
                   ),
                   onMapReady: () => _mapaPronto = true,
+                  onTap: widget.podeEditar
+                      ? (_, ponto) {
+                          HapticFeedback.selectionClick();
+                          setState(() {
+                            _pontoSelecionado = ponto;
+                            _centroInicial = ponto;
+                          });
+                          widget.onCoordenadaAlterada(
+                            ponto.latitude,
+                            ponto.longitude,
+                          );
+                        }
+                      : null,
                 ),
                 children: [
                   TileLayer(
@@ -251,6 +265,22 @@ class _SeletorLocalizacaoMapaLojaWidgetState
                           onPanEnd:
                               widget.podeEditar ? (_) => _finalizarArraste() : null,
                           onPanCancel:
+                              widget.podeEditar ? _finalizarArraste : null,
+                          onLongPressStart: widget.podeEditar
+                              ? (d) {
+                                  HapticFeedback.selectionClick();
+                                  setState(() => _arrastandoMarcador = true);
+                                  _atualizarPontoPorPosicaoGlobal(d.globalPosition);
+                                }
+                              : null,
+                          onLongPressMoveUpdate: widget.podeEditar
+                              ? (d) =>
+                                  _atualizarPontoPorPosicaoGlobal(d.globalPosition)
+                              : null,
+                          onLongPressEnd: widget.podeEditar
+                              ? (_) => _finalizarArraste()
+                              : null,
+                          onLongPressCancel:
                               widget.podeEditar ? _finalizarArraste : null,
                           child: MiniaturaLojaArrastavel(
                             theme: theme,
@@ -284,7 +314,7 @@ class _SeletorLocalizacaoMapaLojaWidgetState
                     widget.podeEditar
                         ? (_carregandoCentro
                             ? 'Buscando posição atual...'
-                            : 'Segure e arraste a loja para posicionar')
+                            : 'Segure e arraste a loja ou toque no mapa')
                         : 'Sem permissão para editar posição',
                     style: theme.getTextStyle(
                       fontSize: 10.5,

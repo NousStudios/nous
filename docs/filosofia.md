@@ -68,7 +68,7 @@ O ser humano (CPF) é o centro soberano do sistema; não é um terminal nem um c
 
 ## 3. Mídia e fundamentação teórica
 
-A fundamentação completa está no livro *Nous*, de Leonardo Tadeu Dalosa (português do Brasil), disponível em [linktr.ee/nous72](https://linktr.ee/nous72). Primeiro vídeo: *"Ei, TRABALHADOR! Este vídeo te INTERESSA!"* (40 min); depois, a série de 22 episódios *"Ei, você! Este vídeo te INTERESSA!"*.
+A fundamentação completa está no livro *Nous* (obra em produção, em português do Brasil), disponível em [linktr.ee/nous72](https://linktr.ee/nous72). Primeiro vídeo: *"Ei, TRABALHADOR! Este vídeo te INTERESSA!"* (40 min); depois, a série de 22 episódios *"Ei, você! Este vídeo te INTERESSA!"*.
 
 ## 4. Pergunta em aberto
 

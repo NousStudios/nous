@@ -48,6 +48,7 @@ class EditorStoryBarraLateral extends StatelessWidget {
   final AppTheme theme;
   final bool mostrarBotaoCorFundo;
   final VoidCallback onAdicionarTexto;
+  final VoidCallback onTirarFoto;
   final VoidCallback onSelecionarMidia;
   final VoidCallback onAlternarCorFundo;
   final ValueChanged<String> onRecursoEmBreve;
@@ -57,6 +58,7 @@ class EditorStoryBarraLateral extends StatelessWidget {
     required this.theme,
     required this.mostrarBotaoCorFundo,
     required this.onAdicionarTexto,
+    required this.onTirarFoto,
     required this.onSelecionarMidia,
     required this.onAlternarCorFundo,
     required this.onRecursoEmBreve,
@@ -74,8 +76,14 @@ class EditorStoryBarraLateral extends StatelessWidget {
         ),
         _BotaoFerramentaLateral(
           theme: theme,
+          icone: Icons.camera_alt_outlined,
+          tooltip: 'Tirar foto com a câmera',
+          onTap: onTirarFoto,
+        ),
+        _BotaoFerramentaLateral(
+          theme: theme,
           icone: Icons.photo_library_outlined,
-          tooltip: 'Escolher foto da pasta',
+          tooltip: 'Escolher da galeria',
           onTap: onSelecionarMidia,
         ),
         if (mostrarBotaoCorFundo)

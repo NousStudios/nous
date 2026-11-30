@@ -1,8 +1,10 @@
 import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/features/auth/models/usuario_nous.dart';
 import 'package:nous/src/features/timeline/models/story_social.dart';
@@ -108,7 +110,51 @@ class _EditorStoryViewState extends State<EditorStoryView> {
     super.dispose();
   }
 
+  Future<void> _tirarFotoComCamera() async {
+    try {
+      final picker = ImagePicker();
+      final foto = await picker.pickImage(
+        source: ImageSource.camera,
+        maxWidth: 1920,
+        maxHeight: 1920,
+        imageQuality: 88,
+      );
+      if (foto == null || !mounted) return;
+      setState(() {
+        _caminhoAtual = foto.path;
+        _ehVideoAtual = false;
+      });
+    } catch (e) {
+      debugPrint('[EditorStoryView] Falha ao capturar foto da câmera: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Não foi possível acionar a câmera.')),
+        );
+      }
+    }
+  }
+
   Future<void> _selecionarFotoDaPasta() async {
+    try {
+      if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
+        final picker = ImagePicker();
+        final midia = await picker.pickMedia();
+        if (midia != null && mounted) {
+          final lower = midia.path.toLowerCase();
+          final ehVid = lower.endsWith('.mp4') ||
+              lower.endsWith('.mov') ||
+              lower.endsWith('.webm');
+          setState(() {
+            _caminhoAtual = midia.path;
+            _ehVideoAtual = ehVid;
+          });
+          return;
+        }
+      }
+    } catch (e) {
+      debugPrint('[EditorStoryView] ImagePicker galeria falhou, usando fallback: $e');
+    }
+
     final arq = await openFile(
       acceptedTypeGroups: const [
         XTypeGroup(
@@ -351,6 +397,7 @@ class _EditorStoryViewState extends State<EditorStoryView> {
                       theme: widget.theme,
                       mostrarBotaoCorFundo: _caminhoAtual.isEmpty,
                       onAdicionarTexto: () => _abrirEditorTexto(),
+                      onTirarFoto: _tirarFotoComCamera,
                       onSelecionarMidia: _selecionarFotoDaPasta,
                       onAlternarCorFundo: _alternarCorFundo,
                       onRecursoEmBreve: _mostrarAvisoEmBreve,

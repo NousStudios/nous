@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/features/busca/controllers/busca_mapa_controller.dart';
 
@@ -115,7 +116,7 @@ class HudNavegacaoAtiva extends StatelessWidget {
                 shape: CircleBorder(
                   side: BorderSide(
                     color: controller.mapaFixoAoNorte
-                        ? theme.buttonColor
+                        ? theme.dangerColor
                         : theme.borderColor.withValues(alpha: 0.85),
                     width: 1.4,
                   ),
@@ -123,11 +124,14 @@ class HudNavegacaoAtiva extends StatelessWidget {
                 elevation: 6,
                 child: InkWell(
                   customBorder: const CircleBorder(),
-                  onTap: controller.alternarMapaFixoAoNorte,
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    controller.alternarMapaFixoAoNorte();
+                  },
                   child: Tooltip(
                     message: controller.mapaFixoAoNorte
-                        ? 'Mapa fixo ao Norte (toque para adaptar)'
-                        : 'Orientação adaptável (toque para fixar ao Norte)',
+                        ? 'Mapa fixo ao Norte (toque para orientação adaptável)'
+                        : 'Orientação adaptável ao trajeto (toque para fixar ao Norte)',
                     child: SizedBox(
                       width: 50,
                       height: 50,
@@ -144,7 +148,7 @@ class HudNavegacaoAtiva extends StatelessWidget {
                               Icons.explore_rounded,
                               size: 22,
                               color: controller.mapaFixoAoNorte
-                                  ? theme.buttonColor
+                                  ? theme.dangerColor
                                   : theme.textColor,
                             ),
                           ),
@@ -154,7 +158,7 @@ class HudNavegacaoAtiva extends StatelessWidget {
                               fontSize: 8.5,
                               fontWeight: FontWeight.bold,
                               color: controller.mapaFixoAoNorte
-                                  ? theme.buttonColor
+                                  ? theme.dangerColor
                                   : theme.secondaryTextColor,
                             ),
                           ),

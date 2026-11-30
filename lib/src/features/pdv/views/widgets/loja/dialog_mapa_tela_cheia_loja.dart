@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
@@ -240,7 +241,7 @@ class _DialogMapaTelaCheiaLojaState extends State<DialogMapaTelaCheiaLoja> {
                   Expanded(
                     child: Text(
                       widget.podeEditar
-                          ? 'Segure e arraste a loja para posicionar no mapa'
+                          ? 'Segure e arraste a loja ou toque no mapa para posicionar'
                           : 'Posição da loja no mapa',
                       style: theme.getTextStyle(
                         fontSize: 14,
@@ -274,6 +275,12 @@ class _DialogMapaTelaCheiaLojaState extends State<DialogMapaTelaCheiaLoja> {
                             : InteractiveFlag.all,
                       ),
                       onMapReady: () => _mapaPronto = true,
+                      onTap: widget.podeEditar
+                          ? (_, ponto) {
+                              HapticFeedback.selectionClick();
+                              setState(() => _pontoAtual = ponto);
+                            }
+                          : null,
                     ),
                     children: [
                       TileLayer(
@@ -308,6 +315,32 @@ class _DialogMapaTelaCheiaLojaState extends State<DialogMapaTelaCheiaLoja> {
                                       )
                                   : null,
                               onPanCancel: widget.podeEditar
+                                  ? () => setState(
+                                        () => _arrastandoMarcador = false,
+                                      )
+                                  : null,
+                              onLongPressStart: widget.podeEditar
+                                  ? (d) {
+                                      HapticFeedback.selectionClick();
+                                      setState(
+                                        () => _arrastandoMarcador = true,
+                                      );
+                                      _atualizarPontoPorPosicaoGlobal(
+                                        d.globalPosition,
+                                      );
+                                    }
+                                  : null,
+                              onLongPressMoveUpdate: widget.podeEditar
+                                  ? (d) => _atualizarPontoPorPosicaoGlobal(
+                                        d.globalPosition,
+                                      )
+                                  : null,
+                              onLongPressEnd: widget.podeEditar
+                                  ? (_) => setState(
+                                        () => _arrastandoMarcador = false,
+                                      )
+                                  : null,
+                              onLongPressCancel: widget.podeEditar
                                   ? () => setState(
                                         () => _arrastandoMarcador = false,
                                       )
