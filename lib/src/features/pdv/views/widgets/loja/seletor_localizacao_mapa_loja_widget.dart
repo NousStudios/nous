@@ -249,26 +249,14 @@ class _SeletorLocalizacaoMapaLojaWidgetState
                     markers: [
                       Marker(
                         point: pontoExibido,
-                        width: 58,
-                        height: 62,
+                        width: 76,
+                        height: 88,
                         alignment: Alignment.center,
                         child: GestureDetector(
                           behavior: HitTestBehavior.opaque,
-                          onPanStart: widget.podeEditar
-                              ? (_) =>
-                                  setState(() => _arrastandoMarcador = true)
-                              : null,
-                          onPanUpdate: widget.podeEditar
-                              ? (d) =>
-                                  _atualizarPontoPorPosicaoGlobal(d.globalPosition)
-                              : null,
-                          onPanEnd:
-                              widget.podeEditar ? (_) => _finalizarArraste() : null,
-                          onPanCancel:
-                              widget.podeEditar ? _finalizarArraste : null,
                           onLongPressStart: widget.podeEditar
                               ? (d) {
-                                  HapticFeedback.selectionClick();
+                                  HapticFeedback.mediumImpact();
                                   setState(() => _arrastandoMarcador = true);
                                   _atualizarPontoPorPosicaoGlobal(d.globalPosition);
                                 }
@@ -304,21 +292,32 @@ class _SeletorLocalizacaoMapaLojaWidgetState
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: theme.cardBackgroundColor.withValues(alpha: 0.88),
+                    color: _arrastandoMarcador
+                        ? theme.buttonColor
+                        : theme.cardBackgroundColor.withValues(alpha: 0.88),
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(
-                      color: theme.borderColor.withValues(alpha: 0.7),
+                      color: _arrastandoMarcador
+                          ? theme.buttonColor
+                          : theme.borderColor.withValues(alpha: 0.7),
                     ),
                   ),
                   child: Text(
                     widget.podeEditar
-                        ? (_carregandoCentro
-                            ? 'Buscando posição atual...'
-                            : 'Segure e arraste a loja ou toque no mapa')
+                        ? (_arrastandoMarcador
+                            ? 'Arraste para posicionar a loja'
+                            : (_carregandoCentro
+                                ? 'Buscando posição atual...'
+                                : 'Segure e arraste a loja ou toque no mapa'))
                         : 'Sem permissão para editar posição',
                     style: theme.getTextStyle(
                       fontSize: 10.5,
-                      color: theme.textColor,
+                      fontWeight: _arrastandoMarcador
+                          ? FontWeight.w600
+                          : FontWeight.normal,
+                      color: _arrastandoMarcador
+                          ? theme.buttonTextColor
+                          : theme.textColor,
                     ),
                   ),
                 ),

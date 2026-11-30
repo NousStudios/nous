@@ -121,11 +121,6 @@ class RoteadorUsuarios {
         final contaExistente =
             await ContasNousService.buscarPorCpf(usuario.cpf);
         if (contaExistente != null) {
-          final remotoEhMaisRecente =
-              SincronizadorUsuariosMesclagemHelper.remotoEhMaisRecente(
-            usuario.atualizadoEm,
-            contaExistente.atualizadoEm,
-          );
           final fotoLocalValida = contaExistente.foto.isNotEmpty &&
               ImagemService.existe(contaExistente.foto);
           final fotoRemotaValida =
@@ -136,15 +131,13 @@ class RoteadorUsuarios {
               ImagemService.existe(usuario.fotoPublica);
           usuario = contaExistente.mesclarCom(
             usuario,
-            priorizarOutro: remotoEhMaisRecente,
+            priorizarOutro: true,
           );
-          if (!remotoEhMaisRecente) {
-            if (!fotoRemotaValida && fotoLocalValida) {
-              usuario = usuario.copyWith(foto: contaExistente.foto);
-            }
-            if (!fotoPubRemotaValida && fotoPubLocalValida) {
-              usuario = usuario.copyWith(fotoPublica: contaExistente.fotoPublica);
-            }
+          if (!fotoRemotaValida && fotoLocalValida) {
+            usuario = usuario.copyWith(foto: contaExistente.foto);
+          }
+          if (!fotoPubRemotaValida && fotoPubLocalValida) {
+            usuario = usuario.copyWith(fotoPublica: contaExistente.fotoPublica);
           }
         }
 

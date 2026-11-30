@@ -110,7 +110,7 @@ class BuscaMapaFiltrosHelper {
       for (final categoria in loja.categoriasLoja) {
         for (final itemId in categoria.itemIds) {
           final item = itensPorId[itemId];
-          if (item == null || item.oculto) continue;
+          if (item == null) continue;
 
           final ehServico = item.tipo == TipoItemLoja.servico ||
               categoria.tipo == TipoItemLoja.servico;

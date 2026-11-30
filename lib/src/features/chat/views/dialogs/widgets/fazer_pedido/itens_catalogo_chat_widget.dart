@@ -13,6 +13,55 @@ class ItensCatalogoChatWidget {
   static double parsePreco(String p) => double.tryParse(p.replaceAll(',', '.')) ?? 0.0;
   static String formatarPreco(double v) => 'R\$ ${v.toStringAsFixed(2)}';
 
+  /// Filtra os itens exibidos no catálogo da loja considerando categorias,
+  /// itens ocultos (que continuam visíveis quando pertencem a uma categoria)
+  /// e acompanhamentos exclusivos de grupos.
+  static List<ItemLoja> filtrarItensExibicao({
+    required Loja loja,
+    String? categoriaSelecionadaId,
+    String termoBusca = '',
+  }) {
+    final categorias = loja.categoriasLoja;
+    final grupos = loja.gruposComponentesLoja;
+
+    final idsEmCategorias = categorias.expand((c) => c.itemIds).toSet();
+    final todosItens = loja.itensLoja
+        .where((i) => !i.oculto || idsEmCategorias.contains(i.id))
+        .toList();
+    final idsEmGrupos = grupos.expand((g) => g.itemIds).toSet();
+    final idsApenasAcompanhamento = idsEmGrupos.difference(idsEmCategorias);
+
+    final List<ItemLoja> itensFiltrados;
+    if (categoriaSelecionadaId == null) {
+      itensFiltrados = todosItens
+          .where((i) => !idsApenasAcompanhamento.contains(i.id))
+          .toList();
+    } else {
+      final categoriaAtiva = categorias
+          .where((c) => c.id == categoriaSelecionadaId)
+          .firstOrNull;
+      if (categoriaAtiva != null) {
+        itensFiltrados = todosItens
+            .where((i) => categoriaAtiva.itemIds.contains(i.id))
+            .toList();
+      } else {
+        itensFiltrados = todosItens;
+      }
+    }
+
+    final termo = termoBusca.trim().toLowerCase();
+    if (termo.isEmpty) {
+      return itensFiltrados;
+    }
+    return itensFiltrados
+        .where(
+          (i) =>
+              i.nome.toLowerCase().contains(termo) ||
+              i.descricao.toLowerCase().contains(termo),
+        )
+        .toList();
+  }
+
   static Widget buildCardCategoriaDireta({
     required AppTheme theme,
     required CategoriaLoja cat,

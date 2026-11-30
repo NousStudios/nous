@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -7,7 +5,9 @@ import 'package:latlong2/latlong.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/features/busca/services/mapa_geo_service.dart';
 import 'package:nous/src/features/busca/services/mapa_tile_cache_service.dart';
-import 'package:nous/src/features/pdv/services/imagem_service.dart';
+import 'package:nous/src/features/pdv/views/widgets/loja/miniatura_loja_arrastavel_widget.dart';
+
+export 'package:nous/src/features/pdv/views/widgets/loja/miniatura_loja_arrastavel_widget.dart';
 
 /// Filtro visual de modo escuro compartilhado para tiles do OpenStreetMap.
 TileBuilder? criarTileBuilderModoEscuroLoja(AppTheme theme) {
@@ -23,96 +23,6 @@ TileBuilder? criarTileBuilderModoEscuroLoja(AppTheme theme) {
           child: tileWidget,
         ),
       );
-}
-
-class MiniaturaLojaArrastavel extends StatelessWidget {
-  final AppTheme theme;
-  final String logoLoja;
-  final String nomeLoja;
-  final bool arrastando;
-  final bool podeEditar;
-
-  const MiniaturaLojaArrastavel({
-    super.key,
-    required this.theme,
-    required this.logoLoja,
-    required this.nomeLoja,
-    required this.arrastando,
-    required this.podeEditar,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final caminhoLogo = ImagemService.resolverCaminhoExistente(logoLoja);
-    return MouseRegion(
-      cursor: podeEditar
-          ? (arrastando ? SystemMouseCursors.grabbing : SystemMouseCursors.grab)
-          : SystemMouseCursors.basic,
-      child: AnimatedScale(
-        scale: arrastando ? 1.18 : 1.0,
-        duration: const Duration(milliseconds: 120),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                color: theme.cardBackgroundColor,
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: arrastando ? theme.buttonColor : theme.textColor,
-                  width: arrastando ? 2.5 : 1.8,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.4),
-                    blurRadius: arrastando ? 10 : 6,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
-              child: caminhoLogo != null
-                  ? ClipOval(
-                      child: Image.file(
-                        File(caminhoLogo),
-                        fit: BoxFit.cover,
-                        cacheWidth: 112,
-                        cacheHeight: 112,
-                        filterQuality: FilterQuality.low,
-                      ),
-                    )
-                  : Icon(
-                      Icons.storefront_rounded,
-                      size: 20,
-                      color: theme.textColor,
-                    ),
-            ),
-            if (nomeLoja.trim().isNotEmpty) ...[
-              const SizedBox(height: 2),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                decoration: BoxDecoration(
-                  color: theme.cardBackgroundColor.withValues(alpha: 0.92),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  nomeLoja.trim(),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.getTextStyle(
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.w600,
-                    color: theme.textColor,
-                  ),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
 }
 
 class BotaoPequenoMapaLoja extends StatelessWidget {
@@ -294,34 +204,14 @@ class _DialogMapaTelaCheiaLojaState extends State<DialogMapaTelaCheiaLoja> {
                         markers: [
                           Marker(
                             point: _pontoAtual,
-                            width: 60,
-                            height: 64,
+                            width: 76,
+                            height: 88,
                             alignment: Alignment.center,
                             child: GestureDetector(
                               behavior: HitTestBehavior.opaque,
-                              onPanStart: widget.podeEditar
-                                  ? (_) => setState(
-                                        () => _arrastandoMarcador = true,
-                                      )
-                                  : null,
-                              onPanUpdate: widget.podeEditar
-                                  ? (d) => _atualizarPontoPorPosicaoGlobal(
-                                        d.globalPosition,
-                                      )
-                                  : null,
-                              onPanEnd: widget.podeEditar
-                                  ? (_) => setState(
-                                        () => _arrastandoMarcador = false,
-                                      )
-                                  : null,
-                              onPanCancel: widget.podeEditar
-                                  ? () => setState(
-                                        () => _arrastandoMarcador = false,
-                                      )
-                                  : null,
                               onLongPressStart: widget.podeEditar
                                   ? (d) {
-                                      HapticFeedback.selectionClick();
+                                      HapticFeedback.mediumImpact();
                                       setState(
                                         () => _arrastandoMarcador = true,
                                       );

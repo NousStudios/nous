@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nous/src/features/busca/controllers/helpers/busca_mapa_filtros_helper.dart';
 import 'package:nous/src/features/busca/controllers/helpers/busca_mapa_modelos.dart';
 import 'package:nous/src/features/pdv/models/agendamento_funcionamento.dart';
+import 'package:nous/src/features/pdv/models/categoria_loja.dart';
 import 'package:nous/src/features/pdv/models/item_loja.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/timeline/models/publicacao_social.dart';
@@ -95,7 +96,17 @@ void main() {
       expect(restaurado.agendamento, equals(ag));
     });
 
-    test('BuscaMapaFiltrosHelper esconde apenas itens ocultos e preserva inativos', () {
+    test('BuscaMapaFiltrosHelper esconde apenas itens ocultos avulsos e preserva em categorias', () {
+      final embalagemOculta = ItemLoja.novo(
+        nome: 'Embalagem Pequena',
+        preco: '2,00',
+        oculto: true,
+      );
+      final itemOcultoAvulso = ItemLoja.novo(
+        nome: 'Item Oculto Avulso',
+        preco: '20,00',
+        oculto: true,
+      );
       final loja = Loja(
         id: 'loja_1',
         nome: 'Loja Teste',
@@ -106,10 +117,18 @@ void main() {
         email: '',
         categorias: 'Restaurante',
         tags: '',
+        categoriasLoja: [
+          CategoriaLoja.nova(
+            nome: 'Marmita',
+            preco: '20,00',
+            itemIds: [embalagemOculta.id],
+          ),
+        ],
         itensLoja: [
           ItemLoja.novo(nome: 'Item Visivel Ativo', preco: '10,00', ativo: true),
           ItemLoja.novo(nome: 'Item Indisponivel', preco: '15,00', ativo: false),
-          ItemLoja.novo(nome: 'Item Oculto', preco: '20,00', oculto: true),
+          embalagemOculta,
+          itemOcultoAvulso,
         ],
       );
 
@@ -121,7 +140,11 @@ void main() {
       final nomes = resultados.map((r) => r.item.nome).toList();
       expect(nomes, contains('Item Visivel Ativo'));
       expect(nomes, contains('Item Indisponivel'));
-      expect(nomes, isNot(contains('Item Oculto')));
+      expect(nomes, contains('Embalagem Pequena'));
+      expect(nomes, isNot(contains('Item Oculto Avulso')));
+      final combinado = resultados.firstWhere((r) => r.item.id == embalagemOculta.id);
+      expect(combinado.categoria?.nome, 'Marmita');
+      expect(combinado.precoTotal, 22.0);
     });
   });
 

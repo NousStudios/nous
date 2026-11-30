@@ -25,9 +25,6 @@ class BarraCategoriasEPesquisaChatWidget extends StatelessWidget {
     required this.onLimparBusca,
   });
 
-  double _parsePreco(String p) => double.tryParse(p.replaceAll(',', '.')) ?? 0.0;
-  String _formatarPreco(double v) => 'R\$ ${v.toStringAsFixed(2)}';
-
   @override
   Widget build(BuildContext context) {
     return Column(
@@ -64,11 +61,7 @@ class BarraCategoriasEPesquisaChatWidget extends StatelessWidget {
                     padding: const EdgeInsets.only(right: 6),
                     child: ChoiceChip(
                       selected: categoriaSelecionadaId == cat.id,
-                      label: Text(
-                        _parsePreco(cat.preco) > 0
-                            ? '${cat.nome} (${_formatarPreco(_parsePreco(cat.preco))})'
-                            : cat.nome,
-                      ),
+                      label: Text(cat.nome),
                       labelStyle: theme.getTextStyle(
                         fontSize: 11.5,
                         fontWeight: categoriaSelecionadaId == cat.id

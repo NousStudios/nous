@@ -2,6 +2,17 @@
 
 Uma linha por mudança, da mais recente para a mais antiga. O agente deve acrescentar aqui o que fez em cada ciclo (versão do `pubspec.yaml` + o que mudou). Este arquivo guarda **histórico**; a descrição atual do app fica em `MAPA_DO_APP.md`.
 
+## v1.1.67 (build 169) — 30/11/2026
+
+- **Itens Ocultos em Categorias e Vitrine (`busca`, `pdv`, `chat`):** Itens marcados como `oculto` continuam ocultos quando avulsos na Busca e Mapa / Feeds, mas permanecem ativos quando vinculados a categorias (preservando a soma `categoria + item`, como Marmita + Embalagem) e ao abrir a loja em [vitrine_loja_view.dart](file:///d:/Nous/nous/lib/src/features/pdv/views/vitrine_loja_view.dart) e [dialog_fazer_pedido_chat.dart](file:///d:/Nous/nous/lib/src/features/chat/views/dialogs/dialog_fazer_pedido_chat.dart).
+- **Abas de Categoria sem Valor do Lado do Cliente (`chat`, `pdv`):** Removido o preço exibido entre parênteses nas abas de categorias em [barra_categorias_e_pesquisa_chat_widget.dart](file:///d:/Nous/nous/lib/src/features/chat/views/dialogs/widgets/fazer_pedido/barra_categorias_e_pesquisa_chat_widget.dart).
+- **Animação ao Arrastar Miniatura da Loja no Mapa (`pdv`):** Melhorado o gesto de segurar e arrastar (`onLongPress*` sem disputa com `onPan*`, área de toque ampliada e feedback tátil `mediumImpact`) com elevação, escala e halo pulsante em `MiniaturaLojaArrastavel` ([dialog_mapa_tela_cheia_loja.dart](file:///d:/Nous/nous/lib/src/features/pdv/views/widgets/loja/dialog_mapa_tela_cheia_loja.dart) e [seletor_localizacao_mapa_loja_widget.dart](file:///d:/Nous/nous/lib/src/features/pdv/views/widgets/loja/seletor_localizacao_mapa_loja_widget.dart)).
+- **Refatorações Arquiteturais e Modularidade (`pdv`, `chat`, `timeline`):**
+  - Removido filtro redundante `!p.item.oculto` em [feed_descoberta_view.dart](file:///d:/Nous/nous/lib/src/features/timeline/views/feed_descoberta_view.dart), garantindo que produtos combinados em categorias apareçam corretamente também no Feed Comércio.
+  - Isolado o componente [miniatura_loja_arrastavel_widget.dart](file:///d:/Nous/nous/lib/src/features/pdv/views/widgets/loja/miniatura_loja_arrastavel_widget.dart) em arquivo próprio, desacoplando o seletor pequeno do modal de tela cheia e reduzindo o tamanho de `dialog_mapa_tela_cheia_loja.dart` para menos de 340 linhas.
+  - Unificada a lógica de filtragem de exibição do cardápio em `ItensCatalogoChatWidget.filtrarItensExibicao` ([itens_catalogo_chat_widget.dart](file:///d:/Nous/nous/lib/src/features/chat/views/dialogs/widgets/fazer_pedido/itens_catalogo_chat_widget.dart)), eliminando código duplicado entre `VitrineLojaView` e `DialogFazerPedidoChat`.
+  - Corrigida mesclagem em [roteador_usuarios.dart](file:///d:/Nous/nous/lib/src/features/pdv/services/rede_local/handlers/roteador_usuarios.dart) para priorizar edições de dados de perfil recebidas por POST sem comprometer imagens físicas locais válidas.
+
 ## v1.1.66 (build 168) — 30/11/2026
 
 - **Agendamento Automático de Lojas e Itens, Itens Ocultos e Catálogo Indisponível (`pdv`, `busca`, `timeline`, `chat`):**

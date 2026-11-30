@@ -350,40 +350,17 @@ class _VitrineLojaViewState extends State<VitrineLojaView> {
         }
 
         final categorias = loja.categoriasLoja;
-        final todosItens = loja.itensLoja.where((i) => !i.oculto).toList();
-        final grupos = loja.gruposComponentesLoja;
+        final CategoriaLoja? categoriaAtiva = _categoriaSelecionadaId != null
+            ? categorias
+                .where((c) => c.id == _categoriaSelecionadaId)
+                .firstOrNull
+            : null;
 
-        final idsEmCategorias = categorias.expand((c) => c.itemIds).toSet();
-        final idsEmGrupos = grupos.expand((g) => g.itemIds).toSet();
-        final idsApenasAcompanhamento =
-            idsEmGrupos.difference(idsEmCategorias);
-
-        CategoriaLoja? categoriaAtiva;
-        final List<ItemLoja> itensFiltrados;
-        if (_categoriaSelecionadaId == null) {
-          itensFiltrados = todosItens
-              .where((i) => !idsApenasAcompanhamento.contains(i.id))
-              .toList();
-        } else {
-          categoriaAtiva = categorias
-              .where((c) => c.id == _categoriaSelecionadaId)
-              .firstOrNull;
-          itensFiltrados = categoriaAtiva != null
-              ? todosItens
-                  .where((i) => categoriaAtiva!.itemIds.contains(i.id))
-                  .toList()
-              : todosItens;
-        }
-
-        final itensExibidos = _termoBuscaItens.isEmpty
-            ? itensFiltrados
-            : itensFiltrados
-                .where(
-                  (i) =>
-                      i.nome.toLowerCase().contains(_termoBuscaItens) ||
-                      i.descricao.toLowerCase().contains(_termoBuscaItens),
-                )
-                .toList();
+        final itensExibidos = ItensCatalogoChatWidget.filtrarItensExibicao(
+          loja: loja,
+          categoriaSelecionadaId: _categoriaSelecionadaId,
+          termoBusca: _termoBuscaItens,
+        );
 
         final categoriasBaseDiretas = _categoriaSelecionadaId == null
             ? categorias
