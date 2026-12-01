@@ -161,6 +161,8 @@ class LayoutPrincipalLojaWidget extends StatelessWidget {
                         temNovasMensagens: temNovasMensagensLoja,
                         ehLojaColetivaNous:
                             lojaId == PdvProvider.idLojaColetivaNous,
+                        ehFretesEViagens:
+                            lojaAtual?.ehFretesEViagens ?? false,
                       ),
                       Expanded(
                         child: Column(
@@ -212,6 +214,8 @@ class LayoutPrincipalLojaWidget extends StatelessWidget {
                     maxWidth: larguraDinamica,
                     ehLojaColetivaNous:
                         lojaId == PdvProvider.idLojaColetivaNous,
+                    apenasDadosEGestao:
+                        lojaAtual?.ehFretesEViagens ?? false,
                   ),
                   FloatingBottomNavBar(maxWidth: larguraDinamica),
                 ],

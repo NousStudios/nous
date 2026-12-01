@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
+import 'package:nous/src/features/delivery/models/corrida_frete.dart';
+import 'package:nous/src/features/delivery/views/dialogs/dialog_solicitar_motorista_mapa.dart';
 import 'package:nous/src/features/pdv/models/cliente.dart';
+import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:nous/src/features/pdv/models/configuracoes_impressora.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/services/impressao_service.dart';
@@ -380,7 +384,71 @@ class _VendaConcluidaConteudoState extends State<_VendaConcluidaConteudo> {
           ),
           const SizedBox(height: 16),
           _blocoCamposCliente(),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                side: BorderSide(color: theme.borderColor),
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+              onPressed: () async {
+                final cli = widget.cliente;
+                final destino = cli != null && cli.endereco.isNotEmpty
+                    ? '${cli.endereco}${cli.numero.isNotEmpty ? ', ${cli.numero}' : ''}'
+                    : (pedido.enderecoEntrega.isNotEmpty
+                        ? pedido.enderecoEntrega
+                        : 'Endereço de ${pedido.clienteNome}');
+                final criada = await DialogSolicitarMotoristaMapa.mostrar(
+                  context,
+                  theme: theme,
+                  titulo:
+                      'Solicitar Entregador (#${pedido.numero.toString().padLeft(4, '0')})',
+                  tipoCorrida: TipoCorridaFrete.entregaLoja,
+                  origemLabel: pedido.nomeVendedor.isNotEmpty
+                      ? pedido.nomeVendedor
+                      : 'Endereço da Loja',
+                  destinoLabel: destino,
+                  lojaSolicitanteId: pedido.lojaId,
+                  lojaSolicitanteNome: pedido.nomeVendedor,
+                  pedidoId: pedido.id,
+                );
+                if (criada != null && context.mounted) {
+                  if (pedido.lojaId.isNotEmpty) {
+                    await context.read<PdvProvider>().vincularCorridaAoPedido(
+                          pedido.lojaId,
+                          pedido.id,
+                          corridaFreteId: criada.id,
+                          entregadorNome: criada.motoristaNome,
+                        );
+                  }
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      backgroundColor: theme.cardBackgroundColor,
+                      content: Text(
+                        'Entregador solicitado (${criada.codigoExibicao})! Código: ${criada.codigoConfirmacaoEntrega}',
+                        style: theme.getTextStyle(color: theme.textColor),
+                      ),
+                    ),
+                  );
+                }
+              },
+              icon: Icon(
+                Icons.two_wheeler_rounded,
+                size: 18,
+                color: theme.textColor,
+              ),
+              label: Text(
+                'Solicitar Entregador',
+                style: theme.getTextStyle(fontSize: 13, color: theme.textColor),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
           Row(
             children: [
               Expanded(

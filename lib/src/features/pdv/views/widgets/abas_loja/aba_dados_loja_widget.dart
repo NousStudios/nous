@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/core/widgets/texto_rolante.dart';
 import 'package:nous/src/features/auth/models/usuario_nous.dart';
+import 'package:nous/src/features/delivery/models/configuracao_motorista.dart';
+import 'package:nous/src/features/delivery/views/widgets/bloco_cnh_veiculos_aba_dados.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/membro_loja.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
@@ -219,6 +221,14 @@ class AbaDadosLojaWidget extends StatelessWidget {
                     pdv.atualizarCoordenadasLoja(lojaId, lat, lon);
                   },
                 ),
+                if (lojaAtual?.ehFretesEViagens ?? false)
+                  BlocoCnhVeiculosAbaDados(
+                    theme: theme,
+                    lojaId: lojaId,
+                    configuracaoInicial: lojaAtual?.configuracaoMotorista ??
+                        const ConfiguracaoMotorista(),
+                    habilitado: possoEditarDados,
+                  ),
                 const SizedBox(height: 20),
                 SizedBox(
                   width: double.infinity,

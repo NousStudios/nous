@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/features/auth/models/usuario_nous.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
+import 'package:nous/src/features/delivery/views/gestao_fretes_view.dart';
 import 'package:nous/src/features/pdv/models/categoria_loja.dart';
 import 'package:nous/src/features/pdv/models/cliente.dart';
 import 'package:nous/src/features/pdv/models/grupo_componentes_loja.dart';
@@ -12,6 +13,7 @@ import 'package:nous/src/features/pdv/models/mesa_loja.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:nous/src/features/pdv/views/dados_perfil_view.dart';
+import 'package:nous/src/features/pdv/views/vitrine_loja_view.dart';
 import 'package:nous/src/features/pdv/views/widgets/aba_gestao_nous_widget.dart';
 import 'package:nous/src/features/pdv/views/widgets/abas_loja/aba_ajustes_loja_widget.dart';
 import 'package:nous/src/features/pdv/views/widgets/abas_loja/aba_catalogo_loja_widget.dart';
@@ -23,6 +25,7 @@ import 'package:nous/src/features/pdv/views/widgets/gestao_loja_container.dart';
 class SeletorConteudoAbasLojaWidget extends StatelessWidget {
   final String lojaId;
   final AbaLoja abaSelecionada;
+  final ValueChanged<AbaLoja>? onTrocarAba;
   final AppTheme theme;
   final BoxDecoration decoracaoBloco;
 
@@ -135,6 +138,7 @@ class SeletorConteudoAbasLojaWidget extends StatelessWidget {
     super.key,
     required this.lojaId,
     required this.abaSelecionada,
+    this.onTrocarAba,
     required this.theme,
     required this.decoracaoBloco,
     required this.controllers,
@@ -332,6 +336,27 @@ class SeletorConteudoAbasLojaWidget extends StatelessWidget {
           );
         }
         final loja = context.watch<PdvProvider>().buscarPorId(lojaId);
+        if (loja?.ehFretesEViagens ?? false) {
+          return GestaoFretesView(
+            theme: theme,
+            lojaId: lojaId,
+            onMensagens: onMensagens,
+            temNovasMensagens: temNovasMensagensLoja,
+            onRelatorios: onRelatorios,
+            onFinanceiro: onFinanceiro,
+            onPerfilPublico: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => VitrineLojaView(
+                    lojaId: lojaId,
+                    lojaFallback: loja,
+                  ),
+                ),
+              );
+            },
+            onIrParaDados: () => onTrocarAba?.call(AbaLoja.dados),
+          );
+        }
         final onlineEfetivo = loja?.aberta ?? lojaOnline;
         return GestaoLojaContainer(
           theme: theme,

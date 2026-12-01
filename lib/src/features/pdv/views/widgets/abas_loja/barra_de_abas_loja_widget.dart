@@ -8,6 +8,7 @@ class BarraDeAbasDaLojaWidget extends StatelessWidget {
   final ValueChanged<AbaLoja> aoTrocarAba;
   final double maxWidth;
   final bool ehLojaColetivaNous;
+  final bool apenasDadosEGestao;
 
   const BarraDeAbasDaLojaWidget({
     super.key,
@@ -16,6 +17,7 @@ class BarraDeAbasDaLojaWidget extends StatelessWidget {
     required this.aoTrocarAba,
     this.maxWidth = 1400.0,
     this.ehLojaColetivaNous = false,
+    this.apenasDadosEGestao = false,
   });
 
   String _rotulo(AbaLoja aba) {
@@ -37,7 +39,7 @@ class BarraDeAbasDaLojaWidget extends StatelessWidget {
     final sobra = larguraDaTela - maxWidth;
     final margemLateral = (sobra / 2).clamp(0.0, larguraDaTela / 2);
 
-    final abas = ehLojaColetivaNous
+    final abas = (ehLojaColetivaNous || apenasDadosEGestao)
         ? const [AbaLoja.dados, AbaLoja.gestao]
         : AbaLoja.values;
 

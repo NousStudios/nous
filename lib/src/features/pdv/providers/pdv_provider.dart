@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:nous/src/features/delivery/models/configuracao_motorista.dart';
 import 'package:nous/src/features/auth/models/usuario_nous.dart';
 import 'package:nous/src/features/busca/controllers/helpers/busca_mapa_coordenadas_helper.dart';
 import 'package:nous/src/features/busca/services/mapa_geo_service.dart';
@@ -245,18 +246,94 @@ class PdvProvider extends ChangeNotifier {
     required String endereco, required String numero, String cidade = '',
     String cep = '', required String email, String redesSociais = '',
     required String categorias, required String tags, String logo = '',
+    ConfiguracaoMotorista? configuracaoMotorista,
   }) {
     final novaLoja = PdvGestaoLojaHelper.criarNovaLoja(
       cpf: _cpfAtual ?? '', nome: nome, cnpj: cnpj, telefone: telefone,
       endereco: endereco, numero: numero, cidade: cidade, cep: cep,
       email: email, redesSociais: redesSociais, categorias: categorias,
-      tags: tags, logo: logo,
+      tags: tags, logo: logo, configuracaoMotorista: configuracaoMotorista,
     );
     _lojas.add(novaLoja);
     _herdarCalibracaoImpressoraEntreLojasLocais();
     notifyListeners();
     _salvarLojaNoCofreCorreto(_lojas.last);
     unawaited(_geocodificarESalvarCoordenadasLoja(_lojas.last));
+  }
+
+  /// Retorna a loja de Fretes e Viagens que está online para o usuário atual, se houver.
+  Loja? get lojaFretesOnlineAtiva {
+    for (final loja in _lojas) {
+      if (loja.ehFretesEViagens &&
+          (loja.configuracaoMotorista?.online ?? false)) {
+        return loja;
+      }
+    }
+    return null;
+  }
+
+  /// Atualiza a configuração do motorista de uma loja Fretes e Viagens.
+  /// Garante que apenas uma loja de Fretes e Viagens fique online por vez.
+  Future<void> atualizarConfiguracaoMotorista(
+    String lojaId,
+    ConfiguracaoMotorista config,
+  ) async {
+    final agora = DateTime.now();
+    final configComData = config.copyWith(atualizadaEm: agora);
+
+    if (configComData.online) {
+      for (var i = 0; i < _lojas.length; i++) {
+        final outra = _lojas[i];
+        if (outra.id != lojaId &&
+            outra.ehFretesEViagens &&
+            (outra.configuracaoMotorista?.online ?? false)) {
+          final desligada = outra.copyWith(
+            configuracaoMotorista: outra.configuracaoMotorista!.copyWith(
+              online: false,
+              atualizadaEm: agora,
+            ),
+            aberta: false,
+            atualizadaEm: agora,
+          );
+          _lojas[i] = desligada;
+          unawaited(_salvarLojaNoCofreCorreto(desligada));
+        }
+      }
+    }
+
+    await _mutarLojaAsync(lojaId, (loja) {
+      return loja.copyWith(
+        configuracaoMotorista: configComData,
+        aberta: configComData.online,
+        atualizadaEm: agora,
+      );
+    });
+  }
+
+  /// Vincula uma corrida de frete (e opcionalmente o nome do entregador) a um PedidoLoja.
+  Future<void> vincularCorridaAoPedido(
+    String lojaId,
+    String pedidoId, {
+    required String corridaFreteId,
+    String entregadorNome = '',
+  }) async {
+    await _mutarLojaAsync(lojaId, (loja) {
+      final idx = loja.pedidosLoja.indexWhere((p) => p.id == pedidoId);
+      if (idx == -1) return null;
+      final pedidosAtualizados = List.of(loja.pedidosLoja);
+      final atual = pedidosAtualizados[idx];
+      pedidosAtualizados[idx] = atual.copyWith(
+        corridaFreteId: corridaFreteId,
+        entregadorNome:
+            entregadorNome.isNotEmpty ? entregadorNome : atual.entregadorNome,
+        modalidadeEntrega: 'entrega',
+        atualizadaEm: DateTime.now(),
+      );
+      return loja.copyWith(
+        pedidosLoja: pedidosAtualizados,
+        atualizadaEm: DateTime.now(),
+      );
+    });
   }
 
   Future<void> adicionarOuAtualizarLoja(Loja loja) async {

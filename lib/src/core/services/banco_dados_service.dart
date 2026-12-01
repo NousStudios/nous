@@ -276,6 +276,25 @@ class BancoDadosService {
     ''');
     await db.execute(
         'CREATE INDEX IF NOT EXISTS idx_outbox_eventos_loja ON outbox_eventos (loja_id, criado_em ASC);');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS corridas_frete (
+        id TEXT PRIMARY KEY,
+        solicitante_cpf TEXT NOT NULL,
+        motorista_cpf TEXT NOT NULL,
+        loja_solicitante_id TEXT NOT NULL,
+        status TEXT NOT NULL,
+        atualizada_em TEXT NOT NULL,
+        excluido INTEGER NOT NULL DEFAULT 0,
+        dados_json TEXT NOT NULL
+      );
+    ''');
+    await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_corridas_status ON corridas_frete (status, excluido, atualizada_em DESC);');
+    await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_corridas_motorista ON corridas_frete (motorista_cpf, atualizada_em DESC);');
+    await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_corridas_solicitante ON corridas_frete (solicitante_cpf, atualizada_em DESC);');
   }
 
   static int _primeiroValorInteiro(List<Map<String, Object?>> list) {

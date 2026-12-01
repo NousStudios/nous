@@ -244,8 +244,8 @@ Dois estados mudam o comportamento de várias telas:
 - Tocar numa loja entra nela (6).
 
 ### 5.2 Criar perfil / loja
-📄 `pdv/views/widgets/criar_perfil_dialog.dart` · `pdv/views/cadastrar_loja_view.dart` (a confirmar a divisão entre os dois)
-- Escolha de categoria: **Loja Padrão** (varejo, venda direta), **Restaurante** (cardápio, adicionais, mesas e comandas), **Fretes e Viagens** (transporte e entregas).
+📄 `pdv/views/widgets/criar_perfil_dialog.dart` · `pdv/views/cadastrar_loja_view.dart` · `delivery/views/gestao_fretes_view.dart`
+- Escolha de categoria: **Loja Padrão** (varejo, venda direta), **Restaurante** (cardápio, adicionais, mesas e comandas), **Fretes e Viagens** (transporte e entregas, com cadastro de CNH, múltiplos veículos, apenas abas **Dados** e **Gestão**, botão Online/Offline exclusivo por CPF, equipamento, `R$/km`, condomínios e bairros preferenciais, atalho no mapa e marcador com foto do usuário sobre o ícone do veículo).
 - Importar um backup **mescla** sem duplicar loja com o mesmo CNPJ (5.4).
 
 ### 5.3 Janela de Atualização
@@ -666,4 +666,4 @@ Todas abrem centralizadas, aceitam **F11** e, no desktop expandido, ficam em **d
 - Leitores USB de código de barras funcionam como teclado.
 
 ## 9. O que ainda não existe (pastas reservadas)
-`features/timeline`, `features/delivery`, `features/banco`, `features/autogestao`. (Módulo `chat` e Perfil Social agora implementados).
+`features/banco`, `features/autogestao`. (Módulos `chat`, `timeline` e `delivery` implementados).

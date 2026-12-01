@@ -17,6 +17,7 @@ class DesktopSidebarWidget extends StatelessWidget {
   final bool caixaAberto;
   final bool temNovasMensagens;
   final bool ehLojaColetivaNous;
+  final bool ehFretesEViagens;
 
   const DesktopSidebarWidget({
     super.key,
@@ -33,6 +34,7 @@ class DesktopSidebarWidget extends StatelessWidget {
     this.caixaAberto = false,
     this.temNovasMensagens = false,
     this.ehLojaColetivaNous = false,
+    this.ehFretesEViagens = false,
   });
 
   String _obterTeclaParaAcao(String acao) {
@@ -164,7 +166,7 @@ class DesktopSidebarWidget extends StatelessWidget {
                   selecionada: abaSelecionada == AbaLoja.dados,
                   onTap: () => onTrocarAba(AbaLoja.dados),
                 ),
-                if (!ehLojaColetivaNous) ...[
+                if (!ehLojaColetivaNous && !ehFretesEViagens) ...[
                   _ItemAbaSidebar(
                     theme: theme,
                     titulo: 'Ajustes do Perfil',
@@ -182,8 +184,14 @@ class DesktopSidebarWidget extends StatelessWidget {
                 ],
                 _ItemAbaSidebar(
                   theme: theme,
-                  titulo: ehLojaColetivaNous ? 'Gestão / Comunidade' : 'Gestão de Pedidos',
-                  icone: Icons.receipt_long,
+                  titulo: ehLojaColetivaNous
+                      ? 'Gestão / Comunidade'
+                      : (ehFretesEViagens
+                          ? 'Gestão Fretes e Viagens'
+                          : 'Gestão de Pedidos'),
+                  icone: ehFretesEViagens
+                      ? Icons.two_wheeler_rounded
+                      : Icons.receipt_long,
                   selecionada: abaSelecionada == AbaLoja.gestao,
                   onTap: () => onTrocarAba(AbaLoja.gestao),
                 ),

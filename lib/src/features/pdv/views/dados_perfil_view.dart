@@ -217,6 +217,7 @@ class _DadosPerfilViewState extends State<DadosPerfilView> {
     return SeletorConteudoAbasLojaWidget(
       lojaId: widget.lojaId,
       abaSelecionada: _abaSelecionada,
+      onTrocarAba: (aba) => setState(() => _abaSelecionada = aba),
       theme: theme,
       decoracaoBloco: _decoracaoDoBloco(theme),
       controllers: _c.controllers,

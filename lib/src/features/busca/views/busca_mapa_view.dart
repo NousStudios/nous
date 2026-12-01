@@ -24,9 +24,16 @@ import 'package:nous/src/features/busca/views/widgets/hud_navegacao_ativa.dart';
 import 'package:nous/src/features/busca/views/widgets/lista_resultados_busca_mapa.dart';
 import 'package:nous/src/features/busca/views/widgets/marcadores_mapa_widget.dart';
 import 'package:nous/src/features/busca/views/widgets/painel_rotas_mapa.dart';
+import 'package:nous/src/features/delivery/models/corrida_frete.dart';
+import 'package:nous/src/features/delivery/models/veiculo_motorista.dart';
+import 'package:nous/src/features/delivery/services/delivery_service.dart';
+import 'package:nous/src/features/delivery/views/dialogs/dialog_nova_rota_motorista.dart';
+import 'package:nous/src/features/delivery/views/widgets/card_acompanhamento_solicitante_mapa.dart';
+import 'package:nous/src/features/delivery/views/widgets/card_corrida_ativa_mapa.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:nous/src/features/pdv/services/rede_local/cliente_rede_local.dart';
+import 'package:nous/src/features/pdv/views/dados_perfil_view.dart';
 import 'package:nous/src/features/timeline/services/timeline_service.dart';
 
 /// Tela de Busca Universal & Mapa Interativo do Nous.
@@ -70,19 +77,104 @@ class _BuscaMapaViewState extends State<BuscaMapaView>
     };
     _controller.addListener(_aoMudarController);
     MapaEspelhamentoService.instancia.addListener(_aoMudarEspelhamento);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
       _pdvProviderRef = context.read<PdvProvider>();
       _pdvProviderRef?.addListener(_aoMudarRede);
-      _controller.inicializar(
+      final auth = context.read<AuthProvider>();
+      final cpfUsuario = auth.cpf;
+      final nomeUsuario = auth.contaAtual?.nome ?? '';
+      await _controller.inicializar(
         _pdvProviderRef!,
         lojaDestinoInicial: widget.lojaDestinoInicial,
-        cpfUsuario: context.read<AuthProvider>().cpf,
+        cpfUsuario: cpfUsuario,
       );
+      if (!mounted) return;
+      if (cpfUsuario.isNotEmpty) {
+        DeliveryService.solicitarSincronizacaoCorridasRede();
+        final lojaOnline = _pdvProviderRef?.lojaFretesOnlineAtiva;
+        if (lojaOnline != null) {
+          DeliveryService.transmitirStatusMotorista(
+            cpf: cpfUsuario,
+            nome: nomeUsuario.isNotEmpty ? nomeUsuario : lojaOnline.nome,
+            loja: lojaOnline,
+            coord: _controller.posicaoUsuario,
+          );
+        }
+        await DeliveryService.carregarCorridaAtivaDoMotorista(cpfUsuario);
+        await DeliveryService.carregarCorridaSolicitadaDoUsuario(cpfUsuario);
+        final corridaAtiva = DeliveryService.corridaAtivaNotifier.value;
+        if (corridaAtiva != null && mounted) {
+          _tracarRotaCorridaAtiva(corridaAtiva);
+        }
+      }
     });
     ClienteRedeLocal().presencasAtivas.addListener(_aoMudarRede);
     ClienteRedeLocal().estaConectado.addListener(_aoMudarRede);
     TimelineService.alteracoesTimelineNotifier.addListener(_aoMudarRede);
+    DeliveryService.motoristasOnlineGpsNotifier.addListener(_aoMudarRede);
+    DeliveryService.novaOfertaNotifier.addListener(_aoChegarNovaOfertaNoMapa);
+  }
+
+  DateTime? _ultimoBroadcastGpsMotorista;
+
+  void _transmitirGpsSeMotoristaOnline() {
+    final pos = _controller.posicaoUsuario;
+    if (pos == null || !mounted) return;
+    final lojaOnline = _pdvProviderRef?.lojaFretesOnlineAtiva;
+    final veiculo = lojaOnline?.configuracaoMotorista?.veiculoAtivo;
+    if (lojaOnline == null || veiculo == null) return;
+
+    final agora = DateTime.now();
+    if (_ultimoBroadcastGpsMotorista != null &&
+        agora.difference(_ultimoBroadcastGpsMotorista!).inSeconds < 5) {
+      return;
+    }
+    _ultimoBroadcastGpsMotorista = agora;
+    final auth = context.read<AuthProvider>();
+    DeliveryService.transmitirPosicaoMotorista(
+      cpf: auth.cpf,
+      nome: auth.contaAtual?.nome ?? lojaOnline.nome,
+      lojaId: lojaOnline.id,
+      tipoVeiculo: veiculo.tipo,
+      latitude: pos.latitude,
+      longitude: pos.longitude,
+    );
+  }
+
+  Future<void> _aoChegarNovaOfertaNoMapa() async {
+    final oferta = DeliveryService.novaOfertaNotifier.value;
+    if (oferta == null || !mounted) return;
+    final lojaOnline = _pdvProviderRef?.lojaFretesOnlineAtiva;
+    if (lojaOnline == null) return;
+    DeliveryService.novaOfertaNotifier.value = null;
+
+    final theme = ThemeController.currentTheme.value;
+    final res = await DialogNovaRotaMotorista.mostrar(
+      context,
+      theme: theme,
+      corrida: oferta,
+    );
+    if (res == null || !mounted) return;
+    final auth = context.read<AuthProvider>();
+    if (res.acao == AcaoOfertaRota.aceitar) {
+      final aceita = await DeliveryService.aceitarCorrida(
+        corrida: oferta,
+        lojaMotorista: lojaOnline,
+        motoristaCpf: auth.cpf,
+        motoristaNome: auth.contaAtual?.nome ?? lojaOnline.nome,
+      );
+      if (mounted) _tracarRotaCorridaAtiva(aceita);
+    } else if (res.acao == AcaoOfertaRota.negociar &&
+        res.valorNegociado != null) {
+      await DeliveryService.proporNovoValor(
+        corrida: oferta,
+        novoValor: res.valorNegociado!,
+        lojaMotorista: lojaOnline,
+        motoristaCpf: auth.cpf,
+        motoristaNome: auth.contaAtual?.nome ?? lojaOnline.nome,
+      );
+    }
   }
 
   void _aoMudarEspelhamento() {
@@ -121,6 +213,7 @@ class _BuscaMapaViewState extends State<BuscaMapaView>
 
   void _aoMudarController() {
     if (!mounted) return;
+    _transmitirGpsSeMotoristaOnline();
     if (_navegandoAoVivoNotifier.value != _controller.navegandoAoVivo) {
       _navegandoAoVivoNotifier.value = _controller.navegandoAoVivo;
     }
@@ -231,6 +324,8 @@ class _BuscaMapaViewState extends State<BuscaMapaView>
     ClienteRedeLocal().presencasAtivas.removeListener(_aoMudarRede);
     ClienteRedeLocal().estaConectado.removeListener(_aoMudarRede);
     TimelineService.alteracoesTimelineNotifier.removeListener(_aoMudarRede);
+    DeliveryService.motoristasOnlineGpsNotifier.removeListener(_aoMudarRede);
+    DeliveryService.novaOfertaNotifier.removeListener(_aoChegarNovaOfertaNoMapa);
     _buscaTextController.dispose();
     _buscaFocusNode.dispose();
     _controller.dispose();
@@ -261,8 +356,185 @@ class _BuscaMapaViewState extends State<BuscaMapaView>
     }
   }
 
+  void _tracarRotaCorridaAtiva(CorridaFrete corrida) {
+    final indoRetirar = corrida.status == StatusCorridaFrete.coletando ||
+        corrida.status == StatusCorridaFrete.aceita;
+    final lat = indoRetirar ? corrida.origemLat : corrida.destinoLat;
+    final lng = indoRetirar ? corrida.origemLng : corrida.destinoLng;
+    final endereco = indoRetirar
+        ? '${corrida.origemEndereco}${corrida.origemNumero.isNotEmpty ? ', ${corrida.origemNumero}' : ''}'
+        : '${corrida.destinoEndereco}${corrida.destinoNumero.isNotEmpty ? ', ${corrida.destinoNumero}' : ''}';
+    if (lat != null && lng != null) {
+      _controller.tracarRotaPara(
+        destino: LatLng(lat, lng),
+        destinoLabel: endereco.isNotEmpty ? endereco : 'Destino da Rota',
+      );
+    }
+  }
+
+  Future<void> _avancarEtapaCorrida(
+    CorridaFrete corrida,
+    AppTheme theme,
+  ) async {
+    final indoRetirar = corrida.status == StatusCorridaFrete.coletando ||
+        corrida.status == StatusCorridaFrete.aceita;
+    if (indoRetirar) {
+      final atualizada = await DeliveryService.marcarRetirada(corrida);
+      if (!mounted) return;
+      _tracarRotaCorridaAtiva(atualizada);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: theme.cardBackgroundColor,
+          content: Text(
+            'Retirada confirmada! Rota para entrega traçada.',
+            style: theme.getTextStyle(color: theme.textColor),
+          ),
+        ),
+      );
+    } else {
+      if (corrida.codigoConfirmacaoEntrega.isNotEmpty) {
+        final confirmado = await _confirmarCodigoEntrega(corrida, theme);
+        if (!confirmado || !mounted) return;
+      }
+      await DeliveryService.concluirEntrega(corrida);
+      if (!mounted) return;
+      _controller.fecharModoRota();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: theme.cardBackgroundColor,
+          content: Text(
+            'Entrega concluída com sucesso!',
+            style: theme.getTextStyle(color: theme.textColor),
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<bool> _confirmarCodigoEntrega(
+    CorridaFrete corrida,
+    AppTheme theme,
+  ) async {
+    final codigoCtrl = TextEditingController();
+    String? erro;
+
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => Dialog(
+          backgroundColor: theme.cardBackgroundColor,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(color: theme.borderColor),
+          ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 360),
+            child: Padding(
+              padding: const EdgeInsets.all(18),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Código de Entrega',
+                    textAlign: TextAlign.center,
+                    style: theme.getTextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: theme.textColor,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Peça ao recebedor o código de 4 dígitos para confirmar a entrega.',
+                    textAlign: TextAlign.center,
+                    style: theme.getTextStyle(
+                      fontSize: 12,
+                      color: theme.secondaryTextColor,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: codigoCtrl,
+                    keyboardType: TextInputType.number,
+                    maxLength: 4,
+                    textAlign: TextAlign.center,
+                    style: theme.getTextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.bold,
+                      color: theme.textColor,
+                    ),
+                    decoration: InputDecoration(
+                      counterText: '',
+                      hintText: '0000',
+                      errorText: erro,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: BorderSide(color: theme.borderColor),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () => Navigator.of(ctx).pop(false),
+                          style: OutlinedButton.styleFrom(
+                            side: BorderSide(color: theme.borderColor),
+                          ),
+                          child: Text(
+                            'Cancelar',
+                            style: theme.getTextStyle(
+                              color: theme.secondaryTextColor,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () {
+                            if (codigoCtrl.text.trim() !=
+                                corrida.codigoConfirmacaoEntrega) {
+                              setModalState(
+                                () => erro = 'Código incorreto. Tente novamente.',
+                              );
+                              return;
+                            }
+                            Navigator.of(ctx).pop(true);
+                          },
+                          style: OutlinedButton.styleFrom(
+                            backgroundColor: theme.buttonColor,
+                            foregroundColor: theme.buttonTextColor,
+                            side: BorderSide(color: theme.borderColor),
+                          ),
+                          child: Text(
+                            'Confirmar',
+                            style: theme.getTextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: theme.buttonTextColor,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    codigoCtrl.dispose();
+    return ok ?? false;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final lojaFretesOnline = context.watch<PdvProvider>().lojaFretesOnlineAtiva;
     return ValueListenableBuilder<AppTheme>(
       valueListenable: ThemeController.currentTheme,
       builder: (context, theme, _) {
@@ -371,6 +643,10 @@ class _BuscaMapaViewState extends State<BuscaMapaView>
                           theme: theme,
                           usuarioLogado:
                               context.read<AuthProvider>().contaAtual,
+                          veiculoOnlineUsuario: lojaFretesOnline
+                              ?.configuracaoMotorista
+                              ?.veiculoAtivo
+                              ?.tipo,
                         ),
                       ),
                     ],
@@ -598,6 +874,31 @@ class _BuscaMapaViewState extends State<BuscaMapaView>
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
+                          if (lojaFretesOnline != null) ...[
+                            _botaoFlutuanteMapa(
+                              theme: theme,
+                              icone: lojaFretesOnline
+                                      .configuracaoMotorista
+                                      ?.veiculoAtivo
+                                      ?.tipo
+                                      .icone ??
+                                  Icons.two_wheeler_rounded,
+                              tooltip:
+                                  'Gestão Fretes (${lojaFretesOnline.nome})',
+                              ativo: true,
+                              onTap: () {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) => DadosPerfilView(
+                                      lojaId: lojaFretesOnline.id,
+                                      abaInicial: AbaLoja.gestao,
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                            const SizedBox(height: 10),
+                          ],
                           _botaoFlutuanteMapa(
                             theme: theme,
                             icone: Icons.alt_route_rounded,
@@ -621,6 +922,70 @@ class _BuscaMapaViewState extends State<BuscaMapaView>
                         ],
                       ),
                     ),
+
+                  // Card de corrida ativa do motorista (etapa 1: retirada -> etapa 2: entrega)
+                  ValueListenableBuilder<CorridaFrete?>(
+                    valueListenable: DeliveryService.corridaAtivaNotifier,
+                    builder: (context, corridaAtiva, _) {
+                      if (corridaAtiva == null ||
+                          _controller.painelBuscaExpandido ||
+                          _controller.exibirCatalogoComercial) {
+                        return const SizedBox.shrink();
+                      }
+                      return Positioned(
+                        left: 14,
+                        right: 14,
+                        bottom: temCardRotaInferior || temCardEntidade
+                            ? 200
+                            : 84,
+                        child: CardCorridaAtivaMapa(
+                          theme: theme,
+                          corrida: corridaAtiva,
+                          onAbrirRotaNoMapa: () =>
+                              _tracarRotaCorridaAtiva(corridaAtiva),
+                          onAvancarEtapa: () =>
+                              _avancarEtapaCorrida(corridaAtiva, theme),
+                        ),
+                      );
+                    },
+                  ),
+
+                  // Card de acompanhamento do solicitante (quando chamou motorista/frete)
+                  ValueListenableBuilder<CorridaFrete?>(
+                    valueListenable:
+                        DeliveryService.corridaSolicitadaAtivaNotifier,
+                    builder: (context, corridaSolicitada, _) {
+                      if (corridaSolicitada == null ||
+                          _controller.painelBuscaExpandido ||
+                          _controller.exibirCatalogoComercial) {
+                        return const SizedBox.shrink();
+                      }
+                      return Positioned(
+                        left: 14,
+                        right: 14,
+                        bottom: temCardRotaInferior || temCardEntidade
+                            ? 200
+                            : 84,
+                        child: CardAcompanhamentoSolicitanteMapa(
+                          theme: theme,
+                          corrida: corridaSolicitada,
+                          onResponderNegociacao: (aceitar) async {
+                            final atualizada =
+                                await DeliveryService.responderNegociacao(
+                              corrida: corridaSolicitada,
+                              aceitar: aceitar,
+                            );
+                            DeliveryService
+                                .corridaSolicitadaAtivaNotifier.value = atualizada;
+                          },
+                          onCancelarSolicitacao: () =>
+                              DeliveryService.cancelarSolicitacao(
+                            corridaSolicitada,
+                          ),
+                        ),
+                      );
+                    },
+                  ),
 
                   // 4. Card Flutuante Inferior: Resumo da Rota (Iniciar) OU Entidade Selecionada
                   if (temCardRotaInferior && !_controller.painelBuscaExpandido)

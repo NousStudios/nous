@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:nous/src/features/delivery/models/configuracao_motorista.dart';
 import 'package:nous/src/features/pdv/models/agendamento_funcionamento.dart';
 import 'package:nous/src/features/pdv/models/cargo_loja.dart';
 import 'package:nous/src/features/pdv/models/categoria_loja.dart';
@@ -84,9 +85,18 @@ class Loja {
   final String corDestaquePerfilHex;
   final double? latitude;
   final double? longitude;
+  final ConfiguracaoMotorista? configuracaoMotorista;
   final DateTime? dadosAtualizadosEm;
   final DateTime? atualizadaEm;
   final bool excluido;
+
+  bool get ehRestaurante =>
+      categorias.toLowerCase().contains('restaurante');
+
+  bool get ehFretesEViagens {
+    final cat = categorias.toLowerCase();
+    return cat.contains('frete') || cat.contains('viagen');
+  }
 
   /// Retorna o estado real do layout expandido respeitando o dispositivo ativo.
   /// Em celulares (Android e iOS), retorna sempre falso para prevenir desaparecimento de botões.
@@ -153,6 +163,7 @@ class Loja {
     this.corDestaquePerfilHex = '',
     this.latitude,
     this.longitude,
+    this.configuracaoMotorista,
     this.dadosAtualizadosEm,
     this.atualizadaEm,
     this.excluido = false,
@@ -212,6 +223,7 @@ class Loja {
     String? corDestaquePerfilHex,
     double? latitude,
     double? longitude,
+    ConfiguracaoMotorista? configuracaoMotorista,
     DateTime? dadosAtualizadosEm,
     DateTime? atualizadaEm,
     bool? excluido,
@@ -276,6 +288,8 @@ class Loja {
       corDestaquePerfilHex: corDestaquePerfilHex ?? this.corDestaquePerfilHex,
       latitude: latitude ?? this.latitude,
       longitude: longitude ?? this.longitude,
+      configuracaoMotorista:
+          configuracaoMotorista ?? this.configuracaoMotorista,
       dadosAtualizadosEm: dadosAtualizadosEm ?? this.dadosAtualizadosEm,
       atualizadaEm: atualizadaEm ?? this.atualizadaEm,
       excluido: excluido ?? this.excluido,
@@ -346,6 +360,8 @@ class Loja {
       'corDestaquePerfilHex': corDestaquePerfilHex,
       if (latitude != null) 'latitude': latitude,
       if (longitude != null) 'longitude': longitude,
+      if (configuracaoMotorista != null)
+        'configuracaoMotorista': configuracaoMotorista!.toJson(),
       if (dadosAtualizadosEm != null)
         'dadosAtualizadosEm': dadosAtualizadosEm!.toIso8601String(),
       if (atualizadaEm != null)
@@ -496,6 +512,11 @@ class Loja {
       corDestaquePerfilHex: json['corDestaquePerfilHex'] as String? ?? '',
       latitude: (json['latitude'] as num?)?.toDouble(),
       longitude: (json['longitude'] as num?)?.toDouble(),
+      configuracaoMotorista: json['configuracaoMotorista'] is Map<String, dynamic>
+          ? ConfiguracaoMotorista.fromJson(
+              json['configuracaoMotorista'] as Map<String, dynamic>,
+            )
+          : null,
       dadosAtualizadosEm: json['dadosAtualizadosEm'] != null
           ? DateTime.tryParse(json['dadosAtualizadosEm'] as String)
           : null,
@@ -529,6 +550,7 @@ class Loja {
       escalasTrabalho: const [],
       membros: const [],
       configuracoesImpressora: const ConfiguracoesImpressora(),
+      configuracaoMotorista: configuracaoMotorista?.toVisaoPublica(),
     );
   }
 

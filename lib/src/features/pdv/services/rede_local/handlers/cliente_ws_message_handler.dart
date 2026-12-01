@@ -5,6 +5,7 @@ import 'package:nous/src/features/busca/models/avaliacao_produto.dart';
 import 'package:nous/src/features/busca/models/projeto_comunitario.dart';
 import 'package:nous/src/features/busca/services/avaliacoes_produto_service.dart';
 import 'package:nous/src/features/busca/services/mapa_espelhamento_service.dart';
+import 'package:nous/src/features/delivery/services/delivery_service.dart';
 import 'package:nous/src/features/busca/services/projetos_comunitarios_service.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
@@ -67,6 +68,22 @@ class ClienteWsMessageHandler {
           dados,
           ctx.authProvider?.cpf,
         );
+        return;
+      }
+
+      if (tipo == 'motorista_gps_ao_vivo') {
+        final gpsMap = dados['dados'];
+        if (gpsMap is Map<String, dynamic>) {
+          DeliveryService.receberPosicaoMotoristaRede(gpsMap);
+        }
+        return;
+      }
+
+      if (tipo == 'corrida_frete_atualizada') {
+        final corridaMap = dados['dados'];
+        if (corridaMap is Map<String, dynamic>) {
+          await DeliveryService.processarRecepcaoRede(corridaMap);
+        }
         return;
       }
 

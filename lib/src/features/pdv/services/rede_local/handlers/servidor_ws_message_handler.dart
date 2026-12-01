@@ -7,6 +7,8 @@ import 'package:nous/src/features/busca/models/avaliacao_produto.dart';
 import 'package:nous/src/features/busca/models/projeto_comunitario.dart';
 import 'package:nous/src/features/busca/services/avaliacoes_produto_service.dart';
 import 'package:nous/src/features/busca/services/mapa_espelhamento_service.dart';
+import 'package:nous/src/features/delivery/services/corridas_repositorio.dart';
+import 'package:nous/src/features/delivery/services/delivery_service.dart';
 import 'package:nous/src/features/busca/services/projetos_comunitarios_service.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/terminal_conectado_info.dart';
@@ -153,6 +155,55 @@ class ServidorWsMessageHandler {
           ctx.authProvider?.cpf,
         );
         ctx.retransmitirParaOutros(msg, exceto: ws);
+        return;
+      }
+
+      if (tipo == 'solicitar_corridas_abertas') {
+        final abertas = await CorridasRepositorio.listarAbertas(limit: 30);
+        for (final c in abertas) {
+          ws.add(jsonEncode({
+            'tipo': 'corrida_frete_atualizada',
+            'dados': c.toJson(),
+          }));
+        }
+        for (final entry in DeliveryService.motoristasOnlineGpsNotifier.value.entries) {
+          final m = entry.value;
+          ws.add(jsonEncode({
+            'tipo': 'motorista_gps_ao_vivo',
+            'dados': {
+              'cpf': entry.key,
+              'nome': m.nome,
+              'lojaId': m.lojaId,
+              'tipoVeiculo': m.tipoVeiculo.name,
+              'veiculoResumo': m.veiculoResumo,
+              'valorPorKm': m.valorPorKm,
+              'valorMinimoCorrida': m.valorMinimoCorrida,
+              'temBag': m.temBag,
+              'temCapaceteExtra': m.temCapaceteExtra,
+              'online': m.online,
+              if (m.coord != null) 'latitude': m.coord!.latitude,
+              if (m.coord != null) 'longitude': m.coord!.longitude,
+            },
+          }));
+        }
+        return;
+      }
+
+      if (tipo == 'motorista_gps_ao_vivo') {
+        final gpsMap = dados['dados'];
+        if (gpsMap is Map<String, dynamic>) {
+          DeliveryService.receberPosicaoMotoristaRede(gpsMap);
+          ctx.retransmitirParaOutros(msg, exceto: ws);
+        }
+        return;
+      }
+
+      if (tipo == 'corrida_frete_atualizada') {
+        final corridaMap = dados['dados'];
+        if (corridaMap is Map<String, dynamic>) {
+          await DeliveryService.processarRecepcaoRede(corridaMap);
+          ctx.retransmitirParaOutros(msg, exceto: ws);
+        }
         return;
       }
 

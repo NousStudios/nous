@@ -9,6 +9,8 @@ import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/features/auth/models/usuario_nous.dart';
 import 'package:nous/src/features/busca/controllers/busca_mapa_controller.dart';
 import 'package:nous/src/features/busca/models/projeto_comunitario.dart';
+import 'package:nous/src/features/delivery/models/veiculo_motorista.dart';
+import 'package:nous/src/features/delivery/services/delivery_service.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/services/imagem_service.dart';
 import 'package:nous/src/features/pdv/services/rede_local/cliente_rede_local.dart';
@@ -20,6 +22,7 @@ class MarcadoresMapaWidget {
     required BuscaMapaController controller,
     required AppTheme theme,
     UsuarioNous? usuarioLogado,
+    TipoVeiculo? veiculoOnlineUsuario,
   }) {
     final marcadores = <Marker>[];
     final meuCpfNorm =
@@ -31,63 +34,42 @@ class MarcadoresMapaWidget {
         .where((c) => c.length == 11)
         .toSet();
 
-    // 1. Outros usuários: somente se estiverem Online E compartilhando localização em tempo real
+    // 1. Outros usuários e motoristas online em tempo real
+    final motoristasGps = DeliveryService.motoristasOnlineGpsNotifier.value;
     for (final usuario in controller.usuarios) {
       final cpfNorm = usuario.cpf.replaceAll(RegExp(r'\D'), '');
       if (cpfNorm == meuCpfNorm) continue;
-      if (!cpfsOnline.contains(cpfNorm)) continue;
-      final coord = controller.coordenadasUsuariosTempoReal[cpfNorm];
+      final motoristaGps = motoristasGps[cpfNorm];
+      if (!cpfsOnline.contains(cpfNorm) && motoristaGps == null) continue;
+      final coord =
+          motoristaGps?.coord ?? controller.coordenadasUsuariosTempoReal[cpfNorm];
       if (coord == null) continue;
       final selecionado = controller.perfilSelecionado?.cpf == usuario.cpf;
       final fotoResolvida =
           ImagemService.resolverCaminhoExistente(usuario.fotoExibicao);
-      final temFoto = fotoResolvida != null;
 
       marcadores.add(
         Marker(
           point: coord,
-          width: 44,
-          height: 44,
+          width: motoristaGps != null ? 58 : 44,
+          height: motoristaGps != null ? 52 : 44,
           child: GestureDetector(
             onTap: () => controller.selecionarPerfil(usuario),
             child: AnimatedScale(
               scale: selecionado ? 1.18 : 1.0,
               duration: const Duration(milliseconds: 160),
-              child: Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  color: selecionado
-                      ? theme.buttonColor
-                      : theme.cardBackgroundColor,
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: selecionado ? theme.textColor : theme.borderColor,
-                    width: selecionado ? 2 : 1.3,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.35),
-                      blurRadius: 6,
-                      offset: const Offset(0, 2),
+              child: motoristaGps != null
+                  ? _marcadorFotoSobreVeiculo(
+                      theme: theme,
+                      tipoVeiculo: motoristaGps.tipoVeiculo,
+                      fotoResolvida: fotoResolvida,
+                      selecionado: selecionado,
+                    )
+                  : _avatarUsuarioSimples(
+                      theme: theme,
+                      fotoResolvida: fotoResolvida,
+                      selecionado: selecionado,
                     ),
-                  ],
-                ),
-                child: temFoto
-                    ? ClipOval(
-                        child: Image.file(
-                          File(fotoResolvida),
-                          fit: BoxFit.cover,
-                        ),
-                      )
-                    : Icon(
-                        Icons.person_rounded,
-                        size: 18,
-                        color: selecionado
-                            ? theme.buttonTextColor
-                            : theme.textColor,
-                      ),
-              ),
             ),
           ),
         ),
@@ -258,8 +240,12 @@ class MarcadoresMapaWidget {
     marcadores.add(
       Marker(
         point: pontoMeu,
-        width: 48,
-        height: 48,
+        width: veiculoOnlineUsuario != null && !controller.navegandoAoVivo
+            ? 58
+            : 48,
+        height: veiculoOnlineUsuario != null && !controller.navegandoAoVivo
+            ? 52
+            : 48,
         child: GestureDetector(
           onTap: () {
             if (usuarioLogado != null) {
@@ -279,44 +265,52 @@ class MarcadoresMapaWidget {
                     ),
                   ),
                 )
-              : Container(
-                  decoration: BoxDecoration(
-                    color: theme.buttonColor.withValues(alpha: 0.22),
-                    shape: BoxShape.circle,
-                  ),
-                  alignment: Alignment.center,
-                  child: Container(
-                    width: 32,
-                    height: 32,
-                    decoration: BoxDecoration(
-                      color: theme.cardBackgroundColor,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: theme.buttonColor, width: 2.2),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.35),
-                          blurRadius: 6,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
-                    ),
-                    child: minhaFoto != null
-                        ? ClipOval(
-                            child: Image.file(
-                              File(minhaFoto),
-                              fit: BoxFit.cover,
-                              cacheWidth: 96,
-                              cacheHeight: 96,
-                              filterQuality: FilterQuality.low,
+              : (veiculoOnlineUsuario != null
+                  ? _marcadorFotoSobreVeiculo(
+                      theme: theme,
+                      tipoVeiculo: veiculoOnlineUsuario,
+                      fotoResolvida: minhaFoto,
+                      selecionado: true,
+                    )
+                  : Container(
+                      decoration: BoxDecoration(
+                        color: theme.buttonColor.withValues(alpha: 0.22),
+                        shape: BoxShape.circle,
+                      ),
+                      alignment: Alignment.center,
+                      child: Container(
+                        width: 32,
+                        height: 32,
+                        decoration: BoxDecoration(
+                          color: theme.cardBackgroundColor,
+                          shape: BoxShape.circle,
+                          border:
+                              Border.all(color: theme.buttonColor, width: 2.2),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.35),
+                              blurRadius: 6,
+                              offset: const Offset(0, 2),
                             ),
-                          )
-                        : Icon(
-                            Icons.person_pin_circle_rounded,
-                            size: 20,
-                            color: theme.textColor,
-                          ),
-                  ),
-                ),
+                          ],
+                        ),
+                        child: minhaFoto != null
+                            ? ClipOval(
+                                child: Image.file(
+                                  File(minhaFoto),
+                                  fit: BoxFit.cover,
+                                  cacheWidth: 96,
+                                  cacheHeight: 96,
+                                  filterQuality: FilterQuality.low,
+                                ),
+                              )
+                            : Icon(
+                                Icons.person_pin_circle_rounded,
+                                size: 20,
+                                color: theme.textColor,
+                              ),
+                      ),
+                    )),
         ),
       ),
     );
@@ -372,6 +366,129 @@ class MarcadoresMapaWidget {
     }
 
     return marcadores;
+  }
+
+  static Widget _avatarUsuarioSimples({
+    required AppTheme theme,
+    required String? fotoResolvida,
+    required bool selecionado,
+  }) {
+    return Container(
+      width: 32,
+      height: 32,
+      decoration: BoxDecoration(
+        color: selecionado ? theme.buttonColor : theme.cardBackgroundColor,
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: selecionado ? theme.textColor : theme.borderColor,
+          width: selecionado ? 2 : 1.3,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.35),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: fotoResolvida != null
+          ? ClipOval(
+              child: Image.file(
+                File(fotoResolvida),
+                fit: BoxFit.cover,
+              ),
+            )
+          : Icon(
+              Icons.person_rounded,
+              size: 18,
+              color: selecionado ? theme.buttonTextColor : theme.textColor,
+            ),
+    );
+  }
+
+  /// Marcador de motorista online: ícone do veículo atrás e miniatura da foto do usuário na frente.
+  static Widget _marcadorFotoSobreVeiculo({
+    required AppTheme theme,
+    required TipoVeiculo tipoVeiculo,
+    required String? fotoResolvida,
+    required bool selecionado,
+  }) {
+    return SizedBox(
+      width: 54,
+      height: 44,
+      child: Stack(
+        alignment: Alignment.center,
+        clipBehavior: Clip.none,
+        children: [
+          Positioned(
+            left: 2,
+            top: 4,
+            child: Container(
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(
+                color: theme.cardBackgroundColor,
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: selecionado ? theme.buttonColor : theme.borderColor,
+                  width: 1.8,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.35),
+                    blurRadius: 6,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
+              ),
+              child: Icon(
+                tipoVeiculo.icone,
+                size: 18,
+                color: theme.textColor,
+              ),
+            ),
+          ),
+          Positioned(
+            right: 2,
+            bottom: 2,
+            child: Container(
+              width: 26,
+              height: 26,
+              decoration: BoxDecoration(
+                color: theme.cardBackgroundColor,
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: theme.buttonColor,
+                  width: 2,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.4),
+                    blurRadius: 4,
+                    offset: const Offset(0, 1),
+                  ),
+                ],
+              ),
+              child: fotoResolvida != null
+                  ? ClipOval(
+                      child: Image.file(
+                        File(fotoResolvida),
+                        fit: BoxFit.cover,
+                        cacheWidth: 64,
+                        cacheHeight: 64,
+                        filterQuality: FilterQuality.low,
+                      ),
+                    )
+                  : Icon(
+                      Icons.person_rounded,
+                      size: 14,
+                      color: theme.textColor,
+                    ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   static Marker _construirMarcadorLoja({

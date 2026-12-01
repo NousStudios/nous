@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/core/widgets/custom_app_bar.dart';
+import 'package:nous/src/features/delivery/models/configuracao_motorista.dart';
+import 'package:nous/src/features/delivery/views/widgets/secao_cnh_veiculos_widget.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:nous/src/features/pdv/services/imagem_service.dart';
 import 'package:nous/src/features/pdv/views/dados_perfil_view.dart';
@@ -21,7 +23,16 @@ class CadastrarLojaView extends StatefulWidget {
 class _CadastrarLojaViewState extends State<CadastrarLojaView> {
   final _formKey = GlobalKey<FormState>();
   final _controllers = ControllersDadosLoja();
+  final _cnhNumeroController = TextEditingController();
+  final _cnhCategoriaController = TextEditingController();
+  final _cnhValidadeController = TextEditingController();
+  ConfiguracaoMotorista _configMotorista = const ConfiguracaoMotorista();
   String _logo = '';
+
+  bool get _ehFretesEViagens {
+    final cat = widget.categoriaInicial.toLowerCase();
+    return cat.contains('frete') || cat.contains('viagen');
+  }
 
   @override
   void initState() {
@@ -32,6 +43,9 @@ class _CadastrarLojaViewState extends State<CadastrarLojaView> {
   @override
   void dispose() {
     _controllers.dispose();
+    _cnhNumeroController.dispose();
+    _cnhCategoriaController.dispose();
+    _cnhValidadeController.dispose();
     super.dispose();
   }
 
@@ -81,6 +95,14 @@ class _CadastrarLojaViewState extends State<CadastrarLojaView> {
     if (!valido) return;
 
     final pdvProvider = context.read<PdvProvider>();
+    final configMotorista = _ehFretesEViagens
+        ? _configMotorista.copyWith(
+            cnhNumero: _cnhNumeroController.text.trim(),
+            cnhCategoria: _cnhCategoriaController.text.trim().toUpperCase(),
+            cnhValidade: _cnhValidadeController.text.trim(),
+            atualizadaEm: DateTime.now().toUtc(),
+          )
+        : null;
 
     pdvProvider.salvarLoja(
       nome: _controllers.nome.text,
@@ -94,6 +116,7 @@ class _CadastrarLojaViewState extends State<CadastrarLojaView> {
       categorias: _controllers.categorias.text,
       tags: _controllers.tags.text,
       logo: _logo,
+      configuracaoMotorista: configMotorista,
     );
 
     final lojaRecemCriada = pdvProvider.lojas.last;
@@ -112,7 +135,11 @@ class _CadastrarLojaViewState extends State<CadastrarLojaView> {
       builder: (context, theme, child) {
         return Scaffold(
           backgroundColor: theme.backgroundColor,
-          appBar: CustomAppBar(title: 'Cadastrar Loja'),
+          appBar: CustomAppBar(
+            title: _ehFretesEViagens
+                ? 'Cadastrar Fretes e Viagens'
+                : 'Cadastrar Loja',
+          ),
           body: SafeArea(
             child: Center(
               child: ConstrainedBox(
@@ -146,6 +173,17 @@ class _CadastrarLojaViewState extends State<CadastrarLojaView> {
                             logo: _logo,
                             onAlterarLogo: () => _alterarLogo(theme),
                           ),
+                          if (_ehFretesEViagens)
+                            SecaoCnhVeiculosWidget(
+                              theme: theme,
+                              cnhNumeroController: _cnhNumeroController,
+                              cnhCategoriaController: _cnhCategoriaController,
+                              cnhValidadeController: _cnhValidadeController,
+                              configuracao: _configMotorista,
+                              onAlterouConfiguracao: (nova) {
+                                setState(() => _configMotorista = nova);
+                              },
+                            ),
                           const SizedBox(height: 20),
                           SizedBox(
                             width: double.infinity,

@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/features/busca/controllers/busca_mapa_controller.dart';
 import 'package:nous/src/features/busca/services/mapa_geo_service.dart';
+import 'package:nous/src/features/delivery/models/corrida_frete.dart';
+import 'package:nous/src/features/delivery/models/veiculo_motorista.dart';
+import 'package:nous/src/features/delivery/views/dialogs/dialog_solicitar_motorista_mapa.dart';
 
 class PainelRotasMapa extends StatefulWidget {
   final BuscaMapaController controller;
@@ -65,22 +68,65 @@ class _PainelRotasMapaState extends State<PainelRotasMapa> {
     }
   }
 
-  void _avisarModuloMotoristas(String modalidade) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
+  Future<void> _abrirSolicitacaoMotorista({
+    required String titulo,
+    required TipoCorridaFrete tipoCorrida,
+    TipoVeiculo? modalidade,
+  }) async {
+    final ctrl = widget.controller;
+    final rota = ctrl.rotaAtual;
+    final origemLabel = rota?.origemLabel.isNotEmpty == true
+        ? rota!.origemLabel
+        : (ctrl.enderecoUsuarioResumo.isNotEmpty
+            ? ctrl.enderecoUsuarioResumo
+            : 'Seu local atual');
+    final destinoLabel = rota?.destinoLabel.isNotEmpty == true
+        ? rota!.destinoLabel
+        : _destinoCtrl.text.trim();
+
+    if (destinoLabel.isEmpty) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            backgroundColor: widget.theme.cardBackgroundColor,
+            content: Text(
+              'Informe ou selecione um destino antes de chamar um motorista.',
+              style: widget.theme.getTextStyle(
+                fontSize: 12,
+                color: widget.theme.textColor,
+              ),
+            ),
+          ),
+        );
+      return;
+    }
+
+    final criada = await DialogSolicitarMotoristaMapa.mostrar(
+      context,
+      theme: widget.theme,
+      titulo: titulo,
+      tipoCorrida: tipoCorrida,
+      modalidadePreferida: modalidade,
+      origemLabel: origemLabel,
+      destinoLabel: destinoLabel,
+      origemCoord: ctrl.origemRota ?? ctrl.posicaoUsuario,
+      destinoCoord: ctrl.destinoRota,
+      distanciaKm: rota != null ? rota.distanciaMetros / 1000.0 : 0.0,
+      duracaoMinutos: rota != null ? (rota.duracaoSegundos / 60).round() : 0,
+    );
+
+    if (criada != null && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           backgroundColor: widget.theme.cardBackgroundColor,
-          duration: const Duration(seconds: 3),
           content: Text(
-            '$modalidade: o módulo de motoristas e fretes será integrado na próxima etapa.',
-            style: widget.theme.getTextStyle(
-              fontSize: 12,
-              color: widget.theme.textColor,
-            ),
+            'Solicitação ${criada.codigoExibicao} enviada para os motoristas!',
+            style: widget.theme.getTextStyle(color: widget.theme.textColor),
           ),
         ),
       );
+    }
   }
 
   @override
@@ -198,19 +244,30 @@ class _PainelRotasMapaState extends State<PainelRotasMapa> {
               _chipModalidade(
                 theme,
                 'Solicitar carro',
-                () => _avisarModuloMotoristas('Solicitar carro'),
+                () => _abrirSolicitacaoMotorista(
+                  titulo: 'Solicitar Carro',
+                  tipoCorrida: TipoCorridaFrete.viagemPassageiro,
+                  modalidade: TipoVeiculo.carro,
+                ),
               ),
               const SizedBox(width: 6),
               _chipModalidade(
                 theme,
                 'Solicitar moto',
-                () => _avisarModuloMotoristas('Solicitar moto'),
+                () => _abrirSolicitacaoMotorista(
+                  titulo: 'Solicitar Moto',
+                  tipoCorrida: TipoCorridaFrete.viagemPassageiro,
+                  modalidade: TipoVeiculo.moto,
+                ),
               ),
               const SizedBox(width: 6),
               _chipModalidade(
                 theme,
                 'Solicitar delivery',
-                () => _avisarModuloMotoristas('Solicitar delivery'),
+                () => _abrirSolicitacaoMotorista(
+                  titulo: 'Solicitar Delivery / Frete',
+                  tipoCorrida: TipoCorridaFrete.freteAvulso,
+                ),
               ),
             ],
           ),

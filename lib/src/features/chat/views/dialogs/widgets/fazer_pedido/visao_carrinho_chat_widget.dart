@@ -223,6 +223,65 @@ class VisaoCarrinhoChatWidget extends StatelessWidget {
           ),
         ],
         const SizedBox(height: 12),
+        Text(
+          'Modalidade',
+          style: theme.getTextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.bold,
+            color: theme.secondaryTextColor,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 8,
+          children: [
+            ChoiceChip(
+              label: Text(
+                'Entrega (Delivery)',
+                style: theme.getTextStyle(
+                  fontSize: 11,
+                  color: observacaoController.text.contains('[ENTREGA]')
+                      ? theme.buttonTextColor
+                      : theme.textColor,
+                ),
+              ),
+              selected: observacaoController.text.contains('[ENTREGA]'),
+              selectedColor: theme.buttonColor,
+              backgroundColor: theme.backgroundColor,
+              onSelected: (_) {
+                final limpo = observacaoController.text
+                    .replaceAll('[RETIRADA]', '')
+                    .replaceAll('[ENTREGA]', '')
+                    .trim();
+                observacaoController.text =
+                    limpo.isEmpty ? '[ENTREGA]' : '[ENTREGA] $limpo';
+              },
+            ),
+            ChoiceChip(
+              label: Text(
+                'Retirada na Loja',
+                style: theme.getTextStyle(
+                  fontSize: 11,
+                  color: observacaoController.text.contains('[RETIRADA]')
+                      ? theme.buttonTextColor
+                      : theme.textColor,
+                ),
+              ),
+              selected: observacaoController.text.contains('[RETIRADA]'),
+              selectedColor: theme.buttonColor,
+              backgroundColor: theme.backgroundColor,
+              onSelected: (_) {
+                final limpo = observacaoController.text
+                    .replaceAll('[RETIRADA]', '')
+                    .replaceAll('[ENTREGA]', '')
+                    .trim();
+                observacaoController.text =
+                    limpo.isEmpty ? '[RETIRADA]' : '[RETIRADA] $limpo';
+              },
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
         TextField(
           controller: observacaoController,
           maxLines: 2,

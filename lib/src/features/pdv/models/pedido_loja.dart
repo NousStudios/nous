@@ -231,6 +231,10 @@ class PedidoLoja {
   final String canceladoPorNome;
   final bool estoqueEstornado;
   final String lojaId;
+  final String modalidadeEntrega;
+  final String enderecoEntrega;
+  final String corridaFreteId;
+  final String entregadorNome;
   final DateTime? atualizadaEm;
   final bool excluido;
 
@@ -268,6 +272,10 @@ class PedidoLoja {
     this.canceladoPorNome = '',
     this.estoqueEstornado = false,
     this.lojaId = '',
+    this.modalidadeEntrega = '',
+    this.enderecoEntrega = '',
+    this.corridaFreteId = '',
+    this.entregadorNome = '',
     this.atualizadaEm,
     this.excluido = false,
   });
@@ -324,6 +332,10 @@ class PedidoLoja {
     String? nomeVendedor,
     String? cnpjVendedor,
     String? lojaId,
+    String? modalidadeEntrega,
+    String? enderecoEntrega,
+    String? corridaFreteId,
+    String? entregadorNome,
     DateTime? atualizadaEm,
     bool? excluido,
   }) {
@@ -369,6 +381,10 @@ class PedidoLoja {
       canceladoPorNome: canceladoPorNome ?? this.canceladoPorNome,
       estoqueEstornado: estoqueEstornado ?? this.estoqueEstornado,
       lojaId: lojaId ?? this.lojaId,
+      modalidadeEntrega: modalidadeEntrega ?? this.modalidadeEntrega,
+      enderecoEntrega: enderecoEntrega ?? this.enderecoEntrega,
+      corridaFreteId: corridaFreteId ?? this.corridaFreteId,
+      entregadorNome: entregadorNome ?? this.entregadorNome,
       atualizadaEm: atualizadaEm ?? this.atualizadaEm,
       excluido: excluido ?? this.excluido,
     );
@@ -409,6 +425,10 @@ class PedidoLoja {
       'canceladoPorNome': canceladoPorNome,
       'estoqueEstornado': estoqueEstornado,
       'lojaId': lojaId,
+      'modalidadeEntrega': modalidadeEntrega,
+      'enderecoEntrega': enderecoEntrega,
+      'corridaFreteId': corridaFreteId,
+      'entregadorNome': entregadorNome,
       if (atualizadaEm != null)
         'atualizadaEm': atualizadaEm!.toIso8601String(),
       'excluido': excluido,
@@ -465,6 +485,10 @@ class PedidoLoja {
       canceladoPorNome: json['canceladoPorNome'] as String? ?? '',
       estoqueEstornado: json['estoqueEstornado'] as bool? ?? false,
       lojaId: json['lojaId'] as String? ?? '',
+      modalidadeEntrega: json['modalidadeEntrega'] as String? ?? '',
+      enderecoEntrega: json['enderecoEntrega'] as String? ?? '',
+      corridaFreteId: json['corridaFreteId'] as String? ?? '',
+      entregadorNome: json['entregadorNome'] as String? ?? '',
       atualizadaEm:
           atualizadaEmStr == null ? null : DateTime.tryParse(atualizadaEmStr),
       excluido: json['excluido'] as bool? ?? false,

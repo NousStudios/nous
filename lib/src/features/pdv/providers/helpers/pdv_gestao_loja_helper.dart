@@ -1,3 +1,4 @@
+import 'package:nous/src/features/delivery/models/configuracao_motorista.dart';
 import 'package:nous/src/features/pdv/models/categoria_loja.dart';
 import 'package:nous/src/features/pdv/models/cliente.dart';
 import 'package:nous/src/features/pdv/models/fornecedor.dart';
@@ -138,6 +139,7 @@ class PdvGestaoLojaHelper {
     required String categorias,
     required String tags,
     String logo = '',
+    ConfiguracaoMotorista? configuracaoMotorista,
   }) {
     return Loja(
       id: DateTime.now().millisecondsSinceEpoch.toString(),
@@ -154,6 +156,7 @@ class PdvGestaoLojaHelper {
       categorias: categorias,
       tags: tags,
       logo: logo,
+      configuracaoMotorista: configuracaoMotorista,
       dadosAtualizadosEm: DateTime.now(),
     );
   }

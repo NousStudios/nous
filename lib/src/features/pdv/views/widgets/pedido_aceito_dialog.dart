@@ -1,8 +1,11 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
+import 'package:nous/src/features/delivery/models/corrida_frete.dart';
+import 'package:nous/src/features/delivery/views/dialogs/dialog_solicitar_motorista_mapa.dart';
 import 'package:nous/src/features/pdv/models/cliente.dart';
 import 'package:nous/src/features/pdv/models/configuracoes_impressora.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
@@ -398,14 +401,91 @@ class _PedidoAceitoConteudo extends StatelessWidget {
                 const SizedBox(height: 6),
                 Align(
                   alignment: Alignment.centerRight,
-                  child: IconButton(
-                    tooltip: 'Imprimir Comanda',
-                    icon: Icon(
-                      Icons.print_outlined,
-                      size: 20,
-                      color: theme.textColor,
-                    ),
-                    onPressed: () => _imprimir(context),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: () async {
+                          final pdv = context.read<PdvProvider>();
+                          final loja = lojaId != null
+                              ? pdv.buscarPorId(lojaId!)
+                              : null;
+                          final origem = loja != null
+                              ? '${loja.endereco}${loja.numero.isNotEmpty ? ', ${loja.numero}' : ''}'
+                              : 'Endereço da Loja';
+                          final destino = pedido.enderecoEntrega.isNotEmpty
+                              ? pedido.enderecoEntrega
+                              : 'Endereço de ${pedido.clienteNome}';
+                          final criada =
+                              await DialogSolicitarMotoristaMapa.mostrar(
+                            context,
+                            theme: theme,
+                            titulo:
+                                'Solicitar Entregador (${_numero(pedido.numero)})',
+                            tipoCorrida: TipoCorridaFrete.entregaLoja,
+                            origemLabel: origem,
+                            destinoLabel: destino,
+                            origemCoord: (loja?.latitude != null &&
+                                    loja?.longitude != null)
+                                ? LatLng(loja!.latitude!, loja.longitude!)
+                                : null,
+                            lojaSolicitanteId: loja?.id ?? '',
+                            lojaSolicitanteNome: loja?.nome ?? '',
+                            pedidoId: pedido.id,
+                          );
+                          if (criada != null && context.mounted) {
+                            if (loja != null) {
+                              await pdv.vincularCorridaAoPedido(
+                                loja.id,
+                                pedido.id,
+                                corridaFreteId: criada.id,
+                                entregadorNome: criada.motoristaNome,
+                              );
+                            }
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                backgroundColor: theme.cardBackgroundColor,
+                                content: Text(
+                                  'Entregador solicitado (${criada.codigoExibicao})! Código: ${criada.codigoConfirmacaoEntrega}',
+                                  style: theme.getTextStyle(
+                                    color: theme.textColor,
+                                  ),
+                                ),
+                              ),
+                            );
+                          }
+                        },
+                        icon: Icon(
+                          Icons.two_wheeler_rounded,
+                          size: 16,
+                          color: theme.textColor,
+                        ),
+                        label: Text(
+                          'Solicitar Entregador',
+                          style: theme.getTextStyle(
+                            fontSize: 12,
+                            color: theme.textColor,
+                          ),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          side: BorderSide(color: theme.borderColor),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Imprimir Comanda',
+                        icon: Icon(
+                          Icons.print_outlined,
+                          size: 20,
+                          color: theme.textColor,
+                        ),
+                        onPressed: () => _imprimir(context),
+                      ),
+                    ],
                   ),
                 ),
                 const SizedBox(height: 6),

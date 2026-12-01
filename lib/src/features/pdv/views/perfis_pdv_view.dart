@@ -18,6 +18,7 @@ import 'package:nous/src/features/pdv/views/widgets/criar_perfil_dialog.dart';
 import 'package:nous/src/features/pdv/views/widgets/estado_vazio_container.dart';
 import 'package:nous/src/features/pdv/views/widgets/sincronizacao_rede_dialog.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
+import 'package:nous/src/features/delivery/models/veiculo_motorista.dart';
 import 'package:nous/src/features/pdv/services/imagem_service.dart';
 import 'package:nous/src/features/pdv/services/rede_local/cliente_rede_local.dart';
 
@@ -180,9 +181,13 @@ class _PerfisPdvViewState extends State<PerfisPdvView> {
                 loja.membros.any(
                   (m) => m.cpf.replaceAll(RegExp(r'\D'), '') == cpfLimpo,
                 ));
+        final iconeCard = loja.ehFretesEViagens
+            ? (loja.configuracaoMotorista?.veiculoAtivo?.tipo.icone ??
+                Icons.two_wheeler_rounded)
+            : Icons.storefront;
         return _PerfilCard(
           theme: theme,
-          icon: Icons.storefront,
+          icon: iconeCard,
           label: loja.nome,
           logoUrl: loja.logo,
           onTap: () {

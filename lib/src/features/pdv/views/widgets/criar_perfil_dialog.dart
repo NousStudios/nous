@@ -97,7 +97,9 @@ class _CriarPerfilDialogState extends State<_CriarPerfilDialog> {
     final navigator = Navigator.of(context);
     navigator.pop(); // fecha o popup de categoria
 
-    if (categoria == 'Loja Padrão' || categoria == 'Restaurante') {
+    if (categoria == 'Loja Padrão' ||
+        categoria == 'Restaurante' ||
+        categoria == 'Fretes e Viagens') {
       navigator.push(
         MaterialPageRoute(
           builder: (context) =>
