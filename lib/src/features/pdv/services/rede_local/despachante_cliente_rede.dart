@@ -231,6 +231,7 @@ class DespachanteClienteRede {
       'movimento_estoque' => '/api/movimento_estoque',
       'mesa' => '/api/mesa',
       'loja' => '/api/loja/atualizar',
+      'corrida_frete' => '/api/delivery/corrida',
       _ => null,
     };
     if (caminho == null) return false;

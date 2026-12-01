@@ -19,6 +19,8 @@ import 'package:nous/src/features/pdv/services/rede_local/helpers/consolidador_c
 import 'package:nous/src/features/pdv/services/rede_local/handlers/servidor_ws_upgrade_handler.dart';
 import 'package:nous/src/features/pdv/services/rede_local/manipulador_midia_servidor.dart';
 import 'package:nous/src/features/pdv/services/rede_local/handlers/roteador_chat.dart';
+import 'package:nous/src/features/pdv/services/rede_local/handlers/roteador_delivery_rede.dart';
+import 'package:nous/src/features/pdv/services/rede_local/handlers/roteador_historico_remoto.dart';
 import 'package:nous/src/features/pdv/services/rede_local/handlers/roteador_loja_pedidos.dart';
 import 'package:nous/src/features/pdv/services/rede_local/handlers/roteador_usuarios.dart';
 import 'package:nous/src/features/pdv/models/terminal_conectado_info.dart';
@@ -389,6 +391,16 @@ class ServidorRedeLocal {
 
     // 4. Roteamento de Loja, Pedidos, Estoque e Mesas
     if (await RoteadorLojaPedidos.atender(request, servidor: this)) {
+      return;
+    }
+
+    // 4b. Consultas sob demanda de histórico completo no SQLite do balcão
+    if (await RoteadorHistoricoRemoto.atender(request, servidor: this)) {
+      return;
+    }
+
+    // 4c. Roteamento de Entregas e Fretes (Delivery)
+    if (await RoteadorDeliveryRede.atender(request, servidor: this)) {
       return;
     }
 

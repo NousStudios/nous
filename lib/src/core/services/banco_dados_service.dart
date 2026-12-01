@@ -295,6 +295,59 @@ class BancoDadosService {
         'CREATE INDEX IF NOT EXISTS idx_corridas_motorista ON corridas_frete (motorista_cpf, atualizada_em DESC);');
     await db.execute(
         'CREATE INDEX IF NOT EXISTS idx_corridas_solicitante ON corridas_frete (solicitante_cpf, atualizada_em DESC);');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS acoes_loja (
+        id TEXT PRIMARY KEY,
+        loja_id TEXT NOT NULL,
+        data_hora TEXT NOT NULL,
+        dados_json TEXT NOT NULL
+      );
+    ''');
+    await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_acoes_loja_data ON acoes_loja (loja_id, data_hora DESC);');
+
+    await _migrarAcoesEmbutidasSeNecessario(db);
+  }
+
+  static Future<void> _migrarAcoesEmbutidasSeNecessario(Database db) async {
+    try {
+      final totalAcoes = _primeiroValorInteiro(
+        await db.rawQuery('SELECT COUNT(*) FROM acoes_loja'),
+      );
+      if (totalAcoes > 0) return;
+
+      final lojasRows = await db.query('lojas', columns: ['id', 'dados_json']);
+      if (lojasRows.isEmpty) return;
+
+      await db.transaction((txn) async {
+        for (final row in lojasRows) {
+          final lojaId = row['id'] as String? ?? '';
+          final jsonStr = row['dados_json'] as String? ?? '';
+          if (lojaId.isEmpty || jsonStr.isEmpty) continue;
+          final mapa = jsonDecode(jsonStr) as Map<String, dynamic>;
+          final acoesRaw = mapa['acoes'] as List<dynamic>? ?? const [];
+          if (acoesRaw.isEmpty) continue;
+
+          for (final item in acoesRaw) {
+            if (item is! Map<String, dynamic>) continue;
+            final id = item['id'] as String? ?? '';
+            final dataHora = item['dataHora'] as String? ?? '';
+            if (id.isEmpty) continue;
+            await txn.insert(
+              'acoes_loja',
+              {
+                'id': id,
+                'loja_id': lojaId,
+                'data_hora': dataHora,
+                'dados_json': jsonEncode(item),
+              },
+              conflictAlgorithm: ConflictAlgorithm.ignore,
+            );
+          }
+        }
+      });
+    } catch (_) {}
   }
 
   static int _primeiroValorInteiro(List<Map<String, Object?>> list) {

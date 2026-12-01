@@ -40,7 +40,28 @@ class PedidosRepositorioLoja {
         .map((r) => PedidoLoja.fromJson(jsonDecode(r['dados_json'] as String)))
         .toList();
 
-    // 2. Carrega a janela mais recente de pedidos finalizados
+    // 2. Sempre carrega todos os pedidos finalizados que ainda possuem dívida a prazo em aberto,
+    // garantindo que nenhuma pendência financeira antiga fique oculta da memória.
+    final aPrazoCandidatosRows = await db.query(
+      'pedidos',
+      where:
+          'loja_id = ? AND status NOT IN (?, ?) AND (dados_json LIKE ? OR dados_json LIKE ? OR dados_json LIKE ?)',
+      whereArgs: [
+        lojaId,
+        StatusPedido.novo.name,
+        StatusPedido.aceito.name,
+        '%"quitado":false%',
+        '%Prazo%',
+        '%prazo%',
+      ],
+      orderBy: 'data_hora DESC',
+    );
+    final pedidosAPrazoEmAberto = aPrazoCandidatosRows
+        .map((r) => PedidoLoja.fromJson(jsonDecode(r['dados_json'] as String)))
+        .where((p) => p.aPrazoEmAberto)
+        .toList();
+
+    // 3. Carrega a janela mais recente de pedidos finalizados
     final historicoRows = await db.query(
       'pedidos',
       where: 'loja_id = ? AND status NOT IN (?, ?)',
@@ -52,8 +73,13 @@ class PedidosRepositorioLoja {
         .map((r) => PedidoLoja.fromJson(jsonDecode(r['dados_json'] as String)))
         .toList();
 
-    final todos = <PedidoLoja>[...pedidosAtivos, ...pedidosHistorico];
-    todos.sort((a, b) => b.dataHora.compareTo(a.dataHora));
+    final mapaUnificado = <String, PedidoLoja>{
+      for (final p in pedidosAtivos) p.id: p,
+      for (final p in pedidosAPrazoEmAberto) p.id: p,
+      for (final p in pedidosHistorico) p.id: p,
+    };
+    final todos = mapaUnificado.values.toList()
+      ..sort((a, b) => b.dataHora.compareTo(a.dataHora));
     return todos;
   }
 
@@ -61,7 +87,7 @@ class PedidosRepositorioLoja {
   /// históricos de períodos extensos e telas de auditoria.
   static Future<List<PedidoLoja>> carregarPaginado({
     required String lojaId,
-    int limite = 100,
+    int? limite = 100,
     int offset = 0,
     DateTime? dataInicio,
     DateTime? dataFim,
@@ -85,13 +111,98 @@ class PedidosRepositorioLoja {
       whereArgs.add(status.name);
     }
 
+    final usarLimite = limite != null && limite > 0;
+    final rows = await db.query(
+      'pedidos',
+      where: whereClauses.join(' AND '),
+      whereArgs: whereArgs,
+      orderBy: 'data_hora DESC',
+      limit: usarLimite ? limite : null,
+      offset: usarLimite ? offset : null,
+    );
+
+    return rows
+        .map((r) => PedidoLoja.fromJson(jsonDecode(r['dados_json'] as String)))
+        .toList();
+  }
+
+  /// Carrega todo o histórico de pedidos de um cliente específico diretamente do SQLite,
+  /// combinando correspondência por [clienteId] (no JSON) ou por [clienteNome] normalizado.
+  static Future<List<PedidoLoja>> carregarPorCliente({
+    required String lojaId,
+    required String clienteId,
+    String clienteNome = '',
+    DatabaseExecutor? executor,
+  }) async {
+    final idLimpo = clienteId.trim();
+    final nomeAlvo = clienteNome.trim().toLowerCase();
+    if (idLimpo.isEmpty && nomeAlvo.isEmpty) return [];
+
+    final db = executor ?? await BancoDadosService.db;
+    final filtrosCliente = <String>[];
+    final whereArgs = <dynamic>[lojaId];
+
+    if (idLimpo.isNotEmpty) {
+      filtrosCliente.add('dados_json LIKE ?');
+      whereArgs.add('%"clienteId":"$idLimpo"%');
+    }
+    if (nomeAlvo.isNotEmpty) {
+      filtrosCliente.add('LOWER(TRIM(cliente_nome)) = ?');
+      whereArgs.add(nomeAlvo);
+    }
+
+    final rows = await db.query(
+      'pedidos',
+      where: 'loja_id = ? AND (${filtrosCliente.join(' OR ')})',
+      whereArgs: whereArgs,
+      orderBy: 'data_hora DESC',
+    );
+
+    final pedidos = <PedidoLoja>[];
+    for (final row in rows) {
+      final pedido =
+          PedidoLoja.fromJson(jsonDecode(row['dados_json'] as String));
+      final bateId = idLimpo.isNotEmpty && pedido.clienteId == idLimpo;
+      final bateNome = nomeAlvo.isNotEmpty &&
+          pedido.clienteNome.trim().toLowerCase() == nomeAlvo;
+      if (bateId || bateNome) {
+        pedidos.add(pedido);
+      }
+    }
+    return pedidos;
+  }
+
+  /// Busca pedidos diretamente no SQLite por termo livre (número, cliente ou conteúdo do JSON),
+  /// garantindo que pesquisas em lojas com dezenas de milhares de vendas encontrem registros antigos.
+  static Future<List<PedidoLoja>> buscarPorTermo({
+    required String lojaId,
+    required String termo,
+    int limite = 120,
+    DateTime? dataInicio,
+    DatabaseExecutor? executor,
+  }) async {
+    final limpo = termo.trim().toLowerCase().replaceAll('#', '');
+    if (limpo.isEmpty) return [];
+
+    final db = executor ?? await BancoDadosService.db;
+    final whereClauses = <String>[
+      'loja_id = ?',
+      '(CAST(numero AS TEXT) LIKE ? OR LOWER(COALESCE(cliente_nome, \'\')) LIKE ? OR LOWER(dados_json) LIKE ?)',
+    ];
+    final like = '%$limpo%';
+    final whereArgs = <dynamic>[lojaId, like, like, like];
+
+    if (dataInicio != null) {
+      whereClauses.add('data_hora >= ?');
+      whereArgs.add(dataInicio.toIso8601String());
+    }
+
     final rows = await db.query(
       'pedidos',
       where: whereClauses.join(' AND '),
       whereArgs: whereArgs,
       orderBy: 'data_hora DESC',
       limit: limite,
-      offset: offset,
     );
 
     return rows

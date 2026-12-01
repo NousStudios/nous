@@ -90,6 +90,9 @@ class _ProgramarPedidoDialogState extends State<ProgramarPedidoDialog> {
   // Pagamento e Observações do Pedido
   String _formaPagamento = 'Dinheiro';
   final _obsGeralController = TextEditingController();
+  final _freteController = TextEditingController();
+  final _descontoController = TextEditingController();
+  final _acrescimoController = TextEditingController();
 
   static const List<String> _formas = [
     'Dinheiro',
@@ -141,6 +144,21 @@ class _ProgramarPedidoDialogState extends State<ProgramarPedidoDialog> {
         _formaPagamento = existente.formaPagamento;
       }
       _obsGeralController.text = existente.observacao;
+      if (existente.frete > 0) {
+        _freteController.text =
+            existente.frete.toStringAsFixed(2).replaceAll('.', ',');
+      }
+      if (existente.desconto > 0) {
+        _descontoController.text =
+            existente.desconto.toStringAsFixed(2).replaceAll('.', ',');
+      }
+      if (existente.acrescimo > 0) {
+        _acrescimoController.text =
+            existente.acrescimo.toStringAsFixed(2).replaceAll('.', ',');
+      }
+    } else if (widget.cliente.fretePadrao > 0) {
+      _freteController.text =
+          widget.cliente.fretePadrao.toStringAsFixed(2).replaceAll('.', ',');
     }
 
     _horarioController = TextEditingController(
@@ -157,6 +175,9 @@ class _ProgramarPedidoDialogState extends State<ProgramarPedidoDialog> {
     _horarioController.dispose();
     _obsItemController.dispose();
     _obsGeralController.dispose();
+    _freteController.dispose();
+    _descontoController.dispose();
+    _acrescimoController.dispose();
     super.dispose();
   }
 
@@ -221,8 +242,14 @@ class _ProgramarPedidoDialogState extends State<ProgramarPedidoDialog> {
     return unitario * _quantidadeItem;
   }
 
+  double get _freteAtual => _precoComoNumero(_freteController.text);
+  double get _descontoAtual => _precoComoNumero(_descontoController.text);
+  double get _acrescimoAtual => _precoComoNumero(_acrescimoController.text);
+
   double get _totalGeralPedido {
-    return _itensAdicionados.fold<double>(0.0, (s, i) => s + i.subtotal);
+    final subtotal = _itensAdicionados.fold<double>(0.0, (s, i) => s + i.subtotal);
+    final total = subtotal + _freteAtual + _acrescimoAtual - _descontoAtual;
+    return total < 0 ? 0.0 : total;
   }
 
   void _adicionarItemAoPedido() {
@@ -351,6 +378,9 @@ class _ProgramarPedidoDialogState extends State<ProgramarPedidoDialog> {
             ? enderecoCompleto
             : existente.clienteEndereco,
         itens: _itensAdicionados,
+        frete: _freteAtual,
+        desconto: _descontoAtual,
+        acrescimo: _acrescimoAtual,
         valorTotal: _totalGeralPedido,
         formaPagamento: _formaPagamento,
         horario: _formatarHora(_horarioSelecionado),
@@ -372,6 +402,9 @@ class _ProgramarPedidoDialogState extends State<ProgramarPedidoDialog> {
         clienteTelefone: widget.cliente.telefone,
         clienteEndereco: enderecoCompleto,
         itens: _itensAdicionados,
+        frete: _freteAtual,
+        desconto: _descontoAtual,
+        acrescimo: _acrescimoAtual,
         valorTotal: _totalGeralPedido,
         formaPagamento: _formaPagamento,
         horario: _formatarHora(_horarioSelecionado),
@@ -619,6 +652,10 @@ class _ProgramarPedidoDialogState extends State<ProgramarPedidoDialog> {
                               }
                             },
                             obsGeralController: _obsGeralController,
+                            freteController: _freteController,
+                            descontoController: _descontoController,
+                            acrescimoController: _acrescimoController,
+                            onAjustesAlterados: () => setState(() {}),
                             valorFormatado: _valorFormatado,
                           ),
                         ],

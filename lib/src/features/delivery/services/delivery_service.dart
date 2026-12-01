@@ -1,12 +1,19 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:nous/src/core/services/banco_dados_service.dart';
 import 'package:nous/src/features/chat/models/mensagem_chat.dart';
 import 'package:nous/src/features/chat/services/chat_service.dart';
 import 'package:nous/src/features/delivery/models/corrida_frete.dart';
 import 'package:nous/src/features/delivery/models/veiculo_motorista.dart';
 import 'package:nous/src/features/delivery/services/corridas_repositorio.dart';
+import 'package:nous/src/features/pdv/models/cliente.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
+import 'package:nous/src/features/pdv/models/pedido_loja.dart';
+import 'package:nous/src/features/pdv/models/registro_acao.dart';
+import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
+import 'package:nous/src/features/pdv/services/outbox_pdv_service.dart';
 import 'package:nous/src/features/pdv/services/rede_local/cliente_rede_local.dart';
 import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.dart';
 
@@ -146,6 +153,28 @@ class DeliveryService {
   static void solicitarSincronizacaoCorridasRede() {
     if (ClienteRedeLocal().estaConectado.value) {
       ClienteRedeLocal().enviarEventoWs({'tipo': 'solicitar_corridas_abertas'});
+      unawaited(sincronizarCorridasViaRest());
+    }
+  }
+
+  static Future<void> sincronizarCorridasViaRest({DateTime? desde}) async {
+    if (!ClienteRedeLocal().estaConectado.value) return;
+    await drenarOutboxCorridas();
+    final resposta =
+        await ClienteRedeLocal().sincronizarCorridasDelivery(desde: desde);
+    if (resposta == null) return;
+    final corridas = resposta['corridas'] as List<dynamic>? ?? const [];
+    for (final c in corridas) {
+      if (c is Map<String, dynamic>) {
+        await processarRecepcaoRede(c);
+      }
+    }
+    final motoristas =
+        resposta['motoristasOnline'] as List<dynamic>? ?? const [];
+    for (final m in motoristas) {
+      if (m is Map<String, dynamic>) {
+        receberPosicaoMotoristaRede(m);
+      }
     }
   }
 
@@ -307,6 +336,121 @@ class DeliveryService {
     return atualizada;
   }
 
+  /// Registra uma rota realizada por fora do Nous (equivalente ao "Nova Venda"),
+  /// gravando a CorridaFrete (Relatórios) e um PedidoLoja concluído + RegistroAcao (Financeiro e Transparência).
+  static Future<CorridaFrete> registrarRotaExterna({
+    required PdvProvider pdv,
+    required Loja lojaMotorista,
+    required String motoristaCpf,
+    required String motoristaNome,
+    required TipoCorridaFrete tipo,
+    required String canalOrigem,
+    Cliente? clienteSelecionado,
+    String clienteNomeAvulso = '',
+    String origemEndereco = '',
+    String destinoEndereco = '',
+    double distanciaKm = 0.0,
+    required double valor,
+    required String formaPagamento,
+    VeiculoMotorista? veiculo,
+    String observacoes = '',
+  }) async {
+    final agora = DateTime.now().toUtc();
+    final nomeContratante = clienteSelecionado?.nome.isNotEmpty == true
+        ? clienteSelecionado!.nome
+        : (clienteNomeAvulso.isNotEmpty ? clienteNomeAvulso : canalOrigem);
+
+    final corrida = CorridaFrete(
+      id: 'corr_ext_${agora.millisecondsSinceEpoch}',
+      codigoExibicao: '#EXT${agora.millisecondsSinceEpoch % 10000}',
+      tipo: tipo,
+      status: StatusCorridaFrete.concluida,
+      modalidadeSolicitada: veiculo?.tipo,
+      solicitanteNome: nomeContratante,
+      lojaSolicitanteNome: canalOrigem,
+      motoristaLojaId: lojaMotorista.id,
+      motoristaCpf: motoristaCpf,
+      motoristaNome: motoristaNome,
+      veiculoResumo: veiculo?.resumoExibicao ?? '',
+      origemEndereco:
+          origemEndereco.isNotEmpty ? origemEndereco : 'Origem não informada',
+      destinoEndereco:
+          destinoEndereco.isNotEmpty ? destinoEndereco : 'Destino não informado',
+      distanciaKm: distanciaKm,
+      valorProposto: valor,
+      valorFinal: valor,
+      formaPagamento: formaPagamento,
+      observacoes: observacoes,
+      criadaEm: agora,
+      aceitaEm: agora,
+      retiradaEm: agora,
+      concluidaEm: agora,
+      atualizadaEm: agora,
+    );
+
+    await CorridasRepositorio.salvar(corrida);
+
+    final lojaAtual = pdv.buscarPorId(lojaMotorista.id) ?? lojaMotorista;
+    final proximoNumero = lojaAtual.pedidosLoja.fold<int>(
+          0,
+          (maior, p) => p.numero > maior ? p.numero : maior,
+        ) +
+        1;
+    final ehAPrazo = formaPagamento.toLowerCase().contains('prazo');
+    final resumoRota =
+        '${tipo == TipoCorridaFrete.viagemPassageiro ? 'Viagem' : 'Entrega'} ($canalOrigem)'
+        '${destinoEndereco.isNotEmpty ? ' • $destinoEndereco' : ''}';
+
+    final pedido = PedidoLoja(
+      id: 'ped_ext_${agora.millisecondsSinceEpoch}',
+      numero: proximoNumero,
+      clienteId: clienteSelecionado?.id,
+      clienteNome: nomeContratante,
+      produtoNome: resumoRota,
+      dataHora: DateTime.now(),
+      valor: valor,
+      status: StatusPedido.concluido,
+      formaPagamento: formaPagamento,
+      quitado: !ehAPrazo,
+      valorPago: ehAPrazo ? 0.0 : valor,
+      frete: valor,
+      comentario: observacoes,
+      nomeVendedor: motoristaNome,
+      lojaId: lojaAtual.id,
+      modalidadeEntrega: 'entrega',
+      enderecoEntrega: destinoEndereco,
+      corridaFreteId: corrida.id,
+      entregadorNome: motoristaNome,
+      atualizadaEm: agora,
+    );
+
+    final acao = RegistroAcao(
+      id: 'acao_ext_${agora.millisecondsSinceEpoch}',
+      cpfAutor: motoristaCpf,
+      nomeAutor: motoristaNome,
+      emailAutor: '',
+      tipo: TipoAcao.novaVenda,
+      descricao:
+          'Rota ${corrida.codigoExibicao} ($canalOrigem) para $nomeContratante — R\$ ${valor.toStringAsFixed(2).replaceAll('.', ',')} ($formaPagamento)',
+      dataHora: DateTime.now(),
+    );
+
+    await pdv.adicionarOuAtualizarLoja(
+      lojaAtual.copyWith(
+        pedidosLoja: [...lojaAtual.pedidosLoja, pedido],
+        acoes: [acao, ...lojaAtual.acoes],
+        atualizadaEm: agora,
+      ),
+    );
+    _despacharEventoRede('pedido_adicionado', {
+      'lojaId': lojaAtual.id,
+      'pedido': pedido.toJson(),
+    });
+
+    notificarMudanca();
+    return corrida;
+  }
+
   static Future<CorridaFrete> responderNegociacao({
     required CorridaFrete corrida,
     required bool aceitar,
@@ -361,16 +505,70 @@ class DeliveryService {
     } catch (_) {}
   }
 
+  static Future<void> drenarOutboxCorridas() async {
+    try {
+      if (ClienteRedeLocal().estaConectado.value) {
+        final db = await BancoDadosService.db;
+        final pendentes = await db.query(
+          'outbox_eventos',
+          where: 'entidade_tipo = ?',
+          whereArgs: ['corrida_frete'],
+          orderBy: 'criado_em ASC',
+          limit: 50,
+        );
+        for (final row in pendentes) {
+          final idEvento = row['id'] as String? ?? '';
+          final payloadStr = row['payload_json'] as String? ?? '';
+          if (payloadStr.isNotEmpty) {
+            final payload = jsonDecode(payloadStr) as Map<String, dynamic>;
+            ClienteRedeLocal().enviarEventoWs({
+              'tipo': 'corrida_frete_atualizada',
+              'dados': payload,
+            });
+          }
+          if (idEvento.isNotEmpty) {
+            await db.delete(
+              'outbox_eventos',
+              where: 'id = ?',
+              whereArgs: [idEvento],
+            );
+          }
+        }
+      }
+    } catch (_) {}
+  }
+
   static void _despacharEventoRede(
     String tipo,
     Map<String, dynamic> payload,
   ) {
     final msg = {'tipo': tipo, 'dados': payload};
+    var enviou = false;
     if (ServidorRedeLocal().ativo) {
       ServidorRedeLocal().notificarTodos(msg);
+      enviou = true;
     }
     if (ClienteRedeLocal().estaConectado.value) {
       ClienteRedeLocal().enviarEventoWs(msg);
+      enviou = true;
+    }
+    if (tipo == 'corrida_frete_atualizada' && !ServidorRedeLocal().ativo) {
+      unawaited(ClienteRedeLocal().enviarCorridaDelivery(payload));
+    }
+    if (!enviou && tipo == 'corrida_frete_atualizada') {
+      final idCorrida = payload['id']?.toString() ?? '';
+      if (idCorrida.isNotEmpty) {
+        unawaited(
+          OutboxPdvService.enfileirarEvento(
+            id: 'outbox_frete_${idCorrida}_${DateTime.now().millisecondsSinceEpoch}',
+            entidadeTipo: 'corrida_frete',
+            entidadeId: idCorrida,
+            lojaId: payload['motoristaLojaId']?.toString() ?? '',
+            tipoEvento: 'corrida_frete_atualizada',
+            payload: payload,
+          ),
+        );
+      }
     }
   }
 

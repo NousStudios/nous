@@ -10,6 +10,7 @@ import 'package:nous/src/features/delivery/models/veiculo_motorista.dart';
 import 'package:nous/src/features/delivery/services/corridas_repositorio.dart';
 import 'package:nous/src/features/delivery/services/delivery_service.dart';
 import 'package:nous/src/features/delivery/views/dialogs/dialog_nova_rota_motorista.dart';
+import 'package:nous/src/features/delivery/views/dialogs/dialog_registrar_rota.dart';
 import 'package:nous/src/features/delivery/views/dialogs/dialogs_config_motorista.dart';
 import 'package:nous/src/features/delivery/views/relatorios_fretes_view.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
@@ -20,6 +21,7 @@ class GestaoFretesView extends StatefulWidget {
   final AppTheme theme;
   final String lojaId;
   final VoidCallback onMensagens;
+  final VoidCallback? onClientes;
   final bool temNovasMensagens;
   final VoidCallback onRelatorios;
   final VoidCallback onFinanceiro;
@@ -31,6 +33,7 @@ class GestaoFretesView extends StatefulWidget {
     required this.theme,
     required this.lojaId,
     required this.onMensagens,
+    this.onClientes,
     required this.temNovasMensagens,
     required this.onRelatorios,
     required this.onFinanceiro,
@@ -274,6 +277,38 @@ class _GestaoFretesViewState extends State<GestaoFretesView> {
           );
         },
       ),
+      (
+        label: 'Registrar Rota',
+        icone: Icons.add_road_rounded,
+        badge: false,
+        onTap: () async {
+          final loja = context.read<PdvProvider>().buscarPorId(widget.lojaId);
+          if (loja == null) return;
+          final registrada = await DialogRegistrarRota.mostrar(
+            context,
+            theme: theme,
+            loja: loja,
+          );
+          if (registrada != null && mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                backgroundColor: theme.cardBackgroundColor,
+                content: Text(
+                  'Rota ${registrada.codigoExibicao} registrada em Relatórios e Financeiro!',
+                  style: theme.getTextStyle(color: theme.textColor),
+                ),
+              ),
+            );
+          }
+        },
+      ),
+      if (widget.onClientes != null)
+        (
+          label: 'Clientes',
+          icone: Icons.people_outline_rounded,
+          badge: false,
+          onTap: widget.onClientes!,
+        ),
       (
         label: 'Relatórios',
         icone: Icons.bar_chart_rounded,

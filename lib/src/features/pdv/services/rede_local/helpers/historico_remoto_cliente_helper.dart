@@ -1,0 +1,200 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:nous/src/core/services/gerador_id.dart';
+import 'package:nous/src/features/pdv/models/pedido_loja.dart';
+import 'package:nous/src/features/pdv/services/outbox_pdv_service.dart';
+import 'package:nous/src/features/pdv/services/rede_local/helpers/resolvedor_url_rede.dart';
+
+/// Helper HTTP do cliente para consultas sob demanda de histórico completo no SQLite do balcão.
+class HistoricoRemotoClienteHelper {
+  HistoricoRemotoClienteHelper._();
+
+  static Future<List<PedidoLoja>> consultarPedidosRemotos({
+    required String? ipServidor,
+    required int? portaServidor,
+    required String lojaId,
+    required String cpfOperador,
+    required String modo,
+    int? limite,
+    int offset = 0,
+    DateTime? dataInicio,
+    DateTime? dataFim,
+    StatusPedido? status,
+    String clienteId = '',
+    String clienteNome = '',
+    String termo = '',
+  }) async {
+    if (ipServidor == null || portaServidor == null) return const [];
+    try {
+      final client = HttpClient()
+        ..connectionTimeout = const Duration(seconds: 4);
+      final uri = ResolvedorUrlRede.montarUriHttp(
+        hostOuIp: ipServidor,
+        porta: portaServidor,
+        path: '/api/historico/pedidos',
+      );
+      final req = await client.postUrl(uri);
+      req.headers.contentType = ContentType.json;
+      req.write(jsonEncode({
+        'lojaId': lojaId,
+        'cpfOperador': cpfOperador,
+        'modo': modo,
+        'limite': limite,
+        'offset': offset,
+        'dataInicio': dataInicio?.toIso8601String(),
+        'dataFim': dataFim?.toIso8601String(),
+        'status': status?.name ?? '',
+        'clienteId': clienteId,
+        'clienteNome': clienteNome,
+        'termo': termo,
+      }));
+      final resp = await req.close().timeout(const Duration(seconds: 8));
+      if (resp.statusCode == HttpStatus.ok) {
+        final body = await utf8.decodeStream(resp);
+        final json = jsonDecode(body) as Map<String, dynamic>;
+        final lista = json['pedidos'] as List<dynamic>? ?? const [];
+        return lista
+            .whereType<Map<String, dynamic>>()
+            .map(PedidoLoja.fromJson)
+            .toList();
+      }
+    } catch (e) {
+      debugPrint(
+          '[HistoricoRemotoCliente] Erro ao consultar pedidos remotos: $e');
+    }
+    return const [];
+  }
+
+  static Future<List<Map<String, dynamic>>> consultarEntidadesRemotas({
+    required String? ipServidor,
+    required int? portaServidor,
+    required String lojaId,
+    required String cpfOperador,
+    required String entidade,
+    int? limite,
+    int offset = 0,
+    DateTime? dataInicio,
+    DateTime? dataFim,
+    String? itemId,
+    String? cpfFuncionario,
+  }) async {
+    if (ipServidor == null || portaServidor == null) return const [];
+    try {
+      final client = HttpClient()
+        ..connectionTimeout = const Duration(seconds: 4);
+      final uri = ResolvedorUrlRede.montarUriHttp(
+        hostOuIp: ipServidor,
+        porta: portaServidor,
+        path: '/api/historico/entidades',
+      );
+      final req = await client.postUrl(uri);
+      req.headers.contentType = ContentType.json;
+      req.write(jsonEncode({
+        'lojaId': lojaId,
+        'cpfOperador': cpfOperador,
+        'entidade': entidade,
+        'limite': limite,
+        'offset': offset,
+        'dataInicio': dataInicio?.toIso8601String(),
+        'dataFim': dataFim?.toIso8601String(),
+        'itemId': itemId,
+        'cpfFuncionario': cpfFuncionario,
+      }));
+      final resp = await req.close().timeout(const Duration(seconds: 8));
+      if (resp.statusCode == HttpStatus.ok) {
+        final body = await utf8.decodeStream(resp);
+        final json = jsonDecode(body) as Map<String, dynamic>;
+        final lista = json['itens'] as List<dynamic>? ?? const [];
+        return lista.whereType<Map<String, dynamic>>().toList();
+      }
+    } catch (e) {
+      debugPrint(
+          '[HistoricoRemotoCliente] Erro ao consultar $entidade remotos: $e');
+    }
+    return const [];
+  }
+
+  static Future<bool> enviarCorridaDelivery({
+    required String? ipServidor,
+    required int? portaServidor,
+    required Map<String, dynamic> payload,
+    bool enfileirarSeFalhar = true,
+  }) async {
+    final corridaId = (payload['id'] as String? ?? '').trim();
+    final lojaId = (payload['lojaSolicitanteId'] as String? ?? '').trim();
+
+    Future<void> enfileirar() async {
+      if (!enfileirarSeFalhar) return;
+      await OutboxPdvService.enfileirarEvento(
+        id: corridaId.isNotEmpty
+            ? 'corrida_$corridaId'
+            : 'evt_${gerarIdUnico()}',
+        entidadeTipo: 'corrida_frete',
+        entidadeId: corridaId,
+        lojaId: lojaId,
+        tipoEvento: 'corrida_frete_atualizada',
+        payload: payload,
+      );
+    }
+
+    if (ipServidor == null || portaServidor == null) {
+      await enfileirar();
+      return false;
+    }
+
+    try {
+      final client = HttpClient()
+        ..connectionTimeout = const Duration(seconds: 4);
+      final uri = ResolvedorUrlRede.montarUriHttp(
+        hostOuIp: ipServidor,
+        porta: portaServidor,
+        path: '/api/delivery/corrida',
+      );
+      final req = await client.postUrl(uri);
+      req.headers.contentType = ContentType.json;
+      req.write(jsonEncode(payload));
+      final resp = await req.close().timeout(const Duration(seconds: 5));
+      await resp.drain<void>();
+      final ok = resp.statusCode == HttpStatus.ok;
+      if (!ok) await enfileirar();
+      return ok;
+    } catch (e) {
+      debugPrint('[HistoricoRemotoCliente] Erro ao enviar corrida REST: $e');
+      await enfileirar();
+      return false;
+    }
+  }
+
+  static Future<Map<String, dynamic>?> sincronizarCorridasDelivery({
+    required String? ipServidor,
+    required int? portaServidor,
+    DateTime? desde,
+  }) async {
+    if (ipServidor == null || portaServidor == null) return null;
+    try {
+      final client = HttpClient()
+        ..connectionTimeout = const Duration(seconds: 4);
+      final uri = ResolvedorUrlRede.montarUriHttp(
+        hostOuIp: ipServidor,
+        porta: portaServidor,
+        path: '/api/delivery/sincronizar',
+      );
+      final req = await client.postUrl(uri);
+      req.headers.contentType = ContentType.json;
+      req.write(jsonEncode({
+        'desde': desde?.toUtc().toIso8601String(),
+      }));
+      final resp = await req.close().timeout(const Duration(seconds: 6));
+      if (resp.statusCode == HttpStatus.ok) {
+        final body = await utf8.decodeStream(resp);
+        return jsonDecode(body) as Map<String, dynamic>;
+      }
+    } catch (e) {
+      debugPrint(
+          '[HistoricoRemotoCliente] Erro ao sincronizar corridas REST: $e');
+    }
+    return null;
+  }
+}

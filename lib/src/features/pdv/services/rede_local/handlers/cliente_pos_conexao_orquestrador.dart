@@ -4,6 +4,7 @@ import 'package:nous/src/core/services/preferencias_soberanas_service.dart';
 import 'package:nous/src/core/services/relogio_rede_service.dart';
 import 'package:nous/src/features/busca/services/avaliacoes_produto_service.dart';
 import 'package:nous/src/features/busca/services/mapa_espelhamento_service.dart';
+import 'package:nous/src/features/delivery/services/delivery_service.dart';
 import 'package:nous/src/features/busca/services/projetos_comunitarios_service.dart';
 import 'package:nous/src/features/notificacoes/providers/notificacoes_provider.dart';
 import 'package:nous/src/features/notificacoes/services/convites_service.dart';
@@ -176,6 +177,7 @@ class ClientePosConexaoOrquestrador {
         }
       }
       unawaited(MapaEspelhamentoService.instancia.enviarPosicaoAtualSeMobile(cpfLogado));
+      unawaited(DeliveryService.sincronizarCorridasViaRest());
       unawaited(
         Future.delayed(
           const Duration(seconds: 3),

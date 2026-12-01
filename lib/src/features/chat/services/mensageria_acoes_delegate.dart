@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:nous/src/core/services/gerador_id.dart';
 import 'package:nous/src/core/services/relogio_rede_service.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
@@ -444,6 +445,11 @@ class MensageriaAcoesDelegate {
         await Process.run('xdg-open', [f.path]);
       } else if (Platform.isMacOS) {
         await Process.run('open', [f.path]);
+      } else if (Platform.isAndroid || Platform.isIOS) {
+        await launchUrl(
+          Uri.file(f.path),
+          mode: LaunchMode.externalApplication,
+        );
       }
     } catch (e) {
       debugPrint('[Mensageria] Erro ao abrir arquivo: $e');

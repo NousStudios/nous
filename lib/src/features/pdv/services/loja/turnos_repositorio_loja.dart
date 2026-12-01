@@ -9,7 +9,7 @@ class TurnosRepositorioLoja {
   static Future<List<TurnoCaixa>> carregarParaMemoria(
     String lojaId, {
     DatabaseExecutor? executor,
-    int limite = limitePadraoMemoria,
+    int? limite = limitePadraoMemoria,
   }) async {
     final db = executor ?? await BancoDadosService.db;
     final rowsAbertos = await db.query(
@@ -18,12 +18,13 @@ class TurnosRepositorioLoja {
       whereArgs: [lojaId],
       orderBy: 'data_abertura DESC',
     );
+    final usarLimite = limite != null && limite > 0;
     final rowsFechados = await db.query(
       'turnos_caixa',
       where: 'loja_id = ? AND aberto = 0',
       whereArgs: [lojaId],
       orderBy: 'data_abertura DESC',
-      limit: limite,
+      limit: usarLimite ? limite : null,
     );
 
     final turnos = <TurnoCaixa>[
@@ -88,7 +89,7 @@ class TurnosRepositorioLoja {
 
   static Future<List<TurnoCaixa>> carregarPaginado({
     required String lojaId,
-    int limite = 50,
+    int? limite = 50,
     int offset = 0,
     DateTime? dataInicio,
     DateTime? dataFim,
@@ -106,13 +107,14 @@ class TurnosRepositorioLoja {
       args.add(dataFim.toIso8601String());
     }
 
+    final usarLimite = limite != null && limite > 0;
     final rows = await db.query(
       'turnos_caixa',
       where: condicoes.join(' AND '),
       whereArgs: args,
       orderBy: 'data_abertura DESC',
-      limit: limite,
-      offset: offset,
+      limit: usarLimite ? limite : null,
+      offset: usarLimite ? offset : null,
     );
 
     return rows

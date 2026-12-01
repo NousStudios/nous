@@ -45,6 +45,8 @@ class _HistoricoComprasClienteWidgetState
   String _filtroForma = 'Todas';
   final _dataInicioController = TextEditingController();
   final _dataFimController = TextEditingController();
+  List<PedidoLoja> _pedidosBanco = const [];
+  bool _carregandoHistorico = false;
 
   static const List<String> _formasDisponiveis = [
     'Todas',
@@ -57,6 +59,58 @@ class _HistoricoComprasClienteWidgetState
   ];
 
   AppTheme get theme => widget.theme;
+
+  @override
+  void initState() {
+    super.initState();
+    _carregarHistoricoCompleto();
+  }
+
+  @override
+  void didUpdateWidget(covariant HistoricoComprasClienteWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.cliente.id != oldWidget.cliente.id ||
+        widget.cliente.nome != oldWidget.cliente.nome ||
+        widget.lojaId != oldWidget.lojaId) {
+      _pedidosBanco = const [];
+      _carregarHistoricoCompleto();
+    }
+  }
+
+  Future<void> _carregarHistoricoCompleto() async {
+    if (!mounted) return;
+    final clienteAlvoId = widget.cliente.id;
+    final clienteAlvoNome = widget.cliente.nome;
+    setState(() => _carregandoHistorico = true);
+    try {
+      final pedidosSqlite =
+          await context.read<PdvProvider>().obterHistoricoPedidosCliente(
+                lojaId: widget.lojaId,
+                clienteId: clienteAlvoId,
+                clienteNome: clienteAlvoNome,
+              );
+      if (!mounted || widget.cliente.id != clienteAlvoId) return;
+      setState(() {
+        _pedidosBanco = pedidosSqlite;
+        _carregandoHistorico = false;
+      });
+    } catch (_) {
+      if (!mounted || widget.cliente.id != clienteAlvoId) return;
+      setState(() => _carregandoHistorico = false);
+    }
+  }
+
+  List<PedidoLoja> get _historicoMesclado {
+    final mapa = <String, PedidoLoja>{
+      for (final p in _pedidosBanco) p.id: p,
+    };
+    for (final p in widget.historico) {
+      mapa[p.id] = p;
+    }
+    final lista = mapa.values.toList()
+      ..sort((a, b) => b.dataHora.compareTo(a.dataHora));
+    return lista;
+  }
 
   @override
   void dispose() {
@@ -156,7 +210,7 @@ class _HistoricoComprasClienteWidgetState
   }
 
   List<PedidoLoja> get _pedidosFiltrados {
-    return widget.historico.where((p) {
+    return _historicoMesclado.where((p) {
       return _pedidoCorrespondeData(p) && _pedidoCorrespondeForma(p);
     }).toList();
   }
@@ -440,6 +494,7 @@ class _HistoricoComprasClienteWidgetState
 
   @override
   Widget build(BuildContext context) {
+    final historicoTotal = _historicoMesclado;
     final filtrados = _pedidosFiltrados;
     final totalGastoFiltrado = filtrados
         .where((p) => p.status != StatusPedido.cancelado)
@@ -475,10 +530,10 @@ class _HistoricoComprasClienteWidgetState
                         color: theme.textColor,
                       ),
                     ),
-                    if (widget.historico.isNotEmpty) ...[
+                    if (historicoTotal.isNotEmpty) ...[
                       const SizedBox(height: 2),
                       Text(
-                        '${filtrados.length} de ${widget.historico.length} ${widget.historico.length == 1 ? "compra" : "compras"} • Total: ${_valor(totalGastoFiltrado)}',
+                        '${filtrados.length} de ${historicoTotal.length} ${historicoTotal.length == 1 ? "compra" : "compras"} • Total: ${_valor(totalGastoFiltrado)}',
                         style: theme.getTextStyle(
                           fontSize: 11,
                           color: theme.secondaryTextColor,
@@ -488,7 +543,7 @@ class _HistoricoComprasClienteWidgetState
                   ],
                 ),
               ),
-              if (widget.historico.isNotEmpty)
+              if (historicoTotal.isNotEmpty)
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
                     foregroundColor: theme.textColor,
@@ -520,7 +575,7 @@ class _HistoricoComprasClienteWidgetState
                 ),
             ],
           ),
-          if (widget.historico.isNotEmpty) ...[
+          if (historicoTotal.isNotEmpty) ...[
             const SizedBox(height: 10),
             // Filtro superior: Formas de pagamento e datas selecionadas
             Wrap(
@@ -611,7 +666,18 @@ class _HistoricoComprasClienteWidgetState
             ),
           ],
           const SizedBox(height: 10),
-          if (widget.historico.isEmpty)
+          if (_carregandoHistorico && historicoTotal.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 20),
+              child: Center(
+                child: SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              ),
+            )
+          else if (historicoTotal.isEmpty)
             EstadoVazioContainer(
               theme: theme,
               mensagem: 'Nenhuma compra registrada para este cliente.',

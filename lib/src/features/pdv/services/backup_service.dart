@@ -8,6 +8,8 @@ import 'package:nous/src/core/services/banco_dados_service.dart';
 import 'package:nous/src/core/services/preferencias_soberanas_service.dart';
 import 'package:nous/src/features/auth/models/usuario_nous.dart';
 import 'package:nous/src/features/auth/services/contas_nous_service.dart';
+import 'package:nous/src/features/delivery/models/corrida_frete.dart';
+import 'package:nous/src/features/delivery/services/corridas_repositorio.dart';
 import 'package:nous/src/features/notificacoes/models/convite_loja.dart';
 import 'package:nous/src/features/notificacoes/services/convites_service.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
@@ -76,7 +78,7 @@ class BackupService {
 
     final cofres = <Map<String, dynamic>>[];
     for (final cpf in cpfs) {
-      final lojas = await LojasService.carregar(cpf);
+      final lojas = await LojasService.carregar(cpf, completo: true);
       final refs = await LojasService.carregarReferencias(cpf);
       if (lojas.isNotEmpty || refs.isNotEmpty) {
         cofres.add({
@@ -118,8 +120,12 @@ class BackupService {
     try {
       chavesTroca = await db.query('cofre_chaves_troca');
     } catch (_) {}
+    List<Map<String, dynamic>> corridasFrete = [];
     try {
       validacoesIdentidade = await db.query('validacoes_identidade');
+    } catch (_) {}
+    try {
+      corridasFrete = await db.query('corridas_frete');
     } catch (_) {}
 
     // Exportação de Mídias Físicas (Fotos, Logos, Áudios) em Base64
@@ -173,6 +179,7 @@ class BackupService {
       'chavesSeguras': chavesSeguras,
       'chavesTroca': chavesTroca,
       'validacoesIdentidade': validacoesIdentidade,
+      'corridasFrete': corridasFrete,
       'preferenciasUsuario': preferenciasUsuario,
       'midias': midias,
     };
@@ -303,7 +310,7 @@ class BackupService {
           .map((e) => ReferenciaLoja.fromJson(e as Map<String, dynamic>))
           .toList();
 
-      final lojasAtuais = await LojasService.carregar(cpf);
+      final lojasAtuais = await LojasService.carregar(cpf, completo: true);
       final lojasMescladas = desduplicarLojas(lojasAtuais);
       final redirecionamentoIds = <String, String>{};
 
@@ -366,6 +373,24 @@ class BackupService {
       }
 
       await ConvitesService.salvar(cpf, mesclados);
+    }
+
+    final corridasJson = json['corridasFrete'] as List<dynamic>? ?? const [];
+    for (final cRow in corridasJson) {
+      try {
+        final map = cRow as Map<String, dynamic>;
+        final rawJson = map['dados_json'] as String?;
+        final corrida = rawJson != null
+            ? CorridaFrete.fromJson(jsonDecode(rawJson) as Map<String, dynamic>)
+            : CorridaFrete.fromJson(map);
+        if (corrida.id.isNotEmpty) {
+          final existente = await CorridasRepositorio.buscarPorId(corrida.id);
+          if (existente == null ||
+              corrida.atualizadaEm.isAfter(existente.atualizadaEm)) {
+            await CorridasRepositorio.salvar(corrida);
+          }
+        }
+      } catch (_) {}
     }
 
     int conversasImportadas = 0;

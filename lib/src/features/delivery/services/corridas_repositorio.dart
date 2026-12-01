@@ -84,6 +84,22 @@ class CorridasRepositorio {
     return rows.map(_decodificarRow).whereType<CorridaFrete>().toList();
   }
 
+  /// Lista corridas (incluindo exclusões lógicas para tombstone) para sincronização na rede local.
+  static Future<List<CorridaFrete>> listarParaSync({
+    DateTime? desde,
+    int limit = 150,
+  }) async {
+    final db = await BancoDadosService.db;
+    final rows = await db.query(
+      'corridas_frete',
+      where: desde != null ? 'atualizada_em >= ?' : null,
+      whereArgs: desde != null ? [desde.toUtc().toIso8601String()] : null,
+      orderBy: 'atualizada_em DESC',
+      limit: limit,
+    );
+    return rows.map(_decodificarRow).whereType<CorridaFrete>().toList();
+  }
+
   static Future<List<CorridaFrete>> listarAbertas({
     int limit = 30,
     int offset = 0,

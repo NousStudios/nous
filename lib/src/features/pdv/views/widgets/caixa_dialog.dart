@@ -140,8 +140,31 @@ class _CaixaConteudoState extends State<_CaixaConteudo> {
   bool _modoFechamento = false;
   bool _salvando = false;
   String? _aviso;
+  List<TurnoCaixa> _turnosBanco = const [];
 
   AppTheme get theme => widget.theme;
+
+  @override
+  void initState() {
+    super.initState();
+    _carregarTurnosBanco();
+  }
+
+  Future<void> _carregarTurnosBanco() async {
+    final lojaId = widget.lojaId;
+    if (lojaId == null || lojaId.isEmpty) return;
+    try {
+      final turnosSqlite =
+          await context.read<PdvProvider>().obterHistoricoTurnosPaginado(
+                lojaId: lojaId,
+                limite: 150,
+              );
+      if (!mounted) return;
+      setState(() {
+        _turnosBanco = turnosSqlite;
+      });
+    } catch (_) {}
+  }
 
   @override
   void dispose() {
@@ -469,7 +492,12 @@ class _CaixaConteudoState extends State<_CaixaConteudo> {
         ? lojaAtual.turnosCaixa.where((t) => !t.aberto).toList()
         : widget.turnosAnteriores.where((t) => !t.aberto).toList();
 
-    return listaBase
+    final mapa = <String, TurnoCaixa>{
+      for (final t in _turnosBanco.where((t) => !t.aberto)) t.id: t,
+      for (final t in listaBase) t.id: t,
+    };
+
+    return mapa.values.toList()
       ..sort((a, b) => (b.dataFechamento ?? b.dataAbertura)
           .compareTo(a.dataFechamento ?? a.dataAbertura));
   }

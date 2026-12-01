@@ -341,6 +341,7 @@ class SeletorConteudoAbasLojaWidget extends StatelessWidget {
             theme: theme,
             lojaId: lojaId,
             onMensagens: onMensagens,
+            onClientes: onClientes,
             temNovasMensagens: temNovasMensagensLoja,
             onRelatorios: onRelatorios,
             onFinanceiro: onFinanceiro,

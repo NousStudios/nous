@@ -16,6 +16,7 @@ import 'package:nous/src/features/pdv/services/rede_local/handlers/cliente_pos_c
 import 'package:nous/src/features/pdv/services/rede_local/handlers/cliente_ws_message_handler.dart';
 import 'package:nous/src/features/pdv/services/rede_local/handlers/snapshot_loja_cliente_handler.dart';
 import 'package:nous/src/features/pdv/services/rede_local/helpers/envio_http_cliente_helper.dart';
+import 'package:nous/src/features/pdv/services/rede_local/helpers/historico_remoto_cliente_helper.dart';
 import 'package:nous/src/features/pdv/services/rede_local/helpers/gerenciador_dispositivo_local.dart';
 import 'package:nous/src/features/pdv/services/rede_local/helpers/gerenciador_ws_cliente_helper.dart';
 import 'package:nous/src/features/pdv/services/rede_local/reconciliador_loja_rede.dart';
@@ -529,6 +530,80 @@ class ClienteRedeLocal {
         portaServidor: _portaServidor,
         lojaId: lojaId,
         ids: ids,
+      );
+
+  Future<List<PedidoLoja>> consultarPedidosRemotos({
+    required String lojaId,
+    required String modo,
+    int? limite,
+    int offset = 0,
+    DateTime? dataInicio,
+    DateTime? dataFim,
+    StatusPedido? status,
+    String clienteId = '',
+    String clienteNome = '',
+    String termo = '',
+  }) =>
+      HistoricoRemotoClienteHelper.consultarPedidosRemotos(
+        ipServidor: _ipServidor,
+        portaServidor: _portaServidor,
+        lojaId: lojaId,
+        cpfOperador:
+            _authProvider?.contaAtual?.cpf ?? _pdvProvider?.cpfAtual ?? '',
+        modo: modo,
+        limite: limite,
+        offset: offset,
+        dataInicio: dataInicio,
+        dataFim: dataFim,
+        status: status,
+        clienteId: clienteId,
+        clienteNome: clienteNome,
+        termo: termo,
+      );
+
+  Future<List<Map<String, dynamic>>> consultarEntidadesRemotas({
+    required String lojaId,
+    required String entidade,
+    int? limite,
+    int offset = 0,
+    DateTime? dataInicio,
+    DateTime? dataFim,
+    String? itemId,
+    String? cpfFuncionario,
+  }) =>
+      HistoricoRemotoClienteHelper.consultarEntidadesRemotas(
+        ipServidor: _ipServidor,
+        portaServidor: _portaServidor,
+        lojaId: lojaId,
+        cpfOperador:
+            _authProvider?.contaAtual?.cpf ?? _pdvProvider?.cpfAtual ?? '',
+        entidade: entidade,
+        limite: limite,
+        offset: offset,
+        dataInicio: dataInicio,
+        dataFim: dataFim,
+        itemId: itemId,
+        cpfFuncionario: cpfFuncionario,
+      );
+
+  Future<bool> enviarCorridaDelivery(
+    Map<String, dynamic> payload, {
+    bool enfileirarSeFalhar = true,
+  }) =>
+      HistoricoRemotoClienteHelper.enviarCorridaDelivery(
+        ipServidor: _ipServidor,
+        portaServidor: _portaServidor,
+        payload: payload,
+        enfileirarSeFalhar: enfileirarSeFalhar,
+      );
+
+  Future<Map<String, dynamic>?> sincronizarCorridasDelivery({
+    DateTime? desde,
+  }) =>
+      HistoricoRemotoClienteHelper.sincronizarCorridasDelivery(
+        ipServidor: _ipServidor,
+        portaServidor: _portaServidor,
+        desde: desde,
       );
 
   /// Baixa uma imagem remota individual do balcão e salva no armazenamento local.

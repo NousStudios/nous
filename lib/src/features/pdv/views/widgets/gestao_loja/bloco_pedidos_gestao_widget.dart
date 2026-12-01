@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -7,6 +8,7 @@ import 'package:nous/src/features/pdv/models/cliente.dart';
 import 'package:nous/src/features/pdv/models/item_loja.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/services/imagem_service.dart';
+import 'package:nous/src/features/pdv/services/lojas_service.dart';
 import 'package:nous/src/features/pdv/views/widgets/cancelar_pedido_dialog.dart';
 import 'package:nous/src/features/pdv/views/widgets/comanda_novo_pedido_dialog.dart';
 import 'package:nous/src/features/pdv/views/widgets/estado_vazio_container.dart';
@@ -74,11 +76,83 @@ class BlocoPedidosGestaoWidget extends StatefulWidget {
 
 class _BlocoPedidosGestaoWidgetState extends State<BlocoPedidosGestaoWidget> {
   final TextEditingController _buscaPedidosController = TextEditingController();
+  final List<PedidoLoja> _pedidosExtrasBanco = [];
+  bool _carregandoMaisBanco = false;
+  bool _temMaisConcluidos = true;
+  bool _temMaisCancelados = true;
+  Timer? _debounceBuscaBanco;
 
   @override
   void dispose() {
+    _debounceBuscaBanco?.cancel();
     _buscaPedidosController.dispose();
     super.dispose();
+  }
+
+  Future<void> _carregarMaisAntigos(StatusPedido status) async {
+    if (_carregandoMaisBanco) return;
+    setState(() => _carregandoMaisBanco = true);
+    try {
+      final atuaisDaAba = _todosPedidosCombinados()
+          .where((p) => p.status == status)
+          .length;
+      final lote = await LojasService.carregarPedidosPaginados(
+        lojaId: widget.lojaId,
+        status: status,
+        limite: 100,
+        offset: atuaisDaAba,
+      );
+      if (!mounted) return;
+      setState(() {
+        final idsExistentes = _pedidosExtrasBanco.map((p) => p.id).toSet();
+        for (final p in lote) {
+          if (idsExistentes.add(p.id)) {
+            _pedidosExtrasBanco.add(p);
+          }
+        }
+        if (status == StatusPedido.concluido) {
+          _temMaisConcluidos = lote.length >= 100;
+        } else if (status == StatusPedido.cancelado) {
+          _temMaisCancelados = lote.length >= 100;
+        }
+        _carregandoMaisBanco = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _carregandoMaisBanco = false);
+    }
+  }
+
+  void _aoMudarBusca(String texto) {
+    setState(() {});
+    _debounceBuscaBanco?.cancel();
+    final termo = texto.trim();
+    if (termo.length < 2) return;
+    _debounceBuscaBanco = Timer(const Duration(milliseconds: 300), () async {
+      try {
+        final encontrados = await LojasService.buscarPedidosPorTermo(
+          lojaId: widget.lojaId,
+          termo: termo,
+          limite: 120,
+        );
+        if (!mounted) return;
+        setState(() {
+          final idsExistentes = _pedidosExtrasBanco.map((p) => p.id).toSet();
+          for (final p in encontrados) {
+            if (idsExistentes.add(p.id)) {
+              _pedidosExtrasBanco.add(p);
+            }
+          }
+        });
+      } catch (_) {}
+    });
+  }
+
+  List<PedidoLoja> _todosPedidosCombinados() {
+    final mapa = <String, PedidoLoja>{
+      for (final p in _pedidosExtrasBanco) p.id: p,
+      for (final p in widget.pedidos) p.id: p,
+    };
+    return mapa.values.toList();
   }
 
   AppTheme get theme => widget.theme;
@@ -410,7 +484,7 @@ class _BlocoPedidosGestaoWidgetState extends State<BlocoPedidosGestaoWidget> {
     bool mesmoDia(DateTime a, DateTime b) =>
         a.year == b.year && a.month == b.month && a.day == b.day;
 
-    final pedidosDaAba = widget.pedidos.where((pedido) {
+    final pedidosDaAba = _todosPedidosCombinados().where((pedido) {
       if (pedido.status != statusDaAba) return false;
       if (statusDaAba == StatusPedido.novo) {
         return mesmoDia(pedido.dataHora, agora);
@@ -462,13 +536,48 @@ class _BlocoPedidosGestaoWidgetState extends State<BlocoPedidosGestaoWidget> {
       return EstadoVazioContainer(theme: theme, mensagem: mensagem);
     }
 
+    final podeCarregarMais = !aplicarBusca &&
+        ((widget.abaPedidos == AbaPedidos.concluidos && _temMaisConcluidos) ||
+            (widget.abaPedidos == AbaPedidos.cancelados &&
+                _temMaisCancelados));
+
     return SizedBox(
       height: _alturaListaPedidos,
       child: ListView.separated(
-        itemCount: pedidosFiltrados.length,
+        itemCount: pedidosFiltrados.length + (podeCarregarMais ? 1 : 0),
         separatorBuilder: (context, index) => const SizedBox(height: 8),
-        itemBuilder: (context, index) =>
-            _barraDoPedido(context, pedidosFiltrados[index]),
+        itemBuilder: (context, index) {
+          if (index >= pedidosFiltrados.length) {
+            return Center(
+              child: TextButton.icon(
+                onPressed: _carregandoMaisBanco
+                    ? null
+                    : () => _carregarMaisAntigos(statusDaAba),
+                icon: _carregandoMaisBanco
+                    ? SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: theme.textColor,
+                        ),
+                      )
+                    : Icon(Icons.history_rounded,
+                        size: 16, color: theme.textColor),
+                label: Text(
+                  _carregandoMaisBanco
+                      ? 'Carregando...'
+                      : 'Carregar pedidos mais antigos',
+                  style: theme.getTextStyle(
+                    fontSize: 12,
+                    color: theme.textColor,
+                  ),
+                ),
+              ),
+            );
+          }
+          return _barraDoPedido(context, pedidosFiltrados[index]);
+        },
       ),
     );
   }
@@ -512,7 +621,7 @@ class _BlocoPedidosGestaoWidgetState extends State<BlocoPedidosGestaoWidget> {
               ),
               child: TextField(
                 controller: _buscaPedidosController,
-                onChanged: (_) => setState(() {}),
+                onChanged: _aoMudarBusca,
                 style: theme.getTextStyle(fontSize: 13),
                 decoration: InputDecoration(
                   isDense: true,

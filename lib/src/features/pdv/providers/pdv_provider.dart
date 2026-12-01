@@ -523,12 +523,106 @@ class PdvProvider extends ChangeNotifier {
 
   /// Consulta pedidos da loja sob demanda de forma paginada para relatórios e análises sem sobrecarregar a memória
   Future<List<PedidoLoja>> obterHistoricoPedidosPaginado({
-    required String lojaId, int limite = 100, int offset = 0,
+    required String lojaId, int? limite = 100, int offset = 0,
     DateTime? dataInicio, DateTime? dataFim, StatusPedido? status,
   }) =>
       PdvOperacoesPedidosHelper.obterHistoricoPedidosPaginado(
         lojaId: lojaId, limite: limite, offset: offset,
         dataInicio: dataInicio, dataFim: dataFim, status: status,
+      );
+
+  /// Consulta todo o histórico de pedidos de um cliente específico no SQLite.
+  Future<List<PedidoLoja>> obterHistoricoPedidosCliente({
+    required String lojaId,
+    required String clienteId,
+    String clienteNome = '',
+  }) =>
+      PdvOperacoesPedidosHelper.obterHistoricoPedidosCliente(
+        lojaId: lojaId,
+        clienteId: clienteId,
+        clienteNome: clienteNome,
+      );
+
+  /// Pesquisa pedidos por número, cliente ou texto livre diretamente no SQLite.
+  Future<List<PedidoLoja>> buscarPedidosPorTermo({
+    required String lojaId,
+    required String termo,
+    int limite = 120,
+    DateTime? dataInicio,
+  }) =>
+      PdvOperacoesPedidosHelper.buscarPedidosPorTermo(
+        lojaId: lojaId,
+        termo: termo,
+        limite: limite,
+        dataInicio: dataInicio,
+      );
+
+  /// Consulta movimentos de estoque paginados/por período diretamente no SQLite.
+  Future<List<MovimentoEstoque>> obterHistoricoMovimentosPaginado({
+    required String lojaId,
+    int? limite = 100,
+    int offset = 0,
+    DateTime? dataInicio,
+    DateTime? dataFim,
+    String? itemId,
+  }) =>
+      PdvOperacoesPedidosHelper.obterHistoricoMovimentosPaginado(
+        lojaId: lojaId,
+        limite: limite,
+        offset: offset,
+        dataInicio: dataInicio,
+        dataFim: dataFim,
+        itemId: itemId,
+      );
+
+  /// Consulta pagamentos de funcionários paginados/por período diretamente no SQLite.
+  Future<List<PagamentoFuncionario>> obterHistoricoPagamentosPaginado({
+    required String lojaId,
+    int? limite = 100,
+    int offset = 0,
+    DateTime? dataInicio,
+    DateTime? dataFim,
+    String? cpfFuncionario,
+  }) =>
+      PdvOperacoesPedidosHelper.obterHistoricoPagamentosPaginado(
+        lojaId: lojaId,
+        limite: limite,
+        offset: offset,
+        dataInicio: dataInicio,
+        dataFim: dataFim,
+        cpfFuncionario: cpfFuncionario,
+      );
+
+  /// Consulta turnos de caixa paginados/por período diretamente no SQLite.
+  Future<List<TurnoCaixa>> obterHistoricoTurnosPaginado({
+    required String lojaId,
+    int? limite = 50,
+    int offset = 0,
+    DateTime? dataInicio,
+    DateTime? dataFim,
+  }) =>
+      PdvOperacoesPedidosHelper.obterHistoricoTurnosPaginado(
+        lojaId: lojaId,
+        limite: limite,
+        offset: offset,
+        dataInicio: dataInicio,
+        dataFim: dataFim,
+      );
+
+  /// Consulta registros de auditoria paginados/por período diretamente no SQLite.
+  Future<List<RegistroAcao>> obterHistoricoAcoesPaginado({
+    required String lojaId,
+    int? limite = 100,
+    int offset = 0,
+    DateTime? dataInicio,
+    DateTime? dataFim,
+  }) =>
+      PdvOperacoesPedidosHelper.obterHistoricoAcoesPaginado(
+        lojaId: lojaId,
+        limite: limite,
+        offset: offset,
+        dataInicio: dataInicio,
+        dataFim: dataFim,
       );
 
   /// Retorna a contagem total de pedidos da loja no SQLite

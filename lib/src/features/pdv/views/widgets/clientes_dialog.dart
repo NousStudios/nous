@@ -43,6 +43,7 @@ class ClientesDialog {
           },
           child: Consumer<PdvProvider>(
             builder: (ctx, pdv, child) {
+              final lojaAtual = pdv.buscarPorId(lojaId);
               final expandido = pdv.layoutDesktopAtivo(lojaId);
               final larguraTela = MediaQuery.sizeOf(ctx).width;
               final maxWidth = expandido
@@ -62,8 +63,8 @@ class ClientesDialog {
                     theme: theme,
                     lojaId: lojaId,
                     expandido: expandido,
-                    clientes: clientes,
-                    pedidos: pedidos,
+                    clientes: lojaAtual?.clientesLoja ?? clientes,
+                    pedidos: lojaAtual?.pedidosLoja ?? pedidos,
                     onSalvar: onSalvar,
                     onPagar: onPagar,
                     onExcluir: onExcluir,
@@ -155,6 +156,19 @@ class _ClientesConteudoState extends State<_ClientesConteudo> {
     }
 
     _cnpjController.addListener(_aoAlterarDocumento);
+  }
+
+  @override
+  void didUpdateWidget(covariant _ClientesConteudo oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(widget.clientes, oldWidget.clientes) ||
+        widget.clientes.length != oldWidget.clientes.length) {
+      _clientes = List.of(widget.clientes);
+    }
+    if (!identical(widget.pedidos, oldWidget.pedidos) ||
+        widget.pedidos.length != oldWidget.pedidos.length) {
+      _pedidos = List.of(widget.pedidos);
+    }
   }
 
   @override

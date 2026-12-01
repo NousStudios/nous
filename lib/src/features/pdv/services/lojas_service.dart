@@ -4,8 +4,13 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:nous/src/core/services/banco_dados_service.dart';
 import 'package:nous/src/features/auth/services/contas_nous_service.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
+import 'package:nous/src/features/pdv/models/movimento_estoque.dart';
+import 'package:nous/src/features/pdv/models/pagamento_funcionario.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/models/referencia_loja.dart';
+import 'package:nous/src/features/pdv/models/registro_acao.dart';
+import 'package:nous/src/features/pdv/models/turno_caixa.dart';
+import 'package:nous/src/features/pdv/services/loja/acoes_repositorio_loja.dart';
 import 'package:nous/src/features/pdv/services/loja/autocura_imagens_loja.dart';
 import 'package:nous/src/features/pdv/services/loja/sanitizador_imagens_loja.dart';
 import 'package:nous/src/features/pdv/services/loja/consolidador_loja_local.dart';
@@ -59,6 +64,7 @@ class LojasService {
         await db.delete('movimentos_estoque', where: 'loja_id = ?', whereArgs: [id]);
         await db.delete('pagamentos_funcionarios', where: 'loja_id = ?', whereArgs: [id]);
         await db.delete('turnos_caixa', where: 'loja_id = ?', whereArgs: [id]);
+        await db.delete('acoes_loja', where: 'loja_id = ?', whereArgs: [id]);
         await db.delete('lojas', where: 'id = ?', whereArgs: [id]);
         await db.delete('referencias_loja', where: 'loja_id = ?', whereArgs: [id]);
       }
@@ -68,7 +74,10 @@ class LojasService {
     }
   }
 
-  static Future<List<Loja>> carregar(String cpf) async {
+  static Future<List<Loja>> carregar(
+    String cpf, {
+    bool completo = false,
+  }) async {
     final db = await BancoDadosService.db;
     final rows = await db.query(
       'lojas',
@@ -90,21 +99,31 @@ class LojasService {
 
       final pedidos = await PedidosRepositorioLoja.carregarParaMemoria(
         lojaId,
+        limiteHistorico: completo ? null : 80,
         executor: db,
       );
 
       final movimentos = await MovimentosRepositorioLoja.carregarParaMemoria(
         lojaId,
+        limite: completo ? null : MovimentosRepositorioLoja.limitePadraoMemoria,
         executor: db,
       );
 
       final pagamentos = await PagamentosRepositorioLoja.carregarParaMemoria(
         lojaId,
+        limite: completo ? null : PagamentosRepositorioLoja.limitePadraoMemoria,
         executor: db,
       );
 
       final turnos = await TurnosRepositorioLoja.carregarParaMemoria(
         lojaId,
+        limite: completo ? null : TurnosRepositorioLoja.limitePadraoMemoria,
+        executor: db,
+      );
+
+      final acoes = await AcoesRepositorioLoja.carregarParaMemoria(
+        lojaId,
+        limite: completo ? null : AcoesRepositorioLoja.limitePadraoMemoria,
         executor: db,
       );
 
@@ -115,6 +134,7 @@ class LojasService {
         pagamentosFuncionarios: pagamentos,
         turnosCaixa:
             turnos.isNotEmpty ? turnos : lojaDesserializada.turnosCaixa,
+        acoes: acoes.isNotEmpty ? acoes : lojaDesserializada.acoes,
       );
       final loja = sanitizarCaminhosImagens(lojaBruta);
       listaLojas.add(loja);
@@ -198,6 +218,11 @@ class LojasService {
       executor: db,
     );
 
+    final acoes = await AcoesRepositorioLoja.carregarParaMemoria(
+      lojaId,
+      executor: db,
+    );
+
     final lojaDesserializada = Loja.fromJson(lojaMap);
     final lojaBruta = lojaDesserializada.copyWith(
       pedidosLoja: pedidos,
@@ -205,6 +230,7 @@ class LojasService {
       pagamentosFuncionarios: pagamentos,
       turnosCaixa:
           turnos.isNotEmpty ? turnos : lojaDesserializada.turnosCaixa,
+      acoes: acoes.isNotEmpty ? acoes : lojaDesserializada.acoes,
     );
     return sanitizarCaminhosImagens(lojaBruta);
   }
@@ -234,6 +260,8 @@ class LojasService {
               where: 'loja_id = ?', whereArgs: [lId]);
           await txn.delete('turnos_caixa',
               where: 'loja_id = ?', whereArgs: [lId]);
+          await txn.delete('acoes_loja',
+              where: 'loja_id = ?', whereArgs: [lId]);
         }
         await txn.delete('lojas', where: 'cpf_dono = ?', whereArgs: [cpf]);
       } else {
@@ -253,6 +281,8 @@ class LojasService {
               where: 'loja_id = ?', whereArgs: [lId]);
           await txn.delete('turnos_caixa',
               where: 'loja_id = ?', whereArgs: [lId]);
+          await txn.delete('acoes_loja',
+              where: 'loja_id = ?', whereArgs: [lId]);
         }
         await txn.delete(
           'lojas',
@@ -268,7 +298,8 @@ class LojasService {
           ..['pedidosLoja'] = const []
           ..['movimentosEstoque'] = const []
           ..['pagamentosFuncionarios'] = const []
-          ..['turnosCaixa'] = const [];
+          ..['turnosCaixa'] = const []
+          ..['acoes'] = const [];
 
         await txn.insert(
           'lojas',
@@ -306,6 +337,12 @@ class LojasService {
           loja.turnosCaixa,
         );
 
+        await AcoesRepositorioLoja.salvarLote(
+          txn,
+          loja.id,
+          loja.acoes,
+        );
+
         // Proteção Soberana Local-First: nunca deleta pedidos, estoque, pagamentos
         // ou turnos existentes no banco SQLite por omissão na lista em memória!
       }
@@ -315,7 +352,7 @@ class LojasService {
   /// Consulta pedidos da loja de forma paginada para relatórios e históricos sem carregar tudo na memória RAM.
   static Future<List<PedidoLoja>> carregarPedidosPaginados({
     required String lojaId,
-    int limite = 100,
+    int? limite = 100,
     int offset = 0,
     DateTime? dataInicio,
     DateTime? dataFim,
@@ -328,6 +365,95 @@ class LojasService {
         dataInicio: dataInicio,
         dataFim: dataFim,
         status: status,
+      );
+
+  /// Consulta todo o histórico de pedidos de um cliente diretamente no SQLite.
+  static Future<List<PedidoLoja>> carregarPedidosPorCliente({
+    required String lojaId,
+    required String clienteId,
+    String clienteNome = '',
+  }) =>
+      PedidosRepositorioLoja.carregarPorCliente(
+        lojaId: lojaId,
+        clienteId: clienteId,
+        clienteNome: clienteNome,
+      );
+
+  static Future<List<PedidoLoja>> buscarPedidosPorTermo({
+    required String lojaId,
+    required String termo,
+    int limite = 120,
+    DateTime? dataInicio,
+  }) =>
+      PedidosRepositorioLoja.buscarPorTermo(
+        lojaId: lojaId,
+        termo: termo,
+        limite: limite,
+        dataInicio: dataInicio,
+      );
+
+  static Future<List<MovimentoEstoque>> carregarMovimentosPaginados({
+    required String lojaId,
+    int? limite = 100,
+    int offset = 0,
+    DateTime? dataInicio,
+    DateTime? dataFim,
+    String? itemId,
+  }) =>
+      MovimentosRepositorioLoja.carregarPaginado(
+        lojaId: lojaId,
+        limite: limite,
+        offset: offset,
+        dataInicio: dataInicio,
+        dataFim: dataFim,
+        itemId: itemId,
+      );
+
+  static Future<List<PagamentoFuncionario>> carregarPagamentosPaginados({
+    required String lojaId,
+    int? limite = 100,
+    int offset = 0,
+    DateTime? dataInicio,
+    DateTime? dataFim,
+    String? cpfFuncionario,
+  }) =>
+      PagamentosRepositorioLoja.carregarPaginado(
+        lojaId: lojaId,
+        limite: limite,
+        offset: offset,
+        dataInicio: dataInicio,
+        dataFim: dataFim,
+        cpfFuncionario: cpfFuncionario,
+      );
+
+  static Future<List<TurnoCaixa>> carregarTurnosPaginados({
+    required String lojaId,
+    int? limite = 50,
+    int offset = 0,
+    DateTime? dataInicio,
+    DateTime? dataFim,
+  }) =>
+      TurnosRepositorioLoja.carregarPaginado(
+        lojaId: lojaId,
+        limite: limite,
+        offset: offset,
+        dataInicio: dataInicio,
+        dataFim: dataFim,
+      );
+
+  static Future<List<RegistroAcao>> carregarAcoesPaginadas({
+    required String lojaId,
+    int? limite = 100,
+    int offset = 0,
+    DateTime? dataInicio,
+    DateTime? dataFim,
+  }) =>
+      AcoesRepositorioLoja.carregarPaginado(
+        lojaId: lojaId,
+        limite: limite,
+        offset: offset,
+        dataInicio: dataInicio,
+        dataFim: dataFim,
       );
 
   /// Retorna a contagem total de pedidos sob os filtros informados diretamente pelo SQLite.
@@ -357,6 +483,8 @@ class LojasService {
         await txn.delete('pagamentos_funcionarios',
             where: 'loja_id = ?', whereArgs: [l.id]);
         await txn.delete('turnos_caixa',
+            where: 'loja_id = ?', whereArgs: [l.id]);
+        await txn.delete('acoes_loja',
             where: 'loja_id = ?', whereArgs: [l.id]);
       }
       await txn.delete('lojas', where: 'cpf_dono = ?', whereArgs: [cpf]);

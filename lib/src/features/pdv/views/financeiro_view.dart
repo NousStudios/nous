@@ -6,6 +6,8 @@ import 'package:nous/src/core/services/janela_windows_service.dart';
 import 'package:nous/src/core/widgets/custom_app_bar.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
+import 'package:nous/src/features/pdv/models/movimento_estoque.dart';
+import 'package:nous/src/features/pdv/models/pagamento_funcionario.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:nous/src/features/pdv/services/impressao_service.dart';
@@ -44,6 +46,19 @@ class _FinanceiroViewState extends State<FinanceiroView> {
   String? _formaFiltroVendas;
   final _dataInicioController = TextEditingController();
   final _dataFimController = TextEditingController();
+  List<PedidoLoja> _pedidosPeriodoBanco = const [];
+  List<MovimentoEstoque> _movimentosPeriodoBanco = const [];
+  List<PagamentoFuncionario> _pagamentosPeriodoBanco = const [];
+  String? _chavePeriodoCarregada;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _carregarPedidosDoPeriodo(_inicioDoPeriodo, _fimDoPeriodo);
+    });
+  }
 
   @override
   void dispose() {
@@ -53,6 +68,117 @@ class _FinanceiroViewState extends State<FinanceiroView> {
     _scrollComprasController.dispose();
     _pesquisaVendasController.dispose();
     super.dispose();
+  }
+
+  String _chavePeriodo(DateTime? desde, DateTime? ate) =>
+      '${desde?.toIso8601String() ?? ''}|${ate?.toIso8601String() ?? ''}';
+
+  bool get _algumaDataPersonalizadaIncompleta {
+    if (_periodo != PeriodoFinanceiro.personalizado) return false;
+    final ini = _dataInicioController.text.trim();
+    final fim = _dataFimController.text.trim();
+    final iniIncompleta = ini.isNotEmpty &&
+        FinanceiroOperacoesHelper.parseData(ini) == null;
+    final fimIncompleta = fim.isNotEmpty &&
+        FinanceiroOperacoesHelper.parseData(fim) == null;
+    return iniIncompleta || fimIncompleta;
+  }
+
+  void _agendarCargaSePeriodoMudou(DateTime? desde, DateTime? ate) {
+    if (_algumaDataPersonalizadaIncompleta) return;
+    final chave = _chavePeriodo(desde, ate);
+    if (chave == _chavePeriodoCarregada) return;
+    _chavePeriodoCarregada = chave;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _carregarPedidosDoPeriodo(desde, ate);
+    });
+  }
+
+  Future<void> _carregarPedidosDoPeriodo(
+      DateTime? desde, DateTime? ate) async {
+    final chaveAlvo = _chavePeriodo(desde, ate);
+    _chavePeriodoCarregada = chaveAlvo;
+    try {
+      final pdv = context.read<PdvProvider>();
+      final movimentosSqlite = await pdv.obterHistoricoMovimentosPaginado(
+        lojaId: widget.lojaId,
+        limite: null,
+        dataInicio: desde,
+        dataFim: ate,
+      );
+      final pagamentosSqlite = await pdv.obterHistoricoPagamentosPaginado(
+        lojaId: widget.lojaId,
+        limite: null,
+        dataInicio: desde,
+        dataFim: ate,
+      );
+
+      final pedidosAcumulados = <PedidoLoja>[];
+      if (desde != null || ate != null) {
+        final lote = await pdv.obterHistoricoPedidosPaginado(
+          lojaId: widget.lojaId,
+          limite: null,
+          dataInicio: desde,
+          dataFim: ate,
+        );
+        pedidosAcumulados.addAll(lote);
+      } else {
+        const tamanhoLote = 500;
+        var offset = 0;
+        while (true) {
+          final lote = await pdv.obterHistoricoPedidosPaginado(
+            lojaId: widget.lojaId,
+            limite: tamanhoLote,
+            offset: offset,
+          );
+          if (!mounted || _chavePeriodoCarregada != chaveAlvo) return;
+          pedidosAcumulados.addAll(lote);
+          if (lote.length < tamanhoLote) break;
+          offset += tamanhoLote;
+          await Future.delayed(Duration.zero);
+        }
+      }
+
+      if (!mounted || _chavePeriodoCarregada != chaveAlvo) return;
+      setState(() {
+        _pedidosPeriodoBanco = pedidosAcumulados;
+        _movimentosPeriodoBanco = movimentosSqlite;
+        _pagamentosPeriodoBanco = pagamentosSqlite;
+      });
+    } catch (_) {}
+  }
+
+  Loja? _lojaComDadosDoPeriodo(Loja? loja) {
+    if (loja == null) return null;
+    final mapaMov = <String, MovimentoEstoque>{
+      for (final m in _movimentosPeriodoBanco) m.id: m,
+      for (final m in loja.movimentosEstoque) m.id: m,
+    };
+    final mapaPag = <String, PagamentoFuncionario>{
+      for (final p in _pagamentosPeriodoBanco) p.id: p,
+      for (final p in loja.pagamentosFuncionarios) p.id: p,
+    };
+    final movs = mapaMov.values.toList()
+      ..sort((a, b) => b.dataHora.compareTo(a.dataHora));
+    final pags = mapaPag.values.toList()
+      ..sort((a, b) => b.dataHora.compareTo(a.dataHora));
+    return loja.copyWith(
+      movimentosEstoque: movs,
+      pagamentosFuncionarios: pags,
+    );
+  }
+
+  List<PedidoLoja> _todosPedidosDisponiveis(Loja? loja) {
+    final memoria = loja?.pedidosLoja ?? widget.pedidos;
+    final mapa = <String, PedidoLoja>{
+      for (final p in _pedidosPeriodoBanco) p.id: p,
+    };
+    for (final p in memoria) {
+      mapa[p.id] = p;
+    }
+    return mapa.values.toList()
+      ..sort((a, b) => b.dataHora.compareTo(a.dataHora));
   }
 
   DateTime? get _inicioDoPeriodo =>
@@ -85,7 +211,7 @@ class _FinanceiroViewState extends State<FinanceiroView> {
 
   List<PedidoLoja> get _vendasConcluidas {
     final loja = context.read<PdvProvider>().buscarPorId(widget.lojaId);
-    final todos = loja?.pedidosLoja ?? widget.pedidos;
+    final todos = _todosPedidosDisponiveis(loja);
     final desde = _inicioDoPeriodo;
     final ate = _fimDoPeriodo;
     return todos.where((p) {
@@ -98,7 +224,7 @@ class _FinanceiroViewState extends State<FinanceiroView> {
 
   List<PedidoLoja> get _pedidosAceitos {
     final loja = context.read<PdvProvider>().buscarPorId(widget.lojaId);
-    final todos = loja?.pedidosLoja ?? widget.pedidos;
+    final todos = _todosPedidosDisponiveis(loja);
     final desde = _inicioDoPeriodo;
     final ate = _fimDoPeriodo;
     return todos.where((p) {
@@ -277,7 +403,7 @@ class _FinanceiroViewState extends State<FinanceiroView> {
   }
 
   List<PedidoLoja> _obterVendasFiltradas(Loja? loja) {
-    final todosPedidos = loja?.pedidosLoja ?? widget.pedidos;
+    final todosPedidos = _todosPedidosDisponiveis(loja);
     final desde = _inicioDoPeriodo;
     final ate = _fimDoPeriodo;
     final termo = _pesquisaVendasController.text.trim().toLowerCase().replaceAll('#', '');
@@ -317,8 +443,10 @@ class _FinanceiroViewState extends State<FinanceiroView> {
         child: ValueListenableBuilder<AppTheme>(
           valueListenable: ThemeController.currentTheme,
           builder: (context, theme, child) {
-            final loja = context.select<PdvProvider, Loja?>(
-              (p) => p.buscarPorId(widget.lojaId),
+            final loja = _lojaComDadosDoPeriodo(
+              context.select<PdvProvider, Loja?>(
+                (p) => p.buscarPorId(widget.lojaId),
+              ),
             );
             final larguraDaTela = MediaQuery.sizeOf(context).width;
             final expandido =
@@ -326,6 +454,7 @@ class _FinanceiroViewState extends State<FinanceiroView> {
 
             final desde = _inicioDoPeriodo;
             final ate = _fimDoPeriodo;
+            _agendarCargaSePeriodoMudou(desde, ate);
             final vendasConcluidas = _vendasConcluidas;
             final totalEntradas =
                 FinanceiroOperacoesHelper.calcularTotalEntradas(vendasConcluidas);

@@ -11,6 +11,10 @@ class BlocoComandaProgramadaWidget extends StatelessWidget {
   final List<String> formasDisponiveis;
   final ValueChanged<String?> onFormaPagamentoChanged;
   final TextEditingController obsGeralController;
+  final TextEditingController freteController;
+  final TextEditingController descontoController;
+  final TextEditingController acrescimoController;
+  final VoidCallback onAjustesAlterados;
   final String Function(double valor) valorFormatado;
 
   const BlocoComandaProgramadaWidget({
@@ -23,6 +27,10 @@ class BlocoComandaProgramadaWidget extends StatelessWidget {
     required this.formasDisponiveis,
     required this.onFormaPagamentoChanged,
     required this.obsGeralController,
+    required this.freteController,
+    required this.descontoController,
+    required this.acrescimoController,
+    required this.onAjustesAlterados,
     required this.valorFormatado,
   });
 
@@ -138,8 +146,8 @@ class BlocoComandaProgramadaWidget extends StatelessWidget {
                             ),
                           ),
                           IconButton(
-                            icon: const Icon(Icons.delete_outline,
-                                size: 18, color: Colors.redAccent),
+                            icon: Icon(Icons.delete_outline,
+                                size: 18, color: theme.dangerColor),
                             padding: EdgeInsets.zero,
                             constraints: const BoxConstraints(),
                             onPressed: () => onRemoverItem(index),
@@ -208,6 +216,31 @@ class BlocoComandaProgramadaWidget extends StatelessWidget {
                 onChanged: onFormaPagamentoChanged,
               ),
               const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: _campoValorAjuste(
+                      controller: descontoController,
+                      rotulo: 'Desconto (R\$)',
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _campoValorAjuste(
+                      controller: freteController,
+                      rotulo: 'Frete (R\$)',
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _campoValorAjuste(
+                      controller: acrescimoController,
+                      rotulo: 'Acréscimo (R\$)',
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
               TextField(
                 controller: obsGeralController,
                 cursorColor: theme.textColor,
@@ -229,6 +262,37 @@ class BlocoComandaProgramadaWidget extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _campoValorAjuste({
+    required TextEditingController controller,
+    required String rotulo,
+  }) {
+    return TextField(
+      controller: controller,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      cursorColor: theme.textColor,
+      onChanged: (_) => onAjustesAlterados(),
+      style: theme.getTextStyle(fontSize: 12, color: theme.textColor),
+      decoration: InputDecoration(
+        labelText: rotulo,
+        hintText: '0,00',
+        hintStyle: theme.getTextStyle(
+          fontSize: 11,
+          color: theme.secondaryTextColor.withValues(alpha: 0.6),
+        ),
+        labelStyle: theme.getTextStyle(
+          fontSize: 11,
+          color: theme.secondaryTextColor,
+        ),
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(8),
+          borderSide: BorderSide(color: theme.borderColor),
+        ),
+      ),
     );
   }
 }

@@ -10,6 +10,9 @@ class PedidoProgramado {
   final String clienteTelefone;
   final String clienteEndereco;
   final List<ItemVendido> itens;
+  final double frete;
+  final double desconto;
+  final double acrescimo;
   final double valorTotal;
   final String formaPagamento;
   final String horario; // Formato HH:mm, ex: "14:30"
@@ -31,6 +34,9 @@ class PedidoProgramado {
     this.clienteTelefone = '',
     this.clienteEndereco = '',
     required this.itens,
+    this.frete = 0.0,
+    this.desconto = 0.0,
+    this.acrescimo = 0.0,
     required this.valorTotal,
     this.formaPagamento = 'Dinheiro',
     required this.horario,
@@ -52,6 +58,9 @@ class PedidoProgramado {
     String clienteTelefone = '',
     String clienteEndereco = '',
     required List<ItemVendido> itens,
+    double frete = 0.0,
+    double desconto = 0.0,
+    double acrescimo = 0.0,
     required double valorTotal,
     String formaPagamento = 'Dinheiro',
     required String horario,
@@ -70,6 +79,9 @@ class PedidoProgramado {
       clienteTelefone: clienteTelefone,
       clienteEndereco: clienteEndereco,
       itens: itens,
+      frete: frete,
+      desconto: desconto,
+      acrescimo: acrescimo,
       valorTotal: valorTotal,
       formaPagamento: formaPagamento,
       horario: horario,
@@ -213,6 +225,9 @@ class PedidoProgramado {
       comentario: observacao.trim(),
       formaPagamento: formaPagamento,
       itens: itens,
+      frete: frete,
+      desconto: desconto,
+      acrescimo: acrescimo,
       quitado: false,
       valorPago: 0,
       valorRecebido: 0,
@@ -299,6 +314,9 @@ class PedidoProgramado {
     String? clienteTelefone,
     String? clienteEndereco,
     List<ItemVendido>? itens,
+    double? frete,
+    double? desconto,
+    double? acrescimo,
     double? valorTotal,
     String? formaPagamento,
     String? horario,
@@ -320,6 +338,9 @@ class PedidoProgramado {
       clienteTelefone: clienteTelefone ?? this.clienteTelefone,
       clienteEndereco: clienteEndereco ?? this.clienteEndereco,
       itens: itens ?? this.itens,
+      frete: frete ?? this.frete,
+      desconto: desconto ?? this.desconto,
+      acrescimo: acrescimo ?? this.acrescimo,
       valorTotal: valorTotal ?? this.valorTotal,
       formaPagamento: formaPagamento ?? this.formaPagamento,
       horario: horario ?? this.horario,
@@ -344,6 +365,9 @@ class PedidoProgramado {
       'clienteTelefone': clienteTelefone,
       'clienteEndereco': clienteEndereco,
       'itens': itens.map((i) => i.toJson()).toList(),
+      'frete': frete,
+      'desconto': desconto,
+      'acrescimo': acrescimo,
       'valorTotal': valorTotal,
       'formaPagamento': formaPagamento,
       'horario': horario,
@@ -371,6 +395,9 @@ class PedidoProgramado {
       itens: (json['itens'] as List<dynamic>? ?? const [])
           .map((i) => ItemVendido.fromJson(i as Map<String, dynamic>))
           .toList(),
+      frete: (json['frete'] as num?)?.toDouble() ?? 0.0,
+      desconto: (json['desconto'] as num?)?.toDouble() ?? 0.0,
+      acrescimo: (json['acrescimo'] as num?)?.toDouble() ?? 0.0,
       valorTotal: (json['valorTotal'] as num?)?.toDouble() ?? 0.0,
       formaPagamento: json['formaPagamento'] as String? ?? 'Dinheiro',
       horario: json['horario'] as String? ?? '12:00',

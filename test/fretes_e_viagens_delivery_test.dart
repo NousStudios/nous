@@ -15,8 +15,10 @@ import 'package:nous/src/features/delivery/models/veiculo_motorista.dart';
 import 'package:nous/src/features/delivery/services/corridas_repositorio.dart';
 import 'package:nous/src/features/delivery/services/delivery_service.dart';
 import 'package:nous/src/features/delivery/views/gestao_fretes_view.dart';
+import 'package:nous/src/features/pdv/models/cliente.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
+import 'package:nous/src/features/pdv/models/registro_acao.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 
 void main() {
@@ -278,6 +280,48 @@ void main() {
     expect(pedAtualizado.corridaFreteId, 'corr_99');
     expect(pedAtualizado.entregadorNome, 'João');
     expect(pedAtualizado.modalidadeEntrega, 'entrega');
+
+    // Teste de Registrar Rota Externa (ex: Loja Providence como cliente da moto Berenice)
+    const clienteProvidence = Cliente(
+      id: 'cli_prov_1',
+      nome: 'Loja Providence',
+      endereco: 'Av. Principal',
+      numero: '500',
+      fretePadrao: 14.0,
+    );
+    await pdv.adicionarOuAtualizarLoja(
+      pdv.buscarPorId(l1.id)!.copyWith(clientesLoja: [clienteProvidence]),
+    );
+    final rotaExt = await DeliveryService.registrarRotaExterna(
+      pdv: pdv,
+      lojaMotorista: pdv.buscarPorId(l1.id)!,
+      motoristaCpf: '12345678901',
+      motoristaNome: 'Motoboy',
+      tipo: TipoCorridaFrete.freteAvulso,
+      canalOrigem: 'Particular',
+      clienteSelecionado: clienteProvidence,
+      origemEndereco: 'Av. Principal, 500',
+      destinoEndereco: 'Rua das Flores, 42',
+      distanciaKm: 4.2,
+      valor: 14.0,
+      formaPagamento: 'À prazo',
+    );
+    expect(rotaExt.status, StatusCorridaFrete.concluida);
+    final lojaPosExt = pdv.buscarPorId(l1.id)!;
+    expect(
+      lojaPosExt.pedidosLoja.any(
+        (p) =>
+            p.corridaFreteId == rotaExt.id &&
+            p.clienteId == 'cli_prov_1' &&
+            !p.quitado &&
+            p.valor == 14.0,
+      ),
+      isTrue,
+    );
+    expect(
+      lojaPosExt.acoes.any((a) => a.tipo == TipoAcao.novaVenda),
+      isTrue,
+    );
   });
 
   testWidgets('GestaoFretesView renderiza todos os blocos do motorista', (tester) async {
@@ -337,6 +381,7 @@ void main() {
     await tester.pump();
 
     expect(find.text('Rota atual'), findsOneWidget);
+    expect(find.text('Registrar Rota'), findsOneWidget);
     expect(find.text('Relatórios'), findsOneWidget);
     expect(find.text('Mensagens'), findsOneWidget);
     expect(find.text('Ficar Online'), findsOneWidget);

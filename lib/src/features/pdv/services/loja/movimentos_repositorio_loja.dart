@@ -9,15 +9,16 @@ class MovimentosRepositorioLoja {
   static Future<List<MovimentoEstoque>> carregarParaMemoria(
     String lojaId, {
     DatabaseExecutor? executor,
-    int limite = limitePadraoMemoria,
+    int? limite = limitePadraoMemoria,
   }) async {
     final db = executor ?? await BancoDadosService.db;
+    final usarLimite = limite != null && limite > 0;
     final rows = await db.query(
       'movimentos_estoque',
       where: 'loja_id = ?',
       whereArgs: [lojaId],
       orderBy: 'data_hora DESC',
-      limit: limite,
+      limit: usarLimite ? limite : null,
     );
 
     return rows
@@ -78,7 +79,7 @@ class MovimentosRepositorioLoja {
 
   static Future<List<MovimentoEstoque>> carregarPaginado({
     required String lojaId,
-    int limite = 50,
+    int? limite = 50,
     int offset = 0,
     DateTime? dataInicio,
     DateTime? dataFim,
@@ -97,13 +98,14 @@ class MovimentosRepositorioLoja {
       args.add(dataFim.toIso8601String());
     }
 
+    final usarLimite = limite != null && limite > 0;
     final rows = await db.query(
       'movimentos_estoque',
       where: condicoes.join(' AND '),
       whereArgs: args,
       orderBy: 'data_hora DESC',
-      limit: limite,
-      offset: offset,
+      limit: usarLimite ? limite : null,
+      offset: usarLimite ? offset : null,
     );
 
     var lista = rows

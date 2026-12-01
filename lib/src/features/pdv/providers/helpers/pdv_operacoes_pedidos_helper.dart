@@ -1,4 +1,6 @@
 import 'package:nous/src/features/pdv/models/loja.dart';
+import 'package:nous/src/features/pdv/models/movimento_estoque.dart';
+import 'package:nous/src/features/pdv/models/pagamento_funcionario.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/models/pedido_programado.dart';
 import 'package:nous/src/features/pdv/models/registro_acao.dart';
@@ -7,25 +9,238 @@ import 'package:nous/src/features/pdv/providers/helpers/pdv_estoque_financeiro_h
 import 'package:nous/src/features/pdv/providers/helpers/pdv_pedidos_programados_helper.dart';
 import 'package:nous/src/features/pdv/providers/helpers/pdv_sessao_rede_helper.dart';
 import 'package:nous/src/features/pdv/services/lojas_service.dart';
+import 'package:nous/src/features/pdv/services/rede_local/cliente_rede_local.dart';
 
 /// Helper que centraliza operações de pedidos, pedidos programados e quitação de vendas.
 class PdvOperacoesPedidosHelper {
   static Future<List<PedidoLoja>> obterHistoricoPedidosPaginado({
     required String lojaId,
-    int limite = 100,
+    int? limite = 100,
     int offset = 0,
     DateTime? dataInicio,
     DateTime? dataFim,
     StatusPedido? status,
-  }) =>
-      LojasService.carregarPedidosPaginados(
-        lojaId: lojaId,
-        limite: limite,
-        offset: offset,
-        dataInicio: dataInicio,
-        dataFim: dataFim,
-        status: status,
-      );
+  }) async {
+    final locais = await LojasService.carregarPedidosPaginados(
+      lojaId: lojaId,
+      limite: limite,
+      offset: offset,
+      dataInicio: dataInicio,
+      dataFim: dataFim,
+      status: status,
+    );
+    if (!ClienteRedeLocal().conectado) return locais;
+    final remotos = await ClienteRedeLocal().consultarPedidosRemotos(
+      lojaId: lojaId,
+      modo: 'paginado',
+      limite: limite,
+      offset: offset,
+      dataInicio: dataInicio,
+      dataFim: dataFim,
+      status: status,
+    );
+    if (remotos.isEmpty) return locais;
+    final mapa = <String, PedidoLoja>{
+      for (final p in locais) p.id: p,
+      for (final p in remotos) p.id: p,
+    };
+    return mapa.values.toList()
+      ..sort((a, b) => b.dataHora.compareTo(a.dataHora));
+  }
+
+  static Future<List<PedidoLoja>> obterHistoricoPedidosCliente({
+    required String lojaId,
+    required String clienteId,
+    String clienteNome = '',
+  }) async {
+    final locais = await LojasService.carregarPedidosPorCliente(
+      lojaId: lojaId,
+      clienteId: clienteId,
+      clienteNome: clienteNome,
+    );
+    if (!ClienteRedeLocal().conectado) return locais;
+    final remotos = await ClienteRedeLocal().consultarPedidosRemotos(
+      lojaId: lojaId,
+      modo: 'cliente',
+      clienteId: clienteId,
+      clienteNome: clienteNome,
+    );
+    if (remotos.isEmpty) return locais;
+    final mapa = <String, PedidoLoja>{
+      for (final p in locais) p.id: p,
+      for (final p in remotos) p.id: p,
+    };
+    return mapa.values.toList()
+      ..sort((a, b) => b.dataHora.compareTo(a.dataHora));
+  }
+
+  static Future<List<PedidoLoja>> buscarPedidosPorTermo({
+    required String lojaId,
+    required String termo,
+    int limite = 120,
+    DateTime? dataInicio,
+  }) async {
+    final locais = await LojasService.buscarPedidosPorTermo(
+      lojaId: lojaId,
+      termo: termo,
+      limite: limite,
+      dataInicio: dataInicio,
+    );
+    if (!ClienteRedeLocal().conectado) return locais;
+    final remotos = await ClienteRedeLocal().consultarPedidosRemotos(
+      lojaId: lojaId,
+      modo: 'busca',
+      termo: termo,
+      limite: limite,
+      dataInicio: dataInicio,
+    );
+    if (remotos.isEmpty) return locais;
+    final mapa = <String, PedidoLoja>{
+      for (final p in locais) p.id: p,
+      for (final p in remotos) p.id: p,
+    };
+    return mapa.values.toList()
+      ..sort((a, b) => b.dataHora.compareTo(a.dataHora));
+  }
+
+  static Future<List<MovimentoEstoque>> obterHistoricoMovimentosPaginado({
+    required String lojaId,
+    int? limite = 100,
+    int offset = 0,
+    DateTime? dataInicio,
+    DateTime? dataFim,
+    String? itemId,
+  }) async {
+    final locais = await LojasService.carregarMovimentosPaginados(
+      lojaId: lojaId,
+      limite: limite,
+      offset: offset,
+      dataInicio: dataInicio,
+      dataFim: dataFim,
+      itemId: itemId,
+    );
+    if (!ClienteRedeLocal().conectado) return locais;
+    final remotosRaw = await ClienteRedeLocal().consultarEntidadesRemotas(
+      lojaId: lojaId,
+      entidade: 'movimentos',
+      limite: limite,
+      offset: offset,
+      dataInicio: dataInicio,
+      dataFim: dataFim,
+      itemId: itemId,
+    );
+    if (remotosRaw.isEmpty) return locais;
+    final mapa = <String, MovimentoEstoque>{
+      for (final m in locais) m.id: m,
+      for (final raw in remotosRaw)
+        MovimentoEstoque.fromJson(raw).id: MovimentoEstoque.fromJson(raw),
+    };
+    return mapa.values.toList()
+      ..sort((a, b) => b.dataHora.compareTo(a.dataHora));
+  }
+
+  static Future<List<PagamentoFuncionario>> obterHistoricoPagamentosPaginado({
+    required String lojaId,
+    int? limite = 100,
+    int offset = 0,
+    DateTime? dataInicio,
+    DateTime? dataFim,
+    String? cpfFuncionario,
+  }) async {
+    final locais = await LojasService.carregarPagamentosPaginados(
+      lojaId: lojaId,
+      limite: limite,
+      offset: offset,
+      dataInicio: dataInicio,
+      dataFim: dataFim,
+      cpfFuncionario: cpfFuncionario,
+    );
+    if (!ClienteRedeLocal().conectado) return locais;
+    final remotosRaw = await ClienteRedeLocal().consultarEntidadesRemotas(
+      lojaId: lojaId,
+      entidade: 'pagamentos',
+      limite: limite,
+      offset: offset,
+      dataInicio: dataInicio,
+      dataFim: dataFim,
+      cpfFuncionario: cpfFuncionario,
+    );
+    if (remotosRaw.isEmpty) return locais;
+    final mapa = <String, PagamentoFuncionario>{
+      for (final p in locais) p.id: p,
+      for (final raw in remotosRaw)
+        PagamentoFuncionario.fromJson(raw).id:
+            PagamentoFuncionario.fromJson(raw),
+    };
+    return mapa.values.toList()
+      ..sort((a, b) => b.dataHora.compareTo(a.dataHora));
+  }
+
+  static Future<List<TurnoCaixa>> obterHistoricoTurnosPaginado({
+    required String lojaId,
+    int? limite = 50,
+    int offset = 0,
+    DateTime? dataInicio,
+    DateTime? dataFim,
+  }) async {
+    final locais = await LojasService.carregarTurnosPaginados(
+      lojaId: lojaId,
+      limite: limite,
+      offset: offset,
+      dataInicio: dataInicio,
+      dataFim: dataFim,
+    );
+    if (!ClienteRedeLocal().conectado) return locais;
+    final remotosRaw = await ClienteRedeLocal().consultarEntidadesRemotas(
+      lojaId: lojaId,
+      entidade: 'turnos',
+      limite: limite,
+      offset: offset,
+      dataInicio: dataInicio,
+      dataFim: dataFim,
+    );
+    if (remotosRaw.isEmpty) return locais;
+    final mapa = <String, TurnoCaixa>{
+      for (final t in locais) t.id: t,
+      for (final raw in remotosRaw)
+        TurnoCaixa.fromJson(raw).id: TurnoCaixa.fromJson(raw),
+    };
+    return mapa.values.toList()
+      ..sort((a, b) => b.dataAbertura.compareTo(a.dataAbertura));
+  }
+
+  static Future<List<RegistroAcao>> obterHistoricoAcoesPaginado({
+    required String lojaId,
+    int? limite = 100,
+    int offset = 0,
+    DateTime? dataInicio,
+    DateTime? dataFim,
+  }) async {
+    final locais = await LojasService.carregarAcoesPaginadas(
+      lojaId: lojaId,
+      limite: limite,
+      offset: offset,
+      dataInicio: dataInicio,
+      dataFim: dataFim,
+    );
+    if (!ClienteRedeLocal().conectado) return locais;
+    final remotosRaw = await ClienteRedeLocal().consultarEntidadesRemotas(
+      lojaId: lojaId,
+      entidade: 'acoes',
+      limite: limite,
+      offset: offset,
+      dataInicio: dataInicio,
+      dataFim: dataFim,
+    );
+    if (remotosRaw.isEmpty) return locais;
+    final mapa = <String, RegistroAcao>{
+      for (final a in locais) a.id: a,
+      for (final raw in remotosRaw)
+        RegistroAcao.fromJson(raw).id: RegistroAcao.fromJson(raw),
+    };
+    return mapa.values.toList()
+      ..sort((a, b) => b.dataHora.compareTo(a.dataHora));
+  }
 
   static Future<int> obterTotalPedidos({
     required String lojaId,

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -112,6 +114,12 @@ class _RelatoriosConteudoState extends State<_RelatoriosConteudo> {
   final _filtrosScrollController = ScrollController();
 
   late final List<PedidoLoja> _pedidos;
+  List<PedidoLoja> _pedidosBanco = const [];
+  List<RegistroAcao> _acoesBanco = const [];
+  bool _temMaisPedidosBanco = false;
+  bool _carregandoMaisPedidos = false;
+  Timer? _debounceBusca;
+  static const int _tamanhoPaginaPedidos = 150;
   String? _forma;
 
   AppTheme get theme => widget.theme;
@@ -120,14 +128,97 @@ class _RelatoriosConteudoState extends State<_RelatoriosConteudo> {
   void initState() {
     super.initState();
     _pedidos = List.of(widget.pedidos);
+    _carregarPaginaInicialBanco();
+  }
+
+  Future<void> _carregarPaginaInicialBanco({DateTime? dataInicio}) async {
+    try {
+      final pdv = context.read<PdvProvider>();
+      final pedidosSqlite = await pdv.obterHistoricoPedidosPaginado(
+        lojaId: widget.lojaId,
+        limite: _tamanhoPaginaPedidos,
+        offset: 0,
+        dataInicio: dataInicio,
+      );
+      final acoesSqlite = await pdv.obterHistoricoAcoesPaginado(
+        lojaId: widget.lojaId,
+        limite: _tamanhoPaginaPedidos,
+        offset: 0,
+        dataInicio: dataInicio,
+      );
+      if (!mounted) return;
+      setState(() {
+        _pedidosBanco = pedidosSqlite;
+        _acoesBanco = acoesSqlite;
+        _temMaisPedidosBanco = pedidosSqlite.length >= _tamanhoPaginaPedidos;
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _carregarMaisPedidosBanco() async {
+    if (_carregandoMaisPedidos || !_temMaisPedidosBanco) return;
+    setState(() => _carregandoMaisPedidos = true);
+    try {
+      final pdv = context.read<PdvProvider>();
+      final proximos = await pdv.obterHistoricoPedidosPaginado(
+        lojaId: widget.lojaId,
+        limite: _tamanhoPaginaPedidos,
+        offset: _pedidosBanco.length,
+        dataInicio: _dataInicial,
+      );
+      if (!mounted) return;
+      setState(() {
+        final mapa = <String, PedidoLoja>{
+          for (final p in _pedidosBanco) p.id: p,
+          for (final p in proximos) p.id: p,
+        };
+        _pedidosBanco = mapa.values.toList()
+          ..sort((a, b) => b.dataHora.compareTo(a.dataHora));
+        _temMaisPedidosBanco = proximos.length >= _tamanhoPaginaPedidos;
+        _carregandoMaisPedidos = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _carregandoMaisPedidos = false);
+    }
   }
 
   @override
   void dispose() {
+    _debounceBusca?.cancel();
     _buscaController.dispose();
     _dataController.dispose();
     _filtrosScrollController.dispose();
     super.dispose();
+  }
+
+  void _aoAlterarBusca(String texto) {
+    setState(() {});
+    _debounceBusca?.cancel();
+    final termoLimpo = texto.trim().replaceAll('#', '');
+    if (termoLimpo.isEmpty) return;
+    final ehNumero = int.tryParse(termoLimpo) != null;
+    if (!ehNumero && termoLimpo.length < 2) return;
+
+    _debounceBusca = Timer(const Duration(milliseconds: 250), () async {
+      if (!mounted) return;
+      try {
+        final resultados =
+            await context.read<PdvProvider>().buscarPedidosPorTermo(
+                  lojaId: widget.lojaId,
+                  termo: texto,
+                  dataInicio: _dataInicial,
+                );
+        if (!mounted || _buscaController.text != texto) return;
+        setState(() {
+          final mapa = <String, PedidoLoja>{
+            for (final p in _pedidosBanco) p.id: p,
+            for (final p in resultados) p.id: p,
+          };
+          _pedidosBanco = mapa.values.toList()
+            ..sort((a, b) => b.dataHora.compareTo(a.dataHora));
+        });
+      } catch (_) {}
+    });
   }
 
   DateTime? get _dataInicial {
@@ -293,7 +384,7 @@ class _RelatoriosConteudoState extends State<_RelatoriosConteudo> {
             cursorColor: theme.textColor,
             style: theme.getTextStyle(fontSize: 12),
             decoration: _decoracaoCampo('Pesquisar vendas'),
-            onChanged: (_) => setState(() {}),
+            onChanged: _aoAlterarBusca,
           ),
           const SizedBox(height: 10),
           FiltrosRelatorioWidget(
@@ -302,7 +393,10 @@ class _RelatoriosConteudoState extends State<_RelatoriosConteudo> {
             onFormaChanged: (novaForma) => setState(() => _forma = novaForma),
             dataController: _dataController,
             scrollController: _filtrosScrollController,
-            onDataChanged: () => setState(() {}),
+            onDataChanged: () {
+              setState(() {});
+              _carregarPaginaInicialBanco(dataInicio: _dataInicial);
+            },
             dataInicial: _dataInicial,
           ),
           if (_dataInvalida)
@@ -323,22 +417,43 @@ class _RelatoriosConteudoState extends State<_RelatoriosConteudo> {
               constraints: const BoxConstraints(maxHeight: 320),
               child: ListView.separated(
                 shrinkWrap: true,
-                itemCount: vendas.length,
+                itemCount: vendas.length + (_temMaisPedidosBanco ? 1 : 0),
                 separatorBuilder: (context, index) => const SizedBox(height: 8),
-                itemBuilder: (context, index) => BarraVenda(
-                  theme: theme,
-                  lojaId: widget.lojaId,
-                  pedido: vendas[index],
-                  mostrarCliente: true,
-                  autorCpf: widget.autorCpf,
-                  autorNome: widget.autorNome,
-                  autorEmail: widget.autorEmail,
-                  onSalvarComentario: widget.onSalvarComentario == null
-                      ? null
-                      : (dados) =>
-                          _salvarComentarioPedido(vendas[index].id, dados),
-                  onExcluir: () => _excluirPedido(vendas[index].id),
-                ),
+                itemBuilder: (context, index) {
+                  if (index >= vendas.length) {
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: OutlinedButton(
+                        onPressed: _carregandoMaisPedidos
+                            ? null
+                            : _carregarMaisPedidosBanco,
+                        child: Text(
+                          _carregandoMaisPedidos
+                              ? 'Carregando...'
+                              : 'Carregar vendas mais antigas',
+                          style: theme.getTextStyle(
+                            fontSize: 12,
+                            color: theme.textColor,
+                          ),
+                        ),
+                      ),
+                    );
+                  }
+                  return BarraVenda(
+                    theme: theme,
+                    lojaId: widget.lojaId,
+                    pedido: vendas[index],
+                    mostrarCliente: true,
+                    autorCpf: widget.autorCpf,
+                    autorNome: widget.autorNome,
+                    autorEmail: widget.autorEmail,
+                    onSalvarComentario: widget.onSalvarComentario == null
+                        ? null
+                        : (dados) =>
+                            _salvarComentarioPedido(vendas[index].id, dados),
+                    onExcluir: () => _excluirPedido(vendas[index].id),
+                  );
+                },
               ),
             ),
         ],
@@ -350,12 +465,24 @@ class _RelatoriosConteudoState extends State<_RelatoriosConteudo> {
   Widget build(BuildContext context) {
     final pdv = context.watch<PdvProvider>();
     final loja = pdv.buscarPorId(widget.lojaId);
-    if (loja != null) {
-      _pedidos
-        ..clear()
-        ..addAll(loja.pedidosLoja);
+    final mapaPedidos = <String, PedidoLoja>{
+      for (final p in _pedidosBanco) p.id: p,
+    };
+    for (final p in (loja?.pedidosLoja ?? widget.pedidos)) {
+      mapaPedidos[p.id] = p;
     }
-    final acoes = loja?.acoes ?? const <RegistroAcao>[];
+    _pedidos
+      ..clear()
+      ..addAll(
+        mapaPedidos.values.toList()
+          ..sort((a, b) => b.dataHora.compareTo(a.dataHora)),
+      );
+    final mapaAcoes = <String, RegistroAcao>{
+      for (final a in _acoesBanco) a.id: a,
+      for (final a in (loja?.acoes ?? const <RegistroAcao>[])) a.id: a,
+    };
+    final acoes = mapaAcoes.values.toList()
+      ..sort((a, b) => b.dataHora.compareTo(a.dataHora));
     final pendencias = PendenciaClienteAgrupada.agrupar(_pedidos);
 
     final blocoRelatorios = _blocoRelatorios();
