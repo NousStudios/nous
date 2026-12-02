@@ -1,0 +1,94 @@
+import 'dart:convert';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:nous/src/core/services/banco_dados_service.dart';
+import 'package:nous/src/features/pdv/models/gasto_diario.dart';
+
+/// Repositório SQLite para registros de gastos diários ([GastoDiario]) da loja,
+/// evitando o crescimento ilimitado do JSON principal em `lojas.dados_json`.
+class GastosDiariosRepositorioLoja {
+  GastosDiariosRepositorioLoja._();
+
+  static const int limitePadraoMemoria = 150;
+
+  static Future<List<GastoDiario>> carregarParaMemoria(
+    String lojaId, {
+    int? limite = limitePadraoMemoria,
+    DatabaseExecutor? executor,
+  }) {
+    return carregarPaginado(
+      lojaId: lojaId,
+      limite: limite,
+      offset: 0,
+      executor: executor,
+    );
+  }
+
+  static Future<List<GastoDiario>> carregarPaginado({
+    required String lojaId,
+    int? limite = 150,
+    int offset = 0,
+    DateTime? dataInicio,
+    DateTime? dataFim,
+    DatabaseExecutor? executor,
+  }) async {
+    final db = executor ?? await BancoDadosService.db;
+    final whereClauses = <String>['loja_id = ?'];
+    final whereArgs = <dynamic>[lojaId];
+
+    if (dataInicio != null) {
+      whereClauses.add('data_hora >= ?');
+      whereArgs.add(dataInicio.toIso8601String());
+    }
+    if (dataFim != null) {
+      whereClauses.add('data_hora <= ?');
+      whereArgs.add(dataFim.toIso8601String());
+    }
+
+    final usarLimite = limite != null && limite > 0;
+    final rows = await db.query(
+      'gastos_diarios_loja',
+      where: whereClauses.join(' AND '),
+      whereArgs: whereArgs,
+      orderBy: 'data_hora DESC',
+      limit: usarLimite ? limite : null,
+      offset: usarLimite ? offset : null,
+    );
+
+    return rows
+        .map((r) => GastoDiario.fromJson(jsonDecode(r['dados_json'] as String)))
+        .toList();
+  }
+
+  static Future<void> salvarLote(
+    DatabaseExecutor txn,
+    String lojaId,
+    List<GastoDiario> gastos,
+  ) async {
+    if (gastos.isEmpty) return;
+    for (final gasto in gastos) {
+      await txn.insert(
+        'gastos_diarios_loja',
+        {
+          'id': gasto.id,
+          'loja_id': lojaId,
+          'data_hora': gasto.dataHora.toIso8601String(),
+          'dados_json': jsonEncode(gasto.toJson()),
+        },
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    }
+  }
+
+  static Future<void> excluirIndividual(
+    String lojaId,
+    String gastoId, {
+    DatabaseExecutor? executor,
+  }) async {
+    final db = executor ?? await BancoDadosService.db;
+    await db.delete(
+      'gastos_diarios_loja',
+      where: 'id = ? AND loja_id = ?',
+      whereArgs: [gastoId, lojaId],
+    );
+  }
+}

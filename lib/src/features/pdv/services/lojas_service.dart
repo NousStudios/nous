@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:nous/src/core/services/banco_dados_service.dart';
 import 'package:nous/src/features/auth/services/contas_nous_service.dart';
+import 'package:nous/src/features/pdv/models/gasto_diario.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/movimento_estoque.dart';
 import 'package:nous/src/features/pdv/models/pagamento_funcionario.dart';
@@ -12,6 +13,7 @@ import 'package:nous/src/features/pdv/models/registro_acao.dart';
 import 'package:nous/src/features/pdv/models/turno_caixa.dart';
 import 'package:nous/src/features/pdv/services/loja/acoes_repositorio_loja.dart';
 import 'package:nous/src/features/pdv/services/loja/autocura_imagens_loja.dart';
+import 'package:nous/src/features/pdv/services/loja/gastos_diarios_repositorio_loja.dart';
 import 'package:nous/src/features/pdv/services/loja/sanitizador_imagens_loja.dart';
 import 'package:nous/src/features/pdv/services/loja/consolidador_loja_local.dart';
 import 'package:nous/src/features/pdv/services/loja/pedidos_repositorio_loja.dart';
@@ -65,6 +67,8 @@ class LojasService {
         await db.delete('pagamentos_funcionarios', where: 'loja_id = ?', whereArgs: [id]);
         await db.delete('turnos_caixa', where: 'loja_id = ?', whereArgs: [id]);
         await db.delete('acoes_loja', where: 'loja_id = ?', whereArgs: [id]);
+        await db.delete('gastos_diarios_loja',
+            where: 'loja_id = ?', whereArgs: [id]);
         await db.delete('lojas', where: 'id = ?', whereArgs: [id]);
         await db.delete('referencias_loja', where: 'loja_id = ?', whereArgs: [id]);
       }
@@ -127,6 +131,12 @@ class LojasService {
         executor: db,
       );
 
+      final gastosDiarios = await GastosDiariosRepositorioLoja.carregarParaMemoria(
+        lojaId,
+        limite: completo ? null : GastosDiariosRepositorioLoja.limitePadraoMemoria,
+        executor: db,
+      );
+
       final lojaDesserializada = Loja.fromJson(lojaMap);
       final lojaBruta = lojaDesserializada.copyWith(
         pedidosLoja: pedidos,
@@ -135,6 +145,9 @@ class LojasService {
         turnosCaixa:
             turnos.isNotEmpty ? turnos : lojaDesserializada.turnosCaixa,
         acoes: acoes.isNotEmpty ? acoes : lojaDesserializada.acoes,
+        gastosDiarios: gastosDiarios.isNotEmpty
+            ? gastosDiarios
+            : lojaDesserializada.gastosDiarios,
       );
       final loja = sanitizarCaminhosImagens(lojaBruta);
       listaLojas.add(loja);
@@ -223,6 +236,12 @@ class LojasService {
       executor: db,
     );
 
+    final gastosDiarios =
+        await GastosDiariosRepositorioLoja.carregarParaMemoria(
+      lojaId,
+      executor: db,
+    );
+
     final lojaDesserializada = Loja.fromJson(lojaMap);
     final lojaBruta = lojaDesserializada.copyWith(
       pedidosLoja: pedidos,
@@ -231,6 +250,9 @@ class LojasService {
       turnosCaixa:
           turnos.isNotEmpty ? turnos : lojaDesserializada.turnosCaixa,
       acoes: acoes.isNotEmpty ? acoes : lojaDesserializada.acoes,
+      gastosDiarios: gastosDiarios.isNotEmpty
+          ? gastosDiarios
+          : lojaDesserializada.gastosDiarios,
     );
     return sanitizarCaminhosImagens(lojaBruta);
   }
@@ -262,6 +284,8 @@ class LojasService {
               where: 'loja_id = ?', whereArgs: [lId]);
           await txn.delete('acoes_loja',
               where: 'loja_id = ?', whereArgs: [lId]);
+          await txn.delete('gastos_diarios_loja',
+              where: 'loja_id = ?', whereArgs: [lId]);
         }
         await txn.delete('lojas', where: 'cpf_dono = ?', whereArgs: [cpf]);
       } else {
@@ -283,6 +307,8 @@ class LojasService {
               where: 'loja_id = ?', whereArgs: [lId]);
           await txn.delete('acoes_loja',
               where: 'loja_id = ?', whereArgs: [lId]);
+          await txn.delete('gastos_diarios_loja',
+              where: 'loja_id = ?', whereArgs: [lId]);
         }
         await txn.delete(
           'lojas',
@@ -299,7 +325,8 @@ class LojasService {
           ..['movimentosEstoque'] = const []
           ..['pagamentosFuncionarios'] = const []
           ..['turnosCaixa'] = const []
-          ..['acoes'] = const [];
+          ..['acoes'] = const []
+          ..['gastosDiarios'] = const [];
 
         await txn.insert(
           'lojas',
@@ -341,6 +368,12 @@ class LojasService {
           txn,
           loja.id,
           loja.acoes,
+        );
+
+        await GastosDiariosRepositorioLoja.salvarLote(
+          txn,
+          loja.id,
+          loja.gastosDiarios,
         );
 
         // Proteção Soberana Local-First: nunca deleta pedidos, estoque, pagamentos
@@ -456,6 +489,27 @@ class LojasService {
         dataFim: dataFim,
       );
 
+  static Future<List<GastoDiario>> carregarGastosDiariosPaginados({
+    required String lojaId,
+    int? limite = 150,
+    int offset = 0,
+    DateTime? dataInicio,
+    DateTime? dataFim,
+  }) =>
+      GastosDiariosRepositorioLoja.carregarPaginado(
+        lojaId: lojaId,
+        limite: limite,
+        offset: offset,
+        dataInicio: dataInicio,
+        dataFim: dataFim,
+      );
+
+  static Future<void> excluirGastoDiarioIndividual(
+    String lojaId,
+    String gastoId,
+  ) =>
+      GastosDiariosRepositorioLoja.excluirIndividual(lojaId, gastoId);
+
   /// Retorna a contagem total de pedidos sob os filtros informados diretamente pelo SQLite.
   static Future<int> contarTotalPedidos({
     required String lojaId,
@@ -485,6 +539,8 @@ class LojasService {
         await txn.delete('turnos_caixa',
             where: 'loja_id = ?', whereArgs: [l.id]);
         await txn.delete('acoes_loja',
+            where: 'loja_id = ?', whereArgs: [l.id]);
+        await txn.delete('gastos_diarios_loja',
             where: 'loja_id = ?', whereArgs: [l.id]);
       }
       await txn.delete('lojas', where: 'cpf_dono = ?', whereArgs: [cpf]);
@@ -539,7 +595,8 @@ class LojasService {
         ..['pedidosLoja'] = const []
         ..['movimentosEstoque'] = const []
         ..['pagamentosFuncionarios'] = const []
-        ..['turnosCaixa'] = const [];
+        ..['turnosCaixa'] = const []
+        ..['gastosDiarios'] = const [];
 
       await txn.insert(
         'lojas',
@@ -574,6 +631,12 @@ class LojasService {
         txn,
         lojaConsolidada.id,
         lojaConsolidada.turnosCaixa,
+      );
+
+      await GastosDiariosRepositorioLoja.salvarLote(
+        txn,
+        lojaConsolidada.id,
+        lojaConsolidada.gastosDiarios,
       );
     });
   }

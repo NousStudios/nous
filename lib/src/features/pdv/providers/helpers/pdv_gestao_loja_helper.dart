@@ -1,3 +1,4 @@
+import 'package:nous/src/core/services/gerador_id.dart';
 import 'package:nous/src/features/delivery/models/configuracao_motorista.dart';
 import 'package:nous/src/features/pdv/models/categoria_loja.dart';
 import 'package:nous/src/features/pdv/models/cliente.dart';
@@ -142,7 +143,7 @@ class PdvGestaoLojaHelper {
     ConfiguracaoMotorista? configuracaoMotorista,
   }) {
     return Loja(
-      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      id: gerarIdUnico(),
       cpfDonoOriginal: cpf,
       nome: nome,
       cnpj: cnpj,

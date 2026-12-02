@@ -25,8 +25,10 @@ class BarraAcoesFinanceiroWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
+    return Wrap(
+      alignment: WrapAlignment.center,
+      spacing: 8,
+      runSpacing: 8,
       children: [
         _botaoAcao(
           theme,
@@ -34,14 +36,12 @@ class BarraAcoesFinanceiroWidget extends StatelessWidget {
           carregando: false,
           aoPressionar: loja == null ? null : onAbrirDRE,
         ),
-        const SizedBox(width: 8),
         _botaoAcao(
           theme,
           'Imprimir',
           carregando: imprimindo,
           aoPressionar: loja == null ? null : onImprimir,
         ),
-        const SizedBox(width: 8),
         _botaoAcao(
           theme,
           'Exportar PDF',

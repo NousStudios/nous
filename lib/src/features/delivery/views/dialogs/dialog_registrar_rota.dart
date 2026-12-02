@@ -44,22 +44,26 @@ class _DialogRegistrarRotaState extends State<DialogRegistrarRota> {
   final _destinoCtrl = TextEditingController();
   final _kmCtrl = TextEditingController();
   final _valorCtrl = TextEditingController();
+  final _gastoValorCtrl = TextEditingController();
+  final _gastoDescCtrl = TextEditingController();
   final _obsCtrl = TextEditingController();
 
   Cliente? _clienteSelecionado;
   TipoCorridaFrete _tipo = TipoCorridaFrete.freteAvulso;
   String _canal = 'Particular';
-  String _formaPagamento = 'PIX';
+  String _formaPagamento = 'Pix';
+  String _gastoCategoria = 'Combustível';
   VeiculoMotorista? _veiculoSelecionado;
   bool _salvando = false;
 
   static const _canais = ['Particular', 'iFood', '99', 'Uber', 'Outro'];
+  static const _categoriasGasto = ['Combustível', 'Manutenção', 'Outros'];
   static const _formasPagamento = [
-    'PIX',
+    'Pix',
     'Dinheiro',
-    'Cartão de Crédito',
-    'Cartão de Débito',
-    'À prazo',
+    'Crédito',
+    'Débito',
+    'À Prazo',
   ];
 
   @override
@@ -79,6 +83,8 @@ class _DialogRegistrarRotaState extends State<DialogRegistrarRota> {
     _destinoCtrl.dispose();
     _kmCtrl.dispose();
     _valorCtrl.dispose();
+    _gastoValorCtrl.dispose();
+    _gastoDescCtrl.dispose();
     _obsCtrl.dispose();
     super.dispose();
   }
@@ -103,6 +109,9 @@ class _DialogRegistrarRotaState extends State<DialogRegistrarRota> {
     setState(() => _salvando = true);
     final km =
         double.tryParse(_kmCtrl.text.trim().replaceAll(',', '.')) ?? 0.0;
+    final gastoValor =
+        double.tryParse(_gastoValorCtrl.text.trim().replaceAll(',', '.')) ??
+            0.0;
     final pdv = context.read<PdvProvider>();
     final auth = context.read<AuthProvider>();
 
@@ -122,6 +131,9 @@ class _DialogRegistrarRotaState extends State<DialogRegistrarRota> {
       formaPagamento: _formaPagamento,
       veiculo: _veiculoSelecionado,
       observacoes: _obsCtrl.text.trim(),
+      gastoValor: gastoValor < 0 ? 0.0 : gastoValor,
+      gastoCategoria: _gastoCategoria,
+      gastoDescricao: _gastoDescCtrl.text.trim(),
     );
 
     if (!mounted) return;
@@ -385,6 +397,59 @@ class _DialogRegistrarRotaState extends State<DialogRegistrarRota> {
                     onSelected: (_) => setState(() => _formaPagamento = fp),
                   );
                 }).toList(),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Gastos da Rota (opcional)',
+                style: theme.getTextStyle(
+                  fontSize: 11,
+                  color: theme.secondaryTextColor,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: _categoriasGasto.map((cat) {
+                  final sel = _gastoCategoria == cat;
+                  return ChoiceChip(
+                    label: Text(
+                      cat,
+                      style: theme.getTextStyle(
+                        fontSize: 11,
+                        color: sel ? theme.buttonTextColor : theme.textColor,
+                      ),
+                    ),
+                    selected: sel,
+                    selectedColor: theme.buttonColor,
+                    backgroundColor: theme.backgroundColor,
+                    onSelected: (_) => setState(() => _gastoCategoria = cat),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    flex: 2,
+                    child: ThemedTextField(
+                      theme: theme,
+                      controller: _gastoValorCtrl,
+                      label: 'Gasto (R\$)',
+                      tipoDeTeclado:
+                          const TextInputType.numberWithOptions(decimal: true),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    flex: 3,
+                    child: ThemedTextField(
+                      theme: theme,
+                      controller: _gastoDescCtrl,
+                      label: 'Detalhe do gasto (opcional)',
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 10),
               ThemedTextField(

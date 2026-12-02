@@ -291,6 +291,35 @@ class PedidoLoja {
         return f == 'à prazo' || f == 'a prazo' || f.contains('prazo');
       });
 
+  /// Compara uma forma de pagamento salva no pedido com um filtro selecionado,
+  /// normalizando maiúsculas, acentos e abreviações ('Cartão de Crédito' <-> 'Crédito',
+  /// 'À prazo' <-> 'À Prazo', 'PIX' <-> 'Pix').
+  static bool mesmaFormaPagamento(String formaPedido, String filtro) {
+    String norm(String s) => s
+        .trim()
+        .toLowerCase()
+        .replaceAll('á', 'a')
+        .replaceAll('à', 'a')
+        .replaceAll('ã', 'a')
+        .replaceAll('é', 'e')
+        .replaceAll('ê', 'e')
+        .replaceAll('í', 'i')
+        .replaceAll('ó', 'o')
+        .replaceAll('ô', 'o')
+        .replaceAll('ú', 'u');
+
+    final p = norm(formaPedido);
+    final f = norm(filtro);
+    if (p.isEmpty || f.isEmpty) return false;
+    if (p == f) return true;
+    if (f == 'credito' && p.contains('credito')) return true;
+    if (f == 'debito' && p.contains('debito')) return true;
+    if (f == 'a prazo' && (p.contains('prazo') || p.contains('fiado'))) {
+      return true;
+    }
+    return p.contains(f) || f.contains(p);
+  }
+
   bool get aPrazoEmAberto =>
       status != StatusPedido.cancelado && temAPrazo && !quitado;
 

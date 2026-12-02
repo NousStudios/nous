@@ -10,6 +10,7 @@ import 'package:nous/src/features/auth/services/cpf_validator.dart';
 import 'package:nous/src/features/auth/views/widgets/ficha/cabecalho_ficha_usuario.dart';
 import 'package:nous/src/features/auth/views/widgets/ficha/solicitar_acesso_dado_dialog.dart';
 import 'package:nous/src/features/auth/views/widgets/ficha_usuario/bloco_dados_pessoais_usuario.dart';
+import 'package:nous/src/features/auth/views/widgets/ficha_usuario/bloco_documentos_posses_usuario.dart';
 import 'package:nous/src/features/auth/views/widgets/ficha_usuario/bloco_emails_usuario.dart';
 import 'package:nous/src/features/auth/views/widgets/ficha_usuario/bloco_lojas_usuario.dart';
 import 'package:nous/src/features/auth/views/widgets/ficha_usuario/bloco_registro_conta_usuario.dart';
@@ -383,6 +384,30 @@ class _FichaUsuarioConteudoState extends State<_FichaUsuarioConteudo> {
             emailAtivo: auth.emailAtivo,
             ocultarDados: _ocultarDados,
             decoracao: _decoracaoDoBloco,
+          ),
+
+          const SizedBox(height: 12),
+
+          // Bloco Documentos e Posses
+          BlocoDocumentosPossesUsuario(
+            theme: theme,
+            usuario: contaAtualizada,
+            ehProprioUsuario: ehProprioUsuario,
+            cpfVisualizador: auth.contaAtual?.cpf,
+            ocultarDados: _ocultarDados,
+            lojasDoUsuario: [...lojasAdmin, ...lojasParticipa],
+            decoracao: _decoracaoDoBloco,
+            onAtualizarUsuario: ehProprioUsuario
+                ? (atualizado) async {
+                    await auth.atualizarDadosPessoais(
+                      possesExtras: atualizado.possesExtras,
+                      documentosExtras: atualizado.documentosExtras,
+                    );
+                    if (mounted) {
+                      setState(() => _usuario = auth.contaAtual ?? atualizado);
+                    }
+                  }
+                : null,
           ),
 
           const SizedBox(height: 12),

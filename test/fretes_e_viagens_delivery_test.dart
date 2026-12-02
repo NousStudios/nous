@@ -8,18 +8,29 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:nous/src/core/services/banco_dados_service.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
+import 'package:nous/src/core/utils/validadores_documentos_br.dart';
+import 'package:nous/src/features/auth/models/usuario_nous.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
+import 'package:nous/src/features/auth/views/widgets/ficha_usuario/bloco_documentos_posses_usuario.dart';
 import 'package:nous/src/features/delivery/models/configuracao_motorista.dart';
 import 'package:nous/src/features/delivery/models/corrida_frete.dart';
 import 'package:nous/src/features/delivery/models/veiculo_motorista.dart';
 import 'package:nous/src/features/delivery/services/corridas_repositorio.dart';
 import 'package:nous/src/features/delivery/services/delivery_service.dart';
 import 'package:nous/src/features/delivery/views/gestao_fretes_view.dart';
+import 'package:nous/src/features/notificacoes/providers/notificacoes_provider.dart';
 import 'package:nous/src/features/pdv/models/cliente.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
+import 'package:nous/src/features/pdv/models/pedido_programado.dart';
 import 'package:nous/src/features/pdv/models/registro_acao.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
+import 'package:nous/src/features/pdv/services/lojas_service.dart';
+import 'package:nous/src/features/pdv/views/financeiro_view.dart';
+import 'package:nous/src/features/pdv/views/widgets/clientes/historico_compras_cliente_widget.dart';
+import 'package:nous/src/features/pdv/views/widgets/clientes/pedidos_programados_cliente_widget.dart';
+import 'package:nous/src/features/pdv/views/widgets/relatorios/pendencias_relatorio_widget.dart';
+import 'package:nous/src/features/pdv/views/widgets/relatorios_dialog.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -322,6 +333,42 @@ void main() {
       lojaPosExt.acoes.any((a) => a.tipo == TipoAcao.novaVenda),
       isTrue,
     );
+
+    // Teste de conclusão pelo mapa gerando PedidoLoja sem duplicar
+    final agoraMapa = DateTime.now().toUtc();
+    final corridaMapa = await DeliveryService.criarSolicitacao(
+      CorridaFrete(
+        id: 'corr_mapa_1',
+        codigoExibicao: '#2001',
+        tipo: TipoCorridaFrete.entregaLoja,
+        solicitanteCpf: '99988877766',
+        solicitanteNome: 'Loja Providence',
+        lojaSolicitanteId: 'loja_prov',
+        lojaSolicitanteNome: 'Loja Providence',
+        origemEndereco: 'Av. Principal, 500',
+        destinoEndereco: 'Rua B, 10',
+        distanciaKm: 2.5,
+        valorProposto: 18.0,
+        criadaEm: agoraMapa,
+        atualizadaEm: agoraMapa,
+      ),
+    );
+    final aceitaMapa = await DeliveryService.aceitarCorrida(
+      corrida: corridaMapa,
+      lojaMotorista: pdv.buscarPorId(l1.id)!,
+      motoristaCpf: '12345678901',
+      motoristaNome: 'Motoboy',
+    );
+    await DeliveryService.concluirEntrega(aceitaMapa, pdv: pdv);
+    await DeliveryService.concluirEntrega(aceitaMapa, pdv: pdv);
+    final pedidosDaCorrida = pdv
+        .buscarPorId(l1.id)!
+        .pedidosLoja
+        .where((p) => p.corridaFreteId == aceitaMapa.id)
+        .toList();
+    expect(pedidosDaCorrida.length, 1);
+    expect(pedidosDaCorrida.first.clienteId, 'cli_prov_1');
+    expect(pedidosDaCorrida.first.valor, 18.0);
   });
 
   testWidgets('GestaoFretesView renderiza todos os blocos do motorista', (tester) async {
@@ -391,5 +438,421 @@ void main() {
     expect(find.text('R\$ por Km'), findsOneWidget);
     expect(find.text('Taxa para Condomínios'), findsOneWidget);
     expect(find.text('Bairros Preferenciais'), findsOneWidget);
+  });
+
+  testWidgets(
+      'RelatoriosDialog em Fretes e Viagens exibe resumo, filtro À Prazo e quem está devendo',
+      (tester) async {
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    late PdvProvider pdv;
+    late AuthProvider auth;
+    late Loja loja;
+    String? clienteAberto;
+
+    await tester.runAsync(() async {
+      pdv = PdvProvider();
+      auth = AuthProvider();
+      await pdv.entrarComCpf('12345678901');
+      const clienteProvidence = Cliente(
+        id: 'cli_prov_rel',
+        nome: 'Loja Providence',
+        endereco: 'Av. Principal',
+        numero: '500',
+      );
+      pdv.salvarLoja(
+        nome: 'Berenice',
+        cnpj: '',
+        telefone: '',
+        endereco: 'Rua 1',
+        numero: '10',
+        email: '',
+        categorias: 'Fretes e Viagens',
+        tags: '',
+        configuracaoMotorista: const ConfiguracaoMotorista(
+          cnhNumero: '123456789',
+          cnhValidade: '12/2030',
+          veiculos: [VeiculoMotorista(id: 'v1', modelo: 'CG 160')],
+          veiculoAtivoId: 'v1',
+        ),
+      );
+      final base = pdv.lojas.last.copyWith(clientesLoja: [clienteProvidence]);
+      await pdv.adicionarOuAtualizarLoja(base);
+      await DeliveryService.registrarRotaExterna(
+        pdv: pdv,
+        lojaMotorista: pdv.buscarPorId(base.id)!,
+        motoristaCpf: '12345678901',
+        motoristaNome: 'Motoboy',
+        tipo: TipoCorridaFrete.freteAvulso,
+        canalOrigem: 'Particular',
+        clienteSelecionado: clienteProvidence,
+        origemEndereco: 'Av. Principal, 500',
+        destinoEndereco: 'Rua das Flores, 42',
+        distanciaKm: 3.5,
+        valor: 22.0,
+        formaPagamento: 'À prazo',
+      );
+      loja = pdv.buscarPorId(base.id)!;
+    });
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: pdv),
+          ChangeNotifierProvider.value(value: auth),
+        ],
+        child: MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: ElevatedButton(
+                onPressed: () {
+                  RelatoriosDialog.mostrar(
+                    context,
+                    theme: ThemeController.currentTheme.value,
+                    lojaId: loja.id,
+                    pedidos: loja.pedidosLoja,
+                    aoAbrirClientes: (id) => clienteAberto = id,
+                  );
+                },
+                child: const Text('Abrir'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Abrir'));
+    await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 250)));
+    await tester.pump();
+
+    expect(find.text('Resumo de Fretes e Viagens'), findsOneWidget);
+    expect(find.text('Pendências'), findsOneWidget);
+    expect(find.textContaining('Loja Providence'), findsWidgets);
+
+    final filtroPrazo = find.text('À Prazo');
+    await tester.ensureVisible(filtroPrazo);
+    await tester.tap(filtroPrazo);
+    await tester.pump();
+    expect(find.text('Nenhuma rota encontrada.'), findsNothing);
+
+    final cardCliente = find
+        .descendant(
+          of: find.byType(PendenciasRelatorioWidget),
+          matching: find.textContaining('Loja Providence'),
+        )
+        .first;
+    await tester.ensureVisible(cardCliente);
+    await tester.tap(cardCliente);
+    await tester.pump();
+    expect(clienteAberto, 'cli_prov_rel');
+
+    // Desmonta a árvore e drena timers pendentes (TextoRolante / sqflite)
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 11));
+  });
+
+  test('Validadores CNH Digital, CRV, Licenciamento e Documentos/Posses em UsuarioNous', () {
+    // CNH brasileira válida pelo algoritmo oficial SENATRAN (02650806773)
+    expect(ValidadoresDocumentosBr.validarCnh('02650806773'), isTrue);
+    expect(ValidadoresDocumentosBr.validarCnh('02650806774'), isFalse);
+    expect(ValidadoresDocumentosBr.validarCnh('11111111111'), isFalse);
+    expect(ValidadoresDocumentosBr.validarCnh('12345'), isFalse);
+
+    expect(ValidadoresDocumentosBr.validarCodigoSegurancaCrv('49182736450'), isTrue);
+    expect(ValidadoresDocumentosBr.validarCodigoSegurancaCrv('22222222222'), isFalse);
+    expect(ValidadoresDocumentosBr.validarRenavam('639884962'), isTrue);
+    expect(ValidadoresDocumentosBr.validarRenavam('12345678901'), isFalse);
+    expect(ValidadoresDocumentosBr.validarDataBr('31/12/2030'), isTrue);
+    expect(ValidadoresDocumentosBr.validarDataBr('31/02/2030'), isFalse);
+    expect(ValidadoresDocumentosBr.validarAnoExercicio('2025'), isTrue);
+
+    const veiculo = VeiculoMotorista(
+      id: 'v_crv',
+      modelo: 'Factor 150',
+      placa: 'ABC1D23',
+      renavam: '00639884962',
+      ultimoLicenciamento: '2025',
+      numeroSegurancaCrv: '49182736450',
+      proprietarioNome: 'João Silva',
+      proprietarioCpfCnpj: '123.456.789-01',
+    );
+    final cfg = const ConfiguracaoMotorista(
+      cnhNumero: '02650806730',
+      cnhCategoria: 'AB',
+      cnhValidade: '31/12/2030',
+      cnhPrimeiraHabilitacao: '10/05/2018',
+      cnhOrgaoEmissor: 'DETRAN/SP',
+      veiculos: [veiculo],
+    );
+    final cfgRestaurada = ConfiguracaoMotorista.fromJson(cfg.toJson());
+    expect(cfgRestaurada.cnhPrimeiraHabilitacao, '10/05/2018');
+    expect(cfgRestaurada.cnhOrgaoEmissor, 'DETRAN/SP');
+    expect(cfgRestaurada.veiculos.first.ultimoLicenciamento, '2025');
+    expect(cfgRestaurada.veiculos.first.numeroSegurancaCrv, '49182736450');
+    expect(cfgRestaurada.veiculos.first.proprietarioNome, 'João Silva');
+    expect(
+      cfgRestaurada.veiculos.first.proprietarioCpfCnpj,
+      '123.456.789-01',
+    );
+
+    final pub = cfgRestaurada.toVisaoPublica();
+    expect(pub.cnhNumero, isEmpty);
+    expect(pub.cnhPrimeiraHabilitacao, isEmpty);
+    expect(pub.veiculos.first.numeroSegurancaCrv, isEmpty);
+    expect(pub.veiculos.first.ultimoLicenciamento, isEmpty);
+    expect(pub.veiculos.first.proprietarioNome, isEmpty);
+    expect(pub.veiculos.first.proprietarioCpfCnpj, isEmpty);
+
+    const u = UsuarioNous(
+      cpf: '12345678901',
+      nome: 'João Silva',
+      dataNascimento: '01/01/1990',
+      possesExtras: ['Imóvel Próprio'],
+      documentosExtras: ['RG 12.345.678-9'],
+    );
+    final uRest = UsuarioNous.fromJson(u.toJson());
+    expect(uRest.possesExtras, ['Imóvel Próprio']);
+    expect(uRest.documentosExtras, ['RG 12.345.678-9']);
+  });
+
+  test('excluirPedidoHistorico remove rota à prazo e faz soft-delete da corrida',
+      () async {
+    final pdv = PdvProvider();
+    await pdv.entrarComCpf('12345678901');
+    const cliente = Cliente(id: 'cli_exc_1', nome: 'Loja Providence');
+    pdv.salvarLoja(
+      nome: 'Berenice Excl',
+      cnpj: '',
+      telefone: '',
+      endereco: 'Rua 1',
+      numero: '10',
+      email: '',
+      categorias: 'Fretes e Viagens',
+      tags: '',
+      configuracaoMotorista: const ConfiguracaoMotorista(),
+    );
+    final loja = pdv.lojas.last.copyWith(clientesLoja: [cliente]);
+    await pdv.adicionarOuAtualizarLoja(loja);
+
+    final rota = await DeliveryService.registrarRotaExterna(
+      pdv: pdv,
+      lojaMotorista: pdv.buscarPorId(loja.id)!,
+      motoristaCpf: '12345678901',
+      motoristaNome: 'Motoboy',
+      tipo: TipoCorridaFrete.freteAvulso,
+      canalOrigem: 'Particular',
+      clienteSelecionado: cliente,
+      valor: 30.0,
+      formaPagamento: 'À Prazo',
+      gastoValor: 8.50,
+      gastoCategoria: 'Combustível',
+      gastoDescricao: 'Gasolina',
+    );
+    final lojaAposRota = pdv.buscarPorId(loja.id)!;
+    expect(lojaAposRota.gastosDiarios.length, 1);
+    expect(lojaAposRota.gastosDiarios.first.valor, 8.50);
+    expect(
+      lojaAposRota.gastosDiarios.first.descricao,
+      contains('Combustível • Gasolina'),
+    );
+
+    // Verifica persistência SQLite dedicada em gastos_diarios_loja
+    final gastosBanco = await LojasService.carregarGastosDiariosPaginados(
+      lojaId: loja.id,
+    );
+    expect(gastosBanco.length, 1);
+    expect(gastosBanco.first.valor, 8.50);
+
+    final pedidoRota = lojaAposRota.pedidosLoja
+        .firstWhere((p) => p.corridaFreteId == rota.id);
+
+    await pdv.excluirPedidoHistorico(loja.id, pedidoRota);
+
+    final lojaPos = pdv.buscarPorId(loja.id)!;
+    expect(lojaPos.pedidosLoja.any((p) => p.id == pedidoRota.id), isFalse);
+    expect(
+      lojaPos.acoes.any((a) => a.tipo == TipoAcao.pedidoExcluido),
+      isTrue,
+    );
+    final corridaPos = await CorridasRepositorio.buscarPorId(rota.id);
+    expect(corridaPos, isNull);
+  });
+
+  test('PedidoProgramado de serviço Fretes e Viagens converte corretamente para PedidoLoja',
+      () {
+    final prog = PedidoProgramado.novo(
+      lojaId: 'loja_fretes_1',
+      clienteId: 'cli_prov',
+      clienteNome: 'Loja Providence',
+      clienteEndereco: 'Rua Destino, 100',
+      itens: const [
+        ItemVendido(
+          itemId: 'srv_fretes_entrega',
+          nomeItem: 'Entrega de Itens • Rua Destino, 100',
+          precoItem: 25.0,
+          quantidade: 1,
+          observacao: 'Origem: Av. Principal, 500 | Destino: Rua Destino, 100 | 4.0 km',
+        ),
+      ],
+      valorTotal: 25.0,
+      formaPagamento: 'À Prazo',
+      horario: '14:30',
+      observacao: 'Levar máquina de cartão',
+    );
+    final pedido = prog.toPedidoLoja(numero: 12);
+    expect(pedido.modalidadeEntrega, 'entrega');
+    expect(pedido.enderecoEntrega, 'Rua Destino, 100');
+    expect(pedido.frete, 25.0);
+    expect(pedido.valor, 25.0);
+    expect(pedido.formaPagamento, 'À Prazo');
+    expect(pedido.comentario, 'Levar máquina de cartão');
+  });
+
+  testWidgets(
+      'Clientes, Financeiro e Identidade adaptados para Fretes e Viagens renderizam sem erros',
+      (tester) async {
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    late PdvProvider pdv;
+    late AuthProvider auth;
+    late Loja loja;
+    const cliente = Cliente(id: 'cli_ui_1', nome: 'Loja Providence');
+
+    await tester.runAsync(() async {
+      pdv = PdvProvider();
+      auth = AuthProvider();
+      await pdv.entrarComCpf('12345678901');
+      pdv.salvarLoja(
+        nome: 'Berenice UI',
+        cnpj: '',
+        telefone: '',
+        endereco: 'Rua 1',
+        numero: '10',
+        email: '',
+        categorias: 'Fretes e Viagens',
+        tags: '',
+        configuracaoMotorista: const ConfiguracaoMotorista(
+          cnhNumero: '02650806773',
+          cnhCategoria: 'AB',
+          cnhValidade: '31/12/2030',
+          veiculos: [
+            VeiculoMotorista(
+              id: 'v_ui_1',
+              modelo: 'Factor 150',
+              ano: '2023',
+              placa: 'ABC1D23',
+            ),
+          ],
+          veiculoAtivoId: 'v_ui_1',
+        ),
+      );
+      final base = pdv.lojas.last.copyWith(clientesLoja: [cliente]);
+      await pdv.adicionarOuAtualizarLoja(base);
+      await DeliveryService.registrarRotaExterna(
+        pdv: pdv,
+        lojaMotorista: pdv.buscarPorId(base.id)!,
+        motoristaCpf: '12345678901',
+        motoristaNome: 'Motoboy',
+        tipo: TipoCorridaFrete.freteAvulso,
+        canalOrigem: 'Particular',
+        clienteSelecionado: cliente,
+        valor: 40.0,
+        formaPagamento: 'Pix',
+        gastoValor: 10.0,
+        gastoCategoria: 'Combustível',
+      );
+      loja = pdv.buscarPorId(base.id)!;
+    });
+
+    final theme = ThemeController.currentTheme.value;
+    const usuario = UsuarioNous(
+      cpf: '12345678901',
+      nome: 'Motoboy Teste',
+      dataNascimento: '01/01/1990',
+      possesExtras: ['Baú Térmico'],
+      documentosExtras: ['RG 123456'],
+    );
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: pdv),
+          ChangeNotifierProvider.value(value: auth),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: Column(
+                children: [
+                  PedidosProgramadosClienteWidget(
+                    theme: theme,
+                    lojaId: loja.id,
+                    cliente: cliente,
+                  ),
+                  HistoricoComprasClienteWidget(
+                    theme: theme,
+                    lojaId: loja.id,
+                    cliente: cliente,
+                    historico: loja.pedidosLoja,
+                  ),
+                  BlocoDocumentosPossesUsuario(
+                    theme: theme,
+                    usuario: usuario,
+                    ehProprioUsuario: true,
+                    ocultarDados: false,
+                    lojasDoUsuario: [loja],
+                    decoracao: BoxDecoration(
+                      border: Border.all(color: theme.borderColor),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 200)));
+    await tester.pump();
+
+    expect(find.text('Serviços Programados'), findsOneWidget);
+    expect(find.text('Programar um Serviço'), findsOneWidget);
+    expect(find.text('Histórico de Serviços'), findsOneWidget);
+    expect(find.text('Documentos e Posses'), findsOneWidget);
+    expect(find.textContaining('Factor 150'), findsOneWidget);
+    expect(find.textContaining('Baú Térmico'), findsOneWidget);
+
+    // FinanceiroView contextualizado
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: pdv),
+          ChangeNotifierProvider.value(value: auth),
+          ChangeNotifierProvider(create: (_) => NotificacoesProvider()),
+        ],
+        child: MaterialApp(
+          home: FinanceiroView(
+            lojaId: loja.id,
+            pedidos: loja.pedidosLoja,
+          ),
+        ),
+      ),
+    );
+    await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 250)));
+    await tester.pump();
+
+    expect(find.text('Rotas Hoje'), findsOneWidget);
+    expect(find.text('Média por Rota'), findsOneWidget);
+    expect(find.text('Gastos Operacionais'), findsOneWidget);
+    expect(find.text('Rotas e Serviços do período'), findsOneWidget);
+    expect(find.text('Saídas (estoque)'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 11));
   });
 }

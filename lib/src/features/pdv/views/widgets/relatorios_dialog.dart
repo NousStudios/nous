@@ -15,6 +15,7 @@ import 'package:nous/src/features/pdv/views/widgets/relatorios/filtros_relatorio
 import 'package:nous/src/features/pdv/views/widgets/relatorios/pendencias_relatorio_widget.dart';
 import 'package:nous/src/features/pdv/views/widgets/relatorios/pedidos_programados_relatorio_widget.dart';
 import 'package:nous/src/features/pdv/views/widgets/relatorios/auditoria_relatorio_widget.dart';
+import 'package:nous/src/features/pdv/views/widgets/relatorios/resumo_fretes_relatorio_widget.dart';
 
 class RelatoriosDialog {
   static Future<void> mostrar(
@@ -245,7 +246,8 @@ class _RelatoriosConteudoState extends State<_RelatoriosConteudo> {
     final lista = _pedidos.where((p) {
       if (p.status == StatusPedido.cancelado) return false;
       if (_forma != null &&
-          !p.todosPagamentos.any((pag) => pag.forma == _forma)) {
+          !p.todosPagamentos
+              .any((pag) => PedidoLoja.mesmaFormaPagamento(pag.forma, _forma!))) {
         return false;
       }
       if (desde != null && p.dataHora.isBefore(desde)) return false;
@@ -270,8 +272,21 @@ class _RelatoriosConteudoState extends State<_RelatoriosConteudo> {
   }
 
   void _excluirPedido(String id) {
-    setState(() => _pedidos.removeWhere((p) => p.id == id));
-    widget.onExcluirPedido?.call(id);
+    final pedidoAlvo = _pedidos.where((p) => p.id == id).firstOrNull;
+    setState(() {
+      _pedidos.removeWhere((p) => p.id == id);
+      _pedidosBanco = _pedidosBanco.where((p) => p.id != id).toList();
+    });
+    if (widget.onExcluirPedido != null) {
+      widget.onExcluirPedido!(id);
+    } else if (pedidoAlvo != null) {
+      context.read<PdvProvider>().excluirPedidoHistorico(
+            widget.lojaId,
+            pedidoAlvo,
+            autorCpf: widget.autorCpf,
+            autorNome: widget.autorNome,
+          );
+    }
   }
 
   void _salvarComentarioPedido(String id, DadosComentario dados) {
@@ -359,7 +374,7 @@ class _RelatoriosConteudoState extends State<_RelatoriosConteudo> {
     );
   }
 
-  Widget _blocoRelatorios() {
+  Widget _blocoRelatorios({required bool ehFretes}) {
     final vendas = _filtrados;
     return Container(
       width: double.infinity,
@@ -383,7 +398,9 @@ class _RelatoriosConteudoState extends State<_RelatoriosConteudo> {
             controller: _buscaController,
             cursorColor: theme.textColor,
             style: theme.getTextStyle(fontSize: 12),
-            decoration: _decoracaoCampo('Pesquisar vendas'),
+            decoration: _decoracaoCampo(
+              ehFretes ? 'Pesquisar rotas e clientes' : 'Pesquisar vendas',
+            ),
             onChanged: _aoAlterarBusca,
           ),
           const SizedBox(height: 10),
@@ -410,7 +427,9 @@ class _RelatoriosConteudoState extends State<_RelatoriosConteudo> {
           if (vendas.isEmpty)
             EstadoVazioContainer(
               theme: theme,
-              mensagem: 'Nenhuma venda encontrada.',
+              mensagem: ehFretes
+                  ? 'Nenhuma rota encontrada.'
+                  : 'Nenhuma venda encontrada.',
             )
           else
             ConstrainedBox(
@@ -430,7 +449,9 @@ class _RelatoriosConteudoState extends State<_RelatoriosConteudo> {
                         child: Text(
                           _carregandoMaisPedidos
                               ? 'Carregando...'
-                              : 'Carregar vendas mais antigas',
+                              : (ehFretes
+                                  ? 'Carregar rotas mais antigas'
+                                  : 'Carregar vendas mais antigas'),
                           style: theme.getTextStyle(
                             fontSize: 12,
                             color: theme.textColor,
@@ -484,13 +505,21 @@ class _RelatoriosConteudoState extends State<_RelatoriosConteudo> {
     final acoes = mapaAcoes.values.toList()
       ..sort((a, b) => b.dataHora.compareTo(a.dataHora));
     final pendencias = PendenciaClienteAgrupada.agrupar(_pedidos);
+    final ehFretes = loja?.ehFretesEViagens ?? false;
 
-    final blocoRelatorios = _blocoRelatorios();
-    final blocoPedidosProgramados = PedidosProgramadosRelatorioWidget(
-      theme: theme,
-      lojaId: widget.lojaId,
-      dataInicial: _dataInicial,
-    );
+    final blocoRelatorios = _blocoRelatorios(ehFretes: ehFretes);
+    final blocoComplementar = ehFretes
+        ? ResumoFretesRelatorioWidget(
+            theme: theme,
+            lojaId: widget.lojaId,
+            nomeLoja: loja?.nome ?? 'Fretes e Viagens',
+            dataInicial: _dataInicial,
+          )
+        : PedidosProgramadosRelatorioWidget(
+            theme: theme,
+            lojaId: widget.lojaId,
+            dataInicial: _dataInicial,
+          );
     final blocoPendencias = PendenciasRelatorioWidget(
       theme: theme,
       lojaId: widget.lojaId,
@@ -549,7 +578,7 @@ class _RelatoriosConteudoState extends State<_RelatoriosConteudo> {
                           children: [
                             blocoRelatorios,
                             const SizedBox(height: 12),
-                            blocoPedidosProgramados,
+                            blocoComplementar,
                             const SizedBox(height: 12),
                             blocoPendencias,
                           ],
@@ -570,7 +599,7 @@ class _RelatoriosConteudoState extends State<_RelatoriosConteudo> {
                     children: [
                       blocoRelatorios,
                       const SizedBox(height: 12),
-                      blocoPedidosProgramados,
+                      blocoComplementar,
                       const SizedBox(height: 12),
                       blocoPendencias,
                       const SizedBox(height: 12),

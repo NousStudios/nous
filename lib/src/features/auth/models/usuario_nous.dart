@@ -44,6 +44,8 @@ class UsuarioNous {
   final String notaPensamento;
   final String notaPensamentoCriadaEm;
   final String notaPensamentoMusica;
+  final List<String> possesExtras;
+  final List<String> documentosExtras;
 
   /// Chaves ocultas por padrão ao criar/carregar uma Conta Nous:
   /// apenas Dados Pessoais da Identidade do Usuário, CPF, Nome Próprio e dados trabalhistas.
@@ -65,6 +67,8 @@ class UsuarioNous {
     'escalaTrabalho',
     'registroPonto',
     'contratoTrabalho',
+    'documentos',
+    'posses',
   ];
 
   const UsuarioNous({
@@ -113,6 +117,8 @@ class UsuarioNous {
     this.notaPensamento = '',
     this.notaPensamentoCriadaEm = '',
     this.notaPensamentoMusica = '',
+    this.possesExtras = const [],
+    this.documentosExtras = const [],
   });
 
   bool get temNotaPensamentoAtiva {
@@ -337,6 +343,8 @@ class UsuarioNous {
     String? notaPensamento,
     String? notaPensamentoCriadaEm,
     String? notaPensamentoMusica,
+    List<String>? possesExtras,
+    List<String>? documentosExtras,
   }) {
     return UsuarioNous(
       cpf: cpf,
@@ -387,6 +395,8 @@ class UsuarioNous {
       notaPensamentoCriadaEm:
           notaPensamentoCriadaEm ?? this.notaPensamentoCriadaEm,
       notaPensamentoMusica: notaPensamentoMusica ?? this.notaPensamentoMusica,
+      possesExtras: possesExtras ?? this.possesExtras,
+      documentosExtras: documentosExtras ?? this.documentosExtras,
     );
   }
 
@@ -437,6 +447,8 @@ class UsuarioNous {
       'notaPensamento': notaPensamento,
       'notaPensamentoCriadaEm': notaPensamentoCriadaEm,
       'notaPensamentoMusica': notaPensamentoMusica,
+      'possesExtras': possesExtras,
+      'documentosExtras': documentosExtras,
     };
   }
 
@@ -536,6 +548,15 @@ class UsuarioNous {
       notaPensamento: json['notaPensamento'] as String? ?? '',
       notaPensamentoCriadaEm: json['notaPensamentoCriadaEm'] as String? ?? '',
       notaPensamentoMusica: json['notaPensamentoMusica'] as String? ?? '',
+      possesExtras: (json['possesExtras'] as List<dynamic>? ?? const [])
+          .map((e) => e.toString())
+          .where((e) => e.trim().isNotEmpty)
+          .toList(),
+      documentosExtras:
+          (json['documentosExtras'] as List<dynamic>? ?? const [])
+              .map((e) => e.toString())
+              .where((e) => e.trim().isNotEmpty)
+              .toList(),
     );
   }
 
@@ -720,6 +741,16 @@ class UsuarioNous {
           usarNotaOutro ? outro.notaPensamentoCriadaEm : notaPensamentoCriadaEm,
       notaPensamentoMusica:
           usarNotaOutro ? outro.notaPensamentoMusica : notaPensamentoMusica,
+      possesExtras: usarOutro
+          ? (outro.possesExtras.isNotEmpty ? outro.possesExtras : possesExtras)
+          : (possesExtras.isNotEmpty ? possesExtras : outro.possesExtras),
+      documentosExtras: usarOutro
+          ? (outro.documentosExtras.isNotEmpty
+              ? outro.documentosExtras
+              : documentosExtras)
+          : (documentosExtras.isNotEmpty
+              ? documentosExtras
+              : outro.documentosExtras),
     );
   }
 }

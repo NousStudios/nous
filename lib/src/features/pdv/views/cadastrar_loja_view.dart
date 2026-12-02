@@ -2,6 +2,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
+import 'package:nous/src/core/utils/validadores_documentos_br.dart';
 import 'package:nous/src/core/widgets/custom_app_bar.dart';
 import 'package:nous/src/features/delivery/models/configuracao_motorista.dart';
 import 'package:nous/src/features/delivery/views/widgets/secao_cnh_veiculos_widget.dart';
@@ -26,6 +27,8 @@ class _CadastrarLojaViewState extends State<CadastrarLojaView> {
   final _cnhNumeroController = TextEditingController();
   final _cnhCategoriaController = TextEditingController();
   final _cnhValidadeController = TextEditingController();
+  final _cnhPrimeiraHabController = TextEditingController();
+  final _cnhOrgaoEmissorController = TextEditingController();
   ConfiguracaoMotorista _configMotorista = const ConfiguracaoMotorista();
   String _logo = '';
 
@@ -46,6 +49,8 @@ class _CadastrarLojaViewState extends State<CadastrarLojaView> {
     _cnhNumeroController.dispose();
     _cnhCategoriaController.dispose();
     _cnhValidadeController.dispose();
+    _cnhPrimeiraHabController.dispose();
+    _cnhOrgaoEmissorController.dispose();
     super.dispose();
   }
 
@@ -94,12 +99,50 @@ class _CadastrarLojaViewState extends State<CadastrarLojaView> {
     final valido = _formKey.currentState?.validate() ?? false;
     if (!valido) return;
 
+    if (_ehFretesEViagens) {
+      final numeroCnh =
+          ValidadoresDocumentosBr.apenasDigitos(_cnhNumeroController.text);
+      final validade = _cnhValidadeController.text.trim();
+      final primeiraHab = _cnhPrimeiraHabController.text.trim();
+
+      String? erroCnh;
+      if (numeroCnh.isNotEmpty &&
+          !ValidadoresDocumentosBr.validarCnh(numeroCnh)) {
+        erroCnh =
+            'Número da CNH inválido. Informe os 11 dígitos válidos (SENATRAN).';
+      } else if (validade.isNotEmpty &&
+          !ValidadoresDocumentosBr.validarDataBr(validade)) {
+        erroCnh = 'Validade da CNH inválida. Use o formato dd/mm/aaaa.';
+      } else if (primeiraHab.isNotEmpty &&
+          !ValidadoresDocumentosBr.validarDataBr(primeiraHab)) {
+        erroCnh = 'Data da 1ª Habilitação inválida. Use o formato dd/mm/aaaa.';
+      }
+
+      if (erroCnh != null) {
+        final theme = ThemeController.currentTheme.value;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: theme.cardBackgroundColor,
+            content: Text(
+              erroCnh,
+              style: theme.getTextStyle(color: theme.dangerColor),
+            ),
+          ),
+        );
+        return;
+      }
+    }
+
     final pdvProvider = context.read<PdvProvider>();
     final configMotorista = _ehFretesEViagens
         ? _configMotorista.copyWith(
-            cnhNumero: _cnhNumeroController.text.trim(),
+            cnhNumero: ValidadoresDocumentosBr.apenasDigitos(
+                _cnhNumeroController.text),
             cnhCategoria: _cnhCategoriaController.text.trim().toUpperCase(),
             cnhValidade: _cnhValidadeController.text.trim(),
+            cnhPrimeiraHabilitacao: _cnhPrimeiraHabController.text.trim(),
+            cnhOrgaoEmissor:
+                _cnhOrgaoEmissorController.text.trim().toUpperCase(),
             atualizadaEm: DateTime.now().toUtc(),
           )
         : null;
@@ -179,6 +222,10 @@ class _CadastrarLojaViewState extends State<CadastrarLojaView> {
                               cnhNumeroController: _cnhNumeroController,
                               cnhCategoriaController: _cnhCategoriaController,
                               cnhValidadeController: _cnhValidadeController,
+                              cnhPrimeiraHabilitacaoController:
+                                  _cnhPrimeiraHabController,
+                              cnhOrgaoEmissorController:
+                                  _cnhOrgaoEmissorController,
                               configuracao: _configMotorista,
                               onAlterouConfiguracao: (nova) {
                                 setState(() => _configMotorista = nova);

@@ -1,0 +1,208 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:nous/src/features/pdv/models/contrato_trabalho_membro.dart';
+import 'package:nous/src/features/pdv/models/escala_trabalho_membro.dart';
+import 'package:nous/src/features/pdv/models/gasto_diario.dart';
+import 'package:nous/src/features/pdv/models/gasto_fixo.dart';
+import 'package:nous/src/features/pdv/models/loja.dart';
+import 'package:nous/src/features/pdv/models/movimento_estoque.dart';
+import 'package:nous/src/features/pdv/models/pagamento_funcionario.dart';
+import 'package:nous/src/features/pdv/models/registro_ponto_membro.dart';
+import 'package:nous/src/features/pdv/models/turno_caixa.dart';
+import 'package:nous/src/features/pdv/providers/helpers/pdv_caixa_helper.dart';
+import 'package:nous/src/features/pdv/providers/helpers/pdv_estoque_financeiro_helper.dart';
+import 'package:nous/src/features/pdv/providers/helpers/pdv_gastos_ponto_helper.dart';
+import 'package:nous/src/features/pdv/services/lojas_service.dart';
+
+/// Mixin de operações financeiras, gastos, estoque, ponto e turnos de caixa do [PdvProvider].
+mixin PdvOperacoesFinanceirasMixin on ChangeNotifier {
+  Loja? buscarPorId(String id);
+  void mutarLojaInterno(String lojaId, Loja? Function(Loja) mutador);
+  Future<void> mutarLojaAsyncInterno(
+    String lojaId,
+    FutureOr<Loja?> Function(Loja) mutador,
+  );
+
+  void adicionarGastoDiario(String lojaId, GastoDiario gasto) =>
+      mutarLojaInterno(
+        lojaId,
+        (l) => PdvGastosPontoHelper.adicionarGastoDiario(l, gasto),
+      );
+
+  void removerGastoDiario(String lojaId, String gastoId) {
+    LojasService.excluirGastoDiarioIndividual(lojaId, gastoId);
+    mutarLojaInterno(
+      lojaId,
+      (l) => PdvGastosPontoHelper.removerGastoDiario(l, gastoId),
+    );
+  }
+
+  void quitarGastoDiario(String lojaId, String gastoId) =>
+      mutarLojaInterno(
+        lojaId,
+        (l) => PdvGastosPontoHelper.quitarGastoDiario(l, gastoId),
+      );
+
+  void adicionarGastoFixo(String lojaId, GastoFixo gasto) =>
+      mutarLojaInterno(
+        lojaId,
+        (l) => PdvGastosPontoHelper.adicionarGastoFixo(l, gasto),
+      );
+
+  void removerGastoFixo(String lojaId, String gastoId) =>
+      mutarLojaInterno(
+        lojaId,
+        (l) => PdvGastosPontoHelper.removerGastoFixo(l, gastoId),
+      );
+
+  void alternarAtivoGastoFixo(String lojaId, String gastoId) =>
+      mutarLojaInterno(
+        lojaId,
+        (l) => PdvGastosPontoHelper.alternarAtivoGastoFixo(l, gastoId),
+      );
+
+  void salvarContratoTrabalho(String lojaId, ContratoTrabalhoMembro contrato) =>
+      mutarLojaInterno(
+        lojaId,
+        (l) => PdvGastosPontoHelper.salvarContratoTrabalho(l, contrato),
+      );
+
+  void registrarPonto(String lojaId, RegistroPontoMembro ponto) =>
+      mutarLojaInterno(
+        lojaId,
+        (l) => PdvGastosPontoHelper.registrarPonto(l, ponto),
+      );
+
+  void finalizarPonto(
+    String lojaId,
+    String pontoId,
+    DateTime dataHoraSaida,
+  ) =>
+      mutarLojaInterno(
+        lojaId,
+        (l) => PdvGastosPontoHelper.finalizarPonto(l, pontoId, dataHoraSaida),
+      );
+
+  void salvarEscalaTrabalho(String lojaId, EscalaTrabalhoMembro escala) =>
+      mutarLojaInterno(
+        lojaId,
+        (l) => PdvGastosPontoHelper.salvarEscalaTrabalho(l, escala),
+      );
+
+  void quitarPagamentoFuncionario(String lojaId, String pagamentoId) =>
+      mutarLojaInterno(
+        lojaId,
+        (l) => PdvGastosPontoHelper.quitarPagamentoFuncionario(l, pagamentoId),
+      );
+
+  void quitarCompraEstoque(String lojaId, String movimentoId) =>
+      mutarLojaInterno(
+        lojaId,
+        (l) => PdvGastosPontoHelper.quitarCompraEstoque(l, movimentoId),
+      );
+
+  void adicionarMovimentoEstoque(String lojaId, MovimentoEstoque movimento) =>
+      mutarLojaInterno(
+        lojaId,
+        (l) => PdvEstoqueFinanceiroHelper.adicionarMovimentoEstoque(
+          l,
+          movimento,
+        ),
+      );
+
+  void removerMovimentoEstoque(String lojaId, String movimentoId) {
+    LojasService.excluirMovimentoEstoqueIndividual(lojaId, movimentoId);
+    mutarLojaInterno(
+      lojaId,
+      (l) =>
+          PdvEstoqueFinanceiroHelper.removerMovimentoEstoque(l, movimentoId),
+    );
+  }
+
+  void adicionarPagamentoFuncionario(
+    String lojaId,
+    PagamentoFuncionario pagamento,
+  ) =>
+      mutarLojaInterno(
+        lojaId,
+        (l) => PdvEstoqueFinanceiroHelper.adicionarPagamentoFuncionario(
+          l,
+          pagamento,
+        ),
+      );
+
+  void removerPagamentoFuncionario(String lojaId, String pagamentoId) {
+    LojasService.excluirPagamentoFuncionarioIndividual(lojaId, pagamentoId);
+    mutarLojaInterno(
+      lojaId,
+      (l) => PdvEstoqueFinanceiroHelper.removerPagamentoFuncionario(
+        l,
+        pagamentoId,
+      ),
+    );
+  }
+
+  TurnoCaixa? turnoCaixaAberto(String lojaId) =>
+      buscarPorId(lojaId)?.turnoCaixaAberto;
+
+  Future<void> abrirCaixa(
+    String lojaId,
+    double saldoInicial, {
+    required String cpf,
+    required String nome,
+  }) =>
+      mutarLojaAsyncInterno(
+        lojaId,
+        (l) => PdvCaixaHelper.abrirCaixa(
+          l,
+          saldoInicial: saldoInicial,
+          cpf: cpf,
+          nome: nome,
+        ),
+      );
+
+  Future<void> registrarMovimentoCaixa(
+    String lojaId, {
+    required TipoMovimentoCaixa tipo,
+    required double valor,
+    required String motivo,
+    required String cpf,
+    required String nome,
+  }) =>
+      mutarLojaAsyncInterno(
+        lojaId,
+        (l) => PdvCaixaHelper.registrarMovimentoCaixa(
+          l,
+          tipo: tipo,
+          valor: valor,
+          motivo: motivo,
+          cpf: cpf,
+          nome: nome,
+        ),
+      );
+
+  Future<void> fecharCaixa(
+    String lojaId,
+    double saldoInformado, {
+    required String cpf,
+    required String nome,
+    String observacao = '',
+  }) =>
+      mutarLojaAsyncInterno(
+        lojaId,
+        (l) => PdvCaixaHelper.fecharCaixa(
+          l,
+          saldoInformado: saldoInformado,
+          cpf: cpf,
+          nome: nome,
+          observacao: observacao,
+        ),
+      );
+
+  Future<void> excluirTurnoCaixa(String lojaId, String turnoId) =>
+      mutarLojaAsyncInterno(
+        lojaId,
+        (l) => PdvCaixaHelper.excluirTurnoCaixa(l, turnoId),
+      );
+}

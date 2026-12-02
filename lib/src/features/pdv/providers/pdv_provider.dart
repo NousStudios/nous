@@ -10,11 +10,7 @@ import 'package:nous/src/features/pdv/models/cargo_loja.dart';
 import 'package:nous/src/features/pdv/models/categoria_loja.dart';
 import 'package:nous/src/features/pdv/models/cliente.dart';
 import 'package:nous/src/features/pdv/models/configuracoes_impressora.dart';
-import 'package:nous/src/features/pdv/models/escala_trabalho_membro.dart';
 import 'package:nous/src/features/pdv/models/fornecedor.dart';
-import 'package:nous/src/features/pdv/models/gasto_diario.dart';
-import 'package:nous/src/features/pdv/models/gasto_fixo.dart';
-import 'package:nous/src/features/pdv/models/contrato_trabalho_membro.dart';
 import 'package:nous/src/features/pdv/models/grupo_componentes_loja.dart';
 import 'package:nous/src/features/pdv/models/item_loja.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
@@ -25,15 +21,13 @@ import 'package:nous/src/features/pdv/models/pagamento_funcionario.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/models/pedido_programado.dart';
 import 'package:nous/src/features/pdv/models/registro_acao.dart';
-import 'package:nous/src/features/pdv/models/registro_ponto_membro.dart';
 import 'package:nous/src/features/pdv/models/turno_caixa.dart';
-import 'package:nous/src/features/pdv/providers/helpers/pdv_caixa_helper.dart';
 import 'package:nous/src/features/pdv/providers/helpers/pdv_estoque_financeiro_helper.dart';
-import 'package:nous/src/features/pdv/providers/helpers/pdv_gastos_ponto_helper.dart';
 import 'package:nous/src/features/pdv/providers/helpers/pdv_gestao_loja_helper.dart';
 import 'package:nous/src/features/pdv/providers/helpers/pdv_layout_impressora_helper.dart';
 import 'package:nous/src/features/pdv/providers/helpers/pdv_lojas_cofre_helper.dart';
 import 'package:nous/src/features/pdv/providers/helpers/pdv_membros_cargos_helper.dart';
+import 'package:nous/src/features/pdv/providers/helpers/pdv_operacoes_financeiras_mixin.dart';
 import 'package:nous/src/features/pdv/providers/helpers/pdv_operacoes_pedidos_helper.dart';
 import 'package:nous/src/features/pdv/providers/helpers/pdv_pedidos_programados_helper.dart';
 import 'package:nous/src/features/pdv/providers/helpers/pdv_permissoes_helper.dart';
@@ -42,7 +36,7 @@ import 'package:nous/src/features/pdv/providers/helpers/pdv_sincronizacao_dados_
 import 'package:nous/src/features/pdv/services/lojas_service.dart';
 import 'package:nous/src/features/pdv/services/rede_local/cliente_rede_local.dart';
 
-class PdvProvider extends ChangeNotifier {
+class PdvProvider extends ChangeNotifier with PdvOperacoesFinanceirasMixin {
   final List<Loja> _lojas = [];
   String? _cpfAtual;
   bool _modoVisitante = false;
@@ -346,6 +340,7 @@ class PdvProvider extends ChangeNotifier {
   static String normalizarIdLoja(String id) =>
       PdvGestaoLojaHelper.normalizarIdLoja(id, idLojaColetivaNous);
 
+  @override
   Loja? buscarPorId(String id) =>
       PdvGestaoLojaHelper.buscarPorId(_lojas, id, idLojaColetivaNous);
 
@@ -557,6 +552,29 @@ class PdvProvider extends ChangeNotifier {
         dataInicio: dataInicio,
       );
 
+  /// Exclui um pedido/serviço tanto da memória quanto do SQLite (inclusive registros
+  /// antigos ou vinculados a corridas de Fretes e Viagens), registrando auditoria.
+  Future<void> excluirPedidoHistorico(
+    String lojaId,
+    PedidoLoja pedido, {
+    String autorCpf = '',
+    String autorNome = '',
+  }) async {
+    final idx = _lojas.indexWhere((l) => l.id == lojaId);
+    final atualizada = await PdvOperacoesPedidosHelper.excluirPedidoHistorico(
+      loja: idx != -1 ? _lojas[idx] : null,
+      lojaId: lojaId,
+      pedido: pedido,
+      autorCpf: autorCpf.isNotEmpty ? autorCpf : (_cpfAtual ?? ''),
+      autorNome: autorNome,
+    );
+    if (atualizada != null && idx != -1) {
+      _lojas[idx] = atualizada;
+      notifyListeners();
+      await _salvarLojaNoCofreCorreto(atualizada);
+    }
+  }
+
   /// Consulta movimentos de estoque paginados/por período diretamente no SQLite.
   Future<List<MovimentoEstoque>> obterHistoricoMovimentosPaginado({
     required String lojaId,
@@ -737,6 +755,17 @@ class PdvProvider extends ChangeNotifier {
   void registrarAcao(String lojaId, RegistroAcao acao) =>
       _mutarLoja(lojaId, (l) => l.copyWith(acoes: [acao, ...l.acoes]));
 
+  @override
+  void mutarLojaInterno(String lojaId, Loja? Function(Loja) mutador) =>
+      _mutarLoja(lojaId, mutador);
+
+  @override
+  Future<void> mutarLojaAsyncInterno(
+    String lojaId,
+    FutureOr<Loja?> Function(Loja) mutador,
+  ) =>
+      _mutarLojaAsync(lojaId, mutador);
+
   void atualizarConfiguracoesImpressora(String id, ConfiguracoesImpressora configuracoes) =>
       PdvSessaoRedeHelper.atualizarConfiguracoesImpressora(
         lojas: _lojas, id: id, configuracoes: configuracoes,
@@ -744,58 +773,6 @@ class PdvProvider extends ChangeNotifier {
         salvarNoCofre: _salvarLojaNoCofreCorreto,
         onConcluido: notifyListeners,
       );
-
-  void adicionarGastoDiario(String lojaId, GastoDiario gasto) =>
-      _mutarLoja(lojaId, (l) => PdvGastosPontoHelper.adicionarGastoDiario(l, gasto));
-
-  void removerGastoDiario(String lojaId, String gastoId) =>
-      _mutarLoja(lojaId, (l) => PdvGastosPontoHelper.removerGastoDiario(l, gastoId));
-
-  void quitarGastoDiario(String lojaId, String gastoId) =>
-      _mutarLoja(lojaId, (l) => PdvGastosPontoHelper.quitarGastoDiario(l, gastoId));
-
-  void adicionarGastoFixo(String lojaId, GastoFixo gasto) =>
-      _mutarLoja(lojaId, (l) => PdvGastosPontoHelper.adicionarGastoFixo(l, gasto));
-
-  void removerGastoFixo(String lojaId, String gastoId) =>
-      _mutarLoja(lojaId, (l) => PdvGastosPontoHelper.removerGastoFixo(l, gastoId));
-
-  void alternarAtivoGastoFixo(String lojaId, String gastoId) =>
-      _mutarLoja(lojaId, (l) => PdvGastosPontoHelper.alternarAtivoGastoFixo(l, gastoId));
-
-  void salvarContratoTrabalho(String lojaId, ContratoTrabalhoMembro contrato) =>
-      _mutarLoja(lojaId, (l) => PdvGastosPontoHelper.salvarContratoTrabalho(l, contrato));
-
-  void registrarPonto(String lojaId, RegistroPontoMembro ponto) =>
-      _mutarLoja(lojaId, (l) => PdvGastosPontoHelper.registrarPonto(l, ponto));
-
-  void finalizarPonto(String lojaId, String pontoId, DateTime dataHoraSaida) =>
-      _mutarLoja(lojaId, (l) => PdvGastosPontoHelper.finalizarPonto(l, pontoId, dataHoraSaida));
-
-  void salvarEscalaTrabalho(String lojaId, EscalaTrabalhoMembro escala) =>
-      _mutarLoja(lojaId, (l) => PdvGastosPontoHelper.salvarEscalaTrabalho(l, escala));
-
-  void quitarPagamentoFuncionario(String lojaId, String pagamentoId) =>
-      _mutarLoja(lojaId, (l) => PdvGastosPontoHelper.quitarPagamentoFuncionario(l, pagamentoId));
-
-  void quitarCompraEstoque(String lojaId, String movimentoId) =>
-      _mutarLoja(lojaId, (l) => PdvGastosPontoHelper.quitarCompraEstoque(l, movimentoId));
-
-  void adicionarMovimentoEstoque(String lojaId, MovimentoEstoque movimento) =>
-      _mutarLoja(lojaId, (l) => PdvEstoqueFinanceiroHelper.adicionarMovimentoEstoque(l, movimento));
-
-  void removerMovimentoEstoque(String lojaId, String movimentoId) {
-    LojasService.excluirMovimentoEstoqueIndividual(lojaId, movimentoId);
-    _mutarLoja(lojaId, (l) => PdvEstoqueFinanceiroHelper.removerMovimentoEstoque(l, movimentoId));
-  }
-
-  void adicionarPagamentoFuncionario(String lojaId, PagamentoFuncionario pagamento) =>
-      _mutarLoja(lojaId, (l) => PdvEstoqueFinanceiroHelper.adicionarPagamentoFuncionario(l, pagamento));
-
-  void removerPagamentoFuncionario(String lojaId, String pagamentoId) {
-    LojasService.excluirPagamentoFuncionarioIndividual(lojaId, pagamentoId);
-    _mutarLoja(lojaId, (l) => PdvEstoqueFinanceiroHelper.removerPagamentoFuncionario(l, pagamentoId));
-  }
 
   void garantirDono(String lojaId, {required String cpf, required String nome}) =>
       _mutarLoja(lojaId, (l) => PdvMembrosCargosHelper.garantirDono(l, cpf: cpf, nome: nome));
@@ -840,33 +817,6 @@ class PdvProvider extends ChangeNotifier {
     notifyListeners();
     await PdvLojasCofreHelper.processarSaidaLoja(loja: loja, cpfUsuario: cpf);
   }
-
-  TurnoCaixa? turnoCaixaAberto(String lojaId) => buscarPorId(lojaId)?.turnoCaixaAberto;
-
-  Future<void> abrirCaixa(
-    String lojaId, double saldoInicial, {required String cpf, required String nome}
-  ) =>
-      _mutarLojaAsync(lojaId, (l) => PdvCaixaHelper.abrirCaixa(l, saldoInicial: saldoInicial, cpf: cpf, nome: nome));
-
-  Future<void> registrarMovimentoCaixa(
-    String lojaId, {
-    required TipoMovimentoCaixa tipo, required double valor,
-    required String motivo, required String cpf, required String nome,
-  }) =>
-      _mutarLojaAsync(lojaId, (l) => PdvCaixaHelper.registrarMovimentoCaixa(
-        l, tipo: tipo, valor: valor, motivo: motivo, cpf: cpf, nome: nome,
-      ));
-
-  Future<void> fecharCaixa(
-    String lojaId, double saldoInformado, {
-    required String cpf, required String nome, String observacao = '',
-  }) =>
-      _mutarLojaAsync(lojaId, (l) => PdvCaixaHelper.fecharCaixa(
-        l, saldoInformado: saldoInformado, cpf: cpf, nome: nome, observacao: observacao,
-      ));
-
-  Future<void> excluirTurnoCaixa(String lojaId, String turnoId) =>
-      _mutarLojaAsync(lojaId, (l) => PdvCaixaHelper.excluirTurnoCaixa(l, turnoId));
 
   List<PedidoProgramado> pedidosProgramadosDoDia(String lojaId, [DateTime? data]) =>
       PdvPedidosProgramadosHelper.pedidosProgramadosDoDia(buscarPorId(lojaId), data);

@@ -9,6 +9,7 @@ import 'package:nous/src/features/delivery/models/corrida_frete.dart';
 import 'package:nous/src/features/delivery/models/veiculo_motorista.dart';
 import 'package:nous/src/features/delivery/services/corridas_repositorio.dart';
 import 'package:nous/src/features/pdv/models/cliente.dart';
+import 'package:nous/src/features/pdv/models/gasto_diario.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/models/registro_acao.dart';
@@ -320,7 +321,10 @@ class DeliveryService {
     return atualizada;
   }
 
-  static Future<CorridaFrete> concluirEntrega(CorridaFrete corrida) async {
+  static Future<CorridaFrete> concluirEntrega(
+    CorridaFrete corrida, {
+    PdvProvider? pdv,
+  }) async {
     final agora = DateTime.now().toUtc();
     final atualizada = corrida.copyWith(
       status: StatusCorridaFrete.concluida,
@@ -332,8 +336,173 @@ class DeliveryService {
       corridaAtivaNotifier.value = null;
     }
     _despacharEventoRede('corrida_frete_atualizada', atualizada.toJson());
+
+    if (pdv != null && atualizada.motoristaLojaId.isNotEmpty) {
+      final loja = pdv.buscarPorId(atualizada.motoristaLojaId);
+      if (loja != null &&
+          !loja.pedidosLoja.any((p) => p.corridaFreteId == atualizada.id)) {
+        final nomeContratante = atualizada.lojaSolicitanteNome.isNotEmpty
+            ? atualizada.lojaSolicitanteNome
+            : (atualizada.solicitanteNome.isNotEmpty
+                ? atualizada.solicitanteNome
+                : 'Solicitante');
+        final nomeLower = nomeContratante.trim().toLowerCase();
+        Cliente? clienteVinculado;
+        for (final c in loja.clientesLoja) {
+          if (c.nome.trim().toLowerCase() == nomeLower) {
+            clienteVinculado = c;
+            break;
+          }
+        }
+        final tipoRotulo = atualizada.tipo == TipoCorridaFrete.viagemPassageiro
+            ? 'Viagem'
+            : 'Entrega';
+        final forma = atualizada.formaPagamento.isNotEmpty
+            ? atualizada.formaPagamento
+            : 'Pix';
+        await _registrarPedidoDaCorrida(
+          pdv: pdv,
+          loja: loja,
+          corrida: atualizada,
+          agora: agora,
+          clienteVinculado: clienteVinculado,
+          nomeContratante: nomeContratante,
+          resumoProduto: '$tipoRotulo (Nous) • ${atualizada.destinoEndereco}',
+          formaPagamento: forma,
+          descricaoAcao:
+              'Corrida ${atualizada.codigoExibicao} para $nomeContratante — R\$ ${atualizada.valorEfetivo.toStringAsFixed(2).replaceAll('.', ',')} ($forma)',
+          motoristaCpf: atualizada.motoristaCpf,
+          motoristaNome: atualizada.motoristaNome,
+          observacoes: atualizada.observacoes,
+        );
+      }
+    }
+
     notificarMudanca();
     return atualizada;
+  }
+
+  /// Faz soft-delete da corrida no SQLite e propaga o tombstone na rede local.
+  static Future<void> excluirCorridaLogicamente(String corridaId) async {
+    if (corridaId.trim().isEmpty) return;
+    final atual = await CorridasRepositorio.buscarPorId(corridaId);
+    await CorridasRepositorio.excluirLogicamente(corridaId);
+    if (corridaAtivaNotifier.value?.id == corridaId) {
+      corridaAtivaNotifier.value = null;
+    }
+    if (atual != null) {
+      final tombstone = atual.copyWith(
+        excluido: true,
+        atualizadaEm: DateTime.now().toUtc(),
+      );
+      _despacharEventoRede('corrida_frete_atualizada', tombstone.toJson());
+    }
+    notificarMudanca();
+  }
+
+  /// Helper compartilhado para gravar [PedidoLoja], [GastoDiario] opcional,
+  /// [RegistroAcao] e evento de rede a partir de uma corrida concluída/registrada.
+  static Future<void> _registrarPedidoDaCorrida({
+    required PdvProvider pdv,
+    required Loja loja,
+    required CorridaFrete corrida,
+    required DateTime agora,
+    Cliente? clienteVinculado,
+    required String nomeContratante,
+    required String resumoProduto,
+    required String formaPagamento,
+    required String descricaoAcao,
+    required String motoristaCpf,
+    required String motoristaNome,
+    String observacoes = '',
+    double gastoValor = 0.0,
+    String gastoCategoria = 'Combustível',
+    String gastoDescricao = '',
+  }) async {
+    final proximoNumero = loja.pedidosLoja.fold<int>(
+          0,
+          (maior, p) => p.numero > maior ? p.numero : maior,
+        ) +
+        1;
+    final ehAPrazo = formaPagamento.toLowerCase().contains('prazo');
+    final valor = corrida.valorEfetivo;
+
+    final pedido = PedidoLoja(
+      id: 'ped_${corrida.id}',
+      numero: proximoNumero,
+      clienteId: clienteVinculado?.id,
+      clienteNome: clienteVinculado?.nome ?? nomeContratante,
+      produtoNome: resumoProduto,
+      dataHora: DateTime.now(),
+      valor: valor,
+      status: StatusPedido.concluido,
+      formaPagamento: formaPagamento,
+      quitado: !ehAPrazo,
+      valorPago: ehAPrazo ? 0.0 : valor,
+      frete: valor,
+      comentario: observacoes,
+      nomeVendedor: motoristaNome,
+      lojaId: loja.id,
+      modalidadeEntrega: 'entrega',
+      enderecoEntrega: corrida.destinoEndereco,
+      corridaFreteId: corrida.id,
+      entregadorNome: motoristaNome,
+      atualizadaEm: agora,
+    );
+
+    final acao = RegistroAcao(
+      id: 'acao_${corrida.id}',
+      cpfAutor: motoristaCpf,
+      nomeAutor: motoristaNome,
+      emailAutor: '',
+      tipo: TipoAcao.novaVenda,
+      descricao: descricaoAcao,
+      dataHora: DateTime.now(),
+    );
+
+    final acoesNovas = <RegistroAcao>[acao, ...loja.acoes];
+    final gastosAtualizados = List<GastoDiario>.from(loja.gastosDiarios);
+    if (gastoValor > 0) {
+      final descGasto = gastoDescricao.trim().isNotEmpty
+          ? '$gastoCategoria • ${gastoDescricao.trim()} (Rota ${corrida.codigoExibicao})'
+          : '$gastoCategoria (Rota ${corrida.codigoExibicao})';
+      gastosAtualizados.add(
+        GastoDiario.novo(
+          valor: gastoValor,
+          descricao: descGasto,
+          autorNome: motoristaNome,
+          autorCpf: motoristaCpf,
+          formaPagamento: 'Dinheiro',
+          pago: true,
+        ),
+      );
+      acoesNovas.insert(
+        0,
+        RegistroAcao(
+          id: 'acao_gasto_${corrida.id}',
+          cpfAutor: motoristaCpf,
+          nomeAutor: motoristaNome,
+          emailAutor: '',
+          tipo: TipoAcao.sangriaRegistrada,
+          descricao:
+              'Gasto na rota ${corrida.codigoExibicao}: $descGasto — R\$ ${gastoValor.toStringAsFixed(2).replaceAll('.', ',')}',
+          dataHora: DateTime.now(),
+        ),
+      );
+    }
+
+    await pdv.adicionarOuAtualizarLoja(
+      loja.copyWith(
+        pedidosLoja: [...loja.pedidosLoja, pedido],
+        gastosDiarios: gastosAtualizados,
+        acoes: acoesNovas,
+        atualizadaEm: agora,
+      ),
+    );
+    _despacharEventoRede('pedido_adicionado', {
+      'lojaId': loja.id,
+      'pedido': pedido.toJson(),
+    });
   }
 
   /// Registra uma rota realizada por fora do Nous (equivalente ao "Nova Venda"),
@@ -354,6 +523,9 @@ class DeliveryService {
     required String formaPagamento,
     VeiculoMotorista? veiculo,
     String observacoes = '',
+    double gastoValor = 0.0,
+    String gastoCategoria = 'Combustível',
+    String gastoDescricao = '',
   }) async {
     final agora = DateTime.now().toUtc();
     final nomeContratante = clienteSelecionado?.nome.isNotEmpty == true
@@ -391,61 +563,28 @@ class DeliveryService {
     await CorridasRepositorio.salvar(corrida);
 
     final lojaAtual = pdv.buscarPorId(lojaMotorista.id) ?? lojaMotorista;
-    final proximoNumero = lojaAtual.pedidosLoja.fold<int>(
-          0,
-          (maior, p) => p.numero > maior ? p.numero : maior,
-        ) +
-        1;
-    final ehAPrazo = formaPagamento.toLowerCase().contains('prazo');
     final resumoRota =
         '${tipo == TipoCorridaFrete.viagemPassageiro ? 'Viagem' : 'Entrega'} ($canalOrigem)'
         '${destinoEndereco.isNotEmpty ? ' • $destinoEndereco' : ''}';
 
-    final pedido = PedidoLoja(
-      id: 'ped_ext_${agora.millisecondsSinceEpoch}',
-      numero: proximoNumero,
-      clienteId: clienteSelecionado?.id,
-      clienteNome: nomeContratante,
-      produtoNome: resumoRota,
-      dataHora: DateTime.now(),
-      valor: valor,
-      status: StatusPedido.concluido,
+    await _registrarPedidoDaCorrida(
+      pdv: pdv,
+      loja: lojaAtual,
+      corrida: corrida,
+      agora: agora,
+      clienteVinculado: clienteSelecionado,
+      nomeContratante: nomeContratante,
+      resumoProduto: resumoRota,
       formaPagamento: formaPagamento,
-      quitado: !ehAPrazo,
-      valorPago: ehAPrazo ? 0.0 : valor,
-      frete: valor,
-      comentario: observacoes,
-      nomeVendedor: motoristaNome,
-      lojaId: lojaAtual.id,
-      modalidadeEntrega: 'entrega',
-      enderecoEntrega: destinoEndereco,
-      corridaFreteId: corrida.id,
-      entregadorNome: motoristaNome,
-      atualizadaEm: agora,
-    );
-
-    final acao = RegistroAcao(
-      id: 'acao_ext_${agora.millisecondsSinceEpoch}',
-      cpfAutor: motoristaCpf,
-      nomeAutor: motoristaNome,
-      emailAutor: '',
-      tipo: TipoAcao.novaVenda,
-      descricao:
+      descricaoAcao:
           'Rota ${corrida.codigoExibicao} ($canalOrigem) para $nomeContratante — R\$ ${valor.toStringAsFixed(2).replaceAll('.', ',')} ($formaPagamento)',
-      dataHora: DateTime.now(),
+      motoristaCpf: motoristaCpf,
+      motoristaNome: motoristaNome,
+      observacoes: observacoes,
+      gastoValor: gastoValor,
+      gastoCategoria: gastoCategoria,
+      gastoDescricao: gastoDescricao,
     );
-
-    await pdv.adicionarOuAtualizarLoja(
-      lojaAtual.copyWith(
-        pedidosLoja: [...lojaAtual.pedidosLoja, pedido],
-        acoes: [acao, ...lojaAtual.acoes],
-        atualizadaEm: agora,
-      ),
-    );
-    _despacharEventoRede('pedido_adicionado', {
-      'lojaId': lojaAtual.id,
-      'pedido': pedido.toJson(),
-    });
 
     notificarMudanca();
     return corrida;

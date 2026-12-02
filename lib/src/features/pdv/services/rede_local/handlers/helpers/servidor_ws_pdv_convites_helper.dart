@@ -75,8 +75,11 @@ class ServidorWsPdvConvitesHelper {
     if (lojaAtual != null) {
       final pedidos = List<PedidoLoja>.from(lojaAtual.pedidosLoja);
       final idx = pedidos.indexWhere((p) => p.id == pedido.id);
-      final ehNovo = idx == -1;
-      if (idx != -1) {
+      final ehNovo = !pedido.excluido && idx == -1;
+      if (pedido.excluido) {
+        pedidos.removeWhere((p) => p.id == pedido.id);
+        LojasService.excluirPedidoIndividual(lojaAtual.id, pedido.id);
+      } else if (idx != -1) {
         pedidos[idx] = pedido;
       } else {
         pedidos.insert(0, pedido);

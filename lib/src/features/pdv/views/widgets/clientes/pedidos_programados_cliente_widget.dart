@@ -84,6 +84,7 @@ class PedidosProgramadosClienteWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     final pdv = context.watch<PdvProvider>();
     final loja = pdv.buscarPorId(lojaId);
+    final ehFretes = loja?.ehFretesEViagens ?? false;
     final programados = (loja?.pedidosProgramados ?? [])
         .where((p) =>
             p.clienteId == cliente.id ||
@@ -108,7 +109,7 @@ class PedidosProgramadosClienteWidget extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),
                   child: Text(
-                    'Pedidos Programados',
+                    ehFretes ? 'Serviços Programados' : 'Pedidos Programados',
                     textAlign: TextAlign.center,
                     style: theme.getTextStyle(
                       fontSize: 15,
@@ -119,7 +120,7 @@ class PedidosProgramadosClienteWidget extends StatelessWidget {
                 ),
                 if (programados.isNotEmpty) ...[
                   Text(
-                    '${programados.length} ${programados.length == 1 ? "pedido agendado" : "pedidos agendados"}',
+                    '${programados.length} ${ehFretes ? (programados.length == 1 ? "serviço agendado" : "serviços agendados") : (programados.length == 1 ? "pedido agendado" : "pedidos agendados")}',
                     textAlign: TextAlign.center,
                     style: theme.getTextStyle(
                       fontSize: 11,
@@ -140,7 +141,7 @@ class PedidosProgramadosClienteWidget extends StatelessWidget {
                   ),
                   icon: const Icon(Icons.add_alarm, size: 16),
                   label: Text(
-                    'Programar Pedido',
+                    ehFretes ? 'Programar um Serviço' : 'Programar Pedido',
                     style: theme.getTextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
@@ -161,7 +162,9 @@ class PedidosProgramadosClienteWidget extends StatelessWidget {
           if (programados.isEmpty)
             EstadoVazioContainer(
               theme: theme,
-              mensagem: 'Nenhum pedido programado para este cliente.',
+              mensagem: ehFretes
+                  ? 'Nenhum serviço programado para este cliente.'
+                  : 'Nenhum pedido programado para este cliente.',
             )
           else
             ConstrainedBox(

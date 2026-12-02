@@ -47,6 +47,7 @@ class CorridasRepositorio {
     String? solicitanteCpf,
     String? lojaSolicitanteId,
     List<StatusCorridaFrete>? statusIn,
+    DateTime? dataInicio,
     int limit = 30,
     int offset = 0,
   }) async {
@@ -70,6 +71,10 @@ class CorridasRepositorio {
       final placeholders = List.filled(statusIn.length, '?').join(', ');
       whereClauses.add('status IN ($placeholders)');
       whereArgs.addAll(statusIn.map((s) => s.name));
+    }
+    if (dataInicio != null) {
+      whereClauses.add('atualizada_em >= ?');
+      whereArgs.add(dataInicio.toUtc().toIso8601String());
     }
 
     final rows = await db.query(

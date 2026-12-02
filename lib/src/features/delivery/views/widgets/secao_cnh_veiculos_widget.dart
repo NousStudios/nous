@@ -2,12 +2,18 @@ import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
+import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
+import 'package:nous/src/core/utils/data_input_formatter.dart';
+import 'package:nous/src/core/utils/validadores_documentos_br.dart';
 import 'package:nous/src/core/widgets/themed_text_field.dart';
+import 'package:nous/src/features/auth/providers/auth_provider.dart';
 import 'package:nous/src/features/delivery/models/configuracao_motorista.dart';
 import 'package:nous/src/features/delivery/models/veiculo_motorista.dart';
+import 'package:nous/src/features/delivery/views/dialogs/dialog_editar_veiculo.dart';
 import 'package:nous/src/features/pdv/services/imagem_service.dart';
 import 'package:nous/src/features/pdv/views/widgets/estado_vazio_container.dart';
 
@@ -18,6 +24,8 @@ class SecaoCnhVeiculosWidget extends StatelessWidget {
   final TextEditingController cnhNumeroController;
   final TextEditingController cnhCategoriaController;
   final TextEditingController cnhValidadeController;
+  final TextEditingController? cnhPrimeiraHabilitacaoController;
+  final TextEditingController? cnhOrgaoEmissorController;
   final ConfiguracaoMotorista configuracao;
   final ValueChanged<ConfiguracaoMotorista> onAlterouConfiguracao;
   final bool habilitado;
@@ -28,6 +36,8 @@ class SecaoCnhVeiculosWidget extends StatelessWidget {
     required this.cnhNumeroController,
     required this.cnhCategoriaController,
     required this.cnhValidadeController,
+    this.cnhPrimeiraHabilitacaoController,
+    this.cnhOrgaoEmissorController,
     required this.configuracao,
     required this.onAlterouConfiguracao,
     this.habilitado = true,
@@ -70,236 +80,13 @@ class SecaoCnhVeiculosWidget extends StatelessWidget {
     BuildContext context, {
     VeiculoMotorista? existente,
   }) async {
-    final modeloCtrl = TextEditingController(text: existente?.modelo ?? '');
-    final placaCtrl = TextEditingController(text: existente?.placa ?? '');
-    final renavamCtrl = TextEditingController(text: existente?.renavam ?? '');
-    final corCtrl = TextEditingController(text: existente?.cor ?? '');
-    final anoCtrl = TextEditingController(text: existente?.ano ?? '');
-    var tipoSelecionado = existente?.tipo ?? TipoVeiculo.moto;
-    var documentoPdf = existente?.documentoPdf ?? '';
-
-    final salvo = await showDialog<VeiculoMotorista>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) {
-          return Dialog(
-            backgroundColor: theme.cardBackgroundColor,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-              side: BorderSide(color: theme.borderColor),
-            ),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                maxWidth: 420,
-                maxHeight: MediaQuery.sizeOf(ctx).height * 0.90,
-              ),
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      existente == null ? 'Adicionar Veículo' : 'Editar Veículo',
-                      textAlign: TextAlign.center,
-                      style: theme.getTextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: theme.textColor,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      'Tipo de veículo',
-                      style: theme.getTextStyle(
-                        fontSize: 12,
-                        color: theme.secondaryTextColor,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: TipoVeiculo.values.map((tipo) {
-                        final ativo = tipo == tipoSelecionado;
-                        return InkWell(
-                          onTap: () =>
-                              setModalState(() => tipoSelecionado = tipo),
-                          borderRadius: BorderRadius.circular(10),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 8,
-                            ),
-                            decoration: BoxDecoration(
-                              color: ativo
-                                  ? theme.buttonColor
-                                  : theme.backgroundColor,
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: theme.borderColor),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  tipo.icone,
-                                  size: 16,
-                                  color: ativo
-                                      ? theme.buttonTextColor
-                                      : theme.secondaryTextColor,
-                                ),
-                                const SizedBox(width: 6),
-                                Text(
-                                  tipo.rotulo,
-                                  style: theme.getTextStyle(
-                                    fontSize: 12,
-                                    color: ativo
-                                        ? theme.buttonTextColor
-                                        : theme.textColor,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      }).toList(),
-                    ),
-                    const SizedBox(height: 14),
-                    ThemedTextField(
-                      theme: theme,
-                      controller: modeloCtrl,
-                      label: 'Modelo (ex.: Honda CG 160, Onix)',
-                    ),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: ThemedTextField(
-                            theme: theme,
-                            controller: placaCtrl,
-                            label: 'Placa',
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: ThemedTextField(
-                            theme: theme,
-                            controller: anoCtrl,
-                            label: 'Ano',
-                            tipoDeTeclado: TextInputType.number,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    ThemedTextField(
-                      theme: theme,
-                      controller: renavamCtrl,
-                      label: 'RENAVAM',
-                      tipoDeTeclado: TextInputType.number,
-                    ),
-                    const SizedBox(height: 10),
-                    ThemedTextField(
-                      theme: theme,
-                      controller: corCtrl,
-                      label: 'Cor',
-                    ),
-                    const SizedBox(height: 12),
-                    _blocoAnexoPdf(
-                      titulo: 'Documento do Veículo (PDF)',
-                      caminhoPdf: documentoPdf,
-                      onSelecionar: () async {
-                        final salvo = await _selecionarPdfLocal();
-                        if (salvo != null) {
-                          setModalState(() => documentoPdf = salvo);
-                        }
-                      },
-                      onRemover: () => setModalState(() => documentoPdf = ''),
-                    ),
-                    const SizedBox(height: 18),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton(
-                            onPressed: () => Navigator.of(ctx).pop(),
-                            style: OutlinedButton.styleFrom(
-                              side: BorderSide(color: theme.borderColor),
-                              padding: const EdgeInsets.symmetric(vertical: 12),
-                            ),
-                            child: Text(
-                              'Cancelar',
-                              style: theme.getTextStyle(
-                                color: theme.secondaryTextColor,
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: OutlinedButton(
-                            onPressed: () {
-                              final modelo = modeloCtrl.text.trim();
-                              if (modelo.isEmpty) {
-                                ScaffoldMessenger.of(ctx).showSnackBar(
-                                  SnackBar(
-                                    backgroundColor: theme.cardBackgroundColor,
-                                    content: Text(
-                                      'Informe o modelo do veículo.',
-                                      style: theme.getTextStyle(
-                                        color: theme.dangerColor,
-                                      ),
-                                    ),
-                                  ),
-                                );
-                                return;
-                              }
-                              final agora = DateTime.now().toUtc();
-                              final veiculo = VeiculoMotorista(
-                                id: existente?.id ??
-                                    'veic_${agora.millisecondsSinceEpoch}',
-                                tipo: tipoSelecionado,
-                                modelo: modelo,
-                                placa: placaCtrl.text.trim().toUpperCase(),
-                                renavam: renavamCtrl.text.trim(),
-                                cor: corCtrl.text.trim(),
-                                ano: anoCtrl.text.trim(),
-                                foto: existente?.foto ?? '',
-                                documentoPdf: documentoPdf,
-                                atualizadaEm: agora,
-                              );
-                              Navigator.of(ctx).pop(veiculo);
-                            },
-                            style: OutlinedButton.styleFrom(
-                              backgroundColor: theme.buttonColor,
-                              foregroundColor: theme.buttonTextColor,
-                              side: BorderSide(color: theme.borderColor),
-                              padding: const EdgeInsets.symmetric(vertical: 12),
-                            ),
-                            child: Text(
-                              'Salvar',
-                              style: theme.getTextStyle(
-                                color: theme.buttonTextColor,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          );
-        },
-      ),
+    final salvo = await DialogEditarVeiculo.mostrar(
+      context,
+      theme: theme,
+      existente: existente,
+      onSelecionarPdf: _selecionarPdfLocal,
+      blocoAnexoPdf: _blocoAnexoPdf,
     );
-
-    modeloCtrl.dispose();
-    placaCtrl.dispose();
-    renavamCtrl.dispose();
-    corCtrl.dispose();
-    anoCtrl.dispose();
 
     if (salvo == null) return;
 
@@ -401,6 +188,9 @@ class SecaoCnhVeiculosWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     final veiculosAtivos = configuracao.veiculosAtivos;
     final ativoId = configuracao.veiculoAtivo?.id ?? '';
+    final auth = context.watch<AuthProvider>();
+    final nomeCondutor = (auth.contaAtual?.nome ?? '').trim();
+    final cpfCondutor = ValidadoresDocumentosBr.formatarCpf(auth.cpf);
 
     return AbsorbPointer(
       absorbing: !habilitado,
@@ -409,19 +199,77 @@ class SecaoCnhVeiculosWidget extends StatelessWidget {
         children: [
           Divider(color: theme.borderColor.withValues(alpha: 0.4), height: 28),
           Text(
-            'Habilitação (CNH)',
+            'Habilitação (CNH Digital)',
             style: theme.getTextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w600,
               color: theme.textColor,
             ),
           ),
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: theme.backgroundColor.withValues(alpha: 0.5),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: theme.borderColor.withValues(alpha: 0.6)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Condutor: ${nomeCondutor.isNotEmpty ? nomeCondutor : 'Não informado na Identidade'}',
+                  style: theme.getTextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: theme.textColor,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'CPF: ${cpfCondutor.isNotEmpty ? cpfCondutor : 'Não informado'}',
+                  style: theme.getTextStyle(
+                    fontSize: 11,
+                    color: theme.secondaryTextColor,
+                  ),
+                ),
+              ],
+            ),
+          ),
           const SizedBox(height: 10),
           ThemedTextField(
             theme: theme,
             controller: cnhNumeroController,
-            label: 'Número da CNH',
+            label: 'Número da CNH (11 dígitos)',
             tipoDeTeclado: TextInputType.number,
+            formatadores: [
+              FilteringTextInputFormatter.digitsOnly,
+              LengthLimitingTextInputFormatter(11),
+            ],
+          ),
+          ValueListenableBuilder<TextEditingValue>(
+            valueListenable: cnhNumeroController,
+            builder: (context, value, _) {
+              final texto = ValidadoresDocumentosBr.apenasDigitos(value.text);
+              if (texto.isEmpty) return const SizedBox.shrink();
+              final valida = ValidadoresDocumentosBr.validarCnh(texto);
+              return Padding(
+                padding: const EdgeInsets.only(top: 4, left: 4),
+                child: Text(
+                  valida
+                      ? 'CNH válida (padrão SENATRAN)'
+                      : (texto.length < 11
+                          ? 'Digite os 11 dígitos da CNH (${texto.length}/11)'
+                          : 'Número de CNH inválido pelos dígitos verificadores'),
+                  style: theme.getTextStyle(
+                    fontSize: 11,
+                    color: valida
+                        ? theme.secondaryTextColor
+                        : theme.dangerColor,
+                  ),
+                ),
+              );
+            },
           ),
           const SizedBox(height: 10),
           Row(
@@ -438,11 +286,62 @@ class SecaoCnhVeiculosWidget extends StatelessWidget {
                 child: ThemedTextField(
                   theme: theme,
                   controller: cnhValidadeController,
-                  label: 'Validade (MM/AAAA)',
+                  label: 'Validade (dd/mm/aaaa)',
+                  tipoDeTeclado: TextInputType.number,
+                  formatadores: [DataInputFormatterBR()],
                 ),
               ),
             ],
           ),
+          ValueListenableBuilder<TextEditingValue>(
+            valueListenable: cnhValidadeController,
+            builder: (context, value, _) {
+              final texto = value.text.trim();
+              if (texto.length < 10) return const SizedBox.shrink();
+              if (ValidadoresDocumentosBr.validarDataBr(texto)) {
+                return const SizedBox.shrink();
+              }
+              return Padding(
+                padding: const EdgeInsets.only(top: 4, left: 4),
+                child: Text(
+                  'Data de validade inválida. Use o formato dd/mm/aaaa.',
+                  style: theme.getTextStyle(
+                    fontSize: 11,
+                    color: theme.dangerColor,
+                  ),
+                ),
+              );
+            },
+          ),
+          if (cnhPrimeiraHabilitacaoController != null ||
+              cnhOrgaoEmissorController != null) ...[
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                if (cnhPrimeiraHabilitacaoController != null)
+                  Expanded(
+                    child: ThemedTextField(
+                      theme: theme,
+                      controller: cnhPrimeiraHabilitacaoController!,
+                      label: '1ª Habilitação (dd/mm/aaaa)',
+                      tipoDeTeclado: TextInputType.number,
+                      formatadores: [DataInputFormatterBR()],
+                    ),
+                  ),
+                if (cnhPrimeiraHabilitacaoController != null &&
+                    cnhOrgaoEmissorController != null)
+                  const SizedBox(width: 10),
+                if (cnhOrgaoEmissorController != null)
+                  Expanded(
+                    child: ThemedTextField(
+                      theme: theme,
+                      controller: cnhOrgaoEmissorController!,
+                      label: 'Órgão Emissor / UF',
+                    ),
+                  ),
+              ],
+            ),
+          ],
           const SizedBox(height: 10),
           _blocoAnexoPdf(
             titulo: 'Documento Oficial da CNH (PDF)',

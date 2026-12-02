@@ -9,21 +9,31 @@ import 'package:nous/src/features/pdv/views/widgets/estado_vazio_container.dart'
 
 class RelatoriosFretesView extends StatefulWidget {
   final String nomeLoja;
+  final DateTime? dataInicial;
 
-  const RelatoriosFretesView({super.key, required this.nomeLoja});
+  const RelatoriosFretesView({
+    super.key,
+    required this.nomeLoja,
+    this.dataInicial,
+  });
 
   @override
   State<RelatoriosFretesView> createState() => _RelatoriosFretesViewState();
 }
 
 class _RelatoriosFretesViewState extends State<RelatoriosFretesView> {
+  static const int _tamanhoPagina = 100;
   List<CorridaFrete> _corridas = const [];
   bool _carregando = true;
+  bool _carregandoMais = false;
+  bool _temMais = false;
   StatusCorridaFrete? _filtroStatus;
+  DateTime? _dataInicial;
 
   @override
   void initState() {
     super.initState();
+    _dataInicial = widget.dataInicial;
     _carregar();
   }
 
@@ -32,13 +42,73 @@ class _RelatoriosFretesViewState extends State<RelatoriosFretesView> {
     final cpf = context.read<AuthProvider>().cpf;
     final lista = await CorridasRepositorio.listarPaginado(
       motoristaCpf: cpf,
-      limit: 100,
+      dataInicio: _dataInicial,
+      limit: _tamanhoPagina,
+      offset: 0,
     );
     if (!mounted) return;
     setState(() {
       _corridas = lista;
+      _temMais = lista.length >= _tamanhoPagina;
       _carregando = false;
     });
+  }
+
+  Future<void> _carregarMais() async {
+    if (_carregandoMais || !_temMais) return;
+    setState(() => _carregandoMais = true);
+    final cpf = context.read<AuthProvider>().cpf;
+    final proximas = await CorridasRepositorio.listarPaginado(
+      motoristaCpf: cpf,
+      dataInicio: _dataInicial,
+      limit: _tamanhoPagina,
+      offset: _corridas.length,
+    );
+    if (!mounted) return;
+    setState(() {
+      final mapa = <String, CorridaFrete>{
+        for (final c in _corridas) c.id: c,
+        for (final c in proximas) c.id: c,
+      };
+      _corridas = mapa.values.toList()
+        ..sort((a, b) => b.atualizadaEm.compareTo(a.atualizadaEm));
+      _temMais = proximas.length >= _tamanhoPagina;
+      _carregandoMais = false;
+    });
+  }
+
+  Future<void> _selecionarData(AppTheme theme) async {
+    final selecionada = await showDatePicker(
+      context: context,
+      initialDate: _dataInicial ?? DateTime.now(),
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+      builder: (context, child) {
+        return Theme(
+          data: ThemeData.dark().copyWith(
+            colorScheme: ColorScheme.dark(
+              primary: theme.buttonColor != Colors.transparent
+                  ? theme.buttonColor
+                  : theme.textColor,
+              onPrimary: theme.buttonTextColor,
+              surface: theme.cardBackgroundColor,
+              onSurface: theme.textColor,
+            ),
+          ),
+          child: child!,
+        );
+      },
+    );
+    if (selecionada != null) {
+      setState(() => _dataInicial = selecionada);
+      _carregar();
+    }
+  }
+
+  void _ajustarDia(int delta) {
+    final base = _dataInicial ?? DateTime.now();
+    setState(() => _dataInicial = base.add(Duration(days: delta)));
+    _carregar();
   }
 
   @override
@@ -110,6 +180,49 @@ class _RelatoriosFretesViewState extends State<RelatoriosFretesView> {
                             ],
                           ),
                           const SizedBox(height: 14),
+                          Row(
+                            children: [
+                              IconButton(
+                                icon: Icon(Icons.chevron_left, color: theme.textColor),
+                                tooltip: 'Dia anterior',
+                                onPressed: () => _ajustarDia(-1),
+                              ),
+                              Expanded(
+                                child: OutlinedButton.icon(
+                                  onPressed: () => _selecionarData(theme),
+                                  icon: Icon(
+                                    Icons.calendar_today_rounded,
+                                    size: 14,
+                                    color: theme.textColor,
+                                  ),
+                                  label: Text(
+                                    _dataInicial == null
+                                        ? 'Desde sempre (filtrar por data)'
+                                        : 'Desde ${_dataInicial!.day.toString().padLeft(2, '0')}/${_dataInicial!.month.toString().padLeft(2, '0')}/${_dataInicial!.year}',
+                                    style: theme.getTextStyle(
+                                      fontSize: 12,
+                                      color: theme.textColor,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              IconButton(
+                                icon: Icon(Icons.chevron_right, color: theme.textColor),
+                                tooltip: 'Próximo dia',
+                                onPressed: () => _ajustarDia(1),
+                              ),
+                              if (_dataInicial != null)
+                                IconButton(
+                                  icon: Icon(Icons.close, size: 18, color: theme.secondaryTextColor),
+                                  tooltip: 'Limpar filtro de data',
+                                  onPressed: () {
+                                    setState(() => _dataInicial = null);
+                                    _carregar();
+                                  },
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
                           Wrap(
                             spacing: 8,
                             children: [
@@ -215,6 +328,22 @@ class _RelatoriosFretesViewState extends State<RelatoriosFretesView> {
                                 ),
                               );
                             }),
+                          if (_temMais)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 8),
+                              child: OutlinedButton(
+                                onPressed: _carregandoMais ? null : _carregarMais,
+                                child: Text(
+                                  _carregandoMais
+                                      ? 'Carregando...'
+                                      : 'Carregar corridas mais antigas',
+                                  style: theme.getTextStyle(
+                                    fontSize: 12,
+                                    color: theme.textColor,
+                                  ),
+                                ),
+                              ),
+                            ),
                         ],
                       ),
               ),

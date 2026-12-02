@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
+import 'package:nous/src/features/delivery/services/corridas_repositorio.dart';
+import 'package:nous/src/features/delivery/services/delivery_service.dart';
 import 'package:nous/src/features/pdv/models/item_loja.dart';
 import 'package:nous/src/features/pdv/models/movimento_estoque.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
@@ -341,7 +343,15 @@ class PedidosAcoesHelper {
     final movimentos = obterMovimentos();
 
     final indice = pedidos.indexWhere((p) => p.id == id);
-    if (indice == -1) return;
+    if (indice == -1) {
+      await LojasService.excluirPedidoIndividual(lojaId, id);
+      aoPersistir();
+      registrarAcao(
+        TipoAcao.pedidoExcluido,
+        'Registro histórico excluído do banco local',
+      );
+      return;
+    }
     final pedido = pedidos[indice];
 
     bool devolverEstoque = false;
@@ -375,6 +385,10 @@ class PedidosAcoesHelper {
       }
     });
     await LojasService.excluirPedidoIndividual(lojaId, id);
+    if (pedido.corridaFreteId.trim().isNotEmpty) {
+      await CorridasRepositorio.excluirLogicamente(pedido.corridaFreteId);
+      DeliveryService.notificarMudanca();
+    }
     aoPersistir();
 
     _despacharMovimentosEstoqueRede(movimentosEstorno);

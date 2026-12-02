@@ -550,6 +550,7 @@ class _FinanceiroViewState extends State<FinanceiroView> {
                     setState(() => _contarEstoque = valor),
                 saldo: saldo,
                 aReceber: totalAReceber,
+                ehFretes: loja?.ehFretesEViagens ?? false,
                 valorFormatado: FinanceiroOperacoesHelper.valorFormatado,
                 valorComSinal: FinanceiroOperacoesHelper.valorComSinal,
                 decoracaoBloco: _decoracaoDoBloco,
@@ -626,6 +627,7 @@ class _FinanceiroViewState extends State<FinanceiroView> {
                 onChangedPesquisa: () => setState(() {}),
                 contaAtual: context.read<AuthProvider>().contaAtual,
                 emailAtivo: context.read<AuthProvider>().emailAtivo ?? '',
+                ehFretes: loja?.ehFretesEViagens ?? false,
               ),
               const SizedBox(height: 16),
               BlocoFuncionariosFinanceiroWidget(

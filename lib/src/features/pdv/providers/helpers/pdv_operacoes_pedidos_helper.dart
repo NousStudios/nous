@@ -1,3 +1,4 @@
+import 'package:nous/src/features/delivery/services/delivery_service.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/movimento_estoque.dart';
 import 'package:nous/src/features/pdv/models/pagamento_funcionario.dart';
@@ -10,6 +11,7 @@ import 'package:nous/src/features/pdv/providers/helpers/pdv_pedidos_programados_
 import 'package:nous/src/features/pdv/providers/helpers/pdv_sessao_rede_helper.dart';
 import 'package:nous/src/features/pdv/services/lojas_service.dart';
 import 'package:nous/src/features/pdv/services/rede_local/cliente_rede_local.dart';
+import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.dart';
 
 /// Helper que centraliza operações de pedidos, pedidos programados e quitação de vendas.
 class PdvOperacoesPedidosHelper {
@@ -362,5 +364,54 @@ class PdvOperacoesPedidosHelper {
       return res.pedidosGerados.isNotEmpty;
     }
     return false;
+  }
+
+  static Future<Loja?> excluirPedidoHistorico({
+    required Loja? loja,
+    required String lojaId,
+    required PedidoLoja pedido,
+    required String autorCpf,
+    required String autorNome,
+  }) async {
+    await LojasService.excluirPedidoIndividual(lojaId, pedido.id);
+    if (pedido.corridaFreteId.trim().isNotEmpty) {
+      await DeliveryService.excluirCorridaLogicamente(pedido.corridaFreteId);
+    }
+
+    final tombstone = pedido.copyWith(
+      lojaId: pedido.lojaId.isNotEmpty ? pedido.lojaId : lojaId,
+      excluido: true,
+      atualizadaEm: DateTime.now().toUtc(),
+    );
+    if (ClienteRedeLocal().conectado) {
+      ClienteRedeLocal().enviarPedido(tombstone);
+    }
+    if (ServidorRedeLocal().ativo) {
+      ServidorRedeLocal().notificarTodos({
+        'tipo': 'pedido_atualizado',
+        'lojaId': lojaId,
+        'pedido': tombstone.toJson(),
+      });
+    }
+
+    if (loja == null) return null;
+
+    final numero = '#${pedido.numero.toString().padLeft(4, '0')}';
+    final valorStr =
+        'R\$ ${pedido.valor.toStringAsFixed(2).replaceAll('.', ',')}';
+    final acao = RegistroAcao(
+      id: 'acao_excl_${DateTime.now().millisecondsSinceEpoch}',
+      cpfAutor: autorCpf,
+      nomeAutor: autorNome.isNotEmpty ? autorNome : loja.nome,
+      emailAutor: '',
+      tipo: TipoAcao.pedidoExcluido,
+      descricao: 'Registro $numero excluído ($valorStr)',
+      dataHora: DateTime.now(),
+    );
+    return loja.copyWith(
+      pedidosLoja: loja.pedidosLoja.where((p) => p.id != pedido.id).toList(),
+      acoes: [acao, ...loja.acoes],
+      atualizadaEm: DateTime.now().toUtc(),
+    );
   }
 }

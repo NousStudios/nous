@@ -10,6 +10,7 @@ import 'package:nous/src/core/widgets/custom_app_bar.dart';
 import 'package:nous/src/core/widgets/floating_bottom_nav_bar.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
 import 'package:nous/src/features/busca/controllers/busca_mapa_controller.dart';
+import 'package:nous/src/features/busca/controllers/helpers/busca_mapa_corridas_helper.dart';
 import 'package:nous/src/features/busca/services/mapa_espelhamento_service.dart';
 import 'package:nous/src/features/busca/services/mapa_geo_service.dart';
 import 'package:nous/src/features/busca/services/mapa_tile_cache_service.dart';
@@ -356,181 +357,20 @@ class _BuscaMapaViewState extends State<BuscaMapaView>
     }
   }
 
-  void _tracarRotaCorridaAtiva(CorridaFrete corrida) {
-    final indoRetirar = corrida.status == StatusCorridaFrete.coletando ||
-        corrida.status == StatusCorridaFrete.aceita;
-    final lat = indoRetirar ? corrida.origemLat : corrida.destinoLat;
-    final lng = indoRetirar ? corrida.origemLng : corrida.destinoLng;
-    final endereco = indoRetirar
-        ? '${corrida.origemEndereco}${corrida.origemNumero.isNotEmpty ? ', ${corrida.origemNumero}' : ''}'
-        : '${corrida.destinoEndereco}${corrida.destinoNumero.isNotEmpty ? ', ${corrida.destinoNumero}' : ''}';
-    if (lat != null && lng != null) {
-      _controller.tracarRotaPara(
-        destino: LatLng(lat, lng),
-        destinoLabel: endereco.isNotEmpty ? endereco : 'Destino da Rota',
-      );
-    }
-  }
+  void _tracarRotaCorridaAtiva(CorridaFrete corrida) =>
+      BuscaMapaCorridasHelper.tracarRotaCorridaAtiva(_controller, corrida);
 
   Future<void> _avancarEtapaCorrida(
     CorridaFrete corrida,
     AppTheme theme,
-  ) async {
-    final indoRetirar = corrida.status == StatusCorridaFrete.coletando ||
-        corrida.status == StatusCorridaFrete.aceita;
-    if (indoRetirar) {
-      final atualizada = await DeliveryService.marcarRetirada(corrida);
-      if (!mounted) return;
-      _tracarRotaCorridaAtiva(atualizada);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          backgroundColor: theme.cardBackgroundColor,
-          content: Text(
-            'Retirada confirmada! Rota para entrega traçada.',
-            style: theme.getTextStyle(color: theme.textColor),
-          ),
-        ),
+  ) =>
+      BuscaMapaCorridasHelper.avancarEtapaCorrida(
+        context,
+        controller: _controller,
+        corrida: corrida,
+        theme: theme,
+        estaMontado: () => mounted,
       );
-    } else {
-      if (corrida.codigoConfirmacaoEntrega.isNotEmpty) {
-        final confirmado = await _confirmarCodigoEntrega(corrida, theme);
-        if (!confirmado || !mounted) return;
-      }
-      await DeliveryService.concluirEntrega(corrida);
-      if (!mounted) return;
-      _controller.fecharModoRota();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          backgroundColor: theme.cardBackgroundColor,
-          content: Text(
-            'Entrega concluída com sucesso!',
-            style: theme.getTextStyle(color: theme.textColor),
-          ),
-        ),
-      );
-    }
-  }
-
-  Future<bool> _confirmarCodigoEntrega(
-    CorridaFrete corrida,
-    AppTheme theme,
-  ) async {
-    final codigoCtrl = TextEditingController();
-    String? erro;
-
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => Dialog(
-          backgroundColor: theme.cardBackgroundColor,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: BorderSide(color: theme.borderColor),
-          ),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 360),
-            child: Padding(
-              padding: const EdgeInsets.all(18),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    'Código de Entrega',
-                    textAlign: TextAlign.center,
-                    style: theme.getTextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: theme.textColor,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Peça ao recebedor o código de 4 dígitos para confirmar a entrega.',
-                    textAlign: TextAlign.center,
-                    style: theme.getTextStyle(
-                      fontSize: 12,
-                      color: theme.secondaryTextColor,
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  TextField(
-                    controller: codigoCtrl,
-                    keyboardType: TextInputType.number,
-                    maxLength: 4,
-                    textAlign: TextAlign.center,
-                    style: theme.getTextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                      color: theme.textColor,
-                    ),
-                    decoration: InputDecoration(
-                      counterText: '',
-                      hintText: '0000',
-                      errorText: erro,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
-                        borderSide: BorderSide(color: theme.borderColor),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: () => Navigator.of(ctx).pop(false),
-                          style: OutlinedButton.styleFrom(
-                            side: BorderSide(color: theme.borderColor),
-                          ),
-                          child: Text(
-                            'Cancelar',
-                            style: theme.getTextStyle(
-                              color: theme.secondaryTextColor,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: () {
-                            if (codigoCtrl.text.trim() !=
-                                corrida.codigoConfirmacaoEntrega) {
-                              setModalState(
-                                () => erro = 'Código incorreto. Tente novamente.',
-                              );
-                              return;
-                            }
-                            Navigator.of(ctx).pop(true);
-                          },
-                          style: OutlinedButton.styleFrom(
-                            backgroundColor: theme.buttonColor,
-                            foregroundColor: theme.buttonTextColor,
-                            side: BorderSide(color: theme.borderColor),
-                          ),
-                          child: Text(
-                            'Confirmar',
-                            style: theme.getTextStyle(
-                              fontWeight: FontWeight.bold,
-                              color: theme.buttonTextColor,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-
-    codigoCtrl.dispose();
-    return ok ?? false;
-  }
 
   @override
   Widget build(BuildContext context) {

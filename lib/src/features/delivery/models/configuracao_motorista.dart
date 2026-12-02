@@ -43,6 +43,8 @@ class ConfiguracaoMotorista {
   final String cnhNumero;
   final String cnhCategoria;
   final String cnhValidade;
+  final String cnhPrimeiraHabilitacao;
+  final String cnhOrgaoEmissor;
   final String cnhFoto;
   final String cnhDocumentoPdf;
   final List<VeiculoMotorista> veiculos;
@@ -60,6 +62,8 @@ class ConfiguracaoMotorista {
     this.cnhNumero = '',
     this.cnhCategoria = '',
     this.cnhValidade = '',
+    this.cnhPrimeiraHabilitacao = '',
+    this.cnhOrgaoEmissor = '',
     this.cnhFoto = '',
     this.cnhDocumentoPdf = '',
     this.veiculos = const [],
@@ -88,15 +92,27 @@ class ConfiguracaoMotorista {
     return ativos.first;
   }
 
-  /// Remove dados sensíveis (CNH, RENAVAM, PDFs e placas) ao expor na vitrine/rede pública.
+  /// Remove dados sensíveis (CNH, RENAVAM, CRV, PDFs e placas) ao expor na vitrine/rede pública.
   ConfiguracaoMotorista toVisaoPublica() {
     return copyWith(
       cnhNumero: '',
       cnhValidade: '',
+      cnhPrimeiraHabilitacao: '',
+      cnhOrgaoEmissor: '',
       cnhFoto: '',
       cnhDocumentoPdf: '',
       veiculos: veiculosAtivos
-          .map((v) => v.copyWith(placa: '', renavam: '', documentoPdf: ''))
+          .map(
+            (v) => v.copyWith(
+              placa: '',
+              renavam: '',
+              numeroSegurancaCrv: '',
+              ultimoLicenciamento: '',
+              proprietarioNome: '',
+              proprietarioCpfCnpj: '',
+              documentoPdf: '',
+            ),
+          )
           .toList(),
     );
   }
@@ -105,6 +121,8 @@ class ConfiguracaoMotorista {
     String? cnhNumero,
     String? cnhCategoria,
     String? cnhValidade,
+    String? cnhPrimeiraHabilitacao,
+    String? cnhOrgaoEmissor,
     String? cnhFoto,
     String? cnhDocumentoPdf,
     List<VeiculoMotorista>? veiculos,
@@ -122,6 +140,9 @@ class ConfiguracaoMotorista {
       cnhNumero: cnhNumero ?? this.cnhNumero,
       cnhCategoria: cnhCategoria ?? this.cnhCategoria,
       cnhValidade: cnhValidade ?? this.cnhValidade,
+      cnhPrimeiraHabilitacao:
+          cnhPrimeiraHabilitacao ?? this.cnhPrimeiraHabilitacao,
+      cnhOrgaoEmissor: cnhOrgaoEmissor ?? this.cnhOrgaoEmissor,
       cnhFoto: cnhFoto ?? this.cnhFoto,
       cnhDocumentoPdf: cnhDocumentoPdf ?? this.cnhDocumentoPdf,
       veiculos: veiculos ?? this.veiculos,
@@ -142,6 +163,8 @@ class ConfiguracaoMotorista {
       'cnhNumero': cnhNumero,
       'cnhCategoria': cnhCategoria,
       'cnhValidade': cnhValidade,
+      'cnhPrimeiraHabilitacao': cnhPrimeiraHabilitacao,
+      'cnhOrgaoEmissor': cnhOrgaoEmissor,
       'cnhFoto': cnhFoto,
       'cnhDocumentoPdf': cnhDocumentoPdf,
       'veiculos': veiculos.map((v) => v.toJson()).toList(),
@@ -163,6 +186,9 @@ class ConfiguracaoMotorista {
       cnhNumero: json['cnhNumero'] as String? ?? '',
       cnhCategoria: json['cnhCategoria'] as String? ?? '',
       cnhValidade: json['cnhValidade'] as String? ?? '',
+      cnhPrimeiraHabilitacao:
+          json['cnhPrimeiraHabilitacao'] as String? ?? '',
+      cnhOrgaoEmissor: json['cnhOrgaoEmissor'] as String? ?? '',
       cnhFoto: json['cnhFoto'] as String? ?? '',
       cnhDocumentoPdf: json['cnhDocumentoPdf'] as String? ?? '',
       veiculos: (json['veiculos'] as List<dynamic>? ?? const [])

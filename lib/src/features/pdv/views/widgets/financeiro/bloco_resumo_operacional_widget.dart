@@ -141,21 +141,22 @@ class BlocoResumoOperacionalWidget extends StatelessWidget {
     final totalDevido =
         pagamentosDevidos + comprasEstoqueDevidas + gastosDiariosDevidos;
 
+    final ehFretes = loja?.ehFretesEViagens ?? false;
     final String tituloBloco;
     final String rotuloVendas;
     final String rotuloAReceber;
 
     if (periodo == PeriodoFinanceiro.hoje) {
       tituloBloco = 'Resumo Operacional do Dia';
-      rotuloVendas = 'Vendas Hoje';
+      rotuloVendas = ehFretes ? 'Rotas Hoje' : 'Vendas Hoje';
       rotuloAReceber = 'A receber hoje';
     } else if (ehDiaUnico) {
       tituloBloco = 'Resumo Operacional do Dia ($rotuloPeriodoAtual)';
-      rotuloVendas = 'Vendas do Dia';
+      rotuloVendas = ehFretes ? 'Rotas do Dia' : 'Vendas do Dia';
       rotuloAReceber = 'A receber no dia';
     } else {
       tituloBloco = 'Resumo Operacional ($rotuloPeriodoAtual)';
-      rotuloVendas = 'Vendas no Período';
+      rotuloVendas = ehFretes ? 'Rotas no Período' : 'Vendas no Período';
       rotuloAReceber = 'A receber no período';
     }
 
@@ -327,7 +328,7 @@ class BlocoResumoOperacionalWidget extends StatelessWidget {
               Expanded(
                 child: _itemMetricaResumo(
                   icone: Icons.trending_up,
-                  rotulo: 'Ticket Médio',
+                  rotulo: ehFretes ? 'Média por Rota' : 'Ticket Médio',
                   valor: valorFormatado(ticketMedio),
                 ),
               ),

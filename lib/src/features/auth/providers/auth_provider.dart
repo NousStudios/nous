@@ -586,6 +586,8 @@ class AuthProvider extends ChangeNotifier {
     String? cepResidencial,
     String? enderecoResidencial,
     String? numeroResidencial,
+    List<String>? possesExtras,
+    List<String>? documentosExtras,
   }) async {
     final conta = _contaAtual;
     if (conta == null) return;
@@ -600,6 +602,8 @@ class AuthProvider extends ChangeNotifier {
       cepResidencial: cepResidencial,
       enderecoResidencial: enderecoResidencial,
       numeroResidencial: numeroResidencial,
+      possesExtras: possesExtras,
+      documentosExtras: documentosExtras,
       propagarUsuarioAtualizado: _propagarUsuarioAtualizado,
     );
     notifyListeners();

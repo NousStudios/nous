@@ -61,6 +61,10 @@ class VeiculoMotorista {
   final String renavam;
   final String cor;
   final String ano;
+  final String ultimoLicenciamento;
+  final String numeroSegurancaCrv;
+  final String proprietarioNome;
+  final String proprietarioCpfCnpj;
   final String foto;
   final String documentoPdf;
   final DateTime? atualizadaEm;
@@ -74,6 +78,10 @@ class VeiculoMotorista {
     this.renavam = '',
     this.cor = '',
     this.ano = '',
+    this.ultimoLicenciamento = '',
+    this.numeroSegurancaCrv = '',
+    this.proprietarioNome = '',
+    this.proprietarioCpfCnpj = '',
     this.foto = '',
     this.documentoPdf = '',
     this.atualizadaEm,
@@ -96,6 +104,10 @@ class VeiculoMotorista {
     String? renavam,
     String? cor,
     String? ano,
+    String? ultimoLicenciamento,
+    String? numeroSegurancaCrv,
+    String? proprietarioNome,
+    String? proprietarioCpfCnpj,
     String? foto,
     String? documentoPdf,
     DateTime? atualizadaEm,
@@ -109,6 +121,10 @@ class VeiculoMotorista {
       renavam: renavam ?? this.renavam,
       cor: cor ?? this.cor,
       ano: ano ?? this.ano,
+      ultimoLicenciamento: ultimoLicenciamento ?? this.ultimoLicenciamento,
+      numeroSegurancaCrv: numeroSegurancaCrv ?? this.numeroSegurancaCrv,
+      proprietarioNome: proprietarioNome ?? this.proprietarioNome,
+      proprietarioCpfCnpj: proprietarioCpfCnpj ?? this.proprietarioCpfCnpj,
       foto: foto ?? this.foto,
       documentoPdf: documentoPdf ?? this.documentoPdf,
       atualizadaEm: atualizadaEm ?? this.atualizadaEm,
@@ -125,6 +141,10 @@ class VeiculoMotorista {
       'renavam': renavam,
       'cor': cor,
       'ano': ano,
+      'ultimoLicenciamento': ultimoLicenciamento,
+      'numeroSegurancaCrv': numeroSegurancaCrv,
+      'proprietarioNome': proprietarioNome,
+      'proprietarioCpfCnpj': proprietarioCpfCnpj,
       'foto': foto,
       'documentoPdf': documentoPdf,
       if (atualizadaEm != null)
@@ -145,6 +165,10 @@ class VeiculoMotorista {
       renavam: json['renavam'] as String? ?? '',
       cor: json['cor'] as String? ?? '',
       ano: json['ano'] as String? ?? '',
+      ultimoLicenciamento: json['ultimoLicenciamento'] as String? ?? '',
+      numeroSegurancaCrv: json['numeroSegurancaCrv'] as String? ?? '',
+      proprietarioNome: json['proprietarioNome'] as String? ?? '',
+      proprietarioCpfCnpj: json['proprietarioCpfCnpj'] as String? ?? '',
       foto: json['foto'] as String? ?? '',
       documentoPdf: json['documentoPdf'] as String? ?? '',
       atualizadaEm: json['atualizadaEm'] != null

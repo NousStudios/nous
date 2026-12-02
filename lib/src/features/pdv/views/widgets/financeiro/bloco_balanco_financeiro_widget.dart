@@ -11,6 +11,7 @@ class BlocoBalancoFinanceiroWidget extends StatelessWidget {
   final ValueChanged<bool> onToggleContarEstoque;
   final double saldo;
   final double aReceber;
+  final bool ehFretes;
   final String Function(double valor) valorFormatado;
   final String Function(double valor) valorComSinal;
   final BoxDecoration Function(AppTheme theme) decoracaoBloco;
@@ -33,6 +34,7 @@ class BlocoBalancoFinanceiroWidget extends StatelessWidget {
     required this.onToggleContarEstoque,
     required this.saldo,
     required this.aReceber,
+    this.ehFretes = false,
     required this.valorFormatado,
     required this.valorComSinal,
     required this.decoracaoBloco,
@@ -55,15 +57,17 @@ class BlocoBalancoFinanceiroWidget extends StatelessWidget {
             'Saídas (funcionários)',
             valorFormatado(totalPagamentos),
           ),
-          linha(
-            theme,
-            'Saídas (estoque)',
-            contarEstoque
-                ? valorFormatado(saidaEstoque)
-                : '${valorFormatado(saidaEstoque)} (fora do cálculo)',
-          ),
-          const SizedBox(height: 4),
-          _linhaToggleEstoque(theme),
+          if (!ehFretes || saidaEstoque > 0) ...[
+            linha(
+              theme,
+              'Saídas (estoque)',
+              contarEstoque
+                  ? valorFormatado(saidaEstoque)
+                  : '${valorFormatado(saidaEstoque)} (fora do cálculo)',
+            ),
+            const SizedBox(height: 4),
+            _linhaToggleEstoque(theme),
+          ],
           const Divider(height: 20),
           linha(
             theme,
@@ -75,7 +79,7 @@ class BlocoBalancoFinanceiroWidget extends StatelessWidget {
           if (aReceber > 0) ...[
             const SizedBox(height: 8),
             Text(
-              'A receber (pedidos e saldo a prazo): ${valorFormatado(aReceber)}',
+              '${ehFretes ? 'A receber (rotas e saldo a prazo)' : 'A receber (pedidos e saldo a prazo)'}: ${valorFormatado(aReceber)}',
               textAlign: TextAlign.center,
               style: theme.getTextStyle(
                 fontSize: 11,

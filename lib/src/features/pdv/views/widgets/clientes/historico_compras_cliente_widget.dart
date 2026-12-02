@@ -188,25 +188,8 @@ class _HistoricoComprasClienteWidgetState
 
   bool _pedidoCorrespondeForma(PedidoLoja p) {
     if (_filtroForma == 'Todas') return true;
-    final termoAlvo = _filtroForma.trim().toLowerCase();
-
-    for (final pag in p.todosPagamentos) {
-      final f = pag.forma.trim().toLowerCase();
-      if (f.contains(termoAlvo) || termoAlvo.contains(f)) {
-        return true;
-      }
-      if (termoAlvo == 'à prazo' &&
-          (f.contains('prazo') || f.contains('fiado'))) {
-        return true;
-      }
-      if (termoAlvo == 'crédito' && f.contains('crédito')) {
-        return true;
-      }
-      if (termoAlvo == 'débito' && f.contains('débito')) {
-        return true;
-      }
-    }
-    return false;
+    return p.todosPagamentos
+        .any((pag) => PedidoLoja.mesmaFormaPagamento(pag.forma, _filtroForma));
   }
 
   List<PedidoLoja> get _pedidosFiltrados {
@@ -494,6 +477,11 @@ class _HistoricoComprasClienteWidgetState
 
   @override
   Widget build(BuildContext context) {
+    final ehFretes = context
+            .watch<PdvProvider>()
+            .buscarPorId(widget.lojaId)
+            ?.ehFretesEViagens ??
+        false;
     final historicoTotal = _historicoMesclado;
     final filtrados = _pedidosFiltrados;
     final totalGastoFiltrado = filtrados
@@ -515,65 +503,61 @@ class _HistoricoComprasClienteWidgetState
       ),
       child: Column(
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Histórico de Compras',
+          Center(
+            child: Column(
+              children: [
+                Text(
+                  ehFretes ? 'Histórico de Serviços' : 'Histórico de Compras',
+                  textAlign: TextAlign.center,
+                  style: theme.getTextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: theme.textColor,
+                  ),
+                ),
+                if (historicoTotal.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    '${filtrados.length} de ${historicoTotal.length} ${ehFretes ? (historicoTotal.length == 1 ? "serviço" : "serviços") : (historicoTotal.length == 1 ? "compra" : "compras")} • Total: ${_valor(totalGastoFiltrado)}',
+                    textAlign: TextAlign.center,
+                    style: theme.getTextStyle(
+                      fontSize: 11,
+                      color: theme.secondaryTextColor,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: theme.textColor,
+                      side: BorderSide(
+                        color: theme.borderColor.withValues(alpha: 0.6),
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                    ),
+                    icon: Icon(
+                      Icons.picture_as_pdf_outlined,
+                      size: 15,
+                      color: theme.textColor,
+                    ),
+                    label: Text(
+                      'Exportar Extrato PDF',
                       style: theme.getTextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
                         color: theme.textColor,
                       ),
                     ),
-                    if (historicoTotal.isNotEmpty) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        '${filtrados.length} de ${historicoTotal.length} ${historicoTotal.length == 1 ? "compra" : "compras"} • Total: ${_valor(totalGastoFiltrado)}',
-                        style: theme.getTextStyle(
-                          fontSize: 11,
-                          color: theme.secondaryTextColor,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              if (historicoTotal.isNotEmpty)
-                OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: theme.textColor,
-                    side: BorderSide(
-                      color: theme.borderColor.withValues(alpha: 0.6),
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 6,
-                    ),
+                    onPressed: () => _exportarExtratoPDF(context),
                   ),
-                  icon: Icon(
-                    Icons.picture_as_pdf_outlined,
-                    size: 15,
-                    color: theme.textColor,
-                  ),
-                  label: Text(
-                    'Exportar Extrato PDF',
-                    style: theme.getTextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: theme.textColor,
-                    ),
-                  ),
-                  onPressed: () => _exportarExtratoPDF(context),
-                ),
-            ],
+                ],
+              ],
+            ),
           ),
           if (historicoTotal.isNotEmpty) ...[
             const SizedBox(height: 10),
@@ -680,12 +664,16 @@ class _HistoricoComprasClienteWidgetState
           else if (historicoTotal.isEmpty)
             EstadoVazioContainer(
               theme: theme,
-              mensagem: 'Nenhuma compra registrada para este cliente.',
+              mensagem: ehFretes
+                  ? 'Nenhum serviço registrado para este cliente.'
+                  : 'Nenhuma compra registrada para este cliente.',
             )
           else if (filtrados.isEmpty)
             EstadoVazioContainer(
               theme: theme,
-              mensagem: 'Nenhuma compra para os filtros selecionados.',
+              mensagem: ehFretes
+                  ? 'Nenhum serviço para os filtros selecionados.'
+                  : 'Nenhuma compra para os filtros selecionados.',
             )
           else
             ConstrainedBox(
@@ -695,10 +683,21 @@ class _HistoricoComprasClienteWidgetState
                 itemCount: filtrados.length,
                 separatorBuilder: (context, index) => const SizedBox(height: 8),
                 itemBuilder: (context, index) {
+                  final pedido = filtrados[index];
                   return BarraVenda(
                     theme: theme,
                     lojaId: widget.lojaId,
-                    pedido: filtrados[index],
+                    pedido: pedido,
+                    onExcluir: () {
+                      setState(() {
+                        _pedidosBanco = _pedidosBanco
+                            .where((p) => p.id != pedido.id)
+                            .toList();
+                      });
+                      context
+                          .read<PdvProvider>()
+                          .excluirPedidoHistorico(widget.lojaId, pedido);
+                    },
                   );
                 },
               ),

@@ -332,12 +332,17 @@ class ClienteWsLojaSyncHelper {
         ctx.definirAplicandoAtualizacaoRemota(true);
         try {
           final pedidos = List<PedidoLoja>.from(lojaAtual.pedidosLoja);
-          final idx = pedidos.indexWhere((p) => p.id == pedido.id);
-          if (idx != -1) {
-            pedidos[idx] =
-                ConsolidadorLojaLocal.mesclarDoisPedidos(pedidos[idx], pedido);
+          if (pedido.excluido) {
+            pedidos.removeWhere((p) => p.id == pedido.id);
+            LojasService.excluirPedidoIndividual(lojaAtual.id, pedido.id);
           } else {
-            pedidos.insert(0, pedido);
+            final idx = pedidos.indexWhere((p) => p.id == pedido.id);
+            if (idx != -1) {
+              pedidos[idx] =
+                  ConsolidadorLojaLocal.mesclarDoisPedidos(pedidos[idx], pedido);
+            } else {
+              pedidos.insert(0, pedido);
+            }
           }
           ctx.pdvProvider!.atualizarListasLoja(lojaAtual.id, pedidos: pedidos);
         } finally {

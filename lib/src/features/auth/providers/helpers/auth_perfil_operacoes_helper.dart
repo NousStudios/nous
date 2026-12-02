@@ -196,6 +196,8 @@ class AuthPerfilOperacoesHelper {
     String? cepResidencial,
     String? enderecoResidencial,
     String? numeroResidencial,
+    List<String>? possesExtras,
+    List<String>? documentosExtras,
     required void Function(UsuarioNous) propagarUsuarioAtualizado,
   }) {
     final atualizado = conta.copyWith(
@@ -208,6 +210,8 @@ class AuthPerfilOperacoesHelper {
       cepResidencial: cepResidencial,
       enderecoResidencial: enderecoResidencial,
       numeroResidencial: numeroResidencial,
+      possesExtras: possesExtras,
+      documentosExtras: documentosExtras,
     );
     return salvarEPropagar(atualizado, propagarUsuarioAtualizado);
   }

@@ -21,6 +21,7 @@ class BlocoVendasFinanceiroWidget extends StatelessWidget {
   final VoidCallback onChangedPesquisa;
   final UsuarioNous? contaAtual;
   final String emailAtivo;
+  final bool ehFretes;
 
   const BlocoVendasFinanceiroWidget({
     super.key,
@@ -36,6 +37,7 @@ class BlocoVendasFinanceiroWidget extends StatelessWidget {
     required this.onChangedPesquisa,
     required this.contaAtual,
     required this.emailAtivo,
+    this.ehFretes = false,
   });
 
   @override
@@ -46,13 +48,18 @@ class BlocoVendasFinanceiroWidget extends StatelessWidget {
       decoration: decoracaoBloco,
       child: Column(
         children: [
-          tituloDoBloco(theme, 'Vendas do período'),
+          tituloDoBloco(
+            theme,
+            ehFretes ? 'Rotas e Serviços do período' : 'Vendas do período',
+          ),
           TextField(
             controller: pesquisaVendasController,
             cursorColor: theme.textColor,
             style: theme.getTextStyle(fontSize: 12),
             decoration: InputDecoration(
-              hintText: 'Pesquisar vendas do período',
+              hintText: ehFretes
+                  ? 'Pesquisar rotas e clientes'
+                  : 'Pesquisar vendas do período',
               hintStyle: theme.getTextStyle(
                 fontSize: 12,
                 color: theme.secondaryTextColor,

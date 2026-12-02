@@ -501,6 +501,11 @@ class _ClientesConteudoState extends State<_ClientesConteudo> {
   @override
   Widget build(BuildContext context) {
     final editando = _editando;
+    final ehFretes = context
+            .watch<PdvProvider>()
+            .buscarPorId(widget.lojaId)
+            ?.ehFretesEViagens ??
+        false;
 
     final widgetFormulario = FormularioClienteWidget(
       theme: theme,
@@ -572,13 +577,15 @@ class _ClientesConteudoState extends State<_ClientesConteudo> {
                             child: Column(
                               children: [
                                 widgetFormulario,
-                                const SizedBox(height: 12),
-                                FreteClienteWidget(
-                                  theme: theme,
-                                  cliente: editando,
-                                  onSalvarFrete: (valor) =>
-                                      _salvarFreteCliente(editando, valor),
-                                ),
+                                if (!ehFretes) ...[
+                                  const SizedBox(height: 12),
+                                  FreteClienteWidget(
+                                    theme: theme,
+                                    cliente: editando,
+                                    onSalvarFrete: (valor) =>
+                                        _salvarFreteCliente(editando, valor),
+                                  ),
+                                ],
                                 const SizedBox(height: 12),
                                 DividaClienteWidget(
                                   theme: theme,
@@ -642,13 +649,15 @@ class _ClientesConteudoState extends State<_ClientesConteudo> {
                     children: [
                       if (editando != null) ...[
                         widgetFormulario,
-                        const SizedBox(height: 12),
-                        FreteClienteWidget(
-                          theme: theme,
-                          cliente: editando,
-                          onSalvarFrete: (valor) =>
-                              _salvarFreteCliente(editando, valor),
-                        ),
+                        if (!ehFretes) ...[
+                          const SizedBox(height: 12),
+                          FreteClienteWidget(
+                            theme: theme,
+                            cliente: editando,
+                            onSalvarFrete: (valor) =>
+                                _salvarFreteCliente(editando, valor),
+                          ),
+                        ],
                         const SizedBox(height: 12),
                         DividaClienteWidget(
                           theme: theme,

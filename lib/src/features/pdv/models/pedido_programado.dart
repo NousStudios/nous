@@ -212,6 +212,8 @@ class PedidoProgramado {
     final momento = calcularDataHoraDoPedido(dataHora ?? DateTime.now());
     final diaStr = momento.day.toString().padLeft(2, '0');
     final mesStr = momento.month.toString().padLeft(2, '0');
+    final ehServicoFretes =
+        itens.any((i) => i.itemId.startsWith('srv_fretes_'));
     return PedidoLoja(
       id: 'prog_${id}_${momento.year}_${mesStr}_$diaStr',
       numero: numero,
@@ -225,7 +227,7 @@ class PedidoProgramado {
       comentario: observacao.trim(),
       formaPagamento: formaPagamento,
       itens: itens,
-      frete: frete,
+      frete: ehServicoFretes ? valorTotal : frete,
       desconto: desconto,
       acrescimo: acrescimo,
       quitado: false,
@@ -235,6 +237,8 @@ class PedidoProgramado {
       nomeVendedor: nomeVendedor,
       cnpjVendedor: cnpjVendedor,
       lojaId: lojaId ?? this.lojaId,
+      modalidadeEntrega: ehServicoFretes ? 'entrega' : '',
+      enderecoEntrega: ehServicoFretes ? clienteEndereco : '',
     );
   }
 

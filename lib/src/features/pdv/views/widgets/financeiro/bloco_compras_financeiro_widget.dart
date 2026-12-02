@@ -79,6 +79,7 @@ class BlocoComprasFinanceiroWidget extends StatelessWidget {
           )
         : const SizedBox.shrink();
 
+    final ehFretes = loja?.ehFretesEViagens ?? false;
     if (porFornecedor.isEmpty && compras.isEmpty) {
       return Container(
         width: 320,
@@ -86,11 +87,15 @@ class BlocoComprasFinanceiroWidget extends StatelessWidget {
         decoration: decoracaoBloco,
         child: Column(
           children: [
-            tituloDoBloco(theme, 'Compras do período'),
-            EstadoVazioContainer(
-              theme: theme,
-              mensagem: 'Nenhuma compra com custo registrado no período.',
+            tituloDoBloco(
+              theme,
+              ehFretes ? 'Gastos Operacionais' : 'Compras do período',
             ),
+            if (!ehFretes)
+              EstadoVazioContainer(
+                theme: theme,
+                mensagem: 'Nenhuma compra com custo registrado no período.',
+              ),
             subcontainerGastos,
           ],
         ),

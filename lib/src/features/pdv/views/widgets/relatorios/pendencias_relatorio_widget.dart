@@ -186,7 +186,7 @@ class PendenciasRelatorioWidget extends StatelessWidget {
                             borderRadius: BorderRadius.circular(4),
                           ),
                           child: Text(
-                            '${item.totalPedidos} pedidos',
+                            '${item.totalPedidos} ${(loja?.ehFretesEViagens ?? false) ? 'rotas' : 'pedidos'}',
                             style: theme.getTextStyle(
                               fontSize: 9,
                               color: theme.secondaryTextColor,

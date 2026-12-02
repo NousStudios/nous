@@ -11,6 +11,8 @@ import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:nous/src/features/pdv/views/widgets/programar_pedido/bloco_frequencia_horario_widget.dart';
 import 'package:nous/src/features/pdv/views/widgets/programar_pedido/bloco_selecao_item_programado_widget.dart';
 import 'package:nous/src/features/pdv/views/widgets/programar_pedido/bloco_comanda_programada_widget.dart';
+import 'package:nous/src/features/pdv/views/widgets/programar_pedido/bloco_servico_fretes_programado_widget.dart';
+import 'package:nous/src/features/pdv/views/widgets/programar_pedido/programar_pedido_helper.dart';
 
 double _precoComoNumero(String texto) {
   var limpo = texto.replaceAll(RegExp(r'[^0-9,.]'), '');
@@ -94,6 +96,13 @@ class _ProgramarPedidoDialogState extends State<ProgramarPedidoDialog> {
   final _descontoController = TextEditingController();
   final _acrescimoController = TextEditingController();
 
+  // Campos específicos para Fretes e Viagens
+  String _tipoServicoFretes = 'entrega';
+  final _origemFretesCtrl = TextEditingController();
+  final _destinoFretesCtrl = TextEditingController();
+  final _kmFretesCtrl = TextEditingController();
+  final _valorFretesCtrl = TextEditingController();
+
   static const List<String> _formas = [
     'Dinheiro',
     'Pix',
@@ -161,6 +170,32 @@ class _ProgramarPedidoDialogState extends State<ProgramarPedidoDialog> {
           widget.cliente.fretePadrao.toStringAsFixed(2).replaceAll('.', ',');
     }
 
+    // Pré-preenche dados de Fretes e Viagens se existentes ou pelo cliente
+    if (existente != null &&
+        existente.itens.any((i) => i.itemId.startsWith('srv_fretes_'))) {
+      final srv =
+          existente.itens.firstWhere((i) => i.itemId.startsWith('srv_fretes_'));
+      _tipoServicoFretes =
+          srv.itemId == 'srv_fretes_viagem' ? 'viagem' : 'entrega';
+      _valorFretesCtrl.text =
+          existente.valorTotal.toStringAsFixed(2).replaceAll('.', ',');
+      _destinoFretesCtrl.text = existente.clienteEndereco;
+      final obs = srv.observacao;
+      final matchOrigem = RegExp(r'Origem:\s*([^|]+)').firstMatch(obs);
+      if (matchOrigem != null) {
+        _origemFretesCtrl.text = matchOrigem.group(1)?.trim() ?? '';
+      }
+      final matchKm = RegExp(r'(\d+(?:[.,]\d+)?)\s*km').firstMatch(obs);
+      if (matchKm != null) {
+        _kmFretesCtrl.text = matchKm.group(1) ?? '';
+      }
+    } else if (widget.cliente.endereco.trim().isNotEmpty) {
+      _origemFretesCtrl.text = [
+        widget.cliente.endereco,
+        widget.cliente.numero,
+      ].where((e) => e.trim().isNotEmpty).join(', ');
+    }
+
     _horarioController = TextEditingController(
       text: _formatarHora(_horarioSelecionado),
     );
@@ -178,6 +213,10 @@ class _ProgramarPedidoDialogState extends State<ProgramarPedidoDialog> {
     _freteController.dispose();
     _descontoController.dispose();
     _acrescimoController.dispose();
+    _origemFretesCtrl.dispose();
+    _destinoFretesCtrl.dispose();
+    _kmFretesCtrl.dispose();
+    _valorFretesCtrl.dispose();
     super.dispose();
   }
 
@@ -336,17 +375,62 @@ class _ProgramarPedidoDialogState extends State<ProgramarPedidoDialog> {
 
   Future<void> _salvarPedidoProgramado() async {
     _sincronizarHorarioDoTexto();
+    final loja = context.read<PdvProvider>().buscarPorId(widget.lojaId);
+    final ehFretes = loja?.ehFretesEViagens ?? false;
 
-    if (_itensAdicionados.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Adicione pelo menos um item ao pedido.')),
-      );
-      return;
+    final List<ItemVendido> itensParaSalvar;
+    final double valorParaSalvar;
+    final String enderecoParaSalvar;
+
+    if (ehFretes) {
+      final valor = _precoComoNumero(_valorFretesCtrl.text.trim());
+      if (valor <= 0) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Informe um valor válido para o serviço programado.'),
+          ),
+        );
+        return;
+      }
+      final origem = _origemFretesCtrl.text.trim();
+      final destino = _destinoFretesCtrl.text.trim();
+      final km = _precoComoNumero(_kmFretesCtrl.text.trim());
+      itensParaSalvar = [
+        ProgramarPedidoHelper.montarItemServicoFretes(
+          tipoServico: _tipoServicoFretes,
+          origem: origem,
+          destino: destino,
+          km: km,
+          valor: valor,
+        ),
+      ];
+      valorParaSalvar = valor;
+      enderecoParaSalvar = destino.isNotEmpty
+          ? destino
+          : [widget.cliente.endereco, widget.cliente.numero]
+              .where((e) => e.trim().isNotEmpty)
+              .join(', ');
+    } else {
+      if (_itensAdicionados.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+              content: Text('Adicione pelo menos um item ao pedido.')),
+        );
+        return;
+      }
+      itensParaSalvar = _itensAdicionados;
+      valorParaSalvar = _totalGeralPedido;
+      enderecoParaSalvar = [
+        widget.cliente.endereco,
+        widget.cliente.numero,
+      ].where((e) => e.trim().isNotEmpty).join(', ');
     }
 
     if (_modoProgramacao == 'dias_semana' && _diasSemanaSelecionados.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Selecione ao menos um dia da semana para o contrato.')),
+        const SnackBar(
+            content: Text(
+                'Selecione ao menos um dia da semana para o agendamento.')),
       );
       return;
     }
@@ -358,66 +442,33 @@ class _ProgramarPedidoDialogState extends State<ProgramarPedidoDialog> {
       return;
     }
 
-    final enderecoCompleto = [
-      widget.cliente.endereco,
-      widget.cliente.numero,
-    ].where((e) => e.trim().isNotEmpty).join(', ');
-
     final diasSemanaList = _diasSemanaSelecionados.toList()..sort();
     final datasList = _datasEspecificasSelecionadas.toList()..sort();
 
     final existente = widget.pedidoExistente;
+    final registro = ProgramarPedidoHelper.criarOuAtualizar(
+      existente: existente,
+      lojaId: widget.lojaId,
+      cliente: widget.cliente,
+      enderecoParaSalvar: enderecoParaSalvar,
+      itensParaSalvar: itensParaSalvar,
+      ehFretes: ehFretes,
+      frete: _freteAtual,
+      desconto: _descontoAtual,
+      acrescimo: _acrescimoAtual,
+      valorParaSalvar: valorParaSalvar,
+      formaPagamento: _formaPagamento,
+      horario: _formatarHora(_horarioSelecionado),
+      modoProgramacao: _modoProgramacao,
+      diasSemana: diasSemanaList,
+      datasEspecificas: datasList,
+      observacao: _obsGeralController.text.trim(),
+    );
+    final pdv = context.read<PdvProvider>();
     if (existente != null) {
-      final atualizado = existente.copyWith(
-        clienteId: widget.cliente.id,
-        clienteNome: widget.cliente.nome,
-        clienteTelefone: widget.cliente.telefone.trim().isNotEmpty
-            ? widget.cliente.telefone
-            : existente.clienteTelefone,
-        clienteEndereco: enderecoCompleto.isNotEmpty
-            ? enderecoCompleto
-            : existente.clienteEndereco,
-        itens: _itensAdicionados,
-        frete: _freteAtual,
-        desconto: _descontoAtual,
-        acrescimo: _acrescimoAtual,
-        valorTotal: _totalGeralPedido,
-        formaPagamento: _formaPagamento,
-        horario: _formatarHora(_horarioSelecionado),
-        recorrente: _modoProgramacao == 'dias_semana',
-        modoProgramacao: _modoProgramacao,
-        diasSemana: diasSemanaList,
-        datasEspecificas: datasList,
-        dataProgramada: datasList.isNotEmpty ? datasList.first : null,
-        observacao: _obsGeralController.text.trim(),
-      );
-      await context
-          .read<PdvProvider>()
-          .atualizarPedidoProgramado(widget.lojaId, atualizado);
+      await pdv.atualizarPedidoProgramado(widget.lojaId, registro);
     } else {
-      final pedido = PedidoProgramado.novo(
-        lojaId: widget.lojaId,
-        clienteId: widget.cliente.id,
-        clienteNome: widget.cliente.nome,
-        clienteTelefone: widget.cliente.telefone,
-        clienteEndereco: enderecoCompleto,
-        itens: _itensAdicionados,
-        frete: _freteAtual,
-        desconto: _descontoAtual,
-        acrescimo: _acrescimoAtual,
-        valorTotal: _totalGeralPedido,
-        formaPagamento: _formaPagamento,
-        horario: _formatarHora(_horarioSelecionado),
-        recorrente: _modoProgramacao == 'dias_semana',
-        modoProgramacao: _modoProgramacao,
-        diasSemana: diasSemanaList,
-        datasEspecificas: datasList,
-        dataProgramada: datasList.isNotEmpty ? datasList.first : null,
-        observacao: _obsGeralController.text.trim(),
-      );
-      await context
-          .read<PdvProvider>()
-          .adicionarPedidoProgramado(widget.lojaId, pedido);
+      await pdv.adicionarPedidoProgramado(widget.lojaId, registro);
     }
 
     if (mounted) {
@@ -431,9 +482,13 @@ class _ProgramarPedidoDialogState extends State<ProgramarPedidoDialog> {
       valueListenable: ThemeController.currentTheme,
       builder: (context, theme, _) {
         final loja = context.watch<PdvProvider>().buscarPorId(widget.lojaId);
+        final ehFretes = loja?.ehFretesEViagens ?? false;
         final categorias = loja?.categoriasLoja ?? <CategoriaLoja>[];
         final todosItens = loja?.itensLoja ?? <ItemLoja>[];
         final grupos = loja?.gruposComponentesLoja ?? <GrupoComponentesLoja>[];
+        final valorTotalExibicao = ehFretes
+            ? _precoComoNumero(_valorFretesCtrl.text.trim())
+            : _totalGeralPedido;
 
         final bool travarScrollJanela =
             _mouseSobreHorario || _horarioFocusNode.hasFocus;
@@ -475,8 +530,12 @@ class _ProgramarPedidoDialogState extends State<ProgramarPedidoDialog> {
                                   Flexible(
                                     child: Text(
                                       widget.pedidoExistente != null
-                                          ? 'Editar Pedido Programado'
-                                          : 'Programar Pedido do Cliente',
+                                          ? (ehFretes
+                                              ? 'Editar Serviço Programado'
+                                              : 'Editar Pedido Programado')
+                                          : (ehFretes
+                                              ? 'Programar Serviço do Cliente'
+                                              : 'Programar Pedido do Cliente'),
                                       textAlign: TextAlign.center,
                                       style: theme.getTextStyle(
                                         fontSize: 16,
@@ -576,88 +635,110 @@ class _ProgramarPedidoDialogState extends State<ProgramarPedidoDialog> {
                             },
                           ),
                           const SizedBox(height: 12),
-                          BlocoSelecaoItemProgramadoWidget(
-                            theme: theme,
-                            categorias: categorias,
-                            todosItens: todosItens,
-                            grupos: grupos,
-                            categoriaSelecionada: _categoriaSelecionada,
-                            modoItemSolto: _modoItemSolto,
-                            onCategoriaChanged: (cat) {
-                              setState(() {
-                                if (cat == null) {
-                                  _modoItemSolto = true;
-                                  _categoriaSelecionada = null;
-                                } else {
-                                  _modoItemSolto = false;
-                                  _categoriaSelecionada = cat;
+                          if (ehFretes)
+                            BlocoServicoFretesProgramadoWidget(
+                              theme: theme,
+                              tipoServico: _tipoServicoFretes,
+                              onTipoChanged: (t) =>
+                                  setState(() => _tipoServicoFretes = t),
+                              origemController: _origemFretesCtrl,
+                              destinoController: _destinoFretesCtrl,
+                              kmController: _kmFretesCtrl,
+                              valorController: _valorFretesCtrl,
+                              formaPagamento: _formaPagamento,
+                              formasDisponiveis: _formas,
+                              onFormaPagamentoChanged: (val) {
+                                if (val != null) {
+                                  setState(() => _formaPagamento = val);
                                 }
-                                _itemSelecionado = null;
-                                _varianteSelecionada = null;
-                                _acompanhamentosQuantidades.clear();
-                              });
-                            },
-                            itemSelecionado: _itemSelecionado,
-                            onItemChanged: (item) {
-                              setState(() {
-                                _itemSelecionado = item;
-                                _varianteSelecionada = null;
-                                _acompanhamentosQuantidades.clear();
-                              });
-                            },
-                            varianteSelecionada: _varianteSelecionada,
-                            onVarianteChanged: (v) =>
-                                setState(() => _varianteSelecionada = v),
-                            acompanhamentosQuantidades:
-                                _acompanhamentosQuantidades,
-                            onAlterarQuantidadeAcompanhamento: (itemId, delta) {
-                              setState(() {
-                                final qtd =
-                                    _acompanhamentosQuantidades[itemId] ?? 0;
-                                final nova = qtd + delta;
-                                if (nova <= 0) {
-                                  _acompanhamentosQuantidades.remove(itemId);
-                                } else {
-                                  _acompanhamentosQuantidades[itemId] = nova;
+                              },
+                              obsController: _obsGeralController,
+                              onValorChanged: () => setState(() {}),
+                            )
+                          else ...[
+                            BlocoSelecaoItemProgramadoWidget(
+                              theme: theme,
+                              categorias: categorias,
+                              todosItens: todosItens,
+                              grupos: grupos,
+                              categoriaSelecionada: _categoriaSelecionada,
+                              modoItemSolto: _modoItemSolto,
+                              onCategoriaChanged: (cat) {
+                                setState(() {
+                                  if (cat == null) {
+                                    _modoItemSolto = true;
+                                    _categoriaSelecionada = null;
+                                  } else {
+                                    _modoItemSolto = false;
+                                    _categoriaSelecionada = cat;
+                                  }
+                                  _itemSelecionado = null;
+                                  _varianteSelecionada = null;
+                                  _acompanhamentosQuantidades.clear();
+                                });
+                              },
+                              itemSelecionado: _itemSelecionado,
+                              onItemChanged: (item) {
+                                setState(() {
+                                  _itemSelecionado = item;
+                                  _varianteSelecionada = null;
+                                  _acompanhamentosQuantidades.clear();
+                                });
+                              },
+                              varianteSelecionada: _varianteSelecionada,
+                              onVarianteChanged: (v) =>
+                                  setState(() => _varianteSelecionada = v),
+                              acompanhamentosQuantidades:
+                                  _acompanhamentosQuantidades,
+                              onAlterarQuantidadeAcompanhamento: (itemId, delta) {
+                                setState(() {
+                                  final qtd =
+                                      _acompanhamentosQuantidades[itemId] ?? 0;
+                                  final nova = qtd + delta;
+                                  if (nova <= 0) {
+                                    _acompanhamentosQuantidades.remove(itemId);
+                                  } else {
+                                    _acompanhamentosQuantidades[itemId] = nova;
+                                  }
+                                });
+                              },
+                              quantidadeItem: _quantidadeItem,
+                              onAlterarQuantidadeItem: (delta) {
+                                setState(() {
+                                  final nova = _quantidadeItem + delta;
+                                  if (nova >= 1) _quantidadeItem = nova;
+                                });
+                              },
+                              obsItemController: _obsItemController,
+                              subtotalItemAtual: _subtotalItemAtual,
+                              onAdicionarItem: _itemSelecionado != null
+                                  ? _adicionarItemAoPedido
+                                  : null,
+                              valorFormatado: _valorFormatado,
+                              precoComoNumero: _precoComoNumero,
+                            ),
+                            const SizedBox(height: 12),
+                            BlocoComandaProgramadaWidget(
+                              theme: theme,
+                              itensAdicionados: _itensAdicionados,
+                              totalGeralPedido: _totalGeralPedido,
+                              onRemoverItem: (idx) => setState(
+                                  () => _itensAdicionados.removeAt(idx)),
+                              formaPagamento: _formaPagamento,
+                              formasDisponiveis: _formas,
+                              onFormaPagamentoChanged: (val) {
+                                if (val != null) {
+                                  setState(() => _formaPagamento = val);
                                 }
-                              });
-                            },
-                            quantidadeItem: _quantidadeItem,
-                            onAlterarQuantidadeItem: (delta) {
-                              setState(() {
-                                final nova = _quantidadeItem + delta;
-                                if (nova >= 1) _quantidadeItem = nova;
-                              });
-                            },
-                            obsItemController: _obsItemController,
-                            subtotalItemAtual: _subtotalItemAtual,
-                            onAdicionarItem: _itemSelecionado != null
-                                ? _adicionarItemAoPedido
-                                : null,
-                            valorFormatado: _valorFormatado,
-                            precoComoNumero: _precoComoNumero,
-                          ),
-                          const SizedBox(height: 12),
-                          BlocoComandaProgramadaWidget(
-                            theme: theme,
-                            itensAdicionados: _itensAdicionados,
-                            totalGeralPedido: _totalGeralPedido,
-                            onRemoverItem: (idx) => setState(
-                                () => _itensAdicionados.removeAt(idx)),
-                            formaPagamento: _formaPagamento,
-                            formasDisponiveis: _formas,
-                            onFormaPagamentoChanged: (val) {
-                              if (val != null) {
-                                setState(() => _formaPagamento = val);
-                              }
-                            },
-                            obsGeralController: _obsGeralController,
-                            freteController: _freteController,
-                            descontoController: _descontoController,
-                            acrescimoController: _acrescimoController,
-                            onAjustesAlterados: () => setState(() {}),
-                            valorFormatado: _valorFormatado,
-                          ),
+                              },
+                              obsGeralController: _obsGeralController,
+                              freteController: _freteController,
+                              descontoController: _descontoController,
+                              acrescimoController: _acrescimoController,
+                              onAjustesAlterados: () => setState(() {}),
+                              valorFormatado: _valorFormatado,
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -694,7 +775,7 @@ class _ProgramarPedidoDialogState extends State<ProgramarPedidoDialog> {
                           ),
                           icon: const Icon(Icons.check, size: 18),
                           label: Text(
-                            'Salvar Programação (${_valorFormatado(_totalGeralPedido)})',
+                            '${ehFretes ? 'Salvar Serviço' : 'Salvar Programação'} (${_valorFormatado(valorTotalExibicao)})',
                             style: theme.getTextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.bold,
