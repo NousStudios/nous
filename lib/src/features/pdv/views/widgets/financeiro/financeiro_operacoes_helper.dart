@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:nous/src/core/services/gerador_id.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
+import 'package:nous/src/features/pdv/models/gasto_diario.dart';
 import 'package:nous/src/features/pdv/models/item_loja.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/movimento_estoque.dart';
@@ -368,6 +369,51 @@ class FinanceiroOperacoesHelper {
     return soma;
   }
 
+  /// Indica se uma despesa já teve saída efetiva de caixa (não está em aberto a prazo).
+  static bool despesaPaga(bool pago, String formaPagamento) {
+    if (!pago) return false;
+    if (PedidoLoja.mesmaFormaPagamento(formaPagamento, 'À Prazo')) {
+      return false;
+    }
+    return true;
+  }
+
+  /// Soma apenas entradas de estoque já pagas no período (regime de caixa).
+  static double obterSaidaEstoquePagaDoPeriodo({
+    required Loja? loja,
+    required DateTime? desde,
+    required DateTime? ate,
+  }) {
+    var soma = 0.0;
+    for (final m in obterMovimentosDoPeriodo(loja: loja, desde: desde, ate: ate)) {
+      if (!m.ehEntrada) continue;
+      if (!despesaPaga(m.pago, m.formaPagamento)) continue;
+      soma += m.custoTotal;
+    }
+    return soma;
+  }
+
+  /// Soma apenas pagamentos a trabalhadores já quitados no período.
+  static double obterTotalPagamentosPagos(
+      List<PagamentoFuncionario> pagamentos) {
+    var soma = 0.0;
+    for (final p in pagamentos) {
+      if (!despesaPaga(p.pago, p.formaPagamento)) continue;
+      soma += p.valor;
+    }
+    return soma;
+  }
+
+  /// Soma apenas gastos diários já pagos no período.
+  static double obterTotalGastosPagos(List<GastoDiario> gastos) {
+    var soma = 0.0;
+    for (final g in gastos) {
+      if (!despesaPaga(g.pago, g.formaPagamento)) continue;
+      soma += g.valor;
+    }
+    return soma;
+  }
+
   static Map<String, double> obterComprasPorFornecedor({
     required Loja? loja,
     required DateTime? desde,
@@ -415,10 +461,11 @@ class FinanceiroOperacoesHelper {
     required double receita,
     required double cmv,
     required List<PagamentoFuncionario> pagamentos,
+    double gastosOperacionais = 0.0,
     required VoidCallback onExportarPdf,
   }) {
     final theme = ThemeController.currentTheme.value;
-    final despesasPessoal = pagamentos.fold(0.0, (s, p) => s + p.valor);
+    final despesasPessoal = obterTotalPagamentosPagos(pagamentos);
 
     DialogDemonstrativoDRE.mostrar(
       context,
@@ -427,6 +474,7 @@ class FinanceiroOperacoesHelper {
       receita: receita,
       cmv: cmv,
       despesasPessoal: despesasPessoal,
+      gastosOperacionais: gastosOperacionais,
       formatarValor: valorFormatado,
       formatarValorComSinal: valorComSinal,
       onExportarPdf: onExportarPdf,

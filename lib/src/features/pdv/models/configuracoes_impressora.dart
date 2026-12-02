@@ -5,6 +5,7 @@ const List<String> kCamposClienteComanda = [
   'email',
   'redesSociais',
   'descricao',
+  'divida',
 ];
 
 const List<String> kCamposClienteComandaPadrao = [

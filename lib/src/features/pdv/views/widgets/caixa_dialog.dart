@@ -369,9 +369,32 @@ class _CaixaConteudoState extends State<_CaixaConteudo> {
     if (mounted) Navigator.of(context).pop();
   }
 
+  Future<List<PedidoLoja>> _carregarPedidosDoTurno(TurnoCaixa t) async {
+    final lojaId = widget.lojaId;
+    if (lojaId == null || lojaId.isEmpty) return widget.pedidosLoja;
+    try {
+      final doBanco =
+          await context.read<PdvProvider>().obterHistoricoPedidosPaginado(
+                lojaId: lojaId,
+                limite: null,
+                dataInicio: t.dataAbertura,
+                dataFim: t.dataFechamento,
+              );
+      if (doBanco.isEmpty) return widget.pedidosLoja;
+      final mapa = <String, PedidoLoja>{
+        for (final p in doBanco) p.id: p,
+        for (final p in widget.pedidosLoja) p.id: p,
+      };
+      return mapa.values.toList();
+    } catch (_) {
+      return widget.pedidosLoja;
+    }
+  }
+
   Future<void> _reimprimirFechamento(TurnoCaixa t) async {
+    final pedidosTurno = await _carregarPedidosDoTurno(t);
     final vendasTurno = FinanceiroOperacoesHelper.calcularVendasTurno(
-      widget.pedidosLoja,
+      pedidosTurno,
       t.dataAbertura,
       dataFechamento: t.dataFechamento,
     );

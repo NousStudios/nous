@@ -33,8 +33,8 @@ class InfoAtualizacao {
 }
 
 class AtualizacaoService {
-  static String versaoAtual = '1.1.73';
-  static int buildAtual = 175;
+  static String versaoAtual = '1.1.74';
+  static int buildAtual = 176;
 
   /// Inicializa a identificação da versão do aplicativo.
   /// No Android, consulta dinamicamente a versão real instalada no sistema operacional via MethodChannel.
@@ -163,7 +163,7 @@ class AtualizacaoService {
         'https://api.github.com/repos/NousStudios/nous/releases/latest',
       );
       final request = await client.getUrl(uri);
-      request.headers.set('User-Agent', 'Nous-Desktop-App');
+      request.headers.set('User-Agent', 'Nous-App');
       request.headers.set('Accept', 'application/vnd.github.v3+json');
 
       final response = await request.close();
@@ -171,7 +171,8 @@ class AtualizacaoService {
         final corpo = await response.transform(utf8.decoder).join();
         final json = jsonDecode(corpo) as Map<String, dynamic>;
 
-        final tagName = (json['tag_name'] as String? ?? '').replaceAll('v', '').trim();
+        final tagName =
+            (json['tag_name'] as String? ?? '').replaceAll('v', '').trim();
         final nome = json['name'] as String? ?? 'Nova versão disponível';
         final corpoDesc = json['body'] as String? ?? '';
         final htmlUrl = json['html_url'] as String? ??
@@ -181,64 +182,149 @@ class AtualizacaoService {
         final dataPub = dataStr != null ? DateTime.tryParse(dataStr) : null;
         final buildRemoto = extrairBuildRelease(nome, corpoDesc);
 
-        final novaVersaoDisponivel = ehMaisRecente(
-          versaoRemota: tagName,
-          versaoLocal: versaoAtual,
+        return _processarResultadoVersao(
+          tagName: tagName,
+          nome: nome,
+          corpoDesc: corpoDesc,
+          urlDownload: urlDownload,
+          dataPub: dataPub,
           buildRemoto: buildRemoto,
-          buildLocal: buildAtual,
         );
-
-        if (tagName.isNotEmpty && novaVersaoDisponivel) {
-          final novidade = ChangelogService.obterUltimaVersao(tagName);
-          final alteracoes = (novidade != null && novidade.alteracoes.isNotEmpty)
-              ? novidade.alteracoes
-              : <String>[];
-
-          final info = InfoAtualizacao(
-            versao: tagName,
-            nomeVersao: nome,
-            descricao: corpoDesc,
-            urlDownload: urlDownload,
-            dataPublicacao: dataPub,
-            alteracoes: alteracoes,
-          );
-          infoAtualizacao.value = info;
-          temAtualizacao.value = true;
-          mensagemStatus.value = 'Nova versão v$tagName disponível para download!';
-          ultimaVerificacao.value = DateTime.now();
-          verificando.value = false;
-          return true;
-        } else {
-          // Se já temos atualização identificada via Wi-Fi local, não apagamos
-          if (!_temAtualizacaoLocal) {
-            infoAtualizacao.value = null;
-            temAtualizacao.value = false;
-            mensagemStatus.value =
-                'O Nous já está na versão mais recente (v$versaoAtual).';
-          }
-          ultimaVerificacao.value = DateTime.now();
-          verificando.value = false;
-          return false;
-        }
       } else {
-        // Se a release ainda não existe ou o repositório é privado
+        // Fallback sem limite de API (60 req/h): consulta o redirect web público
+        // de releases/latest quando a API REST retornar 403/429 ou indisponibilidade.
+        final fallback = await _verificarViaWebRedirect(client);
+        if (fallback != null) {
+          return fallback;
+        }
         if (!_temAtualizacaoLocal) {
           temAtualizacao.value = false;
           mensagemStatus.value =
-              'O Nous está na versão v$versaoAtual (versão estável local).';
+              'Não foi possível consultar atualizações no GitHub (HTTP ${response.statusCode}).';
         }
         ultimaVerificacao.value = DateTime.now();
         verificando.value = false;
         return false;
       }
     } catch (_) {
-      // Falha de rede ou timeout tratado silenciosamente
+      // Tenta fallback web antes de concluir que está offline
+      try {
+        final clientFallback = HttpClient()
+          ..connectionTimeout = const Duration(seconds: 10);
+        final fallback = await _verificarViaWebRedirect(clientFallback);
+        if (fallback != null) {
+          return fallback;
+        }
+      } catch (_) {}
+
       if (!_temAtualizacaoLocal && !silencioso) {
         mensagemStatus.value =
             'Não foi possível conectar ao servidor de atualizações. Você pode continuar trabalhando normalmente offline.';
       }
       verificando.value = false;
       return false;
+    }
+  }
+
+  static bool _processarResultadoVersao({
+    required String tagName,
+    required String nome,
+    required String corpoDesc,
+    required String urlDownload,
+    DateTime? dataPub,
+    int? buildRemoto,
+  }) {
+    final novaVersaoDisponivel = ehMaisRecente(
+      versaoRemota: tagName,
+      versaoLocal: versaoAtual,
+      buildRemoto: buildRemoto,
+      buildLocal: buildAtual,
+    );
+
+    if (tagName.isNotEmpty && novaVersaoDisponivel) {
+      final novidade = ChangelogService.obterUltimaVersao(tagName);
+      final alteracoes = (novidade != null && novidade.alteracoes.isNotEmpty)
+          ? novidade.alteracoes
+          : <String>[];
+
+      infoAtualizacao.value = InfoAtualizacao(
+        versao: tagName,
+        nomeVersao: nome,
+        descricao: corpoDesc,
+        urlDownload: urlDownload,
+        dataPublicacao: dataPub,
+        alteracoes: alteracoes,
+      );
+      temAtualizacao.value = true;
+      mensagemStatus.value = 'Nova versão v$tagName disponível para download!';
+      ultimaVerificacao.value = DateTime.now();
+      verificando.value = false;
+      return true;
+    }
+
+    if (!_temAtualizacaoLocal) {
+      infoAtualizacao.value = null;
+      temAtualizacao.value = false;
+      mensagemStatus.value =
+          'O Nous já está na versão mais recente (v$versaoAtual).';
+    }
+    ultimaVerificacao.value = DateTime.now();
+    verificando.value = false;
+    return false;
+  }
+
+  /// Extrai a tag semver (sem prefixo 'v') de uma URL de release do GitHub.
+  static String? extrairTagDeUrlRelease(String? location) {
+    if (location == null || location.trim().isEmpty) return null;
+    final match = RegExp(r'/releases/tag/v?([0-9]+\.[0-9]+\.[0-9]+)')
+        .firstMatch(location.trim());
+    return match?.group(1);
+  }
+
+  /// Monta a URL direta do binário oficial na release do GitHub para a [tag].
+  static String montarUrlDownloadDiretoPorTag(
+    String tag, {
+    bool? isWindows,
+    bool? pastaProtegida,
+  }) {
+    final limpa = tag.replaceAll('v', '').trim();
+    final win = isWindows ?? Platform.isWindows;
+    if (win) {
+      final protegida = pastaProtegida ??
+          AtualizadorWindowsHelper.estaEmPastaProtegida(
+            File(Platform.resolvedExecutable).parent.path,
+          );
+      if (protegida) {
+        return 'https://github.com/NousStudios/nous/releases/download/v$limpa/Nous_Instalador_v${limpa}_Versao_Teste.exe';
+      }
+      return 'https://github.com/NousStudios/nous/releases/download/v$limpa/Nous_Windows_v$limpa.zip';
+    }
+    return 'https://github.com/NousStudios/nous/releases/download/v$limpa/Nous_Android_v${limpa}_Versao_Teste.apk';
+  }
+
+  static Future<bool?> _verificarViaWebRedirect(HttpClient client) async {
+    try {
+      final uriWeb = Uri.parse(
+        'https://github.com/NousStudios/nous/releases/latest',
+      );
+      final req = await client.openUrl('HEAD', uriWeb);
+      req.followRedirects = false;
+      req.headers.set('User-Agent', 'Nous-App');
+      final res = await req.close();
+      await res.drain<void>();
+
+      final location = res.headers.value('location');
+      final tagName = extrairTagDeUrlRelease(location);
+      if (tagName == null || tagName.isEmpty) return null;
+
+      return _processarResultadoVersao(
+        tagName: tagName,
+        nome: 'Nous v$tagName',
+        corpoDesc: '',
+        urlDownload: montarUrlDownloadDiretoPorTag(tagName),
+      );
+    } catch (_) {
+      return null;
     }
   }
 

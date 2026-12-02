@@ -276,12 +276,25 @@ class PedidosProgramadosFilaHelper {
 
         if (acao == AcaoComandaNovoPedido.aceitar) {
           aoAlterarStatusPedido(pedidoAtual.id, StatusPedido.aceito);
-          if (lojaAtual.configuracoesImpressora.imprimirAutomaticoAoConcluir) {
+          final lojaPosEdicao = pdv.buscarPorId(lojaId) ?? lojaAtual;
+          final pedidoMaisRecente = lojaPosEdicao.pedidosLoja
+                  .where((p) => p.id == pedidoAtual.id)
+                  .firstOrNull ??
+              pedidoAtual;
+          if (lojaPosEdicao.configuracoesImpressora.imprimirAutomaticoAoConcluir) {
+            final dividaCliente = cliente != null
+                ? PedidoLoja.calcularDividaCliente(
+                    lojaPosEdicao.pedidosLoja,
+                    clienteId: cliente.id,
+                    clienteNome: cliente.nome,
+                  )
+                : null;
             unawaited(
               ImpressaoService.imprimirComanda(
-                config: lojaAtual.configuracoesImpressora,
-                pedido: pedidoAtual.copyWith(status: StatusPedido.aceito),
+                config: lojaPosEdicao.configuracoesImpressora,
+                pedido: pedidoMaisRecente.copyWith(status: StatusPedido.aceito),
                 cliente: cliente,
+                dividaCliente: dividaCliente,
               ),
             );
           }

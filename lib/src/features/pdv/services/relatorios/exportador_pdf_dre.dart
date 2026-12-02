@@ -14,6 +14,7 @@ class ExportadorPdfDre {
     required double lucroBruto,
     required double margemBruta,
     required double despesasPessoal,
+    double gastosOperacionais = 0.0,
     required double resultadoLiquido,
     required double margemLiquida,
     required String rodape,
@@ -139,36 +140,48 @@ class ExportadorPdfDre {
                     PdfFormatacaoUtil.valor(receita),
                     destaque: true,
                   ),
-                  pw.SizedBox(height: 4),
-                  linhaDRE(
-                    '2. (-) Custo dos Produtos / Insumos (CMV)',
-                    PdfFormatacaoUtil.valor(cmv),
-                    subtrair: true,
-                  ),
-                  pw.Divider(color: PdfColors.grey300),
-                  linhaDRE(
-                    '3. (=) Lucro Operacional Bruto',
-                    PdfFormatacaoUtil.valor(lucroBruto),
-                    destaque: true,
-                    resultado: true,
-                    corValor: lucroBruto < 0 ? PdfColors.red800 : null,
-                  ),
-                  pw.Align(
-                    alignment: pw.Alignment.centerRight,
-                    child: pw.Text(
-                      'Margem Bruta: ${margemBruta.toStringAsFixed(1)}%',
-                      style: estiloMiudo,
+                  if (cmv > 0.005) ...[
+                    pw.SizedBox(height: 4),
+                    linhaDRE(
+                      '2. (-) Custo dos Produtos / Insumos (CMV)',
+                      PdfFormatacaoUtil.valor(cmv),
+                      subtrair: true,
                     ),
-                  ),
-                  pw.SizedBox(height: 8),
-                  linhaDRE(
-                    '4. (-) Pagamentos a Trabalhadores',
-                    PdfFormatacaoUtil.valor(despesasPessoal),
-                    subtrair: true,
-                  ),
+                    pw.Divider(color: PdfColors.grey300),
+                    linhaDRE(
+                      '3. (=) Lucro Operacional Bruto',
+                      PdfFormatacaoUtil.valor(lucroBruto),
+                      destaque: true,
+                      resultado: true,
+                      corValor: lucroBruto < 0 ? PdfColors.red800 : null,
+                    ),
+                    pw.Align(
+                      alignment: pw.Alignment.centerRight,
+                      child: pw.Text(
+                        'Margem Bruta: ${margemBruta.toStringAsFixed(1)}%',
+                        style: estiloMiudo,
+                      ),
+                    ),
+                  ],
+                  if (despesasPessoal > 0.005) ...[
+                    pw.SizedBox(height: 8),
+                    linhaDRE(
+                      '(-) Pagamentos a Trabalhadores',
+                      PdfFormatacaoUtil.valor(despesasPessoal),
+                      subtrair: true,
+                    ),
+                  ],
+                  if (gastosOperacionais > 0.005) ...[
+                    pw.SizedBox(height: 4),
+                    linhaDRE(
+                      '(-) Gastos Operacionais',
+                      PdfFormatacaoUtil.valor(gastosOperacionais),
+                      subtrair: true,
+                    ),
+                  ],
                   pw.Divider(color: PdfColors.grey400, thickness: 1.2),
                   linhaDRE(
-                    '5. (=) Resultado Líquido do Período',
+                    '(=) Resultado Líquido do Período',
                     PdfFormatacaoUtil.valor(resultadoLiquido),
                     destaque: true,
                     resultado: true,

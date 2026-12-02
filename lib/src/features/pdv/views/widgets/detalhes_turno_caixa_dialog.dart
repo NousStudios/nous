@@ -98,6 +98,40 @@ class _DetalhesTurnoConteudoState extends State<_DetalhesTurnoConteudo> {
   int _abaSelecionada = 0; // 0 = Movimentações (Retiradas/Entradas), 1 = Vendas
   bool _excluindo = false;
   bool _imprimindo = false;
+  List<PedidoLoja> _pedidosTurnoBanco = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _carregarPedidosDoTurno();
+    });
+  }
+
+  Future<void> _carregarPedidosDoTurno() async {
+    final lojaId = widget.lojaId;
+    if (lojaId == null || lojaId.isEmpty) return;
+    try {
+      final doBanco =
+          await context.read<PdvProvider>().obterHistoricoPedidosPaginado(
+                lojaId: lojaId,
+                limite: null,
+                dataInicio: widget.turno.dataAbertura,
+                dataFim: widget.turno.dataFechamento,
+              );
+      if (!mounted || doBanco.isEmpty) return;
+      setState(() => _pedidosTurnoBanco = doBanco);
+    } catch (_) {}
+  }
+
+  List<PedidoLoja> get _pedidosBase {
+    if (_pedidosTurnoBanco.isEmpty) return widget.pedidosLoja;
+    final mapa = <String, PedidoLoja>{
+      for (final p in _pedidosTurnoBanco) p.id: p,
+      for (final p in widget.pedidosLoja) p.id: p,
+    };
+    return mapa.values.toList();
+  }
 
   AppTheme get theme => widget.theme;
 
@@ -145,7 +179,7 @@ class _DetalhesTurnoConteudoState extends State<_DetalhesTurnoConteudo> {
 
   List<PedidoLoja> get _pedidosDoTurno {
     final t = widget.turno;
-    return widget.pedidosLoja.where((p) {
+    return _pedidosBase.where((p) {
       if (p.status == StatusPedido.cancelado || p.status == StatusPedido.novo) {
         return false;
       }
@@ -160,19 +194,19 @@ class _DetalhesTurnoConteudoState extends State<_DetalhesTurnoConteudo> {
   }
 
   double get _vendasDinheiro => FinanceiroOperacoesHelper.calcularVendasTurno(
-        widget.pedidosLoja,
+        _pedidosBase,
         widget.turno.dataAbertura,
         dataFechamento: widget.turno.dataFechamento,
       ).dinheiro;
 
   double get _vendasEletronico => FinanceiroOperacoesHelper.calcularVendasTurno(
-        widget.pedidosLoja,
+        _pedidosBase,
         widget.turno.dataAbertura,
         dataFechamento: widget.turno.dataFechamento,
       ).eletronico;
 
   double get _vendasAPrazo => FinanceiroOperacoesHelper.calcularVendasTurno(
-        widget.pedidosLoja,
+        _pedidosBase,
         widget.turno.dataAbertura,
         dataFechamento: widget.turno.dataFechamento,
       ).aPrazo;

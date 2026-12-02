@@ -161,6 +161,20 @@ class _VendaConteudoState extends State<_VendaConteudo> {
                   largura: _larguraBloco,
                   cliente: cliente,
                   camposClienteComanda: config.camposClienteComanda,
+                  dividaCliente: cliente != null
+                      ? (() {
+                          final lj = context
+                              .read<PdvProvider>()
+                              .buscarPorId(widget.lojaId);
+                          return lj != null
+                              ? PedidoLoja.calcularDividaCliente(
+                                  lj.pedidosLoja,
+                                  clienteId: cliente.id,
+                                  clienteNome: cliente.nome,
+                                )
+                              : null;
+                        })()
+                      : null,
                 ),
                 const SizedBox(height: 12),
                 BlocoResumoVendaWidget(

@@ -218,4 +218,5 @@ const Map<String, String> kRotulosCamposCliente = {
   'email': 'Email',
   'redesSociais': 'Redes sociais',
   'descricao': 'Descrição',
+  'divida': 'Saldo devedor',
 };

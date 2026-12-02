@@ -2,6 +2,7 @@ import 'package:pdf/pdf.dart';
 import 'package:printing/printing.dart';
 import 'package:nous/src/features/pdv/models/cliente.dart';
 import 'package:nous/src/features/pdv/models/configuracoes_impressora.dart';
+import 'package:nous/src/features/pdv/models/gasto_diario.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/mesa_loja.dart';
 import 'package:nous/src/features/pdv/models/movimento_estoque.dart';
@@ -64,6 +65,7 @@ class ImpressaoService {
     required PedidoLoja pedido,
     Cliente? cliente,
     List<String>? camposClienteComanda,
+    double? dividaCliente,
   }) =>
       GeradorBobinaComanda.imprimirComandaPedido(
         config: config,
@@ -71,6 +73,7 @@ class ImpressaoService {
         cliente: cliente,
         camposClienteComanda:
             camposClienteComanda ?? config.camposClienteComanda,
+        dividaCliente: dividaCliente,
       );
 
   static Future<void> imprimirComanda({
@@ -78,6 +81,7 @@ class ImpressaoService {
     required PedidoLoja pedido,
     Cliente? cliente,
     List<String>? camposClienteComanda,
+    double? dividaCliente,
   }) =>
       imprimirComandaPedido(
         config: config,
@@ -85,6 +89,7 @@ class ImpressaoService {
         cliente: cliente,
         camposClienteComanda:
             camposClienteComanda ?? config.camposClienteComanda,
+        dividaCliente: dividaCliente,
       );
 
   static Future<void> imprimirFechamentoCaixa({
@@ -152,6 +157,7 @@ class ImpressaoService {
     required List<PedidoLoja> pedidosAceitos,
     required List<PagamentoFuncionario> pagamentos,
     required List<MovimentoEstoque> movimentos,
+    List<GastoDiario> gastos = const [],
     required double saidaEstoque,
     required bool contarEstoque,
   }) =>
@@ -163,6 +169,7 @@ class ImpressaoService {
         pedidosAceitos: pedidosAceitos,
         pagamentos: pagamentos,
         movimentos: movimentos,
+        gastos: gastos,
         saidaEstoque: saidaEstoque,
         contarEstoque: contarEstoque,
       );
@@ -174,12 +181,14 @@ class ImpressaoService {
     required String rodape,
     Cliente? cliente,
     List<String> camposClienteComanda = kCamposClienteComandaPadrao,
+    double? dividaCliente,
   }) =>
       RelatoriosPdfService.exportarComandaPDF(
         pedido: pedido,
         rodape: rodape,
         cliente: cliente,
         camposClienteComanda: camposClienteComanda,
+        dividaCliente: dividaCliente,
       );
 
   /// Exporta o relatório financeiro do período em PDF A4.
@@ -192,6 +201,7 @@ class ImpressaoService {
     required List<PedidoLoja> pedidosAceitos,
     required List<PagamentoFuncionario> pagamentos,
     required List<MovimentoEstoque> movimentos,
+    List<GastoDiario> gastos = const [],
     required double saidaEstoque,
     required bool contarEstoque,
   }) =>
@@ -203,6 +213,7 @@ class ImpressaoService {
         pedidosAceitos: pedidosAceitos,
         pagamentos: pagamentos,
         movimentos: movimentos,
+        gastos: gastos,
         saidaEstoque: saidaEstoque,
         contarEstoque: contarEstoque,
       );
@@ -217,6 +228,7 @@ class ImpressaoService {
     required double lucroBruto,
     required double margemBruta,
     required double despesasPessoal,
+    double gastosOperacionais = 0.0,
     required double resultadoLiquido,
     required double margemLiquida,
     required String rodape,
@@ -229,6 +241,7 @@ class ImpressaoService {
         lucroBruto: lucroBruto,
         margemBruta: margemBruta,
         despesasPessoal: despesasPessoal,
+        gastosOperacionais: gastosOperacionais,
         resultadoLiquido: resultadoLiquido,
         margemLiquida: margemLiquida,
         rodape: rodape,

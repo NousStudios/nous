@@ -1,7 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nous/src/features/pdv/models/cliente.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/models/turno_caixa.dart';
+import 'package:nous/src/features/pdv/services/impressao/impressao_utils.dart';
 import 'package:nous/src/features/pdv/services/loja/consolidador_loja_local.dart';
+import 'package:nous/src/features/pdv/services/relatorios/pdf_formatacao_util.dart';
 import 'package:nous/src/features/pdv/views/widgets/financeiro/financeiro_operacoes_helper.dart';
 
 void main() {
@@ -435,6 +438,40 @@ void main() {
             ?.id,
         't2',
       );
+    });
+
+    test('Comanda térmica e PDF exibem Saldo devedor apenas quando marcado e > 0',
+        () {
+      const cli = Cliente(
+        id: 'cli-div',
+        nome: 'Carlos',
+        telefone: '11999990000',
+      );
+
+      final comDivida = ImpressaoUtils.dadosDoCliente(
+        cli,
+        ['telefone', 'divida'],
+        dividaCliente: 45.5,
+      );
+      expect(comDivida.any((e) => e.key == 'Saldo devedor'), isTrue);
+      expect(
+        comDivida.firstWhere((e) => e.key == 'Saldo devedor').value,
+        'R\$ 45,50',
+      );
+
+      final semMarcar = ImpressaoUtils.dadosDoCliente(
+        cli,
+        ['telefone'],
+        dividaCliente: 45.5,
+      );
+      expect(semMarcar.any((e) => e.key == 'Saldo devedor'), isFalse);
+
+      final pdfDivida = PdfFormatacaoUtil.dadosDoCliente(
+        cli,
+        ['divida'],
+        dividaCliente: 0.0,
+      );
+      expect(pdfDivida, isEmpty);
     });
   });
 }

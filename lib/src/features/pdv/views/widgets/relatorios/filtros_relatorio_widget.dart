@@ -7,6 +7,7 @@ const List<String> kFormasDePagamentoRelatorio = [
   'Dinheiro',
   'Débito',
   'Crédito',
+  'Voucher',
   'À Prazo',
 ];
 

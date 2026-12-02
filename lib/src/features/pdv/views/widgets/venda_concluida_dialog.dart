@@ -17,6 +17,7 @@ const Map<String, String> _rotulosCamposCliente = {
   'email': 'Email',
   'redesSociais': 'Redes sociais',
   'descricao': 'Descrição',
+  'divida': 'Saldo devedor',
 };
 
 class VendaConcluidaDialog {
@@ -187,10 +188,21 @@ class _VendaConcluidaConteudoState extends State<_VendaConcluidaConteudo> {
       final config = widget.configuracoesImpressora.copyWith(
         camposClienteComanda: List.of(_camposClienteComanda),
       );
+      final lojaId = pedido.lojaId;
+      final loja =
+          lojaId.isNotEmpty ? context.read<PdvProvider>().buscarPorId(lojaId) : null;
+      final dividaCliente = (loja != null && widget.cliente != null)
+          ? PedidoLoja.calcularDividaCliente(
+              loja.pedidosLoja,
+              clienteId: widget.cliente!.id,
+              clienteNome: widget.cliente!.nome,
+            )
+          : null;
       await ImpressaoService.imprimirComanda(
         config: config,
         pedido: pedido,
         cliente: widget.cliente,
+        dividaCliente: dividaCliente,
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -379,6 +391,21 @@ class _VendaConcluidaConteudoState extends State<_VendaConcluidaConteudo> {
                 mostrarTitulo: false,
                 cliente: widget.cliente,
                 camposClienteComanda: _camposClienteComanda,
+                dividaCliente: (pedido.lojaId.isNotEmpty &&
+                        widget.cliente != null)
+                    ? (() {
+                        final lj = context
+                            .read<PdvProvider>()
+                            .buscarPorId(pedido.lojaId);
+                        return lj != null
+                            ? PedidoLoja.calcularDividaCliente(
+                                lj.pedidosLoja,
+                                clienteId: widget.cliente!.id,
+                                clienteNome: widget.cliente!.nome,
+                              )
+                            : null;
+                      })()
+                    : null,
               ),
             ),
           ),

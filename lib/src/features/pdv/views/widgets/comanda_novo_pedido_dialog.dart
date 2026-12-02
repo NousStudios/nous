@@ -6,6 +6,7 @@ import 'package:nous/src/features/pdv/models/configuracoes_impressora.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:nous/src/features/pdv/services/impressao_service.dart';
+import 'package:nous/src/features/pdv/views/dialogs/editar_itens_observacao_pedido_dialog.dart';
 import 'package:nous/src/features/pdv/views/widgets/comanda_pedido.dart';
 
 enum AcaoComandaNovoPedido {
@@ -16,7 +17,7 @@ enum AcaoComandaNovoPedido {
 
 String _numeroPedido(int n) => '#${n.toString().padLeft(4, '0')}';
 
-class ComandaNovoPedidoDialog extends StatelessWidget {
+class ComandaNovoPedidoDialog extends StatefulWidget {
   final String lojaId;
   final PedidoLoja pedido;
   final Cliente? cliente;
@@ -50,13 +51,51 @@ class ComandaNovoPedidoDialog extends StatelessWidget {
   }
 
   @override
+  State<ComandaNovoPedidoDialog> createState() =>
+      _ComandaNovoPedidoDialogState();
+}
+
+class _ComandaNovoPedidoDialogState extends State<ComandaNovoPedidoDialog> {
+  late PedidoLoja _pedidoAtual;
+
+  @override
+  void initState() {
+    super.initState();
+    _pedidoAtual = widget.pedido;
+  }
+
+  Future<void> _editarPedido(AppTheme theme) async {
+    final pdv = context.read<PdvProvider>();
+    final loja = pdv.buscarPorId(widget.lojaId);
+    if (loja == null) return;
+    final editado = await EditarItensObservacaoPedidoDialog.mostrar(
+      context,
+      theme: theme,
+      loja: loja,
+      pedido: _pedidoAtual,
+    );
+    if (editado == null || !mounted) return;
+    await pdv.editarItensEObservacaoPedido(widget.lojaId, editado);
+    if (!mounted) return;
+    setState(() => _pedidoAtual = editado);
+  }
+
+  @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<AppTheme>(
       valueListenable: ThemeController.currentTheme,
       builder: (context, theme, _) {
-        final pdv = context.read<PdvProvider>();
-        final loja = pdv.buscarPorId(lojaId);
+        final pdv = context.watch<PdvProvider>();
+        final loja = pdv.buscarPorId(widget.lojaId);
         final configImpressora = loja?.configuracoesImpressora;
+        final pedido = _pedidoAtual;
+        final dividaCliente = (loja != null && widget.cliente != null)
+            ? PedidoLoja.calcularDividaCliente(
+                loja.pedidosLoja,
+                clienteId: widget.cliente!.id,
+                clienteNome: widget.cliente!.nome,
+              )
+            : null;
 
         return Dialog(
           backgroundColor: theme.cardBackgroundColor,
@@ -101,9 +140,9 @@ class ComandaNovoPedidoDialog extends StatelessWidget {
                                 color: theme.textColor,
                               ),
                             ),
-                            if (totalRestantes > 1)
+                            if (widget.totalRestantes > 1)
                               Text(
-                                '$totalRestantes novos pedidos pendentes',
+                                '${widget.totalRestantes} novos pedidos pendentes',
                                 style: theme.getTextStyle(
                                   fontSize: 11,
                                   color: theme.secondaryTextColor,
@@ -112,7 +151,7 @@ class ComandaNovoPedidoDialog extends StatelessWidget {
                           ],
                         ),
                       ),
-                      if (totalRestantes > 1)
+                      if (widget.totalRestantes > 1)
                         Container(
                           margin: const EdgeInsets.only(right: 6),
                           padding: const EdgeInsets.symmetric(
@@ -127,13 +166,23 @@ class ComandaNovoPedidoDialog extends StatelessWidget {
                             ),
                           ),
                           child: Text(
-                            'Fila: $totalRestantes',
+                            'Fila: ${widget.totalRestantes}',
                             style: theme.getTextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.bold,
                               color: theme.textColor,
                             ),
                           ),
+                        ),
+                      if (loja != null)
+                        IconButton(
+                          icon: Icon(
+                            Icons.edit_outlined,
+                            color: theme.textColor,
+                            size: 20,
+                          ),
+                          tooltip: 'Editar itens / observação',
+                          onPressed: () => _editarPedido(theme),
                         ),
                       IconButton(
                         icon: Icon(
@@ -155,12 +204,13 @@ class ComandaNovoPedidoDialog extends StatelessWidget {
                       child: ComandaPedido(
                         theme: theme,
                         pedido: pedido,
-                        cliente: cliente,
+                        cliente: widget.cliente,
                         largura: 380,
                         mostrarTitulo: false,
                         camposClienteComanda: configImpressora
                                 ?.camposClienteComanda ??
                             kCamposClienteComandaPadrao,
+                        dividaCliente: dividaCliente,
                       ),
                     ),
                   ),
@@ -234,7 +284,8 @@ class ComandaNovoPedidoDialog extends StatelessWidget {
                             await ImpressaoService.imprimirComanda(
                               config: configImpressora,
                               pedido: pedido,
-                              cliente: cliente,
+                              cliente: widget.cliente,
+                              dividaCliente: dividaCliente,
                             );
                             if (context.mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(

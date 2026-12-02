@@ -1,6 +1,7 @@
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import 'package:nous/src/features/pdv/models/gasto_diario.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/movimento_estoque.dart';
 import 'package:nous/src/features/pdv/models/pagamento_funcionario.dart';
@@ -18,6 +19,7 @@ class ExportadorPdfFinanceiro {
     required List<PedidoLoja> pedidosAceitos,
     required List<PagamentoFuncionario> pagamentos,
     required List<MovimentoEstoque> movimentos,
+    List<GastoDiario> gastos = const [],
     required double saidaEstoque,
     required bool contarEstoque,
   }) async {
@@ -48,13 +50,17 @@ class ExportadorPdfFinanceiro {
       pedidosAceitos: pedidosAceitos,
       vendasConcluidas: vendas,
     );
-    double totalPagamentos = 0;
-    for (final p in pagamentos) {
-      totalPagamentos += p.valor;
-    }
+    final totalPagamentos =
+        FinanceiroOperacoesHelper.obterTotalPagamentosPagos(pagamentos);
+    final totalGastos =
+        FinanceiroOperacoesHelper.obterTotalGastosPagos(gastos);
     final totalSaidas =
-        totalPagamentos + (contarEstoque ? saidaEstoque : 0);
+        totalPagamentos + totalGastos + (contarEstoque ? saidaEstoque : 0);
     final saldo = totalEntradas - totalSaidas;
+    final possuiDespesasRegistradas = totalSaidas > 0.005 ||
+        pagamentos.isNotEmpty ||
+        gastos.isNotEmpty ||
+        saidaEstoque > 0.005;
 
     final comprasPorFornecedor =
         PdfFormatacaoUtil.comprasPorFornecedor(movimentos);
@@ -219,36 +225,57 @@ class ExportadorPdfFinanceiro {
             }
           }
 
-          blocos.add(pw.SizedBox(height: 16));
-          blocos.add(pw.Text('Saídas', style: estiloSecao));
-          blocos.add(pw.SizedBox(height: 6));
-          blocos.add(
-            linhaDupla(
-              'Pagamentos a funcionários',
-              PdfFormatacaoUtil.valor(totalPagamentos),
-            ),
-          );
-          if (contarEstoque) {
+          if (possuiDespesasRegistradas) {
+            blocos.add(pw.SizedBox(height: 16));
+            blocos.add(pw.Text('Saídas', style: estiloSecao));
+            blocos.add(pw.SizedBox(height: 6));
+            if (totalPagamentos > 0.005) {
+              blocos.add(
+                linhaDupla(
+                  'Pagamentos a funcionários',
+                  PdfFormatacaoUtil.valor(totalPagamentos),
+                ),
+              );
+            }
+            if (totalGastos > 0.005) {
+              blocos.add(
+                linhaDupla(
+                  'Gastos do dia',
+                  PdfFormatacaoUtil.valor(totalGastos),
+                ),
+              );
+            }
+            if (contarEstoque && saidaEstoque > 0.005) {
+              blocos.add(
+                linhaDupla('Custo de estoque', PdfFormatacaoUtil.valor(saidaEstoque)),
+              );
+            }
             blocos.add(
-              linhaDupla('Custo de estoque', PdfFormatacaoUtil.valor(saidaEstoque)),
+              linhaDupla('Total de saídas', PdfFormatacaoUtil.valor(totalSaidas),
+                  negrito: true),
             );
-          }
-          blocos.add(
-            linhaDupla('Total de saídas', PdfFormatacaoUtil.valor(totalSaidas),
-                negrito: true),
-          );
 
-          blocos.add(pw.SizedBox(height: 16));
-          blocos.add(pw.Text('Balança orçamentária', style: estiloSecao));
-          blocos.add(pw.SizedBox(height: 6));
-          blocos.add(
-            linhaDupla('Saldo', PdfFormatacaoUtil.valor(saldo), negrito: true),
-          );
-          if (totalAReceber > 0.005) {
+            blocos.add(pw.SizedBox(height: 16));
+            blocos.add(pw.Text('Balança orçamentária', style: estiloSecao));
+            blocos.add(pw.SizedBox(height: 6));
+            blocos.add(
+              linhaDupla('Saldo', PdfFormatacaoUtil.valor(saldo), negrito: true),
+            );
+            if (totalAReceber > 0.005) {
+              blocos.add(
+                linhaDupla(
+                  'A receber',
+                  PdfFormatacaoUtil.valor(totalAReceber),
+                ),
+              );
+            }
+          } else if (totalAReceber > 0.005) {
+            blocos.add(pw.SizedBox(height: 12));
             blocos.add(
               linhaDupla(
-                'A receber',
+                'A receber (a prazo)',
                 PdfFormatacaoUtil.valor(totalAReceber),
+                negrito: true,
               ),
             );
           }

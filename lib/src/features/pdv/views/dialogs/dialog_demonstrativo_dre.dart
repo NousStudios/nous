@@ -9,13 +9,15 @@ class DialogDemonstrativoDRE {
     required double receita,
     required double cmv,
     required double despesasPessoal,
+    double gastosOperacionais = 0.0,
     required String Function(double) formatarValor,
     required String Function(double) formatarValorComSinal,
     required VoidCallback onExportarPdf,
   }) {
     final lucroBruto = receita - cmv;
     final margemBruta = receita > 0 ? (lucroBruto / receita * 100) : 0.0;
-    final resultadoLiquido = lucroBruto - despesasPessoal;
+    final resultadoLiquido =
+        lucroBruto - despesasPessoal - gastosOperacionais;
     final margemLiquida =
         receita > 0 ? (resultadoLiquido / receita * 100) : 0.0;
 
@@ -149,9 +151,14 @@ class DialogDemonstrativoDRE {
                           '4. (-) Pagamentos a Trabalhadores',
                           formatarValor(despesasPessoal),
                         ),
+                        if (gastosOperacionais > 0.005)
+                          linha(
+                            '5. (-) Gastos Operacionais',
+                            formatarValor(gastosOperacionais),
+                          ),
                         const Divider(height: 16),
                         linha(
-                          '5. (=) Resultado Líquido do Período',
+                          '${gastosOperacionais > 0.005 ? '6' : '5'}. (=) Resultado Líquido do Período',
                           formatarValorComSinal(resultadoLiquido),
                           destaque: true,
                           negativo: resultadoLiquido < 0,

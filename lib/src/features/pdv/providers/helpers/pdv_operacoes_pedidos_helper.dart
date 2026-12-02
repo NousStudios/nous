@@ -1,4 +1,5 @@
 import 'package:nous/src/features/delivery/services/delivery_service.dart';
+import 'package:nous/src/features/pdv/models/gasto_diario.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/movimento_estoque.dart';
 import 'package:nous/src/features/pdv/models/pagamento_funcionario.dart';
@@ -189,6 +190,21 @@ class PdvOperacoesPedidosHelper {
     return mapa.values.toList()
       ..sort((a, b) => b.dataHora.compareTo(a.dataHora));
   }
+
+  static Future<List<GastoDiario>> obterHistoricoGastosDiariosPaginado({
+    required String lojaId,
+    int? limite = 150,
+    int offset = 0,
+    DateTime? dataInicio,
+    DateTime? dataFim,
+  }) =>
+      LojasService.carregarGastosDiariosPaginados(
+        lojaId: lojaId,
+        limite: limite,
+        offset: offset,
+        dataInicio: dataInicio,
+        dataFim: dataFim,
+      );
 
   static Future<List<TurnoCaixa>> obterHistoricoTurnosPaginado({
     required String lojaId,
@@ -425,5 +441,53 @@ class PdvOperacoesPedidosHelper {
       acoes: [acao, ...loja.acoes],
       atualizadaEm: DateTime.now().toUtc(),
     );
+  }
+
+  /// Atualiza itens, valor e observação de um pedido em aberto (inclusive programado)
+  /// sem interromper o fluxo de recebimento, persistindo e propagando na rede local.
+  static Future<void> editarItensEObservacaoPedido({
+    required Loja? loja,
+    required String lojaId,
+    required PedidoLoja pedidoAtualizado,
+    required Future<void> Function(Loja) salvarEAtualizar,
+  }) async {
+    if (loja == null) return;
+    final agora = DateTime.now().toUtc();
+    final atualizado = pedidoAtualizado.copyWith(
+      lojaId: pedidoAtualizado.lojaId.isNotEmpty
+          ? pedidoAtualizado.lojaId
+          : lojaId,
+      atualizadaEm: agora,
+    );
+
+    var encontrou = false;
+    final pedidosAtualizados = loja.pedidosLoja.map((p) {
+      if (p.id == atualizado.id) {
+        encontrou = true;
+        return atualizado;
+      }
+      return p;
+    }).toList();
+    if (!encontrou) {
+      pedidosAtualizados.insert(0, atualizado);
+    }
+
+    await salvarEAtualizar(
+      loja.copyWith(
+        pedidosLoja: pedidosAtualizados,
+        atualizadaEm: agora,
+      ),
+    );
+
+    if (ClienteRedeLocal().conectado) {
+      ClienteRedeLocal().enviarPedido(atualizado);
+    }
+    if (ServidorRedeLocal().ativo) {
+      ServidorRedeLocal().notificarTodos({
+        'tipo': 'pedido_atualizado',
+        'lojaId': lojaId,
+        'pedido': atualizado.toJson(),
+      });
+    }
   }
 }

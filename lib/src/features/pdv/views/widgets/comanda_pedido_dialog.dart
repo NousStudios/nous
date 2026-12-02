@@ -11,6 +11,7 @@ import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:nous/src/features/pdv/services/impressao_service.dart';
+import 'package:nous/src/features/pdv/views/dialogs/editar_itens_observacao_pedido_dialog.dart';
 import 'package:nous/src/features/pdv/views/widgets/comanda_pedido.dart';
 
 class ComandaPedidoDialog extends StatelessWidget {
@@ -237,11 +238,21 @@ class ComandaPedidoDialog extends StatelessWidget {
     return ValueListenableBuilder<AppTheme>(
       valueListenable: ThemeController.currentTheme,
       builder: (context, theme, _) {
-        final pdv = context.read<PdvProvider>();
+        final pdv = context.watch<PdvProvider>();
         final loja = pdv.buscarPorId(lojaId);
         final configImpressora = loja?.configuracoesImpressora;
 
-        var pedidoEfetivo = pedido;
+        var pedidoEfetivo = loja?.pedidosLoja
+                .where((p) => p.id == pedido.id)
+                .firstOrNull ??
+            pedido;
+        final dividaCliente = (loja != null && cliente != null)
+            ? PedidoLoja.calcularDividaCliente(
+                loja.pedidosLoja,
+                clienteId: cliente!.id,
+                clienteNome: cliente!.nome,
+              )
+            : null;
         if (loja != null &&
             (pedidoEfetivo.nomeVendedor.isEmpty ||
                 pedidoEfetivo.cnpjVendedor.isEmpty)) {
@@ -301,15 +312,51 @@ class ComandaPedidoDialog extends StatelessWidget {
                       ),
                       Align(
                         alignment: Alignment.centerRight,
-                        child: IconButton(
-                          visualDensity: VisualDensity.compact,
-                          icon: Icon(
-                            Icons.close,
-                            color: theme.secondaryTextColor,
-                            size: 20,
-                          ),
-                          tooltip: 'Fechar',
-                          onPressed: () => Navigator.of(context).pop(),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (loja != null &&
+                                (pedidoEfetivo.status == StatusPedido.novo ||
+                                    pedidoEfetivo.status == StatusPedido.aceito))
+                              IconButton(
+                                visualDensity: VisualDensity.compact,
+                                icon: Icon(
+                                  Icons.edit_outlined,
+                                  color: theme.textColor,
+                                  size: 20,
+                                ),
+                                tooltip: 'Editar itens / observação',
+                                onPressed: () async {
+                                  final editado =
+                                      await EditarItensObservacaoPedidoDialog
+                                          .mostrar(
+                                    context,
+                                    theme: theme,
+                                    loja: loja,
+                                    pedido: pedidoEfetivo,
+                                  );
+                                  if (editado == null || !context.mounted) {
+                                    return;
+                                  }
+                                  await context
+                                      .read<PdvProvider>()
+                                      .editarItensEObservacaoPedido(
+                                        lojaId,
+                                        editado,
+                                      );
+                                },
+                              ),
+                            IconButton(
+                              visualDensity: VisualDensity.compact,
+                              icon: Icon(
+                                Icons.close,
+                                color: theme.secondaryTextColor,
+                                size: 20,
+                              ),
+                              tooltip: 'Fechar',
+                              onPressed: () => Navigator.of(context).pop(),
+                            ),
+                          ],
                         ),
                       ),
                     ],
@@ -326,6 +373,7 @@ class ComandaPedidoDialog extends StatelessWidget {
                         camposClienteComanda:
                             configImpressora?.camposClienteComanda ??
                             kCamposClienteComandaPadrao,
+                        dividaCliente: dividaCliente,
                       ),
                     ),
                   ),
@@ -351,6 +399,7 @@ class ComandaPedidoDialog extends StatelessWidget {
                                 config: configImpressora,
                                 pedido: pedidoEfetivo,
                                 cliente: cliente,
+                                dividaCliente: dividaCliente,
                               );
                               if (context.mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(

@@ -1,5 +1,6 @@
 import 'package:nous/src/features/pdv/models/cliente.dart';
 import 'package:nous/src/features/pdv/models/configuracoes_impressora.dart';
+import 'package:nous/src/features/pdv/models/gasto_diario.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/movimento_estoque.dart';
 import 'package:nous/src/features/pdv/models/pagamento_funcionario.dart';
@@ -20,12 +21,14 @@ class RelatoriosPdfService {
     required String rodape,
     Cliente? cliente,
     List<String> camposClienteComanda = kCamposClienteComandaPadrao,
+    double? dividaCliente,
   }) =>
       ExportadorPdfComanda.exportar(
         pedido: pedido,
         rodape: rodape,
         cliente: cliente,
         camposClienteComanda: camposClienteComanda,
+        dividaCliente: dividaCliente,
       );
 
   /// Gera e exporta o relatório financeiro consolidado do período em formato PDF A4.
@@ -37,6 +40,7 @@ class RelatoriosPdfService {
     required List<PedidoLoja> pedidosAceitos,
     required List<PagamentoFuncionario> pagamentos,
     required List<MovimentoEstoque> movimentos,
+    List<GastoDiario> gastos = const [],
     required double saidaEstoque,
     required bool contarEstoque,
   }) =>
@@ -48,6 +52,7 @@ class RelatoriosPdfService {
         pedidosAceitos: pedidosAceitos,
         pagamentos: pagamentos,
         movimentos: movimentos,
+        gastos: gastos,
         saidaEstoque: saidaEstoque,
         contarEstoque: contarEstoque,
       );
@@ -61,6 +66,7 @@ class RelatoriosPdfService {
     required double lucroBruto,
     required double margemBruta,
     required double despesasPessoal,
+    double gastosOperacionais = 0.0,
     required double resultadoLiquido,
     required double margemLiquida,
     required String rodape,
@@ -73,6 +79,7 @@ class RelatoriosPdfService {
         lucroBruto: lucroBruto,
         margemBruta: margemBruta,
         despesasPessoal: despesasPessoal,
+        gastosOperacionais: gastosOperacionais,
         resultadoLiquido: resultadoLiquido,
         margemLiquida: margemLiquida,
         rodape: rodape,

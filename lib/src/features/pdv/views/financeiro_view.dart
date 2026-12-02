@@ -5,6 +5,7 @@ import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/core/services/janela_windows_service.dart';
 import 'package:nous/src/core/widgets/custom_app_bar.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
+import 'package:nous/src/features/pdv/models/gasto_diario.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/movimento_estoque.dart';
 import 'package:nous/src/features/pdv/models/pagamento_funcionario.dart';
@@ -49,6 +50,7 @@ class _FinanceiroViewState extends State<FinanceiroView> {
   List<PedidoLoja> _pedidosPeriodoBanco = const [];
   List<MovimentoEstoque> _movimentosPeriodoBanco = const [];
   List<PagamentoFuncionario> _pagamentosPeriodoBanco = const [];
+  List<GastoDiario> _gastosPeriodoBanco = const [];
   String? _chavePeriodoCarregada;
 
   @override
@@ -113,6 +115,12 @@ class _FinanceiroViewState extends State<FinanceiroView> {
         dataInicio: desde,
         dataFim: ate,
       );
+      final gastosSqlite = await pdv.obterHistoricoGastosDiariosPaginado(
+        lojaId: widget.lojaId,
+        limite: null,
+        dataInicio: desde,
+        dataFim: ate,
+      );
 
       final pedidosAcumulados = <PedidoLoja>[];
       if (desde != null || ate != null) {
@@ -154,6 +162,7 @@ class _FinanceiroViewState extends State<FinanceiroView> {
         _pedidosPeriodoBanco = pedidosAcumulados;
         _movimentosPeriodoBanco = movimentosSqlite;
         _pagamentosPeriodoBanco = pagamentosSqlite;
+        _gastosPeriodoBanco = gastosSqlite;
       });
     } catch (_) {}
   }
@@ -168,13 +177,20 @@ class _FinanceiroViewState extends State<FinanceiroView> {
       for (final p in _pagamentosPeriodoBanco) p.id: p,
       for (final p in loja.pagamentosFuncionarios) p.id: p,
     };
+    final mapaGastos = <String, GastoDiario>{
+      for (final g in _gastosPeriodoBanco) g.id: g,
+      for (final g in loja.gastosDiarios) g.id: g,
+    };
     final movs = mapaMov.values.toList()
       ..sort((a, b) => b.dataHora.compareTo(a.dataHora));
     final pags = mapaPag.values.toList()
       ..sort((a, b) => b.dataHora.compareTo(a.dataHora));
+    final gastos = mapaGastos.values.toList()
+      ..sort((a, b) => b.dataHora.compareTo(a.dataHora));
     return loja.copyWith(
       movimentosEstoque: movs,
       pagamentosFuncionarios: pags,
+      gastosDiarios: gastos,
     );
   }
 
@@ -320,6 +336,11 @@ class _FinanceiroViewState extends State<FinanceiroView> {
     try {
       final desde = _inicioDoPeriodo;
       final ate = _fimDoPeriodo;
+      final gastosDoPeriodo = loja.gastosDiarios.where((g) {
+        if (desde != null && g.dataHora.isBefore(desde)) return false;
+        if (ate != null && g.dataHora.isAfter(ate)) return false;
+        return true;
+      }).toList();
       await ImpressaoService.imprimirFinanceiro(
         config: loja.configuracoesImpressora,
         loja: loja,
@@ -328,7 +349,8 @@ class _FinanceiroViewState extends State<FinanceiroView> {
         pedidosAceitos: _pedidosAceitos,
         pagamentos: FinanceiroOperacoesHelper.obterPagamentosDoPeriodo(loja: loja, desde: desde, ate: ate),
         movimentos: FinanceiroOperacoesHelper.obterMovimentosDoPeriodo(loja: loja, desde: desde, ate: ate),
-        saidaEstoque: FinanceiroOperacoesHelper.obterSaidaEstoqueDoPeriodo(loja: loja, desde: desde, ate: ate),
+        gastos: gastosDoPeriodo,
+        saidaEstoque: FinanceiroOperacoesHelper.obterSaidaEstoquePagaDoPeriodo(loja: loja, desde: desde, ate: ate),
         contarEstoque: _contarEstoque,
       );
       if (!mounted) return;
@@ -347,6 +369,11 @@ class _FinanceiroViewState extends State<FinanceiroView> {
     try {
       final desde = _inicioDoPeriodo;
       final ate = _fimDoPeriodo;
+      final gastosDoPeriodo = loja.gastosDiarios.where((g) {
+        if (desde != null && g.dataHora.isBefore(desde)) return false;
+        if (ate != null && g.dataHora.isAfter(ate)) return false;
+        return true;
+      }).toList();
       final caminho = await ImpressaoService.exportarFinanceiroPDF(
         loja: loja,
         periodo: _rotuloPeriodoAtual,
@@ -355,7 +382,8 @@ class _FinanceiroViewState extends State<FinanceiroView> {
         pedidosAceitos: _pedidosAceitos,
         pagamentos: FinanceiroOperacoesHelper.obterPagamentosDoPeriodo(loja: loja, desde: desde, ate: ate),
         movimentos: FinanceiroOperacoesHelper.obterMovimentosDoPeriodo(loja: loja, desde: desde, ate: ate),
-        saidaEstoque: FinanceiroOperacoesHelper.obterSaidaEstoqueDoPeriodo(loja: loja, desde: desde, ate: ate),
+        gastos: gastosDoPeriodo,
+        saidaEstoque: FinanceiroOperacoesHelper.obterSaidaEstoquePagaDoPeriodo(loja: loja, desde: desde, ate: ate),
         contarEstoque: _contarEstoque,
       );
       if (!mounted) return;
@@ -385,12 +413,23 @@ class _FinanceiroViewState extends State<FinanceiroView> {
         desde: desde,
         ate: ate,
       );
-      final cmv = FinanceiroOperacoesHelper.obterSaidaEstoqueDoPeriodo(loja: loja, desde: desde, ate: ate);
+      final cmv = FinanceiroOperacoesHelper.obterSaidaEstoquePagaDoPeriodo(
+          loja: loja, desde: desde, ate: ate);
       final lucroBruto = receita - cmv;
       final margemBruta = receita > 0 ? (lucroBruto / receita * 100) : 0.0;
-      final pagamentos = FinanceiroOperacoesHelper.obterPagamentosDoPeriodo(loja: loja, desde: desde, ate: ate);
-      final despesasPessoal = pagamentos.fold(0.0, (s, p) => s + p.valor);
-      final resultadoLiquido = lucroBruto - despesasPessoal;
+      final pagamentos = FinanceiroOperacoesHelper.obterPagamentosDoPeriodo(
+          loja: loja, desde: desde, ate: ate);
+      final despesasPessoal =
+          FinanceiroOperacoesHelper.obterTotalPagamentosPagos(pagamentos);
+      final gastosDoPeriodo = loja.gastosDiarios.where((g) {
+        if (desde != null && g.dataHora.isBefore(desde)) return false;
+        if (ate != null && g.dataHora.isAfter(ate)) return false;
+        return true;
+      }).toList();
+      final gastosOperacionais =
+          FinanceiroOperacoesHelper.obterTotalGastosPagos(gastosDoPeriodo);
+      final resultadoLiquido =
+          lucroBruto - despesasPessoal - gastosOperacionais;
       final margemLiquida =
           receita > 0 ? (resultadoLiquido / receita * 100) : 0.0;
 
@@ -402,6 +441,7 @@ class _FinanceiroViewState extends State<FinanceiroView> {
         lucroBruto: lucroBruto,
         margemBruta: margemBruta,
         despesasPessoal: despesasPessoal,
+        gastosOperacionais: gastosOperacionais,
         resultadoLiquido: resultadoLiquido,
         margemLiquida: margemLiquida,
         rodape: loja.configuracoesImpressora.rodape,
@@ -492,15 +532,19 @@ class _FinanceiroViewState extends State<FinanceiroView> {
               return true;
             }).toList();
             final saidaEstoque =
-                FinanceiroOperacoesHelper.obterSaidaEstoqueDoPeriodo(
+                FinanceiroOperacoesHelper.obterSaidaEstoquePagaDoPeriodo(
                     loja: loja, desde: desde, ate: ate);
             final pagamentos =
                 FinanceiroOperacoesHelper.obterPagamentosDoPeriodo(
                     loja: loja, desde: desde, ate: ate);
             final totalPagamentos =
-                pagamentos.fold(0.0, (soma, p) => soma + p.valor);
+                FinanceiroOperacoesHelper.obterTotalPagamentosPagos(pagamentos);
+            final totalGastosPagos =
+                FinanceiroOperacoesHelper.obterTotalGastosPagos(gastosDoPeriodo);
             final saldo = totalEntradas -
-                (totalPagamentos + (_contarEstoque ? saidaEstoque : 0));
+                (totalPagamentos +
+                    totalGastosPagos +
+                    (_contarEstoque ? saidaEstoque : 0));
             final totalAReceber =
                 FinanceiroOperacoesHelper.calcularTotalAReceber(
               pedidosAceitos: _pedidosAceitos,
@@ -522,6 +566,7 @@ class _FinanceiroViewState extends State<FinanceiroView> {
                           receita: totalEntradas,
                           cmv: saidaEstoque,
                           pagamentos: pagamentos,
+                          gastosOperacionais: totalGastosPagos,
                           onExportarPdf: () => _exportarDRE(loja),
                         ),
                 onImprimir: loja == null ? null : () => _imprimir(loja),
@@ -583,6 +628,7 @@ class _FinanceiroViewState extends State<FinanceiroView> {
                 theme: theme,
                 entradas: totalEntradas,
                 totalPagamentos: totalPagamentos,
+                gastosOperacionais: totalGastosPagos,
                 saidaEstoque: saidaEstoque,
                 contarEstoque: _contarEstoque,
                 onToggleContarEstoque: (valor) =>

@@ -296,6 +296,12 @@ class PreviewComandaTermicaWidget extends StatelessWidget {
                       'Descrição',
                       perfilHistorico.descricao,
                     ),
+                  if (camposClienteComanda.contains('divida'))
+                    _linhaDadoCliente(
+                      opcaoFonte,
+                      'Saldo devedor',
+                      'R\$ 45,00',
+                    ),
                   const SizedBox(height: 6),
                 ],
                 Center(

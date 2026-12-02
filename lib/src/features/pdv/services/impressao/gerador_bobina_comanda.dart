@@ -240,6 +240,7 @@ class GeradorBobinaComanda {
     required PedidoLoja pedido,
     Cliente? cliente,
     List<String> camposClienteComanda = kCamposClienteComandaPadrao,
+    double? dividaCliente,
   }) async {
     final doc = pw.Document();
     final tamanho = ImpressaoUtils.tamanhoEmPontos(config.tamanhoFonte);
@@ -262,8 +263,11 @@ class GeradorBobinaComanda {
           estilo: estilo, negrito: negrito);
     }
 
-    final linhasCliente =
-        ImpressaoUtils.dadosDoCliente(cliente, camposClienteComanda);
+    final linhasCliente = ImpressaoUtils.dadosDoCliente(
+      cliente,
+      camposClienteComanda,
+      dividaCliente: dividaCliente,
+    );
     final subtotal = pedido.itens.fold<double>(0.0, (s, i) => s + i.subtotal);
     final pagamentos = pedido.todosPagamentos;
 

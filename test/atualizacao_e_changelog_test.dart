@@ -164,5 +164,46 @@ void main() {
       );
       AtualizacaoService.pararMonitoramentoContinuo();
     });
+
+    test(
+        'extrairTagDeUrlRelease e montarUrlDownloadDiretoPorTag funcionam no fallback web sem API',
+        () {
+      expect(
+        AtualizacaoService.extrairTagDeUrlRelease(
+          'https://github.com/NousStudios/nous/releases/tag/v1.1.73',
+        ),
+        '1.1.73',
+      );
+      expect(
+        AtualizacaoService.extrairTagDeUrlRelease(
+          'https://github.com/NousStudios/nous/releases',
+        ),
+        isNull,
+      );
+
+      expect(
+        AtualizacaoService.montarUrlDownloadDiretoPorTag(
+          '1.1.73',
+          isWindows: false,
+        ),
+        'https://github.com/NousStudios/nous/releases/download/v1.1.73/Nous_Android_v1.1.73_Versao_Teste.apk',
+      );
+      expect(
+        AtualizacaoService.montarUrlDownloadDiretoPorTag(
+          '1.1.73',
+          isWindows: true,
+          pastaProtegida: false,
+        ),
+        'https://github.com/NousStudios/nous/releases/download/v1.1.73/Nous_Windows_v1.1.73.zip',
+      );
+      expect(
+        AtualizacaoService.montarUrlDownloadDiretoPorTag(
+          '1.1.73',
+          isWindows: true,
+          pastaProtegida: true,
+        ),
+        'https://github.com/NousStudios/nous/releases/download/v1.1.73/Nous_Instalador_v1.1.73_Versao_Teste.exe',
+      );
+    });
   });
 }

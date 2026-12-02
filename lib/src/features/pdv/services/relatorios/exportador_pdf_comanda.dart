@@ -13,6 +13,7 @@ class ExportadorPdfComanda {
     required String rodape,
     Cliente? cliente,
     List<String> camposClienteComanda = kCamposClienteComandaPadrao,
+    double? dividaCliente,
   }) async {
     final doc = pw.Document();
 
@@ -35,8 +36,11 @@ class ExportadorPdfComanda {
       subtotalItens += item.subtotal;
     }
 
-    final linhasCliente =
-        PdfFormatacaoUtil.dadosDoCliente(cliente, camposClienteComanda);
+    final linhasCliente = PdfFormatacaoUtil.dadosDoCliente(
+      cliente,
+      camposClienteComanda,
+      dividaCliente: dividaCliente,
+    );
     final pagamentos = pedido.todosPagamentos;
 
     pw.Widget linhaDupla(

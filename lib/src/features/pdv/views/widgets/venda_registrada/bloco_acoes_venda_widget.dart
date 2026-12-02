@@ -71,10 +71,20 @@ class _BlocoAcoesVendaWidgetState extends State<BlocoAcoesVendaWidget> {
     setState(() => _imprimindo = true);
     try {
       final config = _lerConfiguracoesDaLoja();
+      final loja = context.read<PdvProvider>().buscarPorId(widget.lojaId);
+      final cliente = _buscarClienteDoPedido();
+      final dividaCliente = (loja != null && cliente != null)
+          ? PedidoLoja.calcularDividaCliente(
+              loja.pedidosLoja,
+              clienteId: cliente.id,
+              clienteNome: cliente.nome,
+            )
+          : null;
       await ImpressaoService.imprimirComanda(
         config: config,
         pedido: widget.pedido,
-        cliente: _buscarClienteDoPedido(),
+        cliente: cliente,
+        dividaCliente: dividaCliente,
       );
       if (!mounted) return;
       _snack('Comanda enviada para a impressora.');
@@ -91,11 +101,21 @@ class _BlocoAcoesVendaWidgetState extends State<BlocoAcoesVendaWidget> {
     setState(() => _exportando = true);
     try {
       final config = _lerConfiguracoesDaLoja();
+      final loja = context.read<PdvProvider>().buscarPorId(widget.lojaId);
+      final cliente = _buscarClienteDoPedido();
+      final dividaCliente = (loja != null && cliente != null)
+          ? PedidoLoja.calcularDividaCliente(
+              loja.pedidosLoja,
+              clienteId: cliente.id,
+              clienteNome: cliente.nome,
+            )
+          : null;
       final caminho = await ImpressaoService.exportarComandaPDF(
         pedido: widget.pedido,
         rodape: config.rodape,
-        cliente: _buscarClienteDoPedido(),
+        cliente: cliente,
         camposClienteComanda: config.camposClienteComanda,
+        dividaCliente: dividaCliente,
       );
       if (!mounted) return;
       if (caminho == null) {

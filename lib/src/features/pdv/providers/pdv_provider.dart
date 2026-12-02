@@ -11,6 +11,7 @@ import 'package:nous/src/features/pdv/models/categoria_loja.dart';
 import 'package:nous/src/features/pdv/models/cliente.dart';
 import 'package:nous/src/features/pdv/models/configuracoes_impressora.dart';
 import 'package:nous/src/features/pdv/models/fornecedor.dart';
+import 'package:nous/src/features/pdv/models/gasto_diario.dart';
 import 'package:nous/src/features/pdv/models/grupo_componentes_loja.dart';
 import 'package:nous/src/features/pdv/models/item_loja.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
@@ -623,6 +624,22 @@ class PdvProvider extends ChangeNotifier with PdvOperacoesFinanceirasMixin {
         cpfFuncionario: cpfFuncionario,
       );
 
+  /// Consulta gastos diários paginados/por período diretamente no SQLite.
+  Future<List<GastoDiario>> obterHistoricoGastosDiariosPaginado({
+    required String lojaId,
+    int? limite = 150,
+    int offset = 0,
+    DateTime? dataInicio,
+    DateTime? dataFim,
+  }) =>
+      PdvOperacoesPedidosHelper.obterHistoricoGastosDiariosPaginado(
+        lojaId: lojaId,
+        limite: limite,
+        offset: offset,
+        dataInicio: dataInicio,
+        dataFim: dataFim,
+      );
+
   /// Consulta turnos de caixa paginados/por período diretamente no SQLite.
   Future<List<TurnoCaixa>> obterHistoricoTurnosPaginado({
     required String lojaId,
@@ -837,6 +854,17 @@ class PdvProvider extends ChangeNotifier with PdvOperacoesFinanceirasMixin {
       PdvOperacoesPedidosHelper.adicionarPedidoProgramado(
         lojaId: lojaId, pedido: pedido, mutarLojaAsync: _mutarLojaAsync,
         verificarEGerar: verificarEGerarPedidosProgramados,
+      );
+
+  Future<void> editarItensEObservacaoPedido(
+    String lojaId,
+    PedidoLoja pedidoAtualizado,
+  ) =>
+      PdvOperacoesPedidosHelper.editarItensEObservacaoPedido(
+        loja: buscarPorId(lojaId),
+        lojaId: lojaId,
+        pedidoAtualizado: pedidoAtualizado,
+        salvarEAtualizar: _salvarEAtualizar,
       );
 
   Future<void> atualizarPedidoProgramado(String lojaId, PedidoProgramado pedido) =>

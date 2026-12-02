@@ -25,6 +25,7 @@ class ComandaPedido extends StatelessWidget {
   final bool mostrarTitulo;
   final Cliente? cliente;
   final List<String> camposClienteComanda;
+  final double? dividaCliente;
 
   const ComandaPedido({
     super.key,
@@ -34,6 +35,7 @@ class ComandaPedido extends StatelessWidget {
     this.mostrarTitulo = true,
     this.cliente,
     this.camposClienteComanda = kCamposClienteComandaPadrao,
+    this.dividaCliente,
   });
 
   BoxDecoration get _decoracaoDoBloco => BoxDecoration(
@@ -146,34 +148,39 @@ class ComandaPedido extends StatelessWidget {
 
     linhas.add(_linhaDadoCliente('Cliente', pedido.clienteNome));
 
-    if (cliente == null) return linhas;
-
-    if (_deveMostrar('cnpj') && cliente!.cnpj.trim().isNotEmpty) {
-      linhas.add(_linhaDadoCliente('CNPJ', cliente!.cnpj.trim()));
-    }
-    if (_deveMostrar('telefone') && cliente!.telefone.trim().isNotEmpty) {
-      linhas.add(_linhaDadoCliente('Telefone', cliente!.telefone.trim()));
-    }
-    if (_deveMostrar('endereco')) {
-      final endereco = cliente!.endereco.trim();
-      final numero = cliente!.numero.trim();
-      if (endereco.isNotEmpty) {
-        final completo = numero.isEmpty ? endereco : '$endereco, $numero';
-        linhas.add(_linhaDadoCliente('Endereço', completo));
-      } else if (numero.isNotEmpty) {
-        linhas.add(_linhaDadoCliente('Número', numero));
+    if (cliente != null) {
+      if (_deveMostrar('cnpj') && cliente!.cnpj.trim().isNotEmpty) {
+        linhas.add(_linhaDadoCliente('CNPJ', cliente!.cnpj.trim()));
+      }
+      if (_deveMostrar('telefone') && cliente!.telefone.trim().isNotEmpty) {
+        linhas.add(_linhaDadoCliente('Telefone', cliente!.telefone.trim()));
+      }
+      if (_deveMostrar('endereco')) {
+        final endereco = cliente!.endereco.trim();
+        final numero = cliente!.numero.trim();
+        if (endereco.isNotEmpty) {
+          final completo = numero.isEmpty ? endereco : '$endereco, $numero';
+          linhas.add(_linhaDadoCliente('Endereço', completo));
+        } else if (numero.isNotEmpty) {
+          linhas.add(_linhaDadoCliente('Número', numero));
+        }
+      }
+      if (_deveMostrar('email') && cliente!.email.trim().isNotEmpty) {
+        linhas.add(_linhaDadoCliente('Email', cliente!.email.trim()));
+      }
+      if (_deveMostrar('redesSociais') &&
+          cliente!.redesSociais.trim().isNotEmpty) {
+        linhas.add(
+            _linhaDadoCliente('Redes sociais', cliente!.redesSociais.trim()));
+      }
+      if (_deveMostrar('descricao') && cliente!.descricao.trim().isNotEmpty) {
+        linhas.add(_linhaDadoCliente('Descrição', cliente!.descricao.trim()));
       }
     }
-    if (_deveMostrar('email') && cliente!.email.trim().isNotEmpty) {
-      linhas.add(_linhaDadoCliente('Email', cliente!.email.trim()));
-    }
-    if (_deveMostrar('redesSociais') &&
-        cliente!.redesSociais.trim().isNotEmpty) {
-      linhas.add(
-          _linhaDadoCliente('Redes sociais', cliente!.redesSociais.trim()));
-    }
-    if (_deveMostrar('descricao') && cliente!.descricao.trim().isNotEmpty) {
-      linhas.add(_linhaDadoCliente('Descrição', cliente!.descricao.trim()));
+    if (_deveMostrar('divida') &&
+        dividaCliente != null &&
+        dividaCliente! > 0.005) {
+      linhas.add(_linhaDadoCliente('Saldo devedor', _valor(dividaCliente!)));
     }
 
     return linhas;

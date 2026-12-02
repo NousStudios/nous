@@ -332,11 +332,19 @@ class _PedidoAceitoConteudo extends StatelessWidget {
         cliente = loja.clientesLoja.firstWhere((c) => c.id == pedido.clienteId);
       } catch (_) {}
     }
+    final dividaCliente = (loja != null && cliente != null)
+        ? PedidoLoja.calcularDividaCliente(
+            loja.pedidosLoja,
+            clienteId: cliente.id,
+            clienteNome: cliente.nome,
+          )
+        : null;
     try {
       await ImpressaoService.imprimirComanda(
         config: config,
         pedido: pedido,
         cliente: cliente,
+        dividaCliente: dividaCliente,
       );
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

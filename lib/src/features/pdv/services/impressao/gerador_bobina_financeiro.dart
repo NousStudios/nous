@@ -1,5 +1,6 @@
 import 'package:pdf/widgets.dart' as pw;
 import 'package:nous/src/features/pdv/models/configuracoes_impressora.dart';
+import 'package:nous/src/features/pdv/models/gasto_diario.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/movimento_estoque.dart';
 import 'package:nous/src/features/pdv/models/pagamento_funcionario.dart';
@@ -39,6 +40,7 @@ class GeradorBobinaFinanceiro {
     required List<PedidoLoja> pedidosAceitos,
     required List<PagamentoFuncionario> pagamentos,
     required List<MovimentoEstoque> movimentos,
+    List<GastoDiario> gastos = const [],
     required double saidaEstoque,
     required bool contarEstoque,
   }) async {
@@ -74,12 +76,12 @@ class GeradorBobinaFinanceiro {
       pedidosAceitos: pedidosAceitos,
       vendasConcluidas: vendas,
     );
-    double totalPagamentos = 0;
-    for (final p in pagamentos) {
-      totalPagamentos += p.valor;
-    }
+    final totalPagamentos =
+        FinanceiroOperacoesHelper.obterTotalPagamentosPagos(pagamentos);
+    final totalGastos =
+        FinanceiroOperacoesHelper.obterTotalGastosPagos(gastos);
     final totalSaidas =
-        totalPagamentos + (contarEstoque ? saidaEstoque : 0);
+        totalPagamentos + totalGastos + (contarEstoque ? saidaEstoque : 0);
     final saldo = totalEntradas - totalSaidas;
 
     final comprasPorFornecedor = _comprasPorFornecedor(movimentos);
@@ -197,36 +199,51 @@ class GeradorBobinaFinanceiro {
             }
           }
 
-          blocos.add(pw.SizedBox(height: 6));
-          blocos.add(pw.Divider());
-          blocos.add(
-            pw.Center(
-              child: pw.Text('SAÍDAS', style: estilo(negrito: true)),
-            ),
-          );
-          blocos.add(pw.SizedBox(height: 2));
-          blocos.add(
-            linhaDupla(
-              'Pagamentos a funcionários',
-              ImpressaoUtils.valor(totalPagamentos),
-            ),
-          );
-          if (contarEstoque) {
+          if (totalSaidas > 0.005 ||
+              pagamentos.isNotEmpty ||
+              gastos.isNotEmpty ||
+              saidaEstoque > 0.005) {
+            blocos.add(pw.SizedBox(height: 6));
+            blocos.add(pw.Divider());
             blocos.add(
-              linhaDupla('Custo de estoque',
-                  ImpressaoUtils.valor(saidaEstoque)),
+              pw.Center(
+                child: pw.Text('SAÍDAS', style: estilo(negrito: true)),
+              ),
+            );
+            blocos.add(pw.SizedBox(height: 2));
+            if (totalPagamentos > 0.005) {
+              blocos.add(
+                linhaDupla(
+                  'Pagamentos a funcionários',
+                  ImpressaoUtils.valor(totalPagamentos),
+                ),
+              );
+            }
+            if (totalGastos > 0.005) {
+              blocos.add(
+                linhaDupla(
+                  'Gastos do dia',
+                  ImpressaoUtils.valor(totalGastos),
+                ),
+              );
+            }
+            if (contarEstoque && saidaEstoque > 0.005) {
+              blocos.add(
+                linhaDupla('Custo de estoque',
+                    ImpressaoUtils.valor(saidaEstoque)),
+              );
+            }
+            blocos.add(
+              linhaDupla('Total', ImpressaoUtils.valor(totalSaidas),
+                  negrito: true),
+            );
+
+            blocos.add(pw.SizedBox(height: 6));
+            blocos.add(pw.Divider());
+            blocos.add(
+              linhaDupla('SALDO', ImpressaoUtils.valor(saldo), negrito: true),
             );
           }
-          blocos.add(
-            linhaDupla('Total', ImpressaoUtils.valor(totalSaidas),
-                negrito: true),
-          );
-
-          blocos.add(pw.SizedBox(height: 6));
-          blocos.add(pw.Divider());
-          blocos.add(
-            linhaDupla('SALDO', ImpressaoUtils.valor(saldo), negrito: true),
-          );
           if (totalAReceber > 0.005) {
             blocos.add(pw.SizedBox(height: 3));
             blocos.add(

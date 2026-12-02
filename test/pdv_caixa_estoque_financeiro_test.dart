@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nous/src/core/services/banco_dados_service.dart';
+import 'package:nous/src/features/pdv/models/gasto_diario.dart';
 import 'package:nous/src/features/pdv/models/item_loja.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/movimento_estoque.dart';
@@ -18,6 +19,7 @@ import 'package:nous/src/features/pdv/services/loja/pedidos_repositorio_loja.dar
 import 'package:nous/src/features/pdv/services/loja/turnos_repositorio_loja.dart';
 import 'package:nous/src/features/pdv/services/lojas_service.dart';
 import 'package:nous/src/features/pdv/services/outbox_pdv_service.dart';
+import 'package:nous/src/features/pdv/views/widgets/financeiro/financeiro_operacoes_helper.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -453,6 +455,83 @@ void main() {
 
       final mem = await PedidosRepositorioLoja.carregarParaMemoria(lojaId, limiteHistorico: 2);
       expect(mem.map((p) => p.id), ['ped_ativo_1', 'ped_conc_3', 'ped_conc_2']);
+    });
+
+    test('FinanceiroOperacoesHelper regime de caixa ignora despesas a prazo nao pagas', () {
+      final agora = DateTime(2026, 12, 2, 12, 0);
+      final loja = _loja().copyWith(
+        movimentosEstoque: [
+          MovimentoEstoque(
+            id: 'mov_pago',
+            itemId: 'item_1',
+            tipo: TipoMovimentoEstoque.entrada,
+            quantidade: 2,
+            custoUnitario: 25.0,
+            dataHora: agora,
+            formaPagamento: 'Pix',
+            pago: true,
+          ),
+          MovimentoEstoque(
+            id: 'mov_prazo_aberto',
+            itemId: 'item_1',
+            tipo: TipoMovimentoEstoque.entrada,
+            quantidade: 4,
+            custoUnitario: 25.0,
+            dataHora: agora,
+            formaPagamento: 'À Prazo',
+            pago: false,
+          ),
+        ],
+      );
+
+      final saidaPaga = FinanceiroOperacoesHelper.obterSaidaEstoquePagaDoPeriodo(
+        loja: loja,
+        desde: DateTime(2026, 12, 2),
+        ate: DateTime(2026, 12, 2, 23, 59, 59),
+      );
+      expect(saidaPaga, 50.0);
+
+      final pagamentos = [
+        PagamentoFuncionario(
+          id: 'pag_1',
+          cpf: '111',
+          nome: 'Ana',
+          valor: 80.0,
+          dataHora: agora,
+          formaPagamento: 'Dinheiro',
+          pago: true,
+        ),
+        PagamentoFuncionario(
+          id: 'pag_2',
+          cpf: '222',
+          nome: 'Beto',
+          valor: 120.0,
+          dataHora: agora,
+          formaPagamento: 'À Prazo',
+          pago: false,
+        ),
+      ];
+      expect(FinanceiroOperacoesHelper.obterTotalPagamentosPagos(pagamentos), 80.0);
+
+      final gastos = [
+        GastoDiario(
+          id: 'g_1',
+          descricao: 'Gás',
+          valor: 110.0,
+          dataHora: agora,
+          formaPagamento: 'Dinheiro',
+          pago: true,
+        ),
+        GastoDiario(
+          id: 'g_2',
+          descricao: 'Luz',
+          valor: 300.0,
+          dataHora: agora,
+          formaPagamento: 'À Prazo',
+          pago: false,
+        ),
+      ];
+      expect(FinanceiroOperacoesHelper.obterTotalGastosPagos(gastos), 110.0);
     });
   });
 }

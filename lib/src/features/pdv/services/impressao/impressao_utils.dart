@@ -113,44 +113,49 @@ class ImpressaoUtils {
 
   static List<MapEntry<String, String>> dadosDoCliente(
     Cliente? cliente,
-    List<String> camposSelecionados,
-  ) {
-    if (cliente == null) return const [];
+    List<String> camposSelecionados, {
+    double? dividaCliente,
+  }) {
     final linhas = <MapEntry<String, String>>[];
-
-    if (camposSelecionados.contains('cnpj') &&
-        cliente.cnpj.trim().isNotEmpty) {
-      linhas.add(MapEntry('CNPJ', cliente.cnpj.trim()));
-    }
-    if (camposSelecionados.contains('telefone') &&
-        cliente.telefone.trim().isNotEmpty) {
-      linhas.add(MapEntry('Telefone', cliente.telefone.trim()));
-    }
-    if (camposSelecionados.contains('endereco')) {
-      final endereco = cliente.endereco.trim();
-      final numero = cliente.numero.trim();
-      if (endereco.isNotEmpty) {
-        linhas.add(MapEntry(
-          'Endereço',
-          numero.isEmpty ? endereco : '$endereco, $numero',
-        ));
-      } else if (numero.isNotEmpty) {
-        linhas.add(MapEntry('Número', numero));
+    if (cliente != null) {
+      if (camposSelecionados.contains('cnpj') &&
+          cliente.cnpj.trim().isNotEmpty) {
+        linhas.add(MapEntry('CNPJ', cliente.cnpj.trim()));
+      }
+      if (camposSelecionados.contains('telefone') &&
+          cliente.telefone.trim().isNotEmpty) {
+        linhas.add(MapEntry('Telefone', cliente.telefone.trim()));
+      }
+      if (camposSelecionados.contains('endereco')) {
+        final endereco = cliente.endereco.trim();
+        final numero = cliente.numero.trim();
+        if (endereco.isNotEmpty) {
+          linhas.add(MapEntry(
+            'Endereço',
+            numero.isEmpty ? endereco : '$endereco, $numero',
+          ));
+        } else if (numero.isNotEmpty) {
+          linhas.add(MapEntry('Número', numero));
+        }
+      }
+      if (camposSelecionados.contains('email') &&
+          cliente.email.trim().isNotEmpty) {
+        linhas.add(MapEntry('Email', cliente.email.trim()));
+      }
+      if (camposSelecionados.contains('redesSociais') &&
+          cliente.redesSociais.trim().isNotEmpty) {
+        linhas.add(MapEntry('Redes sociais', cliente.redesSociais.trim()));
+      }
+      if (camposSelecionados.contains('descricao') &&
+          cliente.descricao.trim().isNotEmpty) {
+        linhas.add(MapEntry('Descrição', cliente.descricao.trim()));
       }
     }
-    if (camposSelecionados.contains('email') &&
-        cliente.email.trim().isNotEmpty) {
-      linhas.add(MapEntry('Email', cliente.email.trim()));
+    if (camposSelecionados.contains('divida') &&
+        dividaCliente != null &&
+        dividaCliente > 0.005) {
+      linhas.add(MapEntry('Saldo devedor', valor(dividaCliente)));
     }
-    if (camposSelecionados.contains('redesSociais') &&
-        cliente.redesSociais.trim().isNotEmpty) {
-      linhas.add(MapEntry('Redes sociais', cliente.redesSociais.trim()));
-    }
-    if (camposSelecionados.contains('descricao') &&
-        cliente.descricao.trim().isNotEmpty) {
-      linhas.add(MapEntry('Descrição', cliente.descricao.trim()));
-    }
-
     return linhas;
   }
 

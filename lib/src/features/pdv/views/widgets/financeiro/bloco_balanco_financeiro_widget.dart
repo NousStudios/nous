@@ -6,6 +6,7 @@ class BlocoBalancoFinanceiroWidget extends StatelessWidget {
   final AppTheme theme;
   final double entradas;
   final double totalPagamentos;
+  final double gastosOperacionais;
   final double saidaEstoque;
   final bool contarEstoque;
   final ValueChanged<bool> onToggleContarEstoque;
@@ -29,6 +30,7 @@ class BlocoBalancoFinanceiroWidget extends StatelessWidget {
     required this.theme,
     required this.entradas,
     required this.totalPagamentos,
+    this.gastosOperacionais = 0.0,
     required this.saidaEstoque,
     required this.contarEstoque,
     required this.onToggleContarEstoque,
@@ -57,6 +59,12 @@ class BlocoBalancoFinanceiroWidget extends StatelessWidget {
             'Saídas (funcionários)',
             valorFormatado(totalPagamentos),
           ),
+          if (gastosOperacionais > 0.005)
+            linha(
+              theme,
+              'Saídas (gastos do dia)',
+              valorFormatado(gastosOperacionais),
+            ),
           if (!ehFretes || saidaEstoque > 0) ...[
             linha(
               theme,
