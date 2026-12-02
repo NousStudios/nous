@@ -9,6 +9,7 @@ import 'package:nous/src/features/pdv/models/turno_caixa.dart';
 import 'package:nous/src/features/pdv/providers/helpers/pdv_estoque_financeiro_helper.dart';
 import 'package:nous/src/features/pdv/providers/helpers/pdv_pedidos_programados_helper.dart';
 import 'package:nous/src/features/pdv/providers/helpers/pdv_sessao_rede_helper.dart';
+import 'package:nous/src/features/pdv/services/loja/pedidos_repositorio_loja.dart';
 import 'package:nous/src/features/pdv/services/lojas_service.dart';
 import 'package:nous/src/features/pdv/services/rede_local/cliente_rede_local.dart';
 import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.dart';
@@ -49,6 +50,17 @@ class PdvOperacoesPedidosHelper {
     return mapa.values.toList()
       ..sort((a, b) => b.dataHora.compareTo(a.dataHora));
   }
+
+  static Future<List<PedidoLoja>> obterPedidosComFiadoNoPeriodo({
+    required String lojaId,
+    DateTime? dataInicio,
+    DateTime? dataFim,
+  }) =>
+      PedidosRepositorioLoja.carregarComPagamentosFiado(
+        lojaId: lojaId,
+        dataInicio: dataInicio,
+        dataFim: dataFim,
+      );
 
   static Future<List<PedidoLoja>> obterHistoricoPedidosCliente({
     required String lojaId,

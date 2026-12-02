@@ -90,6 +90,9 @@ class GerenciadorClientesFornecedoresLoja {
       clienteId,
       valor,
       clienteNome: nomeCliente.isNotEmpty ? nomeCliente : null,
+      formaPagamento: formaPagamento,
+      autorCpf: obterCpfLogado(),
+      autorNome: obterNomeLogado(),
     );
     setState(() {
       pedidos
@@ -97,19 +100,33 @@ class GerenciadorClientesFornecedoresLoja {
         ..addAll(atualizados);
     });
 
+    // Persiste primeiro os pedidos abatidos antes de mutar o turno de caixa,
+    // evitando que o suprimento assíncrono sobrescreva a lista antiga de pedidos.
+    persistirListasLoja();
+
     final context = obterContext();
     if (formaPagamento.trim().toLowerCase() == 'dinheiro') {
-      context.read<PdvProvider>().registrarMovimentoCaixa(
-            lojaId,
-            tipo: TipoMovimentoCaixa.suprimento,
-            valor: valor,
-            motivo: 'Recebimento de fiado - $nomeCliente',
-            cpf: obterCpfLogado(),
-            nome: obterNomeLogado(),
-          );
+      final pdv = context.read<PdvProvider>();
+      if (pdv.turnoCaixaAberto(lojaId) != null) {
+        pdv.registrarMovimentoCaixa(
+          lojaId,
+          tipo: TipoMovimentoCaixa.suprimento,
+          valor: valor,
+          motivo: 'Recebimento de fiado - $nomeCliente',
+          cpf: obterCpfLogado(),
+          nome: obterNomeLogado(),
+        );
+      } else if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Pagamento abatido na ficha. Caixa fechado: o valor não foi lançado como suprimento no turno.',
+            ),
+            duration: Duration(seconds: 4),
+          ),
+        );
+      }
     }
-
-    persistirListasLoja();
 
     for (final p in atualizados) {
       final anterior = anterioresPorId[p.id];

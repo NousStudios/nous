@@ -122,7 +122,16 @@ class _FinanceiroViewState extends State<FinanceiroView> {
           dataInicio: desde,
           dataFim: ate,
         );
-        pedidosAcumulados.addAll(lote);
+        final fiadosNoPeriodo = await pdv.obterPedidosComFiadoNoPeriodo(
+          lojaId: widget.lojaId,
+          dataInicio: desde,
+          dataFim: ate,
+        );
+        final mapaPeriodo = <String, PedidoLoja>{
+          for (final p in lote) p.id: p,
+          for (final p in fiadosNoPeriodo) p.id: p,
+        };
+        pedidosAcumulados.addAll(mapaPeriodo.values);
       } else {
         const tamanhoLote = 500;
         var offset = 0;
@@ -215,7 +224,10 @@ class _FinanceiroViewState extends State<FinanceiroView> {
     final desde = _inicioDoPeriodo;
     final ate = _fimDoPeriodo;
     return todos.where((p) {
-      if (p.status != StatusPedido.concluido) return false;
+      final elegivel = p.status == StatusPedido.concluido ||
+          (p.status == StatusPedido.aceito &&
+              (p.quitado || p.valorPago > 0.005));
+      if (!elegivel) return false;
       if (desde != null && p.dataHora.isBefore(desde)) return false;
       if (ate != null && p.dataHora.isAfter(ate)) return false;
       return true;
@@ -366,7 +378,13 @@ class _FinanceiroViewState extends State<FinanceiroView> {
     try {
       final desde = _inicioDoPeriodo;
       final ate = _fimDoPeriodo;
-      final receita = FinanceiroOperacoesHelper.calcularTotalEntradas(_vendasConcluidas);
+      final todosPedidos = _todosPedidosDisponiveis(loja);
+      final receita = FinanceiroOperacoesHelper.calcularTotalEntradas(
+        _vendasConcluidas,
+        pedidosComFiado: todosPedidos,
+        desde: desde,
+        ate: ate,
+      );
       final cmv = FinanceiroOperacoesHelper.obterSaidaEstoqueDoPeriodo(loja: loja, desde: desde, ate: ate);
       final lucroBruto = receita - cmv;
       final margemBruta = receita > 0 ? (lucroBruto / receita * 100) : 0.0;
@@ -413,7 +431,10 @@ class _FinanceiroViewState extends State<FinanceiroView> {
       if (desde != null && p.dataHora.isBefore(desde)) return false;
       if (ate != null && p.dataHora.isAfter(ate)) return false;
       if (_formaFiltroVendas != null &&
-          !p.todosPagamentos.any((pag) => pag.forma == _formaFiltroVendas)) {
+          !p.todosPagamentos.any(
+            (pag) => PedidoLoja.mesmaFormaPagamento(
+                pag.forma, _formaFiltroVendas!),
+          )) {
         return false;
       }
       if (termo.isEmpty) return true;
@@ -455,9 +476,15 @@ class _FinanceiroViewState extends State<FinanceiroView> {
             final desde = _inicioDoPeriodo;
             final ate = _fimDoPeriodo;
             _agendarCargaSePeriodoMudou(desde, ate);
+            final todosPedidos = _todosPedidosDisponiveis(loja);
             final vendasConcluidas = _vendasConcluidas;
             final totalEntradas =
-                FinanceiroOperacoesHelper.calcularTotalEntradas(vendasConcluidas);
+                FinanceiroOperacoesHelper.calcularTotalEntradas(
+              vendasConcluidas,
+              pedidosComFiado: todosPedidos,
+              desde: desde,
+              ate: ate,
+            );
 
             final gastosDoPeriodo = (loja?.gastosDiarios ?? []).where((g) {
               if (desde != null && g.dataHora.isBefore(desde)) return false;
@@ -523,8 +550,15 @@ class _FinanceiroViewState extends State<FinanceiroView> {
                 valorFormatado: FinanceiroOperacoesHelper.valorFormatado,
                 entradasPorForma: (f) =>
                     FinanceiroOperacoesHelper.calcularEntradasPorForma(
-                        vendasConcluidas, f),
+                  vendasConcluidas,
+                  f,
+                  pedidosComFiado: todosPedidos,
+                  desde: desde,
+                  ate: ate,
+                ),
                 gastosDiarios: gastosDoPeriodo,
+                pedidosPeriodo: todosPedidos,
+                totalEntradasReais: totalEntradas,
               ),
               const SizedBox(height: 16),
               BlocoEntradasFinanceiroWidget(
@@ -532,7 +566,12 @@ class _FinanceiroViewState extends State<FinanceiroView> {
                 formasDePagamento: FinanceiroOperacoesHelper.formasDePagamento,
                 entradasPorForma: (f) =>
                     FinanceiroOperacoesHelper.calcularEntradasPorForma(
-                        vendasConcluidas, f),
+                  vendasConcluidas,
+                  f,
+                  pedidosComFiado: todosPedidos,
+                  desde: desde,
+                  ate: ate,
+                ),
                 totalEntradas: totalEntradas,
                 valorFormatado: FinanceiroOperacoesHelper.valorFormatado,
                 decoracaoBloco: _decoracaoDoBloco,

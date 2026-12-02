@@ -16,14 +16,14 @@ O que cada tela mostra está em `MAPA_DO_APP.md`. Aqui ficam **as regras de cál
 - **Desconto e acréscimo:** valor em R$ ou `%` (ex.: `10%`, `2.5%`); % sobre o subtotal dos itens; cupom discrimina `Desconto (X%)` / `Acréscimo (X%)`.
 - **Frete:** `PedidoLoja.frete`, somado ao total e discriminado na comanda térmica.
 - **Pagamentos múltiplos:** `List<PagamentoParcial>`, lidos por `pedido.todosPagamentos`. `PedidoLoja.pagamentosExtras` guarda todos os pagamentos de fechamento de mesa (sem descartar o índice 0).
-- **Troco:** excesso real sobre o total (`TotalPagamentos - Total`); grava o valor líquido recebido.
+- **Troco:** excesso real sobre o total (`TotalPagamentos - Total`); grava o valor líquido recebido. `PedidoLoja.pagamentosLiquidos` desconta o troco prioritariamente das parcelas em Dinheiro para que vendas mistas não inflem o Caixa nem o Financeiro.
 - **À Prazo:** nome padronizado `'À Prazo'`; `PedidoLoja.temAPrazo` tolera `'A Prazo'` e `'Fiado / A Prazo'`.
-  - Venda quitada ou sem débito a prazo nasce com `quitado: true` e `valorPago: total`.
+  - Venda quitada ou sem débito a prazo nasce com `quitado: true` e `valorPago: total` (com tolerância de `0.005` para ponto flutuante).
   - Venda a prazo ou mista registra em `valorPago` o recebido na hora (`valorPagoNaoPrazo`), para `valorRestante` ser exato.
   - Cancelados são excluídos de `aPrazoEmAberto`, relatórios e faturamento.
-  - Modo Balcão: À Prazo exige cliente cadastrado (não existe "Consumidor Final" pendente).
+  - Modo Balcão: À Prazo exige cliente cadastrado (não existe "Consumidor Final" pendente), grava `valorRecebido: 0.0` e bloqueia pagamentos em Dinheiro abaixo do total.
   - Fechamento de mesa à prazo exige cliente (cadastro rápido se necessário); `clienteId` é vinculado automaticamente se existir cliente com o nome da comanda.
-- **Quitação universal (`aplicarPagamentoAPrazo`):** quita por `clienteId` **e** por `clienteNome`. **Quitação rápida** na comanda (`quitarPedidoLoja`): confirma valor, escolhe forma, gera suprimento no caixa se for dinheiro, registra auditoria.
+- **Quitação universal (`aplicarPagamentoAPrazo`) e `PagamentoFiado`:** `PedidoLoja.pertenceAoCliente` / `calcularDividaCliente` exigem `clienteId` quando preenchido (evitando misturar clientes homônimos) e só comparam nome normalizado em pedidos legados sem `clienteId`. Todo abate atualiza `atualizadaEm` e grava um `PagamentoFiado` estruturado (`id`, `dataHora`, `valor`, `formaPagamento`, `autorCpf`, `autorNome`), que é mesclado aditivamente e nunca regride em `ConsolidadorLojaLocal.mesclarDoisPedidos`. **Quitação rápida** na comanda (`quitarPedidoLoja`): confirma valor, escolhe forma, persiste o pedido antes de gerar suprimento no caixa (se dinheiro), propaga na rede local e registra auditoria.
 - **Venda concluída:** `VendaConcluidaDialog` protegido (`PopScope(canPop: false)`); sair pergunta salvar ou descartar.
 - **Impressão automática ao concluir:** `ConfiguracoesImpressora.imprimirAutomaticoAoConcluir`.
 
@@ -60,7 +60,7 @@ O que cada tela mostra está em `MAPA_DO_APP.md`. Aqui ficam **as regras de cál
 - **Abertura:** fundo de troco, CPF e nome do responsável, data/hora.
 - **Suprimento** (entrada) e **Sangria** (saída): justificativa obrigatória, auditadas em `RegistroAcao`, integradas ao turno. Quitação de fiado em dinheiro com caixa aberto gera suprimento automático.
 - **Fechamento cego:** conta Dinheiro, Crédito, Débito, PIX e Outros sem ver o esperado.
-- **Dinheiro líquido:** `Entradas em Dinheiro − Troco`, considerando pedidos `aceito` e `concluido` do turno. Venda simples já é líquida (`p.valor`); só em pagamentos múltiplos o troco é abatido, **sem dupla dedução** (`_vendasDinheiro`).
+- **Dinheiro líquido:** `FinanceiroOperacoesHelper.calcularVendasTurno` soma `pagamentosLiquidos` dos pedidos `aceito` e `concluido` do turno (excluindo `cancelado` e `novo`), descontando o troco prioritariamente do Dinheiro **sem dupla dedução**. `obterUltimoTurno` seleciona sempre o turno mais recente por `dataAbertura`.
 - **Saldo em mãos:** `Saldo Inicial + Suprimentos − Sangrias + Vendas em Dinheiro Líquidas`.
 - **Discriminação no fechamento e cupom:** `Vendas em Dinheiro (+)`, `Vendas Pix / Cartão (+)`, `Vendas à Prazo / Fiado (a receber)` (não entra no saldo de caixa).
 - Comprovantes: `imprimirFechamentoCaixa`, `imprimirMovimentoCaixa` (com linha de assinatura).
@@ -68,6 +68,7 @@ O que cada tela mostra está em `MAPA_DO_APP.md`. Aqui ficam **as regras de cál
 
 ## 7. Financeiro
 
+- **Regime de Caixa e Recebimentos de Fiado:** `FinanceiroOperacoesHelper.calcularEntradasPorForma` usa `PedidoLoja.mesmaFormaPagamento` (reconhecendo `'Cartão de Crédito'`, `'Cartão de Débito'`, `'PIX'`, etc.) e `pagamentosLiquidos` (sem inflar troco). Vendas `'À Prazo'` não entram no `Total de Entradas` realizado (ficam em `A Receber` e na linha informativa `'À Prazo'`); os abatimentos (`PagamentoFiado`) entram nas formas reais (`Dinheiro`, `Pix`, `Débito`, `Crédito`, `Voucher`) na data do recebimento, inclusive para fiados antigos carregados via `PedidosRepositorioLoja.carregarComPagamentosFiado`.
 - **Transparência:** o trabalhador vê os mesmos números do dono.
 - **Total Devido (A Pagar) Unificado:** o resumo operacional agrega em um único indicador soberano todas as contas a pagar da loja: diárias de trabalhadores pendentes (`!pagamento.pago`), compras de estoque a prazo de fornecedores (`movimento.formaPagamento == 'À Prazo' && !movimento.pago`) e compras/gastos do dia declarados pendentes (`!gasto.pago`).
 - **Gastos do Dia e Gastos Fixos Recorrentes (`GastoFixo`):** suporta despesas operacionais avulsas de abertura de portas e despesas fixas com periodicidade configurável (diária, semanal, mensal, dias alternados e dias específicos da semana como toda quinta-feira), com controle de forma de pagamento e status de quitação.

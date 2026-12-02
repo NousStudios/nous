@@ -8,6 +8,7 @@ import 'package:nous/src/features/notificacoes/services/convites_service.dart';
 import 'package:nous/src/features/pdv/models/cliente.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
+import 'package:nous/src/features/pdv/services/loja/consolidador_loja_local.dart';
 import 'package:nous/src/features/pdv/services/lojas_service.dart';
 import 'package:nous/src/features/pdv/services/rede_local/handlers/autorizador_loja_balcao.dart';
 import 'package:nous/src/features/pdv/services/rede_local/handlers/servidor_ws_message_handler.dart';
@@ -76,11 +77,14 @@ class ServidorWsPdvConvitesHelper {
       final pedidos = List<PedidoLoja>.from(lojaAtual.pedidosLoja);
       final idx = pedidos.indexWhere((p) => p.id == pedido.id);
       final ehNovo = !pedido.excluido && idx == -1;
+      PedidoLoja pedidoFinal = pedido;
       if (pedido.excluido) {
         pedidos.removeWhere((p) => p.id == pedido.id);
         LojasService.excluirPedidoIndividual(lojaAtual.id, pedido.id);
       } else if (idx != -1) {
-        pedidos[idx] = pedido;
+        pedidoFinal =
+            ConsolidadorLojaLocal.mesclarDoisPedidos(pedidos[idx], pedido);
+        pedidos[idx] = pedidoFinal;
       } else {
         pedidos.insert(0, pedido);
       }
@@ -96,7 +100,7 @@ class ServidorWsPdvConvitesHelper {
       final payload = jsonEncode({
         'tipo': ehNovo ? 'pedido_adicionado' : 'pedido_atualizado',
         'lojaId': lojaAtual.id,
-        'pedido': pedido.toJson(),
+        'pedido': pedidoFinal.toJson(),
       });
       ctx.retransmitirParaOutros(payload, exceto: ws);
     } else {

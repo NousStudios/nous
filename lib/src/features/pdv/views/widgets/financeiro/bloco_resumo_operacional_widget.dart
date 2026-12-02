@@ -3,6 +3,7 @@ import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/features/pdv/models/gasto_diario.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
+import 'package:nous/src/features/pdv/views/widgets/financeiro/financeiro_operacoes_helper.dart';
 import 'package:nous/src/features/pdv/views/widgets/financeiro/seletor_periodo_financeiro_widget.dart';
 
 /// Bloco que renderiza o dashboard de métricas do período selecionado:
@@ -19,6 +20,8 @@ class BlocoResumoOperacionalWidget extends StatelessWidget {
   final String Function(double v) valorFormatado;
   final double Function(String forma) entradasPorForma;
   final List<GastoDiario> gastosDiarios;
+  final List<PedidoLoja>? pedidosPeriodo;
+  final double? totalEntradasReais;
 
   const BlocoResumoOperacionalWidget({
     super.key,
@@ -33,6 +36,8 @@ class BlocoResumoOperacionalWidget extends StatelessWidget {
     required this.valorFormatado,
     required this.entradasPorForma,
     this.gastosDiarios = const [],
+    this.pedidosPeriodo,
+    this.totalEntradasReais,
   });
 
   Widget _itemMetricaResumo({
@@ -92,32 +97,42 @@ class BlocoResumoOperacionalWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     if (loja == null) return const SizedBox.shrink();
 
-    final todosPedidos = loja!.pedidosLoja;
+    final todosPedidos = pedidosPeriodo ?? loja!.pedidosLoja;
 
     final pedidosPeriodoConcluidos = todosPedidos.where((p) {
-      if (p.status != StatusPedido.concluido) return false;
+      final elegivel = p.status == StatusPedido.concluido ||
+          (p.status == StatusPedido.aceito &&
+              (p.quitado || p.valorPago > 0.005));
+      if (!elegivel) return false;
       if (desde != null && p.dataHora.isBefore(desde!)) return false;
       if (ate != null && p.dataHora.isAfter(ate!)) return false;
       return true;
     }).toList();
 
     final pedidosPeriodoEmAberto = todosPedidos.where((p) {
-      if (p.status != StatusPedido.aceito && p.status != StatusPedido.novo) {
-        return false;
+      if (p.status == StatusPedido.cancelado) return false;
+      if (p.status == StatusPedido.aceito && !p.quitado) {
+        if (desde != null && p.dataHora.isBefore(desde!)) return false;
+        if (ate != null && p.dataHora.isAfter(ate!)) return false;
+        return true;
       }
-      if (desde != null && p.dataHora.isBefore(desde!)) return false;
-      if (ate != null && p.dataHora.isAfter(ate!)) return false;
-      return true;
+      if (p.status == StatusPedido.concluido && p.aPrazoEmAberto) {
+        if (desde != null && p.dataHora.isBefore(desde!)) return false;
+        if (ate != null && p.dataHora.isAfter(ate!)) return false;
+        return true;
+      }
+      return false;
     }).toList();
 
     final totalVendas = pedidosPeriodoConcluidos.length;
-    final faturamento = pedidosPeriodoConcluidos.fold<double>(
-      0.0,
-      (soma, p) => soma + p.valor,
-    );
+    final faturamento = totalEntradasReais ??
+        pedidosPeriodoConcluidos.fold<double>(
+          0.0,
+          (soma, p) => soma + p.valor,
+        );
     final totalEmAberto = pedidosPeriodoEmAberto.fold<double>(
       0.0,
-      (soma, p) => soma + p.valor,
+      (soma, p) => soma + p.valorRestante,
     );
     final ticketMedio = totalVendas == 0 ? 0.0 : faturamento / totalVendas;
     final totalGastosDeclarados =
@@ -167,34 +182,18 @@ class BlocoResumoOperacionalWidget extends StatelessWidget {
       final turnoAberto = loja!.turnosCaixa.where((t) => t.aberto).firstOrNull;
       caixaAberto = turnoAberto != null;
       if (turnoAberto != null) {
-        double vendasDinheiroTurno = 0.0;
-        for (final p in loja!.pedidosLoja) {
-          if (p.status == StatusPedido.cancelado) continue;
-          if (p.dataHora.isAfter(turnoAberto.dataAbertura) ||
-              p.dataHora.isAtSameMomentAs(turnoAberto.dataAbertura)) {
-            if (p.pagamentosExtras.isNotEmpty) {
-              for (final pag in p.todosPagamentos) {
-                if (pag.forma.toLowerCase() == 'dinheiro') {
-                  vendasDinheiroTurno += pag.valor;
-                }
-              }
-              vendasDinheiroTurno -= p.troco;
-            } else {
-              if (p.formaPagamento.toLowerCase() == 'dinheiro') {
-                vendasDinheiroTurno += p.valor;
-              }
-            }
-          }
-        }
-        if (vendasDinheiroTurno < 0) vendasDinheiroTurno = 0.0;
+        final vendasTurno = FinanceiroOperacoesHelper.calcularVendasTurno(
+          todosPedidos,
+          turnoAberto.dataAbertura,
+        );
         saldoEmDinheiro = turnoAberto.saldoInicial +
             turnoAberto.totalSuprimentos -
             turnoAberto.totalSangrias +
-            vendasDinheiroTurno;
+            vendasTurno.dinheiro;
         if (saldoEmDinheiro < 0) saldoEmDinheiro = 0.0;
       } else {
         final ultimoTurno =
-            loja!.turnosCaixa.isNotEmpty ? loja!.turnosCaixa.last : null;
+            FinanceiroOperacoesHelper.obterUltimoTurno(loja!.turnosCaixa);
         if (ultimoTurno != null && ultimoTurno.saldoFinalInformado != null) {
           saldoEmDinheiro = ultimoTurno.saldoFinalInformado!;
         }
@@ -210,33 +209,18 @@ class BlocoResumoOperacionalWidget extends StatelessWidget {
           turnosDoPeriodo.where((t) => t.aberto).firstOrNull;
       caixaAberto = turnoAbertoPeriodo != null;
 
-      if (turnosDoPeriodo.isNotEmpty) {
-        final turnoRef = turnosDoPeriodo.last;
+      final turnoRef = turnoAbertoPeriodo ??
+          FinanceiroOperacoesHelper.obterUltimoTurno(turnosDoPeriodo);
+      if (turnoRef != null) {
         if (turnoRef.aberto) {
-          double vendasDinheiroTurno = 0.0;
-          for (final p in loja!.pedidosLoja) {
-            if (p.status == StatusPedido.cancelado) continue;
-            if (p.dataHora.isAfter(turnoRef.dataAbertura) ||
-                p.dataHora.isAtSameMomentAs(turnoRef.dataAbertura)) {
-              if (p.pagamentosExtras.isNotEmpty) {
-                for (final pag in p.todosPagamentos) {
-                  if (pag.forma.toLowerCase() == 'dinheiro') {
-                    vendasDinheiroTurno += pag.valor;
-                  }
-                }
-                vendasDinheiroTurno -= p.troco;
-              } else {
-                if (p.formaPagamento.toLowerCase() == 'dinheiro') {
-                  vendasDinheiroTurno += p.valor;
-                }
-              }
-            }
-          }
-          if (vendasDinheiroTurno < 0) vendasDinheiroTurno = 0.0;
+          final vendasTurno = FinanceiroOperacoesHelper.calcularVendasTurno(
+            todosPedidos,
+            turnoRef.dataAbertura,
+          );
           saldoEmDinheiro = turnoRef.saldoInicial +
               turnoRef.totalSuprimentos -
               turnoRef.totalSangrias +
-              vendasDinheiroTurno;
+              vendasTurno.dinheiro;
         } else if (turnoRef.saldoFinalInformado != null) {
           saldoEmDinheiro = turnoRef.saldoFinalInformado!;
         } else {

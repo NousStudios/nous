@@ -583,8 +583,9 @@ class ConsolidadorLojaLocal {
     return null;
   }
 
-  /// Mescla soberana de dois pedidos com o mesmo ID respeitando LWW, tombstones,
-  /// máquina de estados, quitações e integridade de itens e comentários.
+  /// Mescla soberana de dois pedidos com o mesmo ID respeitando tombstones,
+  /// LWW para metadados, máquina de estados, quitações monotônicas (nunca regridem)
+  /// e integridade de itens e comentários.
   static PedidoLoja mesclarDoisPedidos(PedidoLoja a, PedidoLoja b) {
     final lww = _bVencePorLwwOuTombstone(
       atualizadaEmA: a.atualizadaEm,
@@ -592,7 +593,9 @@ class ConsolidadorLojaLocal {
       atualizadaEmB: b.atualizadaEm,
       excluidoB: b.excluido,
     );
-    if (lww != null) return lww ? b : a;
+    if ((a.excluido || b.excluido) && lww != null) {
+      return lww ? b : a;
+    }
     if (a.excluido && b.excluido) return b;
 
     int pesoStatus(StatusPedido s) {
@@ -629,6 +632,17 @@ class ConsolidadorLojaLocal {
 
     final quitadoFinal = a.quitado || b.quitado;
     final valorPagoFinal = a.valorPago >= b.valorPago ? a.valorPago : b.valorPago;
+
+    final mapaPagamentosFiado = <String, PagamentoFiado>{};
+    for (final pg in a.pagamentosFiado) {
+      mapaPagamentosFiado[pg.id] = pg;
+    }
+    for (final pg in b.pagamentosFiado) {
+      mapaPagamentosFiado.putIfAbsent(pg.id, () => pg);
+    }
+    final pagamentosFiadoFinal = mapaPagamentosFiado.values.toList()
+      ..sort((x, y) => x.dataHora.compareTo(y.dataHora));
+
     final comandaFinal = b.comanda.isNotEmpty ? b.comanda : a.comanda;
 
     String comentarioFinal = a.comentario;
@@ -649,20 +663,30 @@ class ConsolidadorLojaLocal {
       }
     }
 
-    final pedidoBase = a.dataHora.isBefore(b.dataHora) ? a : b;
+    final pedidoBase = lww != null
+        ? (lww ? b : a)
+        : (a.dataHora.isBefore(b.dataHora) ? a : b);
+
+    DateTime? atualizadaEmFinal = a.atualizadaEm ?? b.atualizadaEm;
+    if (a.atualizadaEm != null && b.atualizadaEm != null) {
+      atualizadaEmFinal = a.atualizadaEm!.isAfter(b.atualizadaEm!)
+          ? a.atualizadaEm
+          : b.atualizadaEm;
+    }
 
     return pedidoBase.copyWith(
       status: statusFinal,
       motivoCancelamento: motivoCancelamentoFinal,
       quitado: quitadoFinal,
       valorPago: valorPagoFinal,
+      pagamentosFiado: pagamentosFiadoFinal,
       comanda: comandaFinal,
       comentario: comentarioFinal,
       comentarioAutorCpf: cpfAutorFinal,
       comentarioAutorNome: nomeAutorFinal,
       comentarioAutorEmail: emailAutorFinal,
       comentarioDataHora: dataHoraComentarioFinal,
-      atualizadaEm: a.atualizadaEm ?? b.atualizadaEm,
+      atualizadaEm: atualizadaEmFinal,
     );
   }
 

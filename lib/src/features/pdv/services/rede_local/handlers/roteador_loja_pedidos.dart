@@ -15,6 +15,7 @@ import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/models/registro_acao.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:nous/src/features/pdv/services/imagem_service.dart';
+import 'package:nous/src/features/pdv/services/loja/consolidador_loja_local.dart';
 import 'package:nous/src/features/pdv/services/lojas_service.dart';
 import 'package:nous/src/features/pdv/services/rede_local/handlers/autorizador_loja_balcao.dart';
 import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.dart';
@@ -447,7 +448,11 @@ class RoteadorLojaPedidos {
             final pedidos = List<PedidoLoja>.from(lojaAtual.pedidosLoja);
             final idx = pedidos.indexWhere((p) => p.id == pedido.id);
             if (idx != -1) {
-              pedidos[idx] = pedido;
+              final pedidoMesclado = ConsolidadorLojaLocal.mesclarDoisPedidos(
+                pedidos[idx],
+                pedido,
+              );
+              pedidos[idx] = pedidoMesclado;
               servidor.pdvProvider!.atualizarListasLoja(
                 lojaAtual.id,
                 pedidos: pedidos,
@@ -455,7 +460,7 @@ class RoteadorLojaPedidos {
 
               servidor.notificarTodos({
                 'tipo': 'pedido_atualizado',
-                'pedido': pedido.toJson(),
+                'pedido': pedidoMesclado.toJson(),
               });
             } else {
               pedidos.insert(0, pedido);

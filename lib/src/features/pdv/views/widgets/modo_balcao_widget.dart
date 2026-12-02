@@ -348,6 +348,13 @@ class _ModoBalcaoWidgetState extends State<ModoBalcaoWidget> {
     }
 
     final temPrazo = _formaPagamentoSelecionada.toLowerCase().contains('prazo');
+    if (!temPrazo &&
+        _formaPagamentoSelecionada == 'Dinheiro' &&
+        _valorRecebido > 0 &&
+        _valorRecebido < _totalGeral - 0.005) {
+      setState(() => _aviso = 'Valor recebido em dinheiro é menor que o total.');
+      return;
+    }
     if (temPrazo && _clienteSelecionado == null) {
       setState(() {
         _aviso = 'Selecione um cliente cadastrado para vender a prazo.';

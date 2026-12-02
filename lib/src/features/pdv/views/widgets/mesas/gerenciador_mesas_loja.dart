@@ -413,7 +413,8 @@ class GerenciadorMesasLoja {
       desconto: resultado.desconto,
       acrescimo: resultado.acrescimo,
       valor: resultado.valorFinal,
-      quitado: !temPrazoMesa || valorEntradaMesa >= resultado.valorFinal,
+      quitado:
+          !temPrazoMesa || valorEntradaMesa >= resultado.valorFinal - 0.005,
       valorPago: !temPrazoMesa ? resultado.valorFinal : valorEntradaMesa,
       dataHora: DateTime.now(),
       status: StatusPedido.concluido,
@@ -488,15 +489,15 @@ class GerenciadorMesasLoja {
 
     registrarAcao(
       TipoAcao.mesaFechada,
-      'Mesa "${mesa.numero}" fechada (${formatarValor(totalValor)} via ${resultado.formaPagamento}) por $nomeLogado',
+      'Mesa "${mesa.numero}" fechada (${formatarValor(resultado.valorFinal)} via ${resultado.formaPagamento}) por $nomeLogado',
     );
     registrarAcao(
       TipoAcao.novaVenda,
-      'Nova venda #${formatarNumeroPedido(proximoNumero)} da Mesa "${mesa.numero}" (${formatarValor(totalValor)})',
+      'Nova venda #${formatarNumeroPedido(proximoNumero)} da Mesa "${mesa.numero}" (${formatarValor(resultado.valorFinal)})',
     );
     registrarAcao(
       TipoAcao.pedidoConcluido,
-      'Pedido #${formatarNumeroPedido(proximoNumero)} concluído (${formatarValor(totalValor)})',
+      'Pedido #${formatarNumeroPedido(proximoNumero)} concluído (${formatarValor(resultado.valorFinal)})',
     );
 
     for (final mov in novosMovimentos) {

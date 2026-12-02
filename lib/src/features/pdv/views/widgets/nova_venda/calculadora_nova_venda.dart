@@ -124,18 +124,11 @@ class CalculadoraNovaVenda {
     required Cliente cliente,
     required List<PedidoLoja> pedidos,
   }) {
-    if (pedidos.isEmpty) return 0.0;
-    var soma = 0.0;
-    final nomeAlvo = cliente.nome.trim().toLowerCase();
-    for (final p in pedidos) {
-      final ehDesteCliente = p.clienteId == cliente.id ||
-          (nomeAlvo.isNotEmpty &&
-              p.clienteNome.trim().toLowerCase() == nomeAlvo);
-      if (ehDesteCliente && p.aPrazoEmAberto) {
-        soma += p.valorRestante;
-      }
-    }
-    return soma;
+    return PedidoLoja.calcularDividaCliente(
+      pedidos,
+      clienteId: cliente.id,
+      clienteNome: cliente.nome,
+    );
   }
 
   static String obterDadoPrioritarioCliente(Cliente cliente) {

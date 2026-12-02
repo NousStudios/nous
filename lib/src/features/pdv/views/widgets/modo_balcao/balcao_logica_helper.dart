@@ -1,4 +1,3 @@
-import 'package:nous/src/core/utils/texto_utils.dart';
 import 'package:nous/src/features/pdv/models/categoria_loja.dart';
 import 'package:nous/src/features/pdv/models/cliente.dart';
 import 'package:nous/src/features/pdv/models/grupo_componentes_loja.dart';
@@ -35,22 +34,11 @@ class BalcaoLogicaHelper {
   }
 
   static double dividaDoCliente(Cliente cliente, List<PedidoLoja> pedidos) {
-    if (pedidos.isEmpty) return 0.0;
-    final nomeNorm = TextoUtils.normalizarParaBusca(cliente.nome);
-    var total = 0.0;
-    for (final p in pedidos) {
-      if (!p.aPrazoEmAberto) continue;
-      final mesmoId = p.clienteId != null &&
-          p.clienteId!.isNotEmpty &&
-          p.clienteId == cliente.id;
-      final mesmoNome = (p.clienteId == null || p.clienteId!.isEmpty) &&
-          nomeNorm.isNotEmpty &&
-          TextoUtils.normalizarParaBusca(p.clienteNome) == nomeNorm;
-      if (mesmoId || mesmoNome) {
-        total += p.valorRestante;
-      }
-    }
-    return total;
+    return PedidoLoja.calcularDividaCliente(
+      pedidos,
+      clienteId: cliente.id,
+      clienteNome: cliente.nome,
+    );
   }
 
   static CategoriaLoja? obterCategoriaDoItem(
@@ -214,9 +202,11 @@ class BalcaoLogicaHelper {
       ),
       formaPagamento: formaPagamentoSelecionada,
       pagamentosExtras: const [],
-      valorRecebido: formaPagamentoSelecionada == 'Dinheiro' && valorRecebido > 0
-          ? valorRecebido
-          : total,
+      valorRecebido: temPrazo
+          ? 0.0
+          : (formaPagamentoSelecionada == 'Dinheiro' && valorRecebido > 0
+              ? valorRecebido
+              : total),
       troco: trocoCalculado,
       quitado: !temPrazo,
       valorPago: !temPrazo ? total : 0.0,

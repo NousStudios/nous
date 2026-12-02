@@ -8,6 +8,7 @@ import 'package:nous/src/features/pdv/models/movimento_estoque.dart';
 import 'package:nous/src/features/pdv/models/pagamento_funcionario.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/models/registro_acao.dart';
+import 'package:nous/src/features/pdv/models/turno_caixa.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:nous/src/features/pdv/views/dialogs/dialog_demonstrativo_dre.dart';
 import 'package:nous/src/features/pdv/views/widgets/financeiro/seletor_periodo_financeiro_widget.dart';
@@ -167,44 +168,161 @@ class FinanceiroOperacoesHelper {
     return valorFormatado(valor);
   }
 
-  static double calcularEntradasPorForma(List<PedidoLoja> vendasConcluidas, String forma) {
+  static bool _ehFormaPrazo(String forma) =>
+      PedidoLoja.mesmaFormaPagamento(forma, 'À Prazo');
+
+  static bool _dentroDoPeriodo(
+    DateTime data,
+    DateTime? desde,
+    DateTime? ate,
+  ) {
+    if (desde != null && data.isBefore(desde)) return false;
+    if (ate != null && data.isAfter(ate)) return false;
+    return true;
+  }
+
+  static double calcularEntradasPorForma(
+    List<PedidoLoja> vendasConcluidas,
+    String forma, {
+    List<PedidoLoja> pedidosComFiado = const [],
+    DateTime? desde,
+    DateTime? ate,
+  }) {
     var soma = 0.0;
-    final ehPrazo = forma.trim().toLowerCase() == 'à prazo' ||
-        forma.trim().toLowerCase() == 'a prazo';
+    final ehPrazo = _ehFormaPrazo(forma);
+
     for (final venda in vendasConcluidas) {
-      for (final p in venda.todosPagamentos) {
-        final pEhPrazo = p.forma.trim().toLowerCase() == 'à prazo' ||
-            p.forma.trim().toLowerCase() == 'a prazo' ||
-            p.forma.toLowerCase().contains('prazo');
+      if (venda.status == StatusPedido.cancelado) continue;
+      for (final p in venda.pagamentosLiquidos) {
+        final pEhPrazo = _ehFormaPrazo(p.forma);
         if (ehPrazo && pEhPrazo) {
           soma += p.valor;
         } else if (!ehPrazo &&
             !pEhPrazo &&
-            p.forma.trim().toLowerCase() == forma.trim().toLowerCase()) {
+            PedidoLoja.mesmaFormaPagamento(p.forma, forma)) {
           soma += p.valor;
+        }
+      }
+    }
+
+    if (!ehPrazo && pedidosComFiado.isNotEmpty) {
+      for (final pedido in pedidosComFiado) {
+        if (pedido.status == StatusPedido.cancelado) continue;
+        for (final pg in pedido.pagamentosFiado) {
+          if (!_dentroDoPeriodo(pg.dataHora, desde, ate)) continue;
+          if (PedidoLoja.mesmaFormaPagamento(pg.formaPagamento, forma)) {
+            soma += pg.valor;
+          }
         }
       }
     }
     return soma;
   }
 
-  static double calcularTotalEntradas(List<PedidoLoja> vendasConcluidas) {
-    return formasDePagamento.fold(
+  /// Soma apenas as entradas reais (regime de caixa), excluindo vendas À Prazo
+  /// que ainda não foram recebidas, e incluindo recebimentos de fiado no período.
+  static double calcularTotalEntradas(
+    List<PedidoLoja> vendasConcluidas, {
+    List<PedidoLoja> pedidosComFiado = const [],
+    DateTime? desde,
+    DateTime? ate,
+  }) {
+    final formasReais = formasDePagamento.where((f) => !_ehFormaPrazo(f));
+    var total = formasReais.fold<double>(
       0.0,
-      (soma, f) => soma + calcularEntradasPorForma(vendasConcluidas, f),
+      (soma, f) =>
+          soma +
+          calcularEntradasPorForma(
+            vendasConcluidas,
+            f,
+            pedidosComFiado: pedidosComFiado,
+            desde: desde,
+            ate: ate,
+          ),
     );
+
+    if (pedidosComFiado.isNotEmpty) {
+      for (final pedido in pedidosComFiado) {
+        if (pedido.status == StatusPedido.cancelado) continue;
+        for (final pg in pedido.pagamentosFiado) {
+          if (!_dentroDoPeriodo(pg.dataHora, desde, ate)) continue;
+          final bateEmAlguma = formasReais.any(
+            (f) => PedidoLoja.mesmaFormaPagamento(pg.formaPagamento, f),
+          );
+          if (!bateEmAlguma && !_ehFormaPrazo(pg.formaPagamento)) {
+            total += pg.valor;
+          }
+        }
+      }
+    }
+    return total;
   }
 
   static double calcularTotalAReceber({
     required List<PedidoLoja> pedidosAceitos,
     required List<PedidoLoja> vendasConcluidas,
   }) {
-    final aReceberPedidosAceitos =
-        pedidosAceitos.fold(0.0, (soma, p) => soma + p.valor);
+    final aReceberPedidosAceitos = pedidosAceitos.fold(
+      0.0,
+      (soma, p) => soma + (p.quitado ? 0.0 : p.valorRestante),
+    );
     final aReceberPrazoConcluidas = vendasConcluidas
         .where((p) => p.aPrazoEmAberto)
         .fold(0.0, (soma, p) => soma + p.valorRestante);
     return aReceberPedidosAceitos + aReceberPrazoConcluidas;
+  }
+
+  /// Calcula totais de vendas de um turno de caixa (excluindo cancelados e
+  /// pedidos `novo` ainda não confirmados/pagos, e descontando troco).
+  static ({double dinheiro, double eletronico, double aPrazo})
+      calcularVendasTurno(
+    List<PedidoLoja> pedidos,
+    DateTime dataAbertura, {
+    DateTime? dataFechamento,
+  }) {
+    var dinheiro = 0.0;
+    var eletronico = 0.0;
+    var aPrazo = 0.0;
+
+    for (final p in pedidos) {
+      if (p.status == StatusPedido.cancelado || p.status == StatusPedido.novo) {
+        continue;
+      }
+      final aposAbertura = p.dataHora.isAfter(dataAbertura) ||
+          p.dataHora.isAtSameMomentAs(dataAbertura);
+      if (!aposAbertura) continue;
+      if (dataFechamento != null && p.dataHora.isAfter(dataFechamento)) {
+        continue;
+      }
+
+      for (final pag in p.pagamentosLiquidos) {
+        if (_ehFormaPrazo(pag.forma)) {
+          aPrazo += pag.valor;
+        } else if (PedidoLoja.mesmaFormaPagamento(pag.forma, 'Dinheiro')) {
+          dinheiro += pag.valor;
+        } else {
+          eletronico += pag.valor;
+        }
+      }
+    }
+
+    return (
+      dinheiro: dinheiro < 0 ? 0.0 : dinheiro,
+      eletronico: eletronico < 0 ? 0.0 : eletronico,
+      aPrazo: aPrazo < 0 ? 0.0 : aPrazo,
+    );
+  }
+
+  /// Retorna o turno mais recente por `dataAbertura` (independente da ordenação da lista).
+  static TurnoCaixa? obterUltimoTurno(List<TurnoCaixa> turnos) {
+    if (turnos.isEmpty) return null;
+    var maisRecente = turnos.first;
+    for (final t in turnos.skip(1)) {
+      if (t.dataAbertura.isAfter(maisRecente.dataAbertura)) {
+        maisRecente = t;
+      }
+    }
+    return maisRecente;
   }
 
   static List<PagamentoFuncionario> obterPagamentosDoPeriodo({

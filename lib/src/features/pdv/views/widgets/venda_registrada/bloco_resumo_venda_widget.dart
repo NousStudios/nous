@@ -250,9 +250,24 @@ class BlocoResumoVendaWidget extends StatelessWidget {
           autorEmail: autorEmail,
         );
 
+    final agora = DateTime.now();
+    final restanteQuitado = pedido.valorRestante;
     final atualizado = pedido.copyWith(
       quitado: true,
       valorPago: pedido.valor,
+      pagamentosFiado: [
+        ...pedido.pagamentosFiado,
+        if (restanteQuitado > 0.005)
+          PagamentoFiado(
+            id: 'pgto_${pedido.id}_${agora.microsecondsSinceEpoch}',
+            dataHora: agora,
+            valor: restanteQuitado,
+            formaPagamento: resultado,
+            autorCpf: autorCpf,
+            autorNome: autorNome,
+          ),
+      ],
+      atualizadaEm: agora,
     );
     onPedidoAtualizado(atualizado);
 

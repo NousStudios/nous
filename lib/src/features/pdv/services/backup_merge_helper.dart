@@ -12,6 +12,7 @@ import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/models/registro_acao.dart';
 import 'package:nous/src/features/pdv/models/turno_caixa.dart';
 import 'package:nous/src/features/pdv/services/backup_service.dart';
+import 'package:nous/src/features/pdv/services/loja/consolidador_loja_local.dart';
 
 /// Helper responsável pela mesclagem profunda e não-destrutiva de objetos [Loja]
 /// durante importações de backup.
@@ -222,8 +223,14 @@ class BackupMergeHelper {
 
     final pedidosMesclados = <PedidoLoja>[...existente.pedidosLoja];
     for (final pImp in importada.pedidosLoja) {
-      if (!pedidosMesclados.any((p) => p.id == pImp.id)) {
+      final idx = pedidosMesclados.indexWhere((p) => p.id == pImp.id);
+      if (idx == -1) {
         pedidosMesclados.add(pImp);
+      } else {
+        pedidosMesclados[idx] = ConsolidadorLojaLocal.mesclarDoisPedidos(
+          pedidosMesclados[idx],
+          pImp,
+        );
       }
     }
     pedidosMesclados.sort((a, b) => b.dataHora.compareTo(a.dataHora));

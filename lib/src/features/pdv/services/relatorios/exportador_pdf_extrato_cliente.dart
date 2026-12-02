@@ -35,15 +35,23 @@ class ExportadorPdfExtratoCliente {
     );
 
     double totalComprado = 0;
+    double totalJaPago = 0;
     double dividaEmAberto = 0;
+    final todosAbates = <({int numeroPedido, PagamentoFiado pg})>[];
+
     for (final p in pedidos) {
       if (p.status != StatusPedido.cancelado) {
         totalComprado += p.valor;
+        totalJaPago += p.quitado ? p.valor : p.valorPago;
       }
       if (p.aPrazoEmAberto) {
         dividaEmAberto += p.valorRestante;
       }
+      for (final pg in p.pagamentosFiado) {
+        todosAbates.add((numeroPedido: p.numero, pg: pg));
+      }
     }
+    todosAbates.sort((a, b) => b.pg.dataHora.compareTo(a.pg.dataHora));
 
     final pedidosOrdenados = [...pedidos]
       ..sort((a, b) => b.dataHora.compareTo(a.dataHora));
@@ -156,6 +164,10 @@ class ExportadorPdfExtratoCliente {
                           'Total Comprado: ${PdfFormatacaoUtil.valor(totalComprado)}',
                           style: estiloCorpo,
                         ),
+                        pw.Text(
+                          'Total Já Pago: ${PdfFormatacaoUtil.valor(totalJaPago)}',
+                          style: estiloCorpo,
+                        ),
                         pw.SizedBox(height: 4),
                         pw.Text(
                           'Saldo em Aberto (A Prazo): ${PdfFormatacaoUtil.valor(dividaEmAberto)}',
@@ -227,13 +239,19 @@ class ExportadorPdfExtratoCliente {
                     return '${it.quantidade}x ${it.nomeItem}$extras';
                   }).join('\n');
 
-                  final pagamentosTexto = p.todosPagamentos.isNotEmpty
+                  final basePagamentos = p.todosPagamentos.isNotEmpty
                       ? p.todosPagamentos
                           .map((pag) => '${pag.forma}: ${PdfFormatacaoUtil.valor(pag.valor)}')
                           .join('\n')
                       : (p.formaPagamento.isNotEmpty
                           ? p.formaPagamento
                           : 'Não inf.');
+                  final detalhePrazo = p.temAPrazo
+                      ? (p.quitado
+                          ? '\n(Quitado)'
+                          : '\n(Pago: ${PdfFormatacaoUtil.valor(p.valorPago)} | Falta: ${PdfFormatacaoUtil.valor(p.valorRestante)})')
+                      : '';
+                  final pagamentosTexto = '$basePagamentos$detalhePrazo';
 
                   return [
                     PdfFormatacaoUtil.numero(p.numero),
@@ -242,6 +260,47 @@ class ExportadorPdfExtratoCliente {
                     pagamentosTexto,
                     PdfFormatacaoUtil.situacao(p.status),
                     PdfFormatacaoUtil.valor(p.valor),
+                  ];
+                }).toList(),
+              ),
+            );
+          }
+
+          if (todosAbates.isNotEmpty) {
+            blocos.add(pw.SizedBox(height: 16));
+            blocos.add(
+              pw.Text(
+                'HISTÓRICO DE ABATIMENTOS / RECEBIMENTOS (FIADO)',
+                style: estiloSecao,
+              ),
+            );
+            blocos.add(pw.SizedBox(height: 6));
+            blocos.add(
+              pw.TableHelper.fromTextArray(
+                headers: ['Data/Hora', 'Pedido', 'Forma', 'Valor', 'Operador'],
+                headerStyle: pw.TextStyle(
+                  fontSize: 8.5,
+                  fontWeight: pw.FontWeight.bold,
+                  color: PdfColors.white,
+                ),
+                headerDecoration:
+                    const pw.BoxDecoration(color: PdfColors.grey800),
+                cellStyle: const pw.TextStyle(fontSize: 8),
+                cellPadding: const pw.EdgeInsets.symmetric(
+                  horizontal: 5,
+                  vertical: 4,
+                ),
+                border: pw.TableBorder.all(
+                  color: PdfColors.grey300,
+                  width: 0.5,
+                ),
+                data: todosAbates.map((item) {
+                  return [
+                    PdfFormatacaoUtil.dataHora(item.pg.dataHora),
+                    PdfFormatacaoUtil.numero(item.numeroPedido),
+                    item.pg.formaPagamento,
+                    PdfFormatacaoUtil.valor(item.pg.valor),
+                    item.pg.autorNome.isNotEmpty ? item.pg.autorNome : '-',
                   ];
                 }).toList(),
               ),

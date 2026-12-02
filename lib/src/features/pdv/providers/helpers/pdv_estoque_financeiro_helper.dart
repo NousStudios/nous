@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:nous/src/features/pdv/models/item_loja.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/movimento_estoque.dart';
@@ -5,6 +6,8 @@ import 'package:nous/src/features/pdv/models/pagamento_funcionario.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/models/registro_acao.dart';
 import 'package:nous/src/features/pdv/services/lojas_service.dart';
+import 'package:nous/src/features/pdv/services/rede_local/cliente_rede_local.dart';
+import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.dart';
 
 /// Helper especialista para operações de estoque, pagamentos a funcionários e transações financeiras.
 class PdvEstoqueFinanceiroHelper {
@@ -67,21 +70,46 @@ class PdvEstoqueFinanceiroHelper {
 
   static ({Loja loja, PedidoLoja? pedidoQuitado, double valorQuitado})? quitarPedido(
     Loja loja,
-    String pedidoId,
-  ) {
+    String pedidoId, {
+    String formaRecebimento = 'Dinheiro',
+    String autorCpf = '',
+    String autorNome = '',
+  }) {
     final pedidos = List<PedidoLoja>.from(loja.pedidosLoja);
     final idxPed = pedidos.indexWhere((p) => p.id == pedidoId);
     if (idxPed == -1) return null;
     final pedido = pedidos[idxPed];
     final valorQuitado = pedido.valorRestante;
+    final agora = DateTime.now();
 
-    pedidos[idxPed] = pedido.copyWith(
+    final novosPagamentosFiado = List<PagamentoFiado>.from(pedido.pagamentosFiado);
+    if (valorQuitado > 0.005) {
+      novosPagamentosFiado.add(
+        PagamentoFiado(
+          id: 'pgto_${pedido.id}_${agora.microsecondsSinceEpoch}',
+          dataHora: agora,
+          valor: valorQuitado,
+          formaPagamento: formaRecebimento,
+          autorCpf: autorCpf,
+          autorNome: autorNome,
+        ),
+      );
+    }
+
+    final pedidoAtualizado = pedido.copyWith(
       quitado: true,
       valorPago: pedido.valor,
+      pagamentosFiado: novosPagamentosFiado,
+      atualizadaEm: agora,
     );
+    pedidos[idxPed] = pedidoAtualizado;
 
     final atualizada = loja.copyWith(pedidosLoja: pedidos);
-    return (loja: atualizada, pedidoQuitado: pedido, valorQuitado: valorQuitado);
+    return (
+      loja: atualizada,
+      pedidoQuitado: pedidoAtualizado,
+      valorQuitado: valorQuitado,
+    );
   }
 
   static Loja adicionarMovimentoEstoque(
@@ -158,32 +186,61 @@ class PdvEstoqueFinanceiroHelper {
     required String autorCpf,
     required String autorNome,
     required String autorEmail,
-    required void Function(Loja) salvarEAtualizar,
+    required FutureOr<void> Function(Loja) salvarEAtualizar,
     required void Function(double valor, String motivo) registrarSuprimentoCaixa,
     required void Function(RegistroAcao acao) registrarAcao,
   }) {
-    final res = quitarPedido(loja, pedidoId);
+    final res = quitarPedido(
+      loja,
+      pedidoId,
+      formaRecebimento: formaRecebimento,
+      autorCpf: autorCpf,
+      autorNome: autorNome,
+    );
     if (res == null) return;
-    salvarEAtualizar(res.loja);
 
-    if (formaRecebimento.trim().toLowerCase() == 'dinheiro' && res.valorQuitado > 0) {
-      registrarSuprimentoCaixa(
-        res.valorQuitado,
-        'Recebimento de prazo - Pedido #${res.pedidoQuitado?.numero}',
+    void concluirPosSalvamento() {
+      if (formaRecebimento.trim().toLowerCase() == 'dinheiro' &&
+          res.valorQuitado > 0) {
+        registrarSuprimentoCaixa(
+          res.valorQuitado,
+          'Recebimento de prazo - Pedido #${res.pedidoQuitado?.numero}',
+        );
+      }
+
+      final pedidoQuitado = res.pedidoQuitado;
+      if (pedidoQuitado != null) {
+        if (ClienteRedeLocal().conectado) {
+          ClienteRedeLocal().enviarPedido(pedidoQuitado);
+        }
+        if (ServidorRedeLocal().ativo) {
+          ServidorRedeLocal().notificarTodos({
+            'tipo': 'pedido_atualizado',
+            'lojaId': res.loja.id,
+            'pedido': pedidoQuitado.toJson(),
+          });
+        }
+      }
+
+      registrarAcao(
+        RegistroAcao(
+          id: DateTime.now().millisecondsSinceEpoch.toString(),
+          dataHora: DateTime.now(),
+          tipo: TipoAcao.pagamentoPrazoRecebido,
+          descricao:
+              'Pedido #${res.pedidoQuitado?.numero} quitado ($formaRecebimento) - R\$ ${res.valorQuitado.toStringAsFixed(2).replaceAll('.', ',')}',
+          cpfAutor: autorCpf,
+          nomeAutor: autorNome,
+          emailAutor: autorEmail,
+        ),
       );
     }
 
-    registrarAcao(
-      RegistroAcao(
-        id: DateTime.now().millisecondsSinceEpoch.toString(),
-        dataHora: DateTime.now(),
-        tipo: TipoAcao.pagamentoPrazoRecebido,
-        descricao:
-            'Pedido #${res.pedidoQuitado?.numero} quitado ($formaRecebimento) - R\$ ${res.valorQuitado.toStringAsFixed(2).replaceAll('.', ',')}',
-        cpfAutor: autorCpf,
-        nomeAutor: autorNome,
-        emailAutor: autorEmail,
-      ),
-    );
+    final salvamento = salvarEAtualizar(res.loja);
+    if (salvamento is Future) {
+      salvamento.then((_) => concluirPosSalvamento());
+    } else {
+      concluirPosSalvamento();
+    }
   }
 }

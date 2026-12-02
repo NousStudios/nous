@@ -94,6 +94,9 @@ SuperApp brasileiro, livre e de código aberto, de **Autogestão Comercial e Soc
      - Detalhes ao tocar no cabeçalho: foto editável (se grupo), contagem e lista de participantes, e galeria de mídias/documentos compartilhados.
 7. **Preparação Contínua para o Servidor Mãe (`docs/arquitetura-servidor-mae.md`):**
    - Toda nova entidade ou tela deve nascer pronta para operar nos 3 modos (Local-First, Servidor Particular, Servidor Mãe): **ID único + `atualizadaEm`**, **exclusão lógica (`excluido = true`, sem `DELETE` cego)**, **mídias por caminho relativo**, **consultas/sync paginadas** e **separação clara entre dado público e dado privado**.
+8. **Integridade Financeira e Monotonicidade (`docs/regras-de-negocio-pdv.md`):**
+   - Pagamentos e quitações (`quitado`, `valorPago`, `pagamentosFiado`) são **monotônicos**: na mesclagem (`ConsolidadorLojaLocal.mesclarDoisPedidos`) e na rede local (`roteador_loja_pedidos`, `servidor_ws_pdv_convites_helper`, `backup_merge_helper`), nunca regridem por diferença de `atualizadaEm`, e todo abate deve atualizar `atualizadaEm` e registrar `PagamentoFiado`.
+   - Cálculos de Caixa e Financeiro usam exclusivamente `PedidoLoja.pagamentosLiquidos` (sem inflar troco), `PedidoLoja.mesmaFormaPagamento` e `FinanceiroOperacoesHelper.calcularVendasTurno`/`obterUltimoTurno`. Toda persistência de pedidos abatidos deve concluir **antes** do lançamento assíncrono de suprimento no caixa (sem race condition).
 
 ## 6. Design (resumo; completo em `docs/design-system.md`)
 

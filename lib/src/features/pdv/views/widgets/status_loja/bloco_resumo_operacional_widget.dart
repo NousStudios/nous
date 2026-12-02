@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
+import 'package:nous/src/features/pdv/views/widgets/financeiro/financeiro_operacoes_helper.dart';
 
 /// Card que exibe o resumo operacional e financeiro do dia da loja.
 class BlocoResumoOperacionalWidget extends StatelessWidget {
@@ -120,34 +121,18 @@ class BlocoResumoOperacionalWidget extends StatelessWidget {
 
     double saldoEmDinheiro = 0.0;
     if (turnoAberto != null) {
-      double vendasDinheiroTurno = 0.0;
-      for (final p in loja.pedidosLoja) {
-        if (p.status == StatusPedido.cancelado) continue;
-        if (p.dataHora.isAfter(turnoAberto.dataAbertura) ||
-            p.dataHora.isAtSameMomentAs(turnoAberto.dataAbertura)) {
-          if (p.pagamentosExtras.isNotEmpty) {
-            for (final pag in p.todosPagamentos) {
-              if (pag.forma.toLowerCase() == 'dinheiro') {
-                vendasDinheiroTurno += pag.valor;
-              }
-            }
-            vendasDinheiroTurno -= p.troco;
-          } else {
-            if (p.formaPagamento.toLowerCase() == 'dinheiro') {
-              vendasDinheiroTurno += p.valor;
-            }
-          }
-        }
-      }
-      if (vendasDinheiroTurno < 0) vendasDinheiroTurno = 0.0;
+      final vendasTurno = FinanceiroOperacoesHelper.calcularVendasTurno(
+        loja.pedidosLoja,
+        turnoAberto.dataAbertura,
+      );
       saldoEmDinheiro = turnoAberto.saldoInicial +
           turnoAberto.totalSuprimentos -
           turnoAberto.totalSangrias +
-          vendasDinheiroTurno;
+          vendasTurno.dinheiro;
       if (saldoEmDinheiro < 0) saldoEmDinheiro = 0.0;
     } else {
       final ultimoTurno =
-          loja.turnosCaixa.isNotEmpty ? loja.turnosCaixa.last : null;
+          FinanceiroOperacoesHelper.obterUltimoTurno(loja.turnosCaixa);
       if (ultimoTurno != null && ultimoTurno.saldoFinalInformado != null) {
         saldoEmDinheiro = ultimoTurno.saldoFinalInformado!;
       }

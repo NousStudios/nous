@@ -16,6 +16,7 @@ import 'package:nous/src/features/pdv/views/widgets/caixa/cabecalho_detalhes_tur
 import 'package:nous/src/features/pdv/views/widgets/caixa/card_operacional_turno.dart';
 import 'package:nous/src/features/pdv/views/widgets/caixa/card_resumo_financeiro_turno.dart';
 import 'package:nous/src/features/pdv/views/widgets/caixa/rodape_detalhes_turno.dart';
+import 'package:nous/src/features/pdv/views/widgets/financeiro/financeiro_operacoes_helper.dart';
 
 class DetalhesTurnoCaixaDialog {
   static Future<void> mostrar(
@@ -142,15 +143,12 @@ class _DetalhesTurnoConteudoState extends State<_DetalhesTurnoConteudo> {
     return '${diferenca.inMinutes} minutos';
   }
 
-  bool _ehFormaPrazo(String forma) {
-    final f = forma.trim().toLowerCase();
-    return f == 'à prazo' || f == 'a prazo';
-  }
-
   List<PedidoLoja> get _pedidosDoTurno {
     final t = widget.turno;
     return widget.pedidosLoja.where((p) {
-      if (p.status == StatusPedido.cancelado) return false;
+      if (p.status == StatusPedido.cancelado || p.status == StatusPedido.novo) {
+        return false;
+      }
       final aposAbertura = p.dataHora.isAfter(t.dataAbertura) ||
           p.dataHora.isAtSameMomentAs(t.dataAbertura);
       final antesFechamento = t.dataFechamento == null ||
@@ -161,49 +159,23 @@ class _DetalhesTurnoConteudoState extends State<_DetalhesTurnoConteudo> {
       ..sort((a, b) => b.dataHora.compareTo(a.dataHora));
   }
 
-  double get _vendasDinheiro {
-    var soma = 0.0;
-    for (final p in _pedidosDoTurno) {
-      if (p.pagamentosExtras.isNotEmpty) {
-        for (final pag in p.todosPagamentos) {
-          if (pag.forma.toLowerCase() == 'dinheiro') {
-            soma += pag.valor;
-          }
-        }
-        soma -= p.troco;
-      } else {
-        if (p.formaPagamento.toLowerCase() == 'dinheiro') {
-          soma += p.valor;
-        }
-      }
-    }
-    return soma < 0 ? 0.0 : soma;
-  }
+  double get _vendasDinheiro => FinanceiroOperacoesHelper.calcularVendasTurno(
+        widget.pedidosLoja,
+        widget.turno.dataAbertura,
+        dataFechamento: widget.turno.dataFechamento,
+      ).dinheiro;
 
-  double get _vendasEletronico {
-    var soma = 0.0;
-    for (final p in _pedidosDoTurno) {
-      for (final pag in p.todosPagamentos) {
-        final f = pag.forma.trim().toLowerCase();
-        if (f != 'dinheiro' && !_ehFormaPrazo(pag.forma)) {
-          soma += pag.valor;
-        }
-      }
-    }
-    return soma;
-  }
+  double get _vendasEletronico => FinanceiroOperacoesHelper.calcularVendasTurno(
+        widget.pedidosLoja,
+        widget.turno.dataAbertura,
+        dataFechamento: widget.turno.dataFechamento,
+      ).eletronico;
 
-  double get _vendasAPrazo {
-    var soma = 0.0;
-    for (final p in _pedidosDoTurno) {
-      for (final pag in p.todosPagamentos) {
-        if (_ehFormaPrazo(pag.forma)) {
-          soma += pag.valor;
-        }
-      }
-    }
-    return soma;
-  }
+  double get _vendasAPrazo => FinanceiroOperacoesHelper.calcularVendasTurno(
+        widget.pedidosLoja,
+        widget.turno.dataAbertura,
+        dataFechamento: widget.turno.dataFechamento,
+      ).aPrazo;
 
   double get _totalVendas =>
       _vendasDinheiro + _vendasEletronico + _vendasAPrazo;

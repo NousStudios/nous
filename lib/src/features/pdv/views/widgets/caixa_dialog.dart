@@ -12,6 +12,7 @@ import 'package:nous/src/features/pdv/views/widgets/caixa/painel_abertura_turno.
 import 'package:nous/src/features/pdv/views/widgets/caixa/painel_historico_turnos.dart';
 import 'package:nous/src/features/pdv/views/widgets/caixa/painel_turno_aberto.dart';
 import 'package:nous/src/features/pdv/views/widgets/detalhes_turno_caixa_dialog.dart';
+import 'package:nous/src/features/pdv/views/widgets/financeiro/financeiro_operacoes_helper.dart';
 
 class CaixaDialog {
   static Future<void> mostrar(
@@ -199,63 +200,31 @@ class _CaixaConteudoState extends State<_CaixaConteudo> {
         border: Border.all(color: theme.borderColor.withValues(alpha: 0.6)),
       );
 
-  List<PedidoLoja> get _pedidosDoTurno {
-    final t = widget.turnoAberto;
-    if (t == null) return [];
-    return widget.pedidosLoja.where((p) {
-      if (p.status == StatusPedido.cancelado) return false;
-      return p.dataHora.isAfter(t.dataAbertura) ||
-          p.dataHora.isAtSameMomentAs(t.dataAbertura);
-    }).toList();
-  }
-
   double get _vendasDinheiro {
-    var soma = 0.0;
-    for (final p in _pedidosDoTurno) {
-      if (p.pagamentosExtras.isNotEmpty) {
-        for (final pag in p.todosPagamentos) {
-          if (pag.forma.toLowerCase() == 'dinheiro') {
-            soma += pag.valor;
-          }
-        }
-        soma -= p.troco;
-      } else {
-        if (p.formaPagamento.toLowerCase() == 'dinheiro') {
-          soma += p.valor;
-        }
-      }
-    }
-    return soma < 0 ? 0.0 : soma;
-  }
-
-  bool _ehFormaPrazo(String forma) {
-    final f = forma.trim().toLowerCase();
-    return f == 'à prazo' || f == 'a prazo';
+    final t = widget.turnoAberto;
+    if (t == null) return 0.0;
+    return FinanceiroOperacoesHelper.calcularVendasTurno(
+      widget.pedidosLoja,
+      t.dataAbertura,
+    ).dinheiro;
   }
 
   double get _vendasEletronico {
-    var soma = 0.0;
-    for (final p in _pedidosDoTurno) {
-      for (final pag in p.todosPagamentos) {
-        final f = pag.forma.trim().toLowerCase();
-        if (f != 'dinheiro' && !_ehFormaPrazo(pag.forma)) {
-          soma += pag.valor;
-        }
-      }
-    }
-    return soma;
+    final t = widget.turnoAberto;
+    if (t == null) return 0.0;
+    return FinanceiroOperacoesHelper.calcularVendasTurno(
+      widget.pedidosLoja,
+      t.dataAbertura,
+    ).eletronico;
   }
 
   double get _vendasAPrazo {
-    var soma = 0.0;
-    for (final p in _pedidosDoTurno) {
-      for (final pag in p.todosPagamentos) {
-        if (_ehFormaPrazo(pag.forma)) {
-          soma += pag.valor;
-        }
-      }
-    }
-    return soma;
+    final t = widget.turnoAberto;
+    if (t == null) return 0.0;
+    return FinanceiroOperacoesHelper.calcularVendasTurno(
+      widget.pedidosLoja,
+      t.dataAbertura,
+    ).aPrazo;
   }
 
   double get _saldoEsperadoDinheiro {
@@ -401,44 +370,14 @@ class _CaixaConteudoState extends State<_CaixaConteudo> {
   }
 
   Future<void> _reimprimirFechamento(TurnoCaixa t) async {
-    final pedidosDoTurno = widget.pedidosLoja.where((p) {
-      if (p.status == StatusPedido.cancelado) return false;
-      final aposAbertura = p.dataHora.isAfter(t.dataAbertura) ||
-          p.dataHora.isAtSameMomentAs(t.dataAbertura);
-      final antesFechamento = t.dataFechamento == null ||
-          p.dataHora.isBefore(t.dataFechamento!) ||
-          p.dataHora.isAtSameMomentAs(t.dataFechamento!);
-      return aposAbertura && antesFechamento;
-    }).toList();
-
-    double vDinheiro = 0.0;
-    double vEletronico = 0.0;
-    double vPrazo = 0.0;
-    for (final p in pedidosDoTurno) {
-      if (p.pagamentosExtras.isNotEmpty) {
-        for (final pag in p.todosPagamentos) {
-          final f = pag.forma.trim().toLowerCase();
-          if (f == 'dinheiro') {
-            vDinheiro += pag.valor;
-          } else if (_ehFormaPrazo(pag.forma)) {
-            vPrazo += pag.valor;
-          } else {
-            vEletronico += pag.valor;
-          }
-        }
-        vDinheiro -= p.troco;
-      } else {
-        final f = p.formaPagamento.trim().toLowerCase();
-        if (f == 'dinheiro') {
-          vDinheiro += p.valor;
-        } else if (_ehFormaPrazo(p.formaPagamento)) {
-          vPrazo += p.valor;
-        } else {
-          vEletronico += p.valor;
-        }
-      }
-    }
-    if (vDinheiro < 0) vDinheiro = 0.0;
+    final vendasTurno = FinanceiroOperacoesHelper.calcularVendasTurno(
+      widget.pedidosLoja,
+      t.dataAbertura,
+      dataFechamento: t.dataFechamento,
+    );
+    final vDinheiro = vendasTurno.dinheiro;
+    final vEletronico = vendasTurno.eletronico;
+    final vPrazo = vendasTurno.aPrazo;
 
     final saldoEsperado = t.saldoInicial +
         vDinheiro +

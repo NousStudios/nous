@@ -188,8 +188,13 @@ class _HistoricoComprasClienteWidgetState
 
   bool _pedidoCorrespondeForma(PedidoLoja p) {
     if (_filtroForma == 'Todas') return true;
-    return p.todosPagamentos
-        .any((pag) => PedidoLoja.mesmaFormaPagamento(pag.forma, _filtroForma));
+    return p.todosPagamentos.any(
+          (pag) => PedidoLoja.mesmaFormaPagamento(pag.forma, _filtroForma),
+        ) ||
+        p.pagamentosFiado.any(
+          (pg) =>
+              PedidoLoja.mesmaFormaPagamento(pg.formaPagamento, _filtroForma),
+        );
   }
 
   List<PedidoLoja> get _pedidosFiltrados {
@@ -488,6 +493,14 @@ class _HistoricoComprasClienteWidgetState
         .where((p) => p.status != StatusPedido.cancelado)
         .fold<double>(0, (s, p) => s + p.valor);
 
+    final todosAbates = <({int numeroPedido, PagamentoFiado pg})>[];
+    for (final p in historicoTotal) {
+      for (final pg in p.pagamentosFiado) {
+        todosAbates.add((numeroPedido: p.numero, pg: pg));
+      }
+    }
+    todosAbates.sort((a, b) => b.pg.dataHora.compareTo(a.pg.dataHora));
+
     final temFiltroAtivo = _filtroData != FiltroDataHistorico.todas ||
         _filtroForma != 'Todas' ||
         _dataInicioController.text.isNotEmpty ||
@@ -702,6 +715,72 @@ class _HistoricoComprasClienteWidgetState
                 },
               ),
             ),
+          if (todosAbates.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Divider(color: theme.borderColor.withValues(alpha: 0.4)),
+            const SizedBox(height: 6),
+            Text(
+              'Abatimentos Registrados (${todosAbates.length})',
+              style: theme.getTextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: theme.textColor,
+              ),
+            ),
+            const SizedBox(height: 6),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 150),
+              child: ListView.separated(
+                shrinkWrap: true,
+                itemCount: todosAbates.length,
+                separatorBuilder: (context, index) => const SizedBox(height: 4),
+                itemBuilder: (context, index) {
+                  final item = todosAbates[index];
+                  final pg = item.pg;
+                  final d = pg.dataHora;
+                  final dataStr =
+                      '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year} ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+                  return Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: theme.cardBackgroundColor.withValues(alpha: 0.6),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: theme.borderColor.withValues(alpha: 0.4),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '#${item.numeroPedido.toString().padLeft(4, '0')} • $dataStr • ${pg.formaPagamento}',
+                            style: theme.getTextStyle(
+                              fontSize: 11,
+                              color: theme.secondaryTextColor,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          _valor(pg.valor),
+                          style: theme.getTextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: theme.textColor,
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
         ],
       ),
     );

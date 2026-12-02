@@ -526,6 +526,18 @@ class PdvProvider extends ChangeNotifier with PdvOperacoesFinanceirasMixin {
         dataInicio: dataInicio, dataFim: dataFim, status: status,
       );
 
+  /// Consulta pedidos antigos que tiveram recebimento de fiado no período.
+  Future<List<PedidoLoja>> obterPedidosComFiadoNoPeriodo({
+    required String lojaId,
+    DateTime? dataInicio,
+    DateTime? dataFim,
+  }) =>
+      PdvOperacoesPedidosHelper.obterPedidosComFiadoNoPeriodo(
+        lojaId: lojaId,
+        dataInicio: dataInicio,
+        dataFim: dataFim,
+      );
+
   /// Consulta todo o histórico de pedidos de um cliente específico no SQLite.
   Future<List<PedidoLoja>> obterHistoricoPedidosCliente({
     required String lojaId,

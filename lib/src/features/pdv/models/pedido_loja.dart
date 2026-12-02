@@ -1,3 +1,5 @@
+import 'package:nous/src/core/utils/texto_utils.dart';
+
 enum StatusPedido { novo, aceito, concluido, cancelado }
 
 class DadosComentario {
@@ -43,6 +45,67 @@ class PagamentoParcial {
     return PagamentoParcial(
       forma: json['forma'] as String? ?? '',
       valor: (json['valor'] as num?)?.toDouble() ?? 0,
+    );
+  }
+}
+
+/// Registro estruturado e imutável de um recebimento/abatimento de fiado
+/// vinculado a um [PedidoLoja] vendido à prazo.
+class PagamentoFiado {
+  final String id;
+  final DateTime dataHora;
+  final double valor;
+  final String formaPagamento;
+  final String autorCpf;
+  final String autorNome;
+
+  const PagamentoFiado({
+    required this.id,
+    required this.dataHora,
+    required this.valor,
+    required this.formaPagamento,
+    this.autorCpf = '',
+    this.autorNome = '',
+  });
+
+  PagamentoFiado copyWith({
+    String? id,
+    DateTime? dataHora,
+    double? valor,
+    String? formaPagamento,
+    String? autorCpf,
+    String? autorNome,
+  }) {
+    return PagamentoFiado(
+      id: id ?? this.id,
+      dataHora: dataHora ?? this.dataHora,
+      valor: valor ?? this.valor,
+      formaPagamento: formaPagamento ?? this.formaPagamento,
+      autorCpf: autorCpf ?? this.autorCpf,
+      autorNome: autorNome ?? this.autorNome,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'dataHora': dataHora.toIso8601String(),
+      'valor': valor,
+      'formaPagamento': formaPagamento,
+      'autorCpf': autorCpf,
+      'autorNome': autorNome,
+    };
+  }
+
+  factory PagamentoFiado.fromJson(Map<String, dynamic> json) {
+    return PagamentoFiado(
+      id: json['id'] as String? ?? '',
+      dataHora: DateTime.tryParse(json['dataHora'] as String? ?? '') ??
+          DateTime.now(),
+      valor: (json['valor'] as num?)?.toDouble() ?? 0,
+      formaPagamento: json['formaPagamento'] as String? ?? 'Dinheiro',
+      autorCpf: json['autorCpf'] as String? ?? '',
+      autorNome: json['autorNome'] as String? ?? '',
     );
   }
 }
@@ -210,6 +273,7 @@ class PedidoLoja {
   final String comanda;
   final String formaPagamento;
   final List<PagamentoParcial> pagamentosExtras;
+  final List<PagamentoFiado> pagamentosFiado;
   final bool quitado;
   final double valorPago;
   final double valorRecebido;
@@ -251,6 +315,7 @@ class PedidoLoja {
     this.comanda = '',
     this.formaPagamento = '',
     this.pagamentosExtras = const [],
+    this.pagamentosFiado = const [],
     this.quitado = false,
     this.valorPago = 0,
     this.valorRecebido = 0,
@@ -284,6 +349,51 @@ class PedidoLoja {
     if (pagamentosExtras.isNotEmpty) return pagamentosExtras;
     if (formaPagamento.isEmpty) return const [];
     return [PagamentoParcial(forma: formaPagamento, valor: valor)];
+  }
+
+  /// Retorna os pagamentos descontando o [troco] (priorizando parcelas em
+  /// Dinheiro) para que vendas mistas com troco não inflem o faturamento.
+  List<PagamentoParcial> get pagamentosLiquidos {
+    final brutos = todosPagamentos;
+    if (brutos.isEmpty) return const [];
+    if (pagamentosExtras.isEmpty || troco <= 0.0001) {
+      return brutos;
+    }
+
+    var trocoRestante = troco;
+    final resultado = brutos
+        .map((p) => PagamentoParcial(forma: p.forma, valor: p.valor))
+        .toList();
+
+    // 1. Desconta troco prioritariamente de parcelas em Dinheiro
+    for (var i = 0; i < resultado.length && trocoRestante > 0.0001; i++) {
+      if (mesmaFormaPagamento(resultado[i].forma, 'Dinheiro')) {
+        final abate = resultado[i].valor < trocoRestante
+            ? resultado[i].valor
+            : trocoRestante;
+        resultado[i] = PagamentoParcial(
+          forma: resultado[i].forma,
+          valor: resultado[i].valor - abate,
+        );
+        trocoRestante -= abate;
+      }
+    }
+
+    // 2. Se ainda restar troco, desconta das demais parcelas não-prazo
+    for (var i = 0; i < resultado.length && trocoRestante > 0.0001; i++) {
+      if (!mesmaFormaPagamento(resultado[i].forma, 'À Prazo')) {
+        final abate = resultado[i].valor < trocoRestante
+            ? resultado[i].valor
+            : trocoRestante;
+        resultado[i] = PagamentoParcial(
+          forma: resultado[i].forma,
+          valor: resultado[i].valor - abate,
+        );
+        trocoRestante -= abate;
+      }
+    }
+
+    return resultado;
   }
 
   bool get temAPrazo => todosPagamentos.any((p) {
@@ -328,6 +438,38 @@ class PedidoLoja {
     return restante < 0 ? 0 : restante;
   }
 
+  /// Verifica se este pedido pertence ao cliente informado.
+  /// Quando o pedido possui `clienteId`, exige correspondência exata de ID
+  /// para evitar misturar dívidas de clientes homônimos; só recorre ao nome
+  /// normalizado em pedidos legados/avulsos sem `clienteId`.
+  bool pertenceAoCliente(String clienteIdAlvo, {String? clienteNomeAlvo}) {
+    if (clienteId != null && clienteId!.isNotEmpty) {
+      return clienteId == clienteIdAlvo;
+    }
+    if (clienteNomeAlvo == null || clienteNomeAlvo.trim().isEmpty) {
+      return false;
+    }
+    return TextoUtils.normalizarParaBusca(clienteNome) ==
+        TextoUtils.normalizarParaBusca(clienteNomeAlvo);
+  }
+
+  /// Soma o saldo devedor à prazo em aberto de um cliente específico.
+  static double calcularDividaCliente(
+    List<PedidoLoja> pedidos, {
+    required String clienteId,
+    String? clienteNome,
+  }) {
+    if (pedidos.isEmpty) return 0.0;
+    var total = 0.0;
+    for (final p in pedidos) {
+      if (p.aPrazoEmAberto &&
+          p.pertenceAoCliente(clienteId, clienteNomeAlvo: clienteNome)) {
+        total += p.valorRestante;
+      }
+    }
+    return total;
+  }
+
   PedidoLoja copyWith({
     String? clienteId,
     String? clienteNome,
@@ -339,6 +481,7 @@ class PedidoLoja {
     String? comanda,
     String? formaPagamento,
     List<PagamentoParcial>? pagamentosExtras,
+    List<PagamentoFiado>? pagamentosFiado,
     bool? quitado,
     double? valorPago,
     double? valorRecebido,
@@ -381,6 +524,7 @@ class PedidoLoja {
       comanda: comanda ?? this.comanda,
       formaPagamento: formaPagamento ?? this.formaPagamento,
       pagamentosExtras: pagamentosExtras ?? this.pagamentosExtras,
+      pagamentosFiado: pagamentosFiado ?? this.pagamentosFiado,
       quitado: quitado ?? this.quitado,
       valorPago: valorPago ?? this.valorPago,
       valorRecebido: valorRecebido ?? this.valorRecebido,
@@ -433,6 +577,8 @@ class PedidoLoja {
       'comanda': comanda,
       'formaPagamento': formaPagamento,
       'pagamentosExtras': pagamentosExtras.map((p) => p.toJson()).toList(),
+      if (pagamentosFiado.isNotEmpty)
+        'pagamentosFiado': pagamentosFiado.map((p) => p.toJson()).toList(),
       'quitado': quitado,
       'valorPago': valorPago,
       'valorRecebido': valorRecebido,
@@ -487,6 +633,10 @@ class PedidoLoja {
           (json['pagamentosExtras'] as List<dynamic>? ?? const [])
               .map((p) => PagamentoParcial.fromJson(p as Map<String, dynamic>))
               .toList(),
+      pagamentosFiado:
+          (json['pagamentosFiado'] as List<dynamic>? ?? const [])
+              .map((p) => PagamentoFiado.fromJson(p as Map<String, dynamic>))
+              .toList(),
       quitado: json['quitado'] as bool? ?? false,
       valorPago: (json['valorPago'] as num?)?.toDouble() ?? 0,
       valorRecebido: (json['valorRecebido'] as num?)?.toDouble() ?? 0,
@@ -530,33 +680,54 @@ List<PedidoLoja> aplicarPagamentoAPrazo(
   String clienteId,
   double valor, {
   String? clienteNome,
+  String formaPagamento = 'Dinheiro',
+  String autorCpf = '',
+  String autorNome = '',
+  DateTime? dataPagamento,
 }) {
-  final nomeLimpo = clienteNome?.trim().toLowerCase();
-  final abertos = pedidos.where((p) {
-    if (!p.aPrazoEmAberto) return false;
-    if (p.clienteId == clienteId) return true;
-    if (nomeLimpo != null &&
-        nomeLimpo.isNotEmpty &&
-        p.clienteNome.trim().toLowerCase() == nomeLimpo) {
-      return true;
-    }
-    return false;
-  }).toList();
+  final abertos = pedidos
+      .where(
+        (p) =>
+            p.aPrazoEmAberto &&
+            p.pertenceAoCliente(clienteId, clienteNomeAlvo: clienteNome),
+      )
+      .toList();
   abertos.sort((a, b) => a.dataHora.compareTo(b.dataHora));
 
   var restante = valor;
+  final agora = dataPagamento ?? DateTime.now();
   final atualizados = <String, PedidoLoja>{};
 
-  for (final pedido in abertos) {
+  for (var i = 0; i < abertos.length; i++) {
+    final pedido = abertos[i];
     if (restante <= 0.0001) break;
     final falta = pedido.valorRestante;
-    if (restante >= falta - 0.005) {
-      atualizados[pedido.id] =
-          pedido.copyWith(quitado: true, valorPago: pedido.valor);
+    final quitaIntegral = restante >= falta - 0.005;
+    final valorAplicado = quitaIntegral ? falta : restante;
+    final novoRegistro = PagamentoFiado(
+      id: 'pgto_${pedido.id}_${agora.microsecondsSinceEpoch}_$i',
+      dataHora: agora,
+      valor: valorAplicado,
+      formaPagamento: formaPagamento,
+      autorCpf: autorCpf,
+      autorNome: autorNome,
+    );
+    final novosPagamentosFiado = [...pedido.pagamentosFiado, novoRegistro];
+
+    if (quitaIntegral) {
+      atualizados[pedido.id] = pedido.copyWith(
+        quitado: true,
+        valorPago: pedido.valor,
+        pagamentosFiado: novosPagamentosFiado,
+        atualizadaEm: agora,
+      );
       restante -= falta;
     } else {
-      atualizados[pedido.id] =
-          pedido.copyWith(valorPago: pedido.valorPago + restante);
+      atualizados[pedido.id] = pedido.copyWith(
+        valorPago: pedido.valorPago + restante,
+        pagamentosFiado: novosPagamentosFiado,
+        atualizadaEm: agora,
+      );
       restante = 0;
     }
   }

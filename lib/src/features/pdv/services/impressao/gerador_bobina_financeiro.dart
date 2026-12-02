@@ -5,6 +5,7 @@ import 'package:nous/src/features/pdv/models/movimento_estoque.dart';
 import 'package:nous/src/features/pdv/models/pagamento_funcionario.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/services/impressao/impressao_utils.dart';
+import 'package:nous/src/features/pdv/views/widgets/financeiro/financeiro_operacoes_helper.dart';
 
 class GeradorBobinaFinanceiro {
   static String _nomeDoItem(Loja loja, String itemId) {
@@ -63,32 +64,16 @@ class GeradorBobinaFinanceiro {
     }
 
     final entradasPorForma = <String, double>{
-      for (final f in kFormasDePagamentoImpressao) f: 0.0,
+      for (final f in kFormasDePagamentoImpressao)
+        f: FinanceiroOperacoesHelper.calcularEntradasPorForma(vendas, f),
     };
-    for (final p in vendas) {
-      for (final pag in p.todosPagamentos) {
-        final ehPrazo = pag.forma.trim().toLowerCase() == 'à prazo' ||
-            pag.forma.trim().toLowerCase() == 'a prazo' ||
-            pag.forma.toLowerCase().contains('prazo');
-        final chave = ehPrazo ? 'À Prazo' : pag.forma;
-        entradasPorForma[chave] =
-            (entradasPorForma[chave] ?? 0) + pag.valor;
-      }
-    }
 
-    double totalEntradas = 0;
-    for (final v in entradasPorForma.values) {
-      totalEntradas += v;
-    }
-    double totalAReceber = 0;
-    for (final p in pedidosAceitos) {
-      totalAReceber += p.valor;
-    }
-    for (final p in vendas) {
-      if (p.aPrazoEmAberto) {
-        totalAReceber += p.valorRestante;
-      }
-    }
+    final totalEntradas =
+        FinanceiroOperacoesHelper.calcularTotalEntradas(vendas);
+    final totalAReceber = FinanceiroOperacoesHelper.calcularTotalAReceber(
+      pedidosAceitos: pedidosAceitos,
+      vendasConcluidas: vendas,
+    );
     double totalPagamentos = 0;
     for (final p in pagamentos) {
       totalPagamentos += p.valor;
@@ -242,11 +227,11 @@ class GeradorBobinaFinanceiro {
           blocos.add(
             linhaDupla('SALDO', ImpressaoUtils.valor(saldo), negrito: true),
           );
-          if (pedidosAceitos.isNotEmpty) {
+          if (totalAReceber > 0.005) {
             blocos.add(pw.SizedBox(height: 3));
             blocos.add(
               linhaDupla(
-                'A receber (${pedidosAceitos.length})',
+                'A receber',
                 ImpressaoUtils.valor(totalAReceber),
               ),
             );

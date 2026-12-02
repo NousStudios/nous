@@ -126,6 +126,39 @@ class PedidosRepositorioLoja {
         .toList();
   }
 
+  /// Carrega pedidos antigos que possuem recebimentos de fiado (`pagamentosFiado`)
+  /// registrados dentro do período [dataInicio..dataFim], garantindo que
+  /// quitações de vendas antigas continuem aparecendo no Financeiro após reiniciar o app.
+  static Future<List<PedidoLoja>> carregarComPagamentosFiado({
+    required String lojaId,
+    DateTime? dataInicio,
+    DateTime? dataFim,
+    DatabaseExecutor? executor,
+  }) async {
+    final db = executor ?? await BancoDadosService.db;
+    final rows = await db.query(
+      'pedidos',
+      where: 'loja_id = ? AND dados_json LIKE ?',
+      whereArgs: [lojaId, '%pagamentosFiado%'],
+    );
+    if (rows.isEmpty) return [];
+
+    final resultado = <PedidoLoja>[];
+    for (final r in rows) {
+      final p = PedidoLoja.fromJson(jsonDecode(r['dados_json'] as String));
+      if (p.pagamentosFiado.isEmpty) continue;
+      final temNoPeriodo = p.pagamentosFiado.any((pg) {
+        if (dataInicio != null && pg.dataHora.isBefore(dataInicio)) {
+          return false;
+        }
+        if (dataFim != null && pg.dataHora.isAfter(dataFim)) return false;
+        return true;
+      });
+      if (temNoPeriodo) resultado.add(p);
+    }
+    return resultado;
+  }
+
   /// Carrega todo o histórico de pedidos de um cliente específico diretamente do SQLite,
   /// combinando correspondência por [clienteId] (no JSON) ou por [clienteNome] normalizado.
   static Future<List<PedidoLoja>> carregarPorCliente({

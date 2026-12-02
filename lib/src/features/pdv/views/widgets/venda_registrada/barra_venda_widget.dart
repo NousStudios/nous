@@ -55,7 +55,7 @@ class _BarraVendaWidgetState extends State<BarraVendaWidget> {
         .map((p) => p.forma)
         .where((f) => f.isNotEmpty)
         .join(' + ');
-    final temAPrazo = pagamentos.any((p) => p.forma == 'À Prazo');
+    final temAPrazo = pedido.temAPrazo;
     return [
       if (widget.mostrarCliente) pedido.clienteNome,
       _dataHora(pedido.dataHora),

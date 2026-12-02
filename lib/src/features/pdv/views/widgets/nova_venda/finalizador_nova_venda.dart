@@ -164,7 +164,7 @@ class FinalizadorNovaVenda {
           pagamentosPedido.length > 1 ? pagamentosPedido : const [],
       valorRecebido: valorPagoNaoPrazo,
       troco: trocoFinal,
-      quitado: !temAPrazo || valorEntradaAVista >= total,
+      quitado: !temAPrazo || valorEntradaAVista >= total - 0.005,
       valorPago: !temAPrazo ? total : valorEntradaAVista,
       itens: itensVendidos,
       frete: frete,

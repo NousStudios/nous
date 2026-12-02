@@ -158,6 +158,11 @@ class _ClientesConteudoState extends State<_ClientesConteudo> {
     _cnpjController.addListener(_aoAlterarDocumento);
   }
 
+  String _assinaturaPedidos(List<PedidoLoja> lista) => lista
+      .map((p) =>
+          '${p.id}:${p.status.name}:${p.quitado}:${p.valorPago.toStringAsFixed(2)}:${p.pagamentosFiado.length}')
+      .join('|');
+
   @override
   void didUpdateWidget(covariant _ClientesConteudo oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -166,7 +171,8 @@ class _ClientesConteudoState extends State<_ClientesConteudo> {
       _clientes = List.of(widget.clientes);
     }
     if (!identical(widget.pedidos, oldWidget.pedidos) ||
-        widget.pedidos.length != oldWidget.pedidos.length) {
+        widget.pedidos.length != oldWidget.pedidos.length ||
+        _assinaturaPedidos(widget.pedidos) != _assinaturaPedidos(_pedidos)) {
       _pedidos = List.of(widget.pedidos);
     }
   }
@@ -335,6 +341,7 @@ class _ClientesConteudoState extends State<_ClientesConteudo> {
         clienteId,
         valor,
         clienteNome: _editando?.nome,
+        formaPagamento: formaPagamento,
       );
       _pagamentoController.clear();
       _avisoPagamento = null;
@@ -471,29 +478,17 @@ class _ClientesConteudoState extends State<_ClientesConteudo> {
   }
 
   double _devido(String clienteId, {String? nome}) {
-    var soma = 0.0;
-    final nomeAlvo = nome?.trim().toLowerCase() ?? '';
-    for (final p in _pedidos) {
-      final ehDesteCliente = p.clienteId == clienteId ||
-          (nomeAlvo.isNotEmpty &&
-              p.clienteNome.trim().toLowerCase() == nomeAlvo);
-      if (ehDesteCliente && p.aPrazoEmAberto) {
-        soma += p.valorRestante;
-      }
-    }
-    return soma;
+    return PedidoLoja.calcularDividaCliente(
+      _pedidos,
+      clienteId: clienteId,
+      clienteNome: nome,
+    );
   }
 
   List<PedidoLoja> _historico(String clienteId, {String? nome}) {
-    final nomeAlvo = nome?.trim().toLowerCase() ?? '';
-    final lista = _pedidos.where((p) {
-      if (p.clienteId == clienteId) return true;
-      if (nomeAlvo.isNotEmpty &&
-          p.clienteNome.trim().toLowerCase() == nomeAlvo) {
-        return true;
-      }
-      return false;
-    }).toList();
+    final lista = _pedidos
+        .where((p) => p.pertenceAoCliente(clienteId, clienteNomeAlvo: nome))
+        .toList();
     lista.sort((a, b) => b.dataHora.compareTo(a.dataHora));
     return lista;
   }
