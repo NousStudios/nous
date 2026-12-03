@@ -197,18 +197,21 @@ class _DetalhesTurnoConteudoState extends State<_DetalhesTurnoConteudo> {
         _pedidosBase,
         widget.turno.dataAbertura,
         dataFechamento: widget.turno.dataFechamento,
+        turno: widget.turno,
       ).dinheiro;
 
   double get _vendasEletronico => FinanceiroOperacoesHelper.calcularVendasTurno(
         _pedidosBase,
         widget.turno.dataAbertura,
         dataFechamento: widget.turno.dataFechamento,
+        turno: widget.turno,
       ).eletronico;
 
   double get _vendasAPrazo => FinanceiroOperacoesHelper.calcularVendasTurno(
         _pedidosBase,
         widget.turno.dataAbertura,
         dataFechamento: widget.turno.dataFechamento,
+        turno: widget.turno,
       ).aPrazo;
 
   double get _totalVendas =>
@@ -216,6 +219,9 @@ class _DetalhesTurnoConteudoState extends State<_DetalhesTurnoConteudo> {
 
   double get _saldoEsperado {
     final t = widget.turno;
+    if (!t.aberto && t.saldoEsperadoFechamento != null) {
+      return t.saldoEsperadoFechamento!;
+    }
     return t.saldoInicial +
         _vendasDinheiro +
         t.totalSuprimentos -

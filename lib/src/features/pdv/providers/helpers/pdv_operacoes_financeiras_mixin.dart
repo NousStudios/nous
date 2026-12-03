@@ -31,7 +31,16 @@ mixin PdvOperacoesFinanceirasMixin on ChangeNotifier {
       );
 
   void removerGastoDiario(String lojaId, String gastoId) {
-    LojasService.excluirGastoDiarioIndividual(lojaId, gastoId);
+    final loja = buscarPorId(lojaId);
+    final idx = loja?.gastosDiarios.indexWhere((g) => g.id == gastoId) ?? -1;
+    if (loja != null && idx != -1) {
+      LojasService.gravarTombstoneGastoDiario(
+        lojaId,
+        loja.gastosDiarios[idx],
+      );
+    } else {
+      LojasService.excluirGastoDiarioIndividual(lojaId, gastoId);
+    }
     mutarLojaInterno(
       lojaId,
       (l) => PdvGastosPontoHelper.removerGastoDiario(l, gastoId),

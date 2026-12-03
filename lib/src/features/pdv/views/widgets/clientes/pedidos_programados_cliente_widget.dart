@@ -85,7 +85,7 @@ class PedidosProgramadosClienteWidget extends StatelessWidget {
     final pdv = context.watch<PdvProvider>();
     final loja = pdv.buscarPorId(lojaId);
     final ehFretes = loja?.ehFretesEViagens ?? false;
-    final programados = (loja?.pedidosProgramados ?? [])
+    final programados = (loja?.pedidosProgramadosAtivos ?? [])
         .where((p) =>
             p.clienteId == cliente.id ||
             p.clienteNome.trim().toLowerCase() ==

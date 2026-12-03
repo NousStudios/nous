@@ -454,23 +454,40 @@ class PedidoLoja {
   }
 
   /// Soma o saldo devedor à prazo em aberto de um cliente específico.
+  /// Se [pedidoAtual] for informado, considera seu estado mais recente caso
+  /// seja um pedido à prazo em aberto do cliente (mesmo antes de ser salvo).
   static double calcularDividaCliente(
     List<PedidoLoja> pedidos, {
     required String clienteId,
     String? clienteNome,
+    PedidoLoja? pedidoAtual,
   }) {
-    if (pedidos.isEmpty) return 0.0;
+    if (pedidos.isEmpty && pedidoAtual == null) return 0.0;
     var total = 0.0;
+    var pedidoAtualContado = false;
     for (final p in pedidos) {
-      if (p.aPrazoEmAberto &&
-          p.pertenceAoCliente(clienteId, clienteNomeAlvo: clienteNome)) {
-        total += p.valorRestante;
+      final alvo = (pedidoAtual != null && p.id == pedidoAtual.id)
+          ? pedidoAtual
+          : p;
+      if (pedidoAtual != null && p.id == pedidoAtual.id) {
+        pedidoAtualContado = true;
       }
+      if (alvo.aPrazoEmAberto &&
+          alvo.pertenceAoCliente(clienteId, clienteNomeAlvo: clienteNome)) {
+        total += alvo.valorRestante;
+      }
+    }
+    if (pedidoAtual != null &&
+        !pedidoAtualContado &&
+        pedidoAtual.aPrazoEmAberto &&
+        pedidoAtual.pertenceAoCliente(clienteId, clienteNomeAlvo: clienteNome)) {
+      total += pedidoAtual.valorRestante;
     }
     return total;
   }
 
   PedidoLoja copyWith({
+    int? numero,
     String? clienteId,
     String? clienteNome,
     String? produtoNome,
@@ -513,7 +530,7 @@ class PedidoLoja {
   }) {
     return PedidoLoja(
       id: id,
-      numero: numero,
+      numero: numero ?? this.numero,
       clienteId: clienteId ?? this.clienteId,
       clienteNome: clienteNome ?? this.clienteNome,
       produtoNome: produtoNome ?? this.produtoNome,

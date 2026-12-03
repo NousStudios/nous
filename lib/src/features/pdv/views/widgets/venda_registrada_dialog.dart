@@ -171,6 +171,7 @@ class _VendaConteudoState extends State<_VendaConteudo> {
                                   lj.pedidosLoja,
                                   clienteId: cliente.id,
                                   clienteNome: cliente.nome,
+                                  pedidoAtual: pedido,
                                 )
                               : null;
                         })()

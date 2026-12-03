@@ -33,8 +33,8 @@ class InfoAtualizacao {
 }
 
 class AtualizacaoService {
-  static String versaoAtual = '1.1.76';
-  static int buildAtual = 178;
+  static String versaoAtual = '1.1.77';
+  static int buildAtual = 179;
 
   /// Inicializa a identificação da versão do aplicativo.
   /// No Android, consulta dinamicamente a versão real instalada no sistema operacional via MethodChannel.

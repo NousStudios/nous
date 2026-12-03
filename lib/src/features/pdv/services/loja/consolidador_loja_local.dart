@@ -218,15 +218,27 @@ class ConsolidadorLojaLocal {
       }
     }
 
-    // 7. Mesas da loja
-    final mesasConsolidadas = List<MesaLoja>.from(lojaNova.mesas);
-    if (mesclarColecoesRemotas) {
+    // 7. Mesas da loja (respeitando LWW, tombstones e mesclagem aditiva de itens)
+    final mapaMesasLocais = <String, MesaLoja>{
+      for (final m in lojaLocal.mesas) m.id: m,
+    };
+    final mapaMesas = <String, MesaLoja>{};
+    if (mesclarColecoesRemotas && manterItensAusentes) {
+      mapaMesas.addAll(mapaMesasLocais);
+    }
+    for (final mNovo in lojaNova.mesas) {
+      final mLocal = mapaMesasLocais[mNovo.id];
+      mapaMesas[mNovo.id] =
+          mLocal != null ? mesclarDuasMesas(mLocal, mNovo) : mNovo;
+    }
+    if (mesclarColecoesRemotas && !manterItensAusentes) {
       for (final mLocal in lojaLocal.mesas) {
-        if (!mesasConsolidadas.any((m) => m.id == mLocal.id)) {
-          mesasConsolidadas.add(mLocal);
+        if (mLocal.excluido && !mapaMesas.containsKey(mLocal.id)) {
+          mapaMesas[mLocal.id] = mLocal;
         }
       }
     }
+    final mesasConsolidadas = mapaMesas.values.toList();
 
     // 8. Anexos
     List<String> consolidarAnexos(List<String> novaLista, List<String> localLista) {
@@ -402,8 +414,7 @@ class ConsolidadorLojaLocal {
     final listaPagamentos = pagamentosMesclados.values.toList()
       ..sort((a, b) => b.dataHora.compareTo(a.dataHora));
 
-    // 14. Pedidos Programados
-    // Quando manterItensAusentes == true (ex.: dados_iniciais público), preserva os locais ausentes
+    // 14. Pedidos Programados (LWW + tombstone + ultimaDataGerado mais recente)
     final mapaProgramadosLocais = <String, PedidoProgramado>{
       for (final pp in lojaLocal.pedidosProgramados) pp.id: pp,
     };
@@ -413,16 +424,16 @@ class ConsolidadorLojaLocal {
     }
     for (final ppNovo in lojaNova.pedidosProgramados) {
       final ppLocal = mapaProgramadosLocais[ppNovo.id];
-      if (ppLocal != null && ppLocal.ultimaDataGerado != null) {
-        if (ppNovo.ultimaDataGerado == null ||
-            ppLocal.ultimaDataGerado!.isAfter(ppNovo.ultimaDataGerado!)) {
-          mapaProgramados[ppNovo.id] = ppNovo.copyWith(
-            ultimaDataGerado: ppLocal.ultimaDataGerado,
-          );
-          continue;
+      mapaProgramados[ppNovo.id] = ppLocal != null
+          ? mesclarDoisPedidosProgramados(ppLocal, ppNovo)
+          : ppNovo;
+    }
+    if (!manterItensAusentes) {
+      for (final ppLocal in lojaLocal.pedidosProgramados) {
+        if (ppLocal.excluido && !mapaProgramados.containsKey(ppLocal.id)) {
+          mapaProgramados[ppLocal.id] = ppLocal;
         }
       }
-      mapaProgramados[ppNovo.id] = ppNovo;
     }
     final listaProgramados = mapaProgramados.values.toList();
 
@@ -455,24 +466,28 @@ class ConsolidadorLojaLocal {
     }
     final listaCargos = cargosMesclados.values.toList();
 
-    // 17. Gastos Diários Operacionais
+    // 17. Gastos Diários Operacionais (LWW + tombstone + quitação monotônica)
     final gastosMesclados = <String, GastoDiario>{};
     for (final g in lojaLocal.gastosDiarios) {
       gastosMesclados[g.id] = g;
     }
     for (final g in lojaNova.gastosDiarios) {
-      gastosMesclados[g.id] = g;
+      final existente = gastosMesclados[g.id];
+      gastosMesclados[g.id] =
+          existente == null ? g : mesclarDoisGastosDiarios(existente, g);
     }
     final listaGastos = gastosMesclados.values.toList()
       ..sort((a, b) => b.dataHora.compareTo(a.dataHora));
 
-    // 18. Gastos Fixos Recorrentes
+    // 18. Gastos Fixos Recorrentes (LWW + tombstone)
     final gastosFixosMesclados = <String, GastoFixo>{};
     for (final g in lojaLocal.gastosFixos) {
       gastosFixosMesclados[g.id] = g;
     }
     for (final g in lojaNova.gastosFixos) {
-      gastosFixosMesclados[g.id] = g;
+      final existente = gastosFixosMesclados[g.id];
+      gastosFixosMesclados[g.id] =
+          existente == null ? g : mesclarDoisGastosFixos(existente, g);
     }
     final listaGastosFixos = gastosFixosMesclados.values.toList();
 
@@ -854,5 +869,129 @@ class ConsolidadorLojaLocal {
     return vencedor.pago == pagoFinal
         ? vencedor
         : vencedor.copyWith(pago: pagoFinal);
+  }
+
+  /// Mescla duas versões de [MesaLoja] respeitando LWW, tombstones e união aditiva de itens em mesas ocupadas.
+  static MesaLoja mesclarDuasMesas(MesaLoja a, MesaLoja b) {
+    final lww = _bVencePorLwwOuTombstone(
+      atualizadaEmA: a.atualizadaEm,
+      excluidoA: a.excluido,
+      atualizadaEmB: b.atualizadaEm,
+      excluidoB: b.excluido,
+    );
+    if ((a.excluido || b.excluido) && lww != null) {
+      return lww ? b : a;
+    }
+    if (a.excluido && b.excluido) return b;
+
+    if (a.status == StatusMesa.ocupada && b.status == StatusMesa.ocupada) {
+      final DateTime? aberturaRef;
+      if (a.dataHoraAbertura != null && b.dataHoraAbertura != null) {
+        aberturaRef = a.dataHoraAbertura!.isAfter(b.dataHoraAbertura!)
+            ? a.dataHoraAbertura
+            : b.dataHoraAbertura;
+      } else {
+        aberturaRef = a.dataHoraAbertura ?? b.dataHoraAbertura;
+      }
+      final aberturaMinima =
+          aberturaRef?.subtract(const Duration(seconds: 5));
+      final mapaItens = <String, ItemComandaMesa>{};
+      for (final itB in b.itens) {
+        if (aberturaMinima != null && itB.dataHora.isBefore(aberturaMinima)) {
+          continue;
+        }
+        mapaItens[itB.id] = itB;
+      }
+      var itensAdicionados = false;
+      for (final itA in a.itens) {
+        if (aberturaMinima != null && itA.dataHora.isBefore(aberturaMinima)) {
+          continue;
+        }
+        if (!mapaItens.containsKey(itA.id)) {
+          mapaItens[itA.id] = itA;
+          itensAdicionados = true;
+        }
+      }
+      final itensMescladosDeB = mapaItens.length != a.itens.length;
+      if (itensAdicionados || itensMescladosDeB) {
+        final todosItens = mapaItens.values.toList()
+          ..sort((x, y) => x.dataHora.compareTo(y.dataHora));
+        final base = lww == false ? a : b;
+        final outro = lww == false ? b : a;
+        return base.copyWith(
+          itens: todosItens,
+          status: StatusMesa.ocupada,
+          clienteNome: base.clienteNome.isNotEmpty
+              ? base.clienteNome
+              : outro.clienteNome,
+          observacoes: base.observacoes.isNotEmpty
+              ? base.observacoes
+              : outro.observacoes,
+        );
+      }
+    }
+
+    if (lww != null) return lww ? b : a;
+    return b;
+  }
+
+  /// Mescla dois pedidos programados respeitando LWW, tombstones e preservação do `ultimaDataGerado` mais recente.
+  static PedidoProgramado mesclarDoisPedidosProgramados(
+    PedidoProgramado a,
+    PedidoProgramado b,
+  ) {
+    final lww = _bVencePorLwwOuTombstone(
+      atualizadaEmA: a.atualizadaEm,
+      excluidoA: a.excluido,
+      atualizadaEmB: b.atualizadaEm,
+      excluidoB: b.excluido,
+    );
+    if ((a.excluido || b.excluido) && lww != null) {
+      return lww ? b : a;
+    }
+    if (a.excluido && b.excluido) return b;
+
+    final base = lww == false ? a : b;
+    final outro = lww == false ? b : a;
+    if (outro.ultimaDataGerado != null &&
+        (base.ultimaDataGerado == null ||
+            outro.ultimaDataGerado!.isAfter(base.ultimaDataGerado!))) {
+      return base.copyWith(ultimaDataGerado: outro.ultimaDataGerado);
+    }
+    return base;
+  }
+
+  /// Mescla dois gastos diários respeitando LWW, tombstones e quitação monotônica.
+  static GastoDiario mesclarDoisGastosDiarios(GastoDiario a, GastoDiario b) {
+    final lww = _bVencePorLwwOuTombstone(
+      atualizadaEmA: a.atualizadaEm,
+      excluidoA: a.excluido,
+      atualizadaEmB: b.atualizadaEm,
+      excluidoB: b.excluido,
+    );
+    if ((a.excluido || b.excluido) && lww != null) {
+      return lww ? b : a;
+    }
+    if (a.excluido && b.excluido) return b;
+    final vencedor = lww != null ? (lww ? b : a) : (b.pago && !a.pago ? b : a);
+    final pagoFinal = a.pago || b.pago;
+    return vencedor.pago == pagoFinal
+        ? vencedor
+        : vencedor.copyWith(pago: pagoFinal);
+  }
+
+  /// Mescla dois gastos fixos respeitando LWW e tombstones.
+  static GastoFixo mesclarDoisGastosFixos(GastoFixo a, GastoFixo b) {
+    final lww = _bVencePorLwwOuTombstone(
+      atualizadaEmA: a.atualizadaEm,
+      excluidoA: a.excluido,
+      atualizadaEmB: b.atualizadaEm,
+      excluidoB: b.excluido,
+    );
+    if ((a.excluido || b.excluido) && lww != null) {
+      return lww ? b : a;
+    }
+    if (a.excluido && b.excluido) return b;
+    return lww == false ? a : b;
   }
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:nous/src/core/services/relogio_rede_service.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/features/delivery/services/corridas_repositorio.dart';
 import 'package:nous/src/features/delivery/services/delivery_service.dart';
@@ -128,7 +129,7 @@ class PedidosAcoesHelper {
         pedido.status == StatusPedido.novo && novoStatus == StatusPedido.aceito;
     final pedidoAtualizado = pedido.copyWith(
       status: novoStatus,
-      atualizadaEm: DateTime.now().toUtc(),
+      atualizadaEm: RelogioRedeService.agora().toUtc(),
     );
 
     final itens = obterItens();
@@ -191,7 +192,7 @@ class PedidosAcoesHelper {
       comentarioAutorNome: dados.nomeAutor,
       comentarioAutorEmail: dados.emailAutor,
       comentarioDataHora: dados.dataHora,
-      atualizadaEm: DateTime.now().toUtc(),
+      atualizadaEm: RelogioRedeService.agora().toUtc(),
     );
 
     setState(() {
@@ -216,7 +217,7 @@ class PedidosAcoesHelper {
 
     final pedido = pedidos[indice];
     if (pedido.status == StatusPedido.cancelado) return;
-    final agora = DateTime.now();
+    final agora = RelogioRedeService.agora();
     final cancelado = pedido.copyWith(
       status: StatusPedido.cancelado,
       motivoCancelamento: motivo,
@@ -251,7 +252,7 @@ class PedidosAcoesHelper {
 
     final deveEstornarEstoque =
         resultado.devolverEstoque && !pedido.estoqueEstornado;
-    final agora = DateTime.now();
+    final agora = RelogioRedeService.agora();
     final pedidoCancelado = pedido.copyWith(
       status: StatusPedido.cancelado,
       motivoCancelamento: resultado.motivo,
@@ -310,7 +311,7 @@ class PedidosAcoesHelper {
     final pedido = pedidos[indice];
     if (pedido.status == StatusPedido.cancelado) return;
 
-    final agora = DateTime.now();
+    final agora = RelogioRedeService.agora();
     final pedidoCancelado = pedido.copyWith(
       status: StatusPedido.cancelado,
       motivoCancelamento: 'Recusado pelo atendente',
@@ -401,7 +402,7 @@ class PedidosAcoesHelper {
     final tombstone = pedido.copyWith(
       lojaId: pedido.lojaId.isNotEmpty ? pedido.lojaId : lojaId,
       excluido: true,
-      atualizadaEm: DateTime.now().toUtc(),
+      atualizadaEm: RelogioRedeService.agora().toUtc(),
     );
     await LojasService.gravarTombstonePedido(lojaId, tombstone);
     if (pedido.corridaFreteId.trim().isNotEmpty) {

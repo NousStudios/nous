@@ -94,6 +94,7 @@ class _ComandaNovoPedidoDialogState extends State<ComandaNovoPedidoDialog> {
                 loja.pedidosLoja,
                 clienteId: widget.cliente!.id,
                 clienteNome: widget.cliente!.nome,
+                pedidoAtual: pedido,
               )
             : null;
 

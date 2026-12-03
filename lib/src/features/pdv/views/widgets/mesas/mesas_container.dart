@@ -166,9 +166,10 @@ class _MesasContainerState extends State<MesasContainer> {
 
   @override
   Widget build(BuildContext context) {
-    final totalMesas = widget.mesas.length;
+    final mesasVisiveis = widget.mesas.where((m) => !m.excluido).toList();
+    final totalMesas = mesasVisiveis.length;
     final totalOcupadas =
-        widget.mesas.where((m) => m.status == StatusMesa.ocupada).length;
+        mesasVisiveis.where((m) => m.status == StatusMesa.ocupada).length;
 
     return Container(
       width: double.infinity,
@@ -247,7 +248,7 @@ class _MesasContainerState extends State<MesasContainer> {
           ),
           if (_expandido) ...[
             const SizedBox(height: 14),
-            if (widget.mesas.isEmpty)
+            if (mesasVisiveis.isEmpty)
               EstadoVazioContainer(
                 theme: widget.theme,
                 mensagem:
@@ -257,7 +258,7 @@ class _MesasContainerState extends State<MesasContainer> {
               Wrap(
                 spacing: 10,
                 runSpacing: 10,
-                children: widget.mesas.map(_cardMesa).toList(),
+                children: mesasVisiveis.map(_cardMesa).toList(),
               ),
           ],
         ],

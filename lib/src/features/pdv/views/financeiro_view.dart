@@ -39,6 +39,7 @@ class FinanceiroView extends StatefulWidget {
 class _FinanceiroViewState extends State<FinanceiroView> {
   PeriodoFinanceiro _periodo = PeriodoFinanceiro.hoje;
   bool _contarEstoque = true;
+  bool _desconsiderarQuitacoesDividas = false;
   bool _imprimindo = false;
   bool _exportando = false;
   final _pesquisaComprasController = TextEditingController();
@@ -353,7 +354,9 @@ class _FinanceiroViewState extends State<FinanceiroView> {
         periodo: _rotuloPeriodoAtual,
         vendas: _vendasConcluidas,
         pedidosAceitos: _pedidosAceitos,
-        pedidosComFiado: todosPedidos,
+        pedidosComFiado: _desconsiderarQuitacoesDividas
+            ? const <PedidoLoja>[]
+            : todosPedidos,
         desde: desde,
         ate: ate,
         pagamentos: FinanceiroOperacoesHelper.obterPagamentosDoPeriodo(loja: loja, desde: desde, ate: ate),
@@ -416,9 +419,12 @@ class _FinanceiroViewState extends State<FinanceiroView> {
       final desde = _inicioDoPeriodo;
       final ate = _fimDoPeriodo;
       final todosPedidos = _todosPedidosDisponiveis(loja);
+      final pedidosComFiadoEfetivos = _desconsiderarQuitacoesDividas
+          ? const <PedidoLoja>[]
+          : todosPedidos;
       final receita = FinanceiroOperacoesHelper.calcularTotalEntradas(
         _vendasConcluidas,
-        pedidosComFiado: todosPedidos,
+        pedidosComFiado: pedidosComFiadoEfetivos,
         desde: desde,
         ate: ate,
       );
@@ -526,11 +532,14 @@ class _FinanceiroViewState extends State<FinanceiroView> {
             final ate = _fimDoPeriodo;
             _agendarCargaSePeriodoMudou(desde, ate);
             final todosPedidos = _todosPedidosDisponiveis(loja);
+            final pedidosComFiadoEfetivos = _desconsiderarQuitacoesDividas
+                ? const <PedidoLoja>[]
+                : todosPedidos;
             final vendasConcluidas = _vendasConcluidas;
             final totalEntradas =
                 FinanceiroOperacoesHelper.calcularTotalEntradas(
               vendasConcluidas,
-              pedidosComFiado: todosPedidos,
+              pedidosComFiado: pedidosComFiadoEfetivos,
               desde: desde,
               ate: ate,
             );
@@ -606,13 +615,16 @@ class _FinanceiroViewState extends State<FinanceiroView> {
                     FinanceiroOperacoesHelper.calcularEntradasPorForma(
                   vendasConcluidas,
                   f,
-                  pedidosComFiado: todosPedidos,
+                  pedidosComFiado: pedidosComFiadoEfetivos,
                   desde: desde,
                   ate: ate,
                 ),
                 gastosDiarios: gastosDoPeriodo,
                 pedidosPeriodo: todosPedidos,
                 totalEntradasReais: totalEntradas,
+                desconsiderarQuitacoesDividas: _desconsiderarQuitacoesDividas,
+                onToggleDesconsiderarQuitacoesDividas: (valor) =>
+                    setState(() => _desconsiderarQuitacoesDividas = valor),
               ),
               const SizedBox(height: 16),
               BlocoEntradasFinanceiroWidget(
@@ -622,7 +634,7 @@ class _FinanceiroViewState extends State<FinanceiroView> {
                     FinanceiroOperacoesHelper.calcularEntradasPorForma(
                   vendasConcluidas,
                   f,
-                  pedidosComFiado: todosPedidos,
+                  pedidosComFiado: pedidosComFiadoEfetivos,
                   desde: desde,
                   ate: ate,
                 ),
@@ -676,7 +688,7 @@ class _FinanceiroViewState extends State<FinanceiroView> {
                     FinanceiroOperacoesHelper.unidadeDoItem(lj, id),
                 onChangedPesquisa: () => setState(() {}),
                 gastosDiarios: gastosDoPeriodo,
-                gastosFixos: loja?.gastosFixos ?? const [],
+                gastosFixos: loja?.gastosFixosAtivos ?? const [],
                 membros: loja?.membros ?? const [],
                 onAdicionarGasto: (novo) {
                   context

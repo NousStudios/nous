@@ -1,3 +1,4 @@
+import 'package:nous/src/core/services/relogio_rede_service.dart';
 import 'package:nous/src/features/delivery/services/delivery_service.dart';
 import 'package:nous/src/features/pdv/models/gasto_diario.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
@@ -390,6 +391,12 @@ class PdvOperacoesPedidosHelper {
     required Future<void> Function(Loja) salvarEAtualizar,
   }) async {
     if (loja == null) return false;
+    final cliente = ClienteRedeLocal();
+    final ehTerminalSecundario = PdvSessaoRedeHelper.clienteRedeConectado ||
+        cliente.estaConectado.value ||
+        cliente.conectando ||
+        (cliente.ipServidor != null && !ServidorRedeLocal().ativo);
+    if (ehTerminalSecundario) return false;
     final res = PdvPedidosProgramadosHelper.verificarEGerar(loja);
     if (res.alterou) {
       await salvarEAtualizar(res.loja);
@@ -406,10 +413,12 @@ class PdvOperacoesPedidosHelper {
     required String autorCpf,
     required String autorNome,
   }) async {
+    final agoraLocal = RelogioRedeService.agora();
+    final agoraUtc = agoraLocal.toUtc();
     final tombstone = pedido.copyWith(
       lojaId: pedido.lojaId.isNotEmpty ? pedido.lojaId : lojaId,
       excluido: true,
-      atualizadaEm: DateTime.now().toUtc(),
+      atualizadaEm: agoraUtc,
     );
     await LojasService.gravarTombstonePedido(lojaId, tombstone);
     if (pedido.corridaFreteId.trim().isNotEmpty) {
@@ -432,18 +441,18 @@ class PdvOperacoesPedidosHelper {
     final valorStr =
         'R\$ ${pedido.valor.toStringAsFixed(2).replaceAll('.', ',')}';
     final acao = RegistroAcao(
-      id: 'acao_excl_${DateTime.now().millisecondsSinceEpoch}',
+      id: 'acao_excl_${agoraLocal.millisecondsSinceEpoch}',
       cpfAutor: autorCpf,
       nomeAutor: autorNome.isNotEmpty ? autorNome : loja.nome,
       emailAutor: '',
       tipo: TipoAcao.pedidoExcluido,
       descricao: 'Registro $numero excluído ($valorStr)',
-      dataHora: DateTime.now(),
+      dataHora: agoraLocal,
     );
     return loja.copyWith(
       pedidosLoja: loja.pedidosLoja.where((p) => p.id != pedido.id).toList(),
       acoes: [acao, ...loja.acoes],
-      atualizadaEm: DateTime.now().toUtc(),
+      atualizadaEm: agoraUtc,
     );
   }
 
@@ -456,7 +465,7 @@ class PdvOperacoesPedidosHelper {
     required Future<void> Function(Loja) salvarEAtualizar,
   }) async {
     if (loja == null) return;
-    final agora = DateTime.now().toUtc();
+    final agora = RelogioRedeService.agora().toUtc();
     final atualizado = pedidoAtualizado.copyWith(
       lojaId: pedidoAtualizado.lojaId.isNotEmpty
           ? pedidoAtualizado.lojaId

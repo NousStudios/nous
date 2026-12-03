@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
+import 'package:nous/src/features/pdv/models/categoria_loja.dart';
 import 'package:nous/src/features/pdv/models/item_loja.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
+import 'package:nous/src/features/pdv/views/widgets/programar_pedido/bloco_selecao_item_programado_widget.dart';
 
 /// Diálogo modular para editar itens e observação de um pedido em aberto
 /// (inclusive pedidos programados na fila de recebimento) sem cancelá-lo.
@@ -47,6 +49,16 @@ class _EditarItensObservacaoPedidoDialogState
   final _buscaController = TextEditingController();
   String _termoBusca = '';
 
+  // Seleção por categoria (reaproveita BlocoSelecaoItemProgramadoWidget)
+  late bool _usarSelecaoPorCategoria;
+  CategoriaLoja? _categoriaSelecionada;
+  bool _modoItemSolto = false;
+  ItemLoja? _itemSelecionado;
+  VarianteItem? _varianteSelecionada;
+  int _quantidadeItem = 1;
+  final Map<String, int> _acompanhamentosQuantidades = {};
+  final _obsItemController = TextEditingController();
+
   AppTheme get theme => widget.theme;
 
   @override
@@ -54,12 +66,14 @@ class _EditarItensObservacaoPedidoDialogState
     super.initState();
     _itens = List<ItemVendido>.from(widget.pedido.itens);
     _obsController = TextEditingController(text: widget.pedido.comentario);
+    _usarSelecaoPorCategoria = widget.loja.categoriasLoja.isNotEmpty;
   }
 
   @override
   void dispose() {
     _obsController.dispose();
     _buscaController.dispose();
+    _obsItemController.dispose();
     super.dispose();
   }
 
@@ -83,6 +97,115 @@ class _EditarItensObservacaoPedidoDialogState
         widget.pedido.acrescimo -
         widget.pedido.desconto;
     return bruto < 0 ? 0.0 : bruto;
+  }
+
+  double get _precoBaseItemSelecionado {
+    if (_itemSelecionado == null) return 0.0;
+    var precoItemStr = _itemSelecionado!.preco;
+    if (_varianteSelecionada != null &&
+        _varianteSelecionada!.preco.trim().isNotEmpty) {
+      precoItemStr = _varianteSelecionada!.preco;
+    }
+    var base = _parsePreco(precoItemStr);
+    if (!_modoItemSolto && _categoriaSelecionada != null) {
+      base += _parsePreco(_categoriaSelecionada!.preco);
+    }
+    return base;
+  }
+
+  double get _subtotalItemSelecionado {
+    if (_itemSelecionado == null) return 0.0;
+    final itensDisponiveis = widget.loja.itensLoja;
+    var unitario = _precoBaseItemSelecionado;
+    for (final entrada in _acompanhamentosQuantidades.entries) {
+      if (entrada.value > 0) {
+        final acompItem =
+            itensDisponiveis.where((i) => i.id == entrada.key).firstOrNull;
+        if (acompItem != null) {
+          unitario += _parsePreco(acompItem.preco) * entrada.value;
+        }
+      }
+    }
+    return unitario * _quantidadeItem;
+  }
+
+  void _adicionarItemSelecionadoPorCategoria() {
+    final item = _itemSelecionado;
+    if (item == null) return;
+    final itensDisponiveis = widget.loja.itensLoja;
+    final listaAcompanhamentos = <AcompanhamentoEscolhido>[];
+    for (final entrada in _acompanhamentosQuantidades.entries) {
+      if (entrada.value > 0) {
+        final acompItem =
+            itensDisponiveis.where((i) => i.id == entrada.key).firstOrNull;
+        if (acompItem != null) {
+          listaAcompanhamentos.add(
+            AcompanhamentoEscolhido(
+              itemId: acompItem.id,
+              nomeItem: acompItem.nome,
+              precoItem: _parsePreco(acompItem.preco),
+              quantidadePorUnidade: entrada.value,
+            ),
+          );
+        }
+      }
+    }
+
+    final precoItemNum = _parsePreco(
+      (_varianteSelecionada != null &&
+              _varianteSelecionada!.preco.trim().isNotEmpty)
+          ? _varianteSelecionada!.preco
+          : item.preco,
+    );
+    final precoCategoriaNum = (!_modoItemSolto && _categoriaSelecionada != null)
+        ? _parsePreco(_categoriaSelecionada!.preco)
+        : 0.0;
+    final categoriaId = (!_modoItemSolto && _categoriaSelecionada != null)
+        ? _categoriaSelecionada!.id
+        : null;
+    final nomeCategoria = (!_modoItemSolto && _categoriaSelecionada != null)
+        ? _categoriaSelecionada!.nome
+        : null;
+    final varNome = _varianteSelecionada?.nome ?? '';
+    final obsItem = _obsItemController.text.trim();
+
+    setState(() {
+      final idxExistente = _itens.indexWhere(
+        (i) =>
+            i.itemId == item.id &&
+            i.categoriaId == categoriaId &&
+            i.varianteNome == varNome &&
+            i.acompanhamentos.isEmpty &&
+            listaAcompanhamentos.isEmpty &&
+            i.observacao == obsItem,
+      );
+      if (idxExistente >= 0) {
+        final atual = _itens[idxExistente];
+        _itens[idxExistente] =
+            atual.copyWith(quantidade: atual.quantidade + _quantidadeItem);
+      } else {
+        _itens.add(
+          ItemVendido(
+            itemId: item.id,
+            nomeItem: item.nome,
+            foto: item.imagens.isNotEmpty ? item.imagens.first : '',
+            categoriaId: categoriaId,
+            nomeCategoria: nomeCategoria,
+            varianteNome: varNome,
+            precoItem: precoItemNum,
+            precoCategoria: precoCategoriaNum,
+            quantidade: _quantidadeItem,
+            acompanhamentos: listaAcompanhamentos,
+            observacao: obsItem,
+          ),
+        );
+      }
+      _itemSelecionado = null;
+      _varianteSelecionada = null;
+      _quantidadeItem = 1;
+      _acompanhamentosQuantidades.clear();
+      _obsItemController.clear();
+    });
   }
 
   void _alterarQuantidade(int index, int delta) {
@@ -200,7 +323,7 @@ class _EditarItensObservacaoPedidoDialogState
     final obs = _obsController.text.trim();
     final novoTotal = _totalCalculado;
     final resumoItens =
-        _itens.map((i) => '${i.quantidade}x ${i.nomeItem}').join(', ');
+        _itens.map((i) => '${i.quantidade}x ${i.nomeExibicao}').join(', ');
 
     final pagamentosExtrasAtualizados =
         widget.pedido.pagamentosExtras.length == 1
@@ -266,77 +389,215 @@ class _EditarItensObservacaoPedidoDialogState
                 ],
               ),
               const SizedBox(height: 10),
-              TextField(
-                controller: _buscaController,
-                style: theme.getTextStyle(fontSize: 13, color: theme.textColor),
-                decoration: InputDecoration(
-                  hintText: 'Adicionar item do cardápio...',
-                  hintStyle: theme.getTextStyle(
-                    fontSize: 12,
-                    color: theme.secondaryTextColor,
-                  ),
-                  prefixIcon: Icon(Icons.add_shopping_cart,
-                      size: 18, color: theme.secondaryTextColor),
-                  isDense: true,
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    borderSide: BorderSide(color: theme.borderColor),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    borderSide: BorderSide(
-                        color: theme.borderColor.withValues(alpha: 0.6)),
-                  ),
-                ),
-                onChanged: (v) => setState(() => _termoBusca = v.trim()),
-              ),
-              if (catalogoDisponivel.isNotEmpty) ...[
-                const SizedBox(height: 6),
-                Container(
-                  decoration: BoxDecoration(
-                    color: theme.backgroundColor.withValues(alpha: 0.45),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                        color: theme.borderColor.withValues(alpha: 0.5)),
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      for (final item in catalogoDisponivel)
-                        ListTile(
-                          dense: true,
-                          visualDensity: VisualDensity.compact,
-                          title: Text(
-                            item.nome,
-                            style: theme.getTextStyle(
-                              fontSize: 12.5,
-                              color: theme.textColor,
-                            ),
+              if (widget.loja.categoriasLoja.isNotEmpty) ...[
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          backgroundColor: _usarSelecaoPorCategoria
+                              ? theme.buttonColor.withValues(alpha: 0.2)
+                              : null,
+                          foregroundColor: theme.textColor,
+                          side: BorderSide(
+                            color: _usarSelecaoPorCategoria
+                                ? theme.textColor.withValues(alpha: 0.6)
+                                : theme.borderColor.withValues(alpha: 0.5),
                           ),
-                          trailing: Text(
-                            item.variantes.isNotEmpty
-                                ? 'Escolher opção'
-                                : _moeda(_parsePreco(item.preco)),
-                            style: theme.getTextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: theme.secondaryTextColor,
-                            ),
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
                           ),
-                          onTap: () => _aoTocarItemCardapio(item),
                         ),
-                    ],
-                  ),
+                        onPressed: () =>
+                            setState(() => _usarSelecaoPorCategoria = true),
+                        child: Text(
+                          'Por categoria',
+                          style: theme.getTextStyle(
+                            fontSize: 12,
+                            fontWeight: _usarSelecaoPorCategoria
+                                ? FontWeight.bold
+                                : FontWeight.normal,
+                            color: theme.textColor,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          backgroundColor: !_usarSelecaoPorCategoria
+                              ? theme.buttonColor.withValues(alpha: 0.2)
+                              : null,
+                          foregroundColor: theme.textColor,
+                          side: BorderSide(
+                            color: !_usarSelecaoPorCategoria
+                                ? theme.textColor.withValues(alpha: 0.6)
+                                : theme.borderColor.withValues(alpha: 0.5),
+                          ),
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
+                        onPressed: () =>
+                            setState(() => _usarSelecaoPorCategoria = false),
+                        child: Text(
+                          'Busca rápida',
+                          style: theme.getTextStyle(
+                            fontSize: 12,
+                            fontWeight: !_usarSelecaoPorCategoria
+                                ? FontWeight.bold
+                                : FontWeight.normal,
+                            color: theme.textColor,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
+                const SizedBox(height: 10),
               ],
-              const SizedBox(height: 10),
+              if (!_usarSelecaoPorCategoria) ...[
+                TextField(
+                  controller: _buscaController,
+                  style: theme.getTextStyle(fontSize: 13, color: theme.textColor),
+                  decoration: InputDecoration(
+                    hintText: 'Adicionar item do cardápio...',
+                    hintStyle: theme.getTextStyle(
+                      fontSize: 12,
+                      color: theme.secondaryTextColor,
+                    ),
+                    prefixIcon: Icon(Icons.add_shopping_cart,
+                        size: 18, color: theme.secondaryTextColor),
+                    isDense: true,
+                    contentPadding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: BorderSide(color: theme.borderColor),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: BorderSide(
+                          color: theme.borderColor.withValues(alpha: 0.6)),
+                    ),
+                  ),
+                  onChanged: (v) => setState(() => _termoBusca = v.trim()),
+                ),
+                if (catalogoDisponivel.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: theme.backgroundColor.withValues(alpha: 0.45),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                          color: theme.borderColor.withValues(alpha: 0.5)),
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (final item in catalogoDisponivel)
+                          ListTile(
+                            dense: true,
+                            visualDensity: VisualDensity.compact,
+                            title: Text(
+                              item.nome,
+                              style: theme.getTextStyle(
+                                fontSize: 12.5,
+                                color: theme.textColor,
+                              ),
+                            ),
+                            trailing: Text(
+                              item.variantes.isNotEmpty
+                                  ? 'Escolher opção'
+                                  : _moeda(_parsePreco(item.preco)),
+                              style: theme.getTextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: theme.secondaryTextColor,
+                              ),
+                            ),
+                            onTap: () => _aoTocarItemCardapio(item),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 10),
+              ],
               Flexible(
                 child: SingleChildScrollView(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      if (_usarSelecaoPorCategoria) ...[
+                        BlocoSelecaoItemProgramadoWidget(
+                          theme: theme,
+                          categorias: widget.loja.categoriasLoja,
+                          todosItens: widget.loja.itensLoja
+                              .where((i) => i.ativo)
+                              .toList(),
+                          grupos: widget.loja.gruposComponentesLoja,
+                          categoriaSelecionada: _categoriaSelecionada,
+                          modoItemSolto: _modoItemSolto,
+                          onCategoriaChanged: (cat) {
+                            setState(() {
+                              if (cat == null) {
+                                _modoItemSolto = true;
+                                _categoriaSelecionada = null;
+                              } else {
+                                _modoItemSolto = false;
+                                _categoriaSelecionada = cat;
+                              }
+                              _itemSelecionado = null;
+                              _varianteSelecionada = null;
+                              _acompanhamentosQuantidades.clear();
+                            });
+                          },
+                          itemSelecionado: _itemSelecionado,
+                          onItemChanged: (item) {
+                            setState(() {
+                              _itemSelecionado = item;
+                              _varianteSelecionada = null;
+                              _acompanhamentosQuantidades.clear();
+                            });
+                          },
+                          varianteSelecionada: _varianteSelecionada,
+                          onVarianteChanged: (v) =>
+                              setState(() => _varianteSelecionada = v),
+                          acompanhamentosQuantidades:
+                              _acompanhamentosQuantidades,
+                          onAlterarQuantidadeAcompanhamento: (itemId, delta) {
+                            setState(() {
+                              final qtd =
+                                  _acompanhamentosQuantidades[itemId] ?? 0;
+                              final nova = qtd + delta;
+                              if (nova <= 0) {
+                                _acompanhamentosQuantidades.remove(itemId);
+                              } else {
+                                _acompanhamentosQuantidades[itemId] = nova;
+                              }
+                            });
+                          },
+                          quantidadeItem: _quantidadeItem,
+                          onAlterarQuantidadeItem: (delta) {
+                            setState(() {
+                              final nova = _quantidadeItem + delta;
+                              if (nova >= 1) _quantidadeItem = nova;
+                            });
+                          },
+                          obsItemController: _obsItemController,
+                          subtotalItemAtual: _subtotalItemSelecionado,
+                          onAdicionarItem: _itemSelecionado != null
+                              ? _adicionarItemSelecionadoPorCategoria
+                              : null,
+                          valorFormatado: _moeda,
+                          precoComoNumero: _parsePreco,
+                        ),
+                        const SizedBox(height: 10),
+                      ],
                       Text(
                         'Itens na comanda (${_itens.length})',
                         style: theme.getTextStyle(
@@ -378,8 +639,8 @@ class _EditarItensObservacaoPedidoDialogState
                                   children: [
                                     Text(
                                       _itens[i].varianteNome.isNotEmpty
-                                          ? '${_itens[i].nomeItem} (${_itens[i].varianteNome})'
-                                          : _itens[i].nomeItem,
+                                          ? '${_itens[i].nomeExibicao} (${_itens[i].varianteNome})'
+                                          : _itens[i].nomeExibicao,
                                       style: theme.getTextStyle(
                                         fontSize: 13,
                                         fontWeight: FontWeight.w600,

@@ -35,7 +35,7 @@ class PedidosProgramadosRelatorioWidget extends StatelessWidget {
     final loja = pdv.buscarPorId(lojaId);
     final diaAlvo = dataInicial ?? DateTime.now();
 
-    final programados = (loja?.pedidosProgramados ?? [])
+    final programados = (loja?.pedidosProgramadosAtivos ?? [])
         .where((p) => p.coincideComData(diaAlvo))
         .toList();
 

@@ -436,7 +436,9 @@ class ClienteWsLojaSyncHelper {
         final mesas = List<MesaLoja>.from(lojaAtual.mesas);
         final idx = mesas.indexWhere((m) => m.id == mesa.id);
         if (idx != -1) {
-          mesas[idx] = mesa;
+          mesas[idx] = (mesa.excluido || mesas[idx].excluido)
+              ? ConsolidadorLojaLocal.mesclarDuasMesas(mesas[idx], mesa)
+              : mesa;
         } else {
           mesas.add(mesa);
         }

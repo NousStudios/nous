@@ -1,6 +1,8 @@
 import 'package:nous/src/features/pdv/models/categoria_loja.dart';
 import 'package:nous/src/features/pdv/models/cliente.dart';
 import 'package:nous/src/features/pdv/models/fornecedor.dart';
+import 'package:nous/src/features/pdv/models/gasto_diario.dart';
+import 'package:nous/src/features/pdv/models/gasto_fixo.dart';
 import 'package:nous/src/features/pdv/models/grupo_componentes_loja.dart';
 import 'package:nous/src/features/pdv/models/item_loja.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
@@ -9,6 +11,7 @@ import 'package:nous/src/features/pdv/models/mesa_loja.dart';
 import 'package:nous/src/features/pdv/models/movimento_estoque.dart';
 import 'package:nous/src/features/pdv/models/pagamento_funcionario.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
+import 'package:nous/src/features/pdv/models/pedido_programado.dart';
 import 'package:nous/src/features/pdv/models/registro_acao.dart';
 import 'package:nous/src/features/pdv/models/turno_caixa.dart';
 import 'package:nous/src/features/pdv/services/backup_service.dart';
@@ -274,10 +277,14 @@ class BackupMergeHelper {
 
     final mesasMescladas = <MesaLoja>[...existente.mesas];
     for (final mesaImp in importada.mesas) {
-      if (!mesasMescladas.any((m) =>
-          m.id == mesaImp.id ||
-          (m.numero.trim().isNotEmpty &&
-              m.numero.trim() == mesaImp.numero.trim()))) {
+      final idxId = mesasMescladas.indexWhere((m) => m.id == mesaImp.id);
+      if (idxId != -1) {
+        mesasMescladas[idxId] =
+            ConsolidadorLojaLocal.mesclarDuasMesas(mesasMescladas[idxId], mesaImp);
+      } else if (!mesasMescladas.any((m) =>
+          !m.excluido &&
+          m.numero.trim().isNotEmpty &&
+          m.numero.trim() == mesaImp.numero.trim())) {
         mesasMescladas.add(mesaImp);
       }
     }
@@ -352,24 +359,47 @@ class BackupMergeHelper {
     final latFinal = existente.latitude ?? importada.latitude;
     final lngFinal = existente.longitude ?? importada.longitude;
 
-    final programadosMesclados = [
-      ...existente.pedidosProgramados,
-      ...importada.pedidosProgramados.where(
-        (p) => !existente.pedidosProgramados.any((e) => e.id == p.id),
-      ),
-    ];
-    final gastosDiariosMesclados = [
-      ...existente.gastosDiarios,
-      ...importada.gastosDiarios.where(
-        (g) => !existente.gastosDiarios.any((e) => e.id == g.id),
-      ),
-    ];
-    final gastosFixosMesclados = [
-      ...existente.gastosFixos,
-      ...importada.gastosFixos.where(
-        (g) => !existente.gastosFixos.any((e) => e.id == g.id),
-      ),
-    ];
+    final programadosMesclados = <PedidoProgramado>[...existente.pedidosProgramados];
+    for (final pImp in importada.pedidosProgramados) {
+      final idx = programadosMesclados.indexWhere((e) => e.id == pImp.id);
+      if (idx == -1) {
+        programadosMesclados.add(pImp);
+      } else {
+        programadosMesclados[idx] =
+            ConsolidadorLojaLocal.mesclarDoisPedidosProgramados(
+          programadosMesclados[idx],
+          pImp,
+        );
+      }
+    }
+
+    final gastosDiariosMesclados = <GastoDiario>[...existente.gastosDiarios];
+    for (final gImp in importada.gastosDiarios) {
+      final idx = gastosDiariosMesclados.indexWhere((e) => e.id == gImp.id);
+      if (idx == -1) {
+        gastosDiariosMesclados.add(gImp);
+      } else {
+        gastosDiariosMesclados[idx] =
+            ConsolidadorLojaLocal.mesclarDoisGastosDiarios(
+          gastosDiariosMesclados[idx],
+          gImp,
+        );
+      }
+    }
+
+    final gastosFixosMesclados = <GastoFixo>[...existente.gastosFixos];
+    for (final gImp in importada.gastosFixos) {
+      final idx = gastosFixosMesclados.indexWhere((e) => e.id == gImp.id);
+      if (idx == -1) {
+        gastosFixosMesclados.add(gImp);
+      } else {
+        gastosFixosMesclados[idx] =
+            ConsolidadorLojaLocal.mesclarDoisGastosFixos(
+          gastosFixosMesclados[idx],
+          gImp,
+        );
+      }
+    }
     final contratosMesclados = [
       ...existente.contratosTrabalho,
       ...importada.contratosTrabalho.where(

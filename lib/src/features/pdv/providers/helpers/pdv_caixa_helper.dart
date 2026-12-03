@@ -1,5 +1,7 @@
+import 'package:nous/src/core/services/relogio_rede_service.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/turno_caixa.dart';
+import 'package:nous/src/features/pdv/views/widgets/financeiro/financeiro_operacoes_helper.dart';
 
 /// Helper especialista para operações de turno e movimentação de caixa no PDV.
 class PdvCaixaHelper {
@@ -43,7 +45,7 @@ class PdvCaixaHelper {
 
     final turnoAtualizado = aberto.copyWith(
       movimentacoes: [...aberto.movimentacoes, mov],
-      atualizadaEm: DateTime.now().toUtc(),
+      atualizadaEm: RelogioRedeService.agora().toUtc(),
     );
 
     final novosTurnos = loja.turnosCaixa
@@ -63,7 +65,16 @@ class PdvCaixaHelper {
     final aberto = loja.turnoCaixaAberto;
     if (aberto == null) return null;
 
-    final agora = DateTime.now();
+    final agora = RelogioRedeService.agora();
+    final vendas = FinanceiroOperacoesHelper.calcularVendasTurno(
+      loja.pedidosLoja,
+      aberto.dataAbertura,
+      dataFechamento: agora,
+    );
+    final saldoEsperado = aberto.saldoInicial +
+        vendas.dinheiro +
+        aberto.totalSuprimentos -
+        aberto.totalSangrias;
     final turnoFechado = aberto.copyWith(
       status: StatusTurnoCaixa.fechado,
       dataFechamento: agora,
@@ -72,6 +83,10 @@ class PdvCaixaHelper {
       saldoFinalInformado: saldoInformado,
       observacao: observacao,
       atualizadaEm: agora.toUtc(),
+      vendasDinheiroFechamento: vendas.dinheiro,
+      vendasEletronicoFechamento: vendas.eletronico,
+      vendasAPrazoFechamento: vendas.aPrazo,
+      saldoEsperadoFechamento: saldoEsperado < 0 ? 0.0 : saldoEsperado,
     );
 
     final novosTurnos = loja.turnosCaixa

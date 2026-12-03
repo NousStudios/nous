@@ -287,6 +287,7 @@ class PedidosProgramadosFilaHelper {
                     lojaPosEdicao.pedidosLoja,
                     clienteId: cliente.id,
                     clienteNome: cliente.nome,
+                    pedidoAtual: pedidoMaisRecente,
                   )
                 : null;
             unawaited(

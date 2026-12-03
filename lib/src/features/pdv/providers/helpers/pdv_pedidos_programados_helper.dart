@@ -1,3 +1,4 @@
+import 'package:nous/src/core/services/relogio_rede_service.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/models/pedido_programado.dart';
@@ -9,8 +10,10 @@ import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.da
 class PdvPedidosProgramadosHelper {
   static List<PedidoProgramado> pedidosProgramadosDoDia(Loja? loja, [DateTime? data]) {
     if (loja == null) return const [];
-    final dia = data ?? DateTime.now();
-    return loja.pedidosProgramados.where((p) => p.coincideComData(dia)).toList();
+    final dia = data ?? RelogioRedeService.agora();
+    return loja.pedidosProgramados
+        .where((p) => !p.excluido && p.coincideComData(dia))
+        .toList();
   }
 
   static Loja adicionarPedidoProgramado(Loja loja, PedidoProgramado pedido) {
@@ -23,7 +26,8 @@ class PdvPedidosProgramadosHelper {
     Loja loja,
     PedidoProgramado pedido,
   ) {
-    final agora = DateTime.now();
+    final agora = RelogioRedeService.agora();
+    final agoraUtc = agora.toUtc();
     bool mesmoDia(DateTime? a, DateTime b) {
       if (a == null) return false;
       return a.year == b.year && a.month == b.month && a.day == b.day;
@@ -92,8 +96,10 @@ class PdvPedidosProgramadosHelper {
             dataCriacao: pedido.dataCriacao,
             ultimaDataGerado: null,
             observacao: pedido.observacao,
+            atualizadaEm: agoraUtc,
+            excluido: pedido.excluido,
           )
-        : pedido;
+        : pedido.copyWith(atualizadaEm: agoraUtc);
 
     final existe = loja.pedidosProgramados.any((p) => p.id == pedidoAjustado.id);
     final novosProgramados = existe
@@ -115,6 +121,7 @@ class PdvPedidosProgramadosHelper {
     Loja loja,
     String pedidoId,
   ) {
+    final agoraUtc = RelogioRedeService.agora().toUtc();
     final idsRemovidos = <String>[];
     final novosPedidosLoja = <PedidoLoja>[];
     for (final p in loja.pedidosLoja) {
@@ -127,8 +134,15 @@ class PdvPedidosProgramadosHelper {
     }
     return (
       loja: loja.copyWith(
-        pedidosProgramados:
-            loja.pedidosProgramados.where((p) => p.id != pedidoId).toList(),
+        pedidosProgramados: loja.pedidosProgramados
+            .map((p) => p.id == pedidoId
+                ? p.copyWith(
+                    excluido: true,
+                    ativo: false,
+                    atualizadaEm: agoraUtc,
+                  )
+                : p)
+            .toList(),
         pedidosLoja: novosPedidosLoja,
       ),
       idsPedidosRemovidos: idsRemovidos,
@@ -139,7 +153,8 @@ class PdvPedidosProgramadosHelper {
     Loja loja,
     String pedidoId,
   ) {
-    final agora = DateTime.now();
+    final agora = RelogioRedeService.agora();
+    final agoraUtc = agora.toUtc();
     bool mesmoDia(DateTime? a, DateTime b) {
       if (a == null) return false;
       return a.year == b.year && a.month == b.month && a.day == b.day;
@@ -160,6 +175,9 @@ class PdvPedidosProgramadosHelper {
             clienteTelefone: p.clienteTelefone,
             clienteEndereco: p.clienteEndereco,
             itens: p.itens,
+            frete: p.frete,
+            desconto: p.desconto,
+            acrescimo: p.acrescimo,
             valorTotal: p.valorTotal,
             formaPagamento: p.formaPagamento,
             horario: p.horario,
@@ -172,9 +190,11 @@ class PdvPedidosProgramadosHelper {
             dataCriacao: p.dataCriacao,
             ultimaDataGerado: null,
             observacao: p.observacao,
+            atualizadaEm: agoraUtc,
+            excluido: p.excluido,
           );
         }
-        return p.copyWith(ativo: ficouAtivo);
+        return p.copyWith(ativo: ficouAtivo, atualizadaEm: agoraUtc);
       }
       return p;
     }).toList();
@@ -203,7 +223,7 @@ class PdvPedidosProgramadosHelper {
   static ({bool alterou, Loja loja, List<PedidoLoja> pedidosGerados}) verificarEGerar(
     Loja loja,
   ) {
-    final agora = DateTime.now();
+    final agora = RelogioRedeService.agora();
 
     bool mesmoDia(DateTime? a, DateTime b) {
       if (a == null) return false;
@@ -221,7 +241,7 @@ class PdvPedidosProgramadosHelper {
     }
 
     for (final prog in loja.pedidosProgramados) {
-      if (prog.ativo && prog.coincideComData(agora)) {
+      if (!prog.excluido && prog.ativo && prog.coincideComData(agora)) {
         final diaStr = agora.day.toString().padLeft(2, '0');
         final mesStr = agora.month.toString().padLeft(2, '0');
         final idEsperadoHoje = 'prog_${prog.id}_${agora.year}_${mesStr}_$diaStr';

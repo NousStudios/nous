@@ -36,7 +36,7 @@ class MescladorEntidadesRede {
     var houveCura = false;
     Loja lojaMesclada = lojaBase;
 
-    // 1. Mesas com mesclagem aditiva granular de itens de comanda (blindagem contra concorrência)
+    // 1. Mesas com LWW + tombstones + mesclagem aditiva granular de itens
     final mapaMesas = <String, MesaLoja>{
       for (final m in lojaMesclada.mesas) m.id: m,
     };
@@ -45,40 +45,11 @@ class MescladorEntidadesRede {
       if (mExistente == null) {
         mapaMesas[mLocal.id] = mLocal;
         houveCura = true;
-      } else if (mExistente.status == StatusMesa.ocupada &&
-          mLocal.status == StatusMesa.ocupada) {
-        final aberturaMinima = mExistente.dataHoraAbertura
-            ?.subtract(const Duration(seconds: 5));
-        final mapaItens = <String, ItemComandaMesa>{
-          for (final it in mExistente.itens) it.id: it,
-        };
-        var itensAdicionados = false;
-        for (final itLocal in mLocal.itens) {
-          if (aberturaMinima != null &&
-              itLocal.dataHora.isBefore(aberturaMinima)) {
-            continue;
-          }
-          if (!mapaItens.containsKey(itLocal.id)) {
-            mapaItens[itLocal.id] = itLocal;
-            itensAdicionados = true;
-          }
-        }
-        if (itensAdicionados) {
-          final todosItens = mapaItens.values.toList()
-            ..sort((a, b) => a.dataHora.compareTo(b.dataHora));
-          final clienteEfetivo = mExistente.clienteNome.isNotEmpty
-              ? mExistente.clienteNome
-              : mLocal.clienteNome;
-          final obsEfetiva = mExistente.observacoes.isNotEmpty
-              ? mExistente.observacoes
-              : mLocal.observacoes;
-
-          mapaMesas[mLocal.id] = mExistente.copyWith(
-            itens: todosItens,
-            status: StatusMesa.ocupada,
-            clienteNome: clienteEfetivo,
-            observacoes: obsEfetiva,
-          );
+      } else {
+        final mesclada =
+            ConsolidadorLojaLocal.mesclarDuasMesas(mExistente, mLocal);
+        if (mesclada != mExistente) {
+          mapaMesas[mLocal.id] = mesclada;
           houveCura = true;
         }
       }
@@ -212,7 +183,7 @@ class MescladorEntidadesRede {
     final turnosMesclados = mapaTurnos.values.toList()
       ..sort((a, b) => b.dataAbertura.compareTo(a.dataAbertura));
 
-    // 5. Pedidos Programados - União por ID preservando última execução mais recente
+    // 5. Pedidos Programados - LWW + tombstone + ultimaDataGerado mais recente
     final mapaProgramados = <String, PedidoProgramado>{
       for (final pp in lojaMesclada.pedidosProgramados) pp.id: pp,
     };
@@ -221,12 +192,15 @@ class MescladorEntidadesRede {
       if (ppRemoto == null) {
         mapaProgramados[ppLocal.id] = ppLocal;
         houveCura = true;
-      } else if (ppLocal.ultimaDataGerado != null &&
-          (ppRemoto.ultimaDataGerado == null ||
-              ppLocal.ultimaDataGerado!.isAfter(ppRemoto.ultimaDataGerado!))) {
-        mapaProgramados[ppLocal.id] =
-            ppRemoto.copyWith(ultimaDataGerado: ppLocal.ultimaDataGerado);
-        houveCura = true;
+      } else {
+        final mesclado = ConsolidadorLojaLocal.mesclarDoisPedidosProgramados(
+          ppRemoto,
+          ppLocal,
+        );
+        if (mesclado != ppRemoto) {
+          mapaProgramados[ppLocal.id] = mesclado;
+          houveCura = true;
+        }
       }
     }
     final programadosMesclados = mapaProgramados.values.toList();
@@ -242,27 +216,46 @@ class MescladorEntidadesRede {
       }
     }
 
-    // 7. Gastos Diários Operacionais - Set O(1)
-    final gastosMesclados =
-        List<GastoDiario>.from(lojaMesclada.gastosDiarios);
-    final idsGastos = gastosMesclados.map((g) => g.id).toSet();
+    // 7. Gastos Diários Operacionais (LWW + tombstone + quitação monotônica)
+    final mapaGastos = <String, GastoDiario>{
+      for (final g in lojaMesclada.gastosDiarios) g.id: g,
+    };
     for (final gLocal in lojaLocal.gastosDiarios) {
-      if (idsGastos.add(gLocal.id)) {
-        gastosMesclados.add(gLocal);
+      final gRemoto = mapaGastos[gLocal.id];
+      if (gRemoto == null) {
+        mapaGastos[gLocal.id] = gLocal;
         houveCura = true;
+      } else {
+        final mesclado =
+            ConsolidadorLojaLocal.mesclarDoisGastosDiarios(gRemoto, gLocal);
+        if (mesclado != gRemoto) {
+          mapaGastos[gLocal.id] = mesclado;
+          houveCura = true;
+        }
       }
     }
+    final gastosMesclados = mapaGastos.values.toList()
+      ..sort((a, b) => b.dataHora.compareTo(a.dataHora));
 
-    // 8. Gastos Fixos Recorrentes
-    final gastosFixosMesclados =
-        List<GastoFixo>.from(lojaMesclada.gastosFixos);
-    final idsGastosFixos = gastosFixosMesclados.map((g) => g.id).toSet();
+    // 8. Gastos Fixos Recorrentes (LWW + tombstone)
+    final mapaGastosFixos = <String, GastoFixo>{
+      for (final g in lojaMesclada.gastosFixos) g.id: g,
+    };
     for (final gLocal in lojaLocal.gastosFixos) {
-      if (idsGastosFixos.add(gLocal.id)) {
-        gastosFixosMesclados.add(gLocal);
+      final gRemoto = mapaGastosFixos[gLocal.id];
+      if (gRemoto == null) {
+        mapaGastosFixos[gLocal.id] = gLocal;
         houveCura = true;
+      } else {
+        final mesclado =
+            ConsolidadorLojaLocal.mesclarDoisGastosFixos(gRemoto, gLocal);
+        if (mesclado != gRemoto) {
+          mapaGastosFixos[gLocal.id] = mesclado;
+          houveCura = true;
+        }
       }
     }
+    final gastosFixosMesclados = mapaGastosFixos.values.toList();
 
     // 9. Contratos de Trabalho
     final contratosMesclados =

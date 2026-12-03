@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/core/services/gerador_id.dart';
+import 'package:nous/src/core/services/relogio_rede_service.dart';
 import 'package:nous/src/features/pdv/models/categoria_loja.dart';
 import 'package:nous/src/features/pdv/models/cliente.dart';
 import 'package:nous/src/features/pdv/models/configuracoes_impressora.dart';
@@ -86,7 +87,7 @@ class GerenciadorMesasLoja {
       categoriasDisponiveis: categorias,
       itensDisponiveis: itens,
       gruposDisponiveis: grupos,
-      todasMesas: mesas,
+      todasMesas: mesas.where((m) => !m.excluido).toList(),
       autorCpf: cpfLogado,
       autorNome: nomeLogado,
       aoAtualizarMesa: (mesaAtualizada) {
@@ -97,16 +98,19 @@ class GerenciadorMesasLoja {
             mesaAtualizada.itens.length < mesas[indice].itens.length;
         final itensAnteriores = mesas[indice].itens;
 
-        setState(() => mesas[indice] = mesaAtualizada);
+        final mesaComCarimbo = mesaAtualizada.copyWith(
+          atualizadaEm: RelogioRedeService.agora().toUtc(),
+        );
+        setState(() => mesas[indice] = mesaComCarimbo);
         aoPersistir();
         if (ClienteRedeLocal().conectado) {
-          ClienteRedeLocal().enviarMesa(mesaAtualizada, lojaId: lojaId);
+          ClienteRedeLocal().enviarMesa(mesaComCarimbo, lojaId: lojaId);
         }
         if (ServidorRedeLocal().ativo) {
           ServidorRedeLocal().notificarTodos({
             'tipo': 'mesa_atualizada',
             'lojaId': lojaId,
-            'mesa': mesaAtualizada.toJson(),
+            'mesa': mesaComCarimbo.toJson(),
           });
         }
 
@@ -319,8 +323,31 @@ class GerenciadorMesasLoja {
     if (!confirmou) return;
 
     final mesas = obterMesas();
-    setState(() => mesas.removeWhere((m) => m.id == mesa.id));
+    final idx = mesas.indexWhere((m) => m.id == mesa.id);
+    final mesaExcluida = mesa.copyWith(
+      excluido: true,
+      status: StatusMesa.livre,
+      itens: const [],
+      atualizadaEm: RelogioRedeService.agora().toUtc(),
+    );
+    setState(() {
+      if (idx != -1) {
+        mesas[idx] = mesaExcluida;
+      } else {
+        mesas.add(mesaExcluida);
+      }
+    });
     aoPersistir();
+    if (ClienteRedeLocal().conectado) {
+      ClienteRedeLocal().enviarMesa(mesaExcluida, lojaId: lojaId);
+    }
+    if (ServidorRedeLocal().ativo) {
+      ServidorRedeLocal().notificarTodos({
+        'tipo': 'mesa_atualizada',
+        'lojaId': lojaId,
+        'mesa': mesaExcluida.toJson(),
+      });
+    }
     registrarAcao(
       TipoAcao.mesaExcluida,
       'Mesa "${mesa.numero}" removida do restaurante',

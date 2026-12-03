@@ -92,11 +92,11 @@ class SincronizadorEstadoLoja {
         !listEquals(
           mesas
               .map((m) =>
-                  '${m.id}_${m.status.name}_${m.itens.length}_${m.totalAcumulado}_${m.clienteNome}')
+                  '${m.id}_${m.excluido}_${m.status.name}_${m.itens.length}_${m.totalAcumulado}_${m.clienteNome}')
               .toList(),
           novasMesas
               .map((m) =>
-                  '${m.id}_${m.status.name}_${m.itens.length}_${m.totalAcumulado}_${m.clienteNome}')
+                  '${m.id}_${m.excluido}_${m.status.name}_${m.itens.length}_${m.totalAcumulado}_${m.clienteNome}')
               .toList(),
         );
 

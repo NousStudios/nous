@@ -1,4 +1,5 @@
 import 'package:nous/src/core/services/gerador_id.dart';
+import 'package:nous/src/core/services/relogio_rede_service.dart';
 import 'package:nous/src/features/pdv/models/cliente.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 
@@ -25,6 +26,8 @@ class PedidoProgramado {
   final DateTime dataCriacao;
   final DateTime? ultimaDataGerado; // Data do último dia em que gerou pedido em "Novos"
   final String observacao;
+  final DateTime? atualizadaEm;
+  final bool excluido;
 
   const PedidoProgramado({
     required this.id,
@@ -49,6 +52,8 @@ class PedidoProgramado {
     required this.dataCriacao,
     this.ultimaDataGerado,
     this.observacao = '',
+    this.atualizadaEm,
+    this.excluido = false,
   });
 
   factory PedidoProgramado.novo({
@@ -71,6 +76,7 @@ class PedidoProgramado {
     DateTime? dataProgramada,
     String observacao = '',
   }) {
+    final agora = RelogioRedeService.agora();
     return PedidoProgramado(
       id: gerarIdUnico(),
       lojaId: lojaId,
@@ -91,8 +97,9 @@ class PedidoProgramado {
       datasEspecificas: datasEspecificas,
       dataProgramada: dataProgramada,
       ativo: true,
-      dataCriacao: DateTime.now(),
+      dataCriacao: agora,
       observacao: observacao,
+      atualizadaEm: agora.toUtc(),
     );
   }
 
@@ -333,6 +340,8 @@ class PedidoProgramado {
     DateTime? dataCriacao,
     DateTime? ultimaDataGerado,
     String? observacao,
+    DateTime? atualizadaEm,
+    bool? excluido,
   }) {
     return PedidoProgramado(
       id: id ?? this.id,
@@ -357,6 +366,8 @@ class PedidoProgramado {
       dataCriacao: dataCriacao ?? this.dataCriacao,
       ultimaDataGerado: ultimaDataGerado ?? this.ultimaDataGerado,
       observacao: observacao ?? this.observacao,
+      atualizadaEm: atualizadaEm ?? this.atualizadaEm,
+      excluido: excluido ?? this.excluido,
     );
   }
 
@@ -385,10 +396,14 @@ class PedidoProgramado {
       'dataCriacao': dataCriacao.toIso8601String(),
       'ultimaDataGerado': ultimaDataGerado?.toIso8601String(),
       'observacao': observacao,
+      if (atualizadaEm != null)
+        'atualizadaEm': atualizadaEm!.toIso8601String(),
+      'excluido': excluido,
     };
   }
 
   factory PedidoProgramado.fromJson(Map<String, dynamic> json) {
+    final atualizadaEmStr = json['atualizadaEm'] as String?;
     return PedidoProgramado(
       id: json['id'] as String? ?? '',
       lojaId: json['lojaId'] as String? ?? '',
@@ -429,6 +444,9 @@ class PedidoProgramado {
           ? DateTime.tryParse(json['ultimaDataGerado'] as String)
           : null,
       observacao: json['observacao'] as String? ?? '',
+      atualizadaEm:
+          atualizadaEmStr != null ? DateTime.tryParse(atualizadaEmStr) : null,
+      excluido: json['excluido'] as bool? ?? false,
     );
   }
 }

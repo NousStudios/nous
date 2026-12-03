@@ -74,6 +74,8 @@ class MesaLoja {
   final DateTime? dataHoraAbertura;
   final List<ItemComandaMesa> itens;
   final String observacoes;
+  final DateTime? atualizadaEm;
+  final bool excluido;
 
   const MesaLoja({
     required this.id,
@@ -86,6 +88,8 @@ class MesaLoja {
     this.dataHoraAbertura,
     this.itens = const [],
     this.observacoes = '',
+    this.atualizadaEm,
+    this.excluido = false,
   });
 
   double get totalAcumulado =>
@@ -106,6 +110,8 @@ class MesaLoja {
     bool limparDataHoraAbertura = false,
     List<ItemComandaMesa>? itens,
     String? observacoes,
+    DateTime? atualizadaEm,
+    bool? excluido,
   }) {
     final statusFinal = status ?? this.status;
     final limparAbertura =
@@ -122,6 +128,8 @@ class MesaLoja {
           limparAbertura ? null : (dataHoraAbertura ?? this.dataHoraAbertura),
       itens: itens ?? this.itens,
       observacoes: observacoes ?? this.observacoes,
+      atualizadaEm: atualizadaEm ?? this.atualizadaEm,
+      excluido: excluido ?? this.excluido,
     );
   }
 
@@ -137,6 +145,9 @@ class MesaLoja {
       'dataHoraAbertura': dataHoraAbertura?.toIso8601String(),
       'itens': itens.map((i) => i.toJson()).toList(),
       'observacoes': observacoes,
+      if (atualizadaEm != null)
+        'atualizadaEm': atualizadaEm!.toIso8601String(),
+      'excluido': excluido,
     };
   }
 
@@ -159,6 +170,10 @@ class MesaLoja {
           .map((i) => ItemComandaMesa.fromJson(i as Map<String, dynamic>))
           .toList(),
       observacoes: json['observacoes'] as String? ?? '',
+      atualizadaEm: json['atualizadaEm'] != null
+          ? DateTime.tryParse(json['atualizadaEm'] as String)
+          : null,
+      excluido: json['excluido'] as bool? ?? false,
     );
   }
 }

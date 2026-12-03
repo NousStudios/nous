@@ -1,4 +1,5 @@
 import 'package:nous/src/core/services/gerador_id.dart';
+import 'package:nous/src/core/services/relogio_rede_service.dart';
 
 enum TipoRecorrenciaGasto {
   diario('Diário'),
@@ -23,6 +24,8 @@ class GastoFixo {
   final String nomeFuncionario;
   final bool ativo;
   final DateTime dataCriacao;
+  final DateTime? atualizadaEm;
+  final bool excluido;
 
   const GastoFixo({
     required this.id,
@@ -36,6 +39,8 @@ class GastoFixo {
     this.nomeFuncionario = '',
     this.ativo = true,
     required this.dataCriacao,
+    this.atualizadaEm,
+    this.excluido = false,
   });
 
   factory GastoFixo.novo({
@@ -49,6 +54,7 @@ class GastoFixo {
     String nomeFuncionario = '',
     bool ativo = true,
   }) {
+    final agora = RelogioRedeService.agora();
     return GastoFixo(
       id: gerarIdUnico(),
       descricao: descricao,
@@ -60,7 +66,8 @@ class GastoFixo {
       cpfFuncionario: cpfFuncionario,
       nomeFuncionario: nomeFuncionario,
       ativo: ativo,
-      dataCriacao: DateTime.now(),
+      dataCriacao: agora,
+      atualizadaEm: agora.toUtc(),
     );
   }
 
@@ -76,6 +83,8 @@ class GastoFixo {
     String? nomeFuncionario,
     bool? ativo,
     DateTime? dataCriacao,
+    DateTime? atualizadaEm,
+    bool? excluido,
   }) {
     return GastoFixo(
       id: id ?? this.id,
@@ -89,6 +98,8 @@ class GastoFixo {
       nomeFuncionario: nomeFuncionario ?? this.nomeFuncionario,
       ativo: ativo ?? this.ativo,
       dataCriacao: dataCriacao ?? this.dataCriacao,
+      atualizadaEm: atualizadaEm ?? this.atualizadaEm,
+      excluido: excluido ?? this.excluido,
     );
   }
 
@@ -123,6 +134,9 @@ class GastoFixo {
       'nomeFuncionario': nomeFuncionario,
       'ativo': ativo,
       'dataCriacao': dataCriacao.toIso8601String(),
+      if (atualizadaEm != null)
+        'atualizadaEm': atualizadaEm!.toIso8601String(),
+      'excluido': excluido,
     };
   }
 
@@ -135,6 +149,7 @@ class GastoFixo {
 
     final diasSemanaJson = json['diasDaSemana'] as List<dynamic>? ?? const [];
     final diasDaSemana = diasSemanaJson.map((e) => (e as num).toInt()).toList();
+    final atualizadaEmStr = json['atualizadaEm'] as String?;
 
     return GastoFixo(
       id: json['id'] as String? ?? '',
@@ -150,6 +165,9 @@ class GastoFixo {
       dataCriacao: json['dataCriacao'] != null
           ? DateTime.tryParse(json['dataCriacao'] as String) ?? DateTime.now()
           : DateTime.now(),
+      atualizadaEm:
+          atualizadaEmStr != null ? DateTime.tryParse(atualizadaEmStr) : null,
+      excluido: json['excluido'] as bool? ?? false,
     );
   }
 }

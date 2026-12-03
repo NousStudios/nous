@@ -98,6 +98,15 @@ class Loja {
     return cat.contains('frete') || cat.contains('viagen');
   }
 
+  List<MesaLoja> get mesasAtivas =>
+      mesas.where((m) => !m.excluido).toList();
+
+  List<GastoFixo> get gastosFixosAtivos =>
+      gastosFixos.where((g) => !g.excluido).toList();
+
+  List<PedidoProgramado> get pedidosProgramadosAtivos =>
+      pedidosProgramados.where((p) => !p.excluido).toList();
+
   /// Retorna o estado real do layout expandido respeitando o dispositivo ativo.
   /// Em celulares (Android e iOS), retorna sempre falso para prevenir desaparecimento de botões.
   bool get layoutExpandidoEfetivo {

@@ -525,7 +525,18 @@ class RoteadorLojaPedidos {
                 'pedido': pedido.toJson(),
               });
             } else {
-              pedidos.insert(0, pedido);
+              // Evita colisão de numeração caso dois terminais criem pedidos simultaneamente
+              var pedidoEfetivo = pedido;
+              final existeNumero =
+                  pedidos.any((p) => p.numero == pedidoEfetivo.numero);
+              if (existeNumero || pedidoEfetivo.numero <= 0) {
+                var maiorNumero = 0;
+                for (final p in pedidos) {
+                  if (p.numero > maiorNumero) maiorNumero = p.numero;
+                }
+                pedidoEfetivo = pedidoEfetivo.copyWith(numero: maiorNumero + 1);
+              }
+              pedidos.insert(0, pedidoEfetivo);
               await servidor.pdvProvider!.atualizarListasLoja(
                 lojaAtual.id,
                 pedidos: pedidos,
@@ -538,16 +549,21 @@ class RoteadorLojaPedidos {
 
               servidor.notificarTodos({
                 'tipo': 'pedido_adicionado',
-                'pedido': pedido.toJson(),
+                'pedido': pedidoEfetivo.toJson(),
               });
             }
           }
         }
 
+        final pedidoSalvo = servidor.pdvProvider
+            ?.buscarPorId(lojaAtual.id)
+            ?.pedidosLoja
+            .where((p) => p.id == pedido.id)
+            .firstOrNull;
         ServidorRedeLocal.responderJson(request, {
           'sucesso': true,
           'pedidoId': pedido.id,
-          'numero': pedido.numero,
+          'numero': pedidoSalvo?.numero ?? pedido.numero,
         });
         return true;
       } catch (e) {
@@ -671,7 +687,11 @@ class RoteadorLojaPedidos {
             MesaLoja mesaEfetiva = mesa;
             if (idx != -1) {
               final existente = mesas[idx];
-              if (mesa.status == StatusMesa.livre && mesa.itens.isEmpty) {
+              if (mesa.excluido || existente.excluido) {
+                mesaEfetiva =
+                    ConsolidadorLojaLocal.mesclarDuasMesas(existente, mesa);
+              } else if (mesa.status == StatusMesa.livre &&
+                  mesa.itens.isEmpty) {
                 mesaEfetiva = mesa;
               } else {
                 final mapaItens = <String, ItemComandaMesa>{

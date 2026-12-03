@@ -210,15 +210,38 @@ class PdvProvider extends ChangeNotifier with PdvOperacoesFinanceirasMixin {
     notifyListeners();
   }
 
+  final Map<String, Future<void>> _filasMutacaoPorLoja = {};
+
   Future<void> _salvarLojaNoCofreCorreto(Loja loja) =>
       PdvLojasCofreHelper.salvarLojaNoCofreCorreto(loja, _cpfAtual);
 
-  Future<void> _salvarEAtualizar(Loja atualizada) async {
+  Future<void> _enfileirarSalvamentoCofre(Loja atualizada) {
+    final anterior =
+        _filasMutacaoPorLoja[atualizada.id] ?? Future<void>.value();
+    final atual = anterior
+        .catchError((_) {})
+        .then((_) => _salvarLojaNoCofreCorreto(atualizada));
+    _filasMutacaoPorLoja[atualizada.id] = atual;
+    return atual.whenComplete(() {
+      if (identical(_filasMutacaoPorLoja[atualizada.id], atual)) {
+        _filasMutacaoPorLoja.remove(atualizada.id);
+      }
+    });
+  }
+
+  Future<void> _salvarEAtualizar(
+    Loja atualizada, {
+    bool enfileirar = true,
+  }) async {
     final indice = _lojas.indexWhere((l) => l.id == atualizada.id);
     if (indice != -1) {
       _lojas[indice] = atualizada;
       notifyListeners();
-      await _salvarLojaNoCofreCorreto(atualizada);
+      if (enfileirar) {
+        await _enfileirarSalvamentoCofre(atualizada);
+      } else {
+        await _salvarLojaNoCofreCorreto(atualizada);
+      }
     }
   }
 
@@ -226,14 +249,35 @@ class PdvProvider extends ChangeNotifier with PdvOperacoesFinanceirasMixin {
     final loja = buscarPorId(lojaId);
     if (loja == null) return;
     final atualizada = mutador(loja);
-    if (atualizada != null) _salvarEAtualizar(atualizada);
+    if (atualizada != null) {
+      final indice = _lojas.indexWhere((l) => l.id == atualizada.id);
+      if (indice != -1) {
+        _lojas[indice] = atualizada;
+        notifyListeners();
+      }
+      _enfileirarSalvamentoCofre(atualizada);
+    }
   }
 
-  Future<void> _mutarLojaAsync(String lojaId, FutureOr<Loja?> Function(Loja) mutador) async {
-    final loja = buscarPorId(lojaId);
-    if (loja == null) return;
-    final atualizada = await mutador(loja);
-    if (atualizada != null) await _salvarEAtualizar(atualizada);
+  Future<void> _mutarLojaAsync(
+    String lojaId,
+    FutureOr<Loja?> Function(Loja) mutador,
+  ) {
+    final anterior = _filasMutacaoPorLoja[lojaId] ?? Future<void>.value();
+    final atual = anterior.catchError((_) {}).then((_) async {
+      final loja = buscarPorId(lojaId);
+      if (loja == null) return;
+      final atualizada = await mutador(loja);
+      if (atualizada != null) {
+        await _salvarEAtualizar(atualizada, enfileirar: false);
+      }
+    });
+    _filasMutacaoPorLoja[lojaId] = atual;
+    return atual.whenComplete(() {
+      if (identical(_filasMutacaoPorLoja[lojaId], atual)) {
+        _filasMutacaoPorLoja.remove(lojaId);
+      }
+    });
   }
 
   void salvarLoja({
@@ -404,7 +448,7 @@ class PdvProvider extends ChangeNotifier with PdvOperacoesFinanceirasMixin {
     );
     _lojas[indice] = atualizada;
     notifyListeners();
-    await _salvarLojaNoCofreCorreto(atualizada);
+    await _enfileirarSalvamentoCofre(atualizada);
   }
 
   Future<void> _geocodificarESalvarCoordenadasLoja(Loja loja) async {
@@ -520,7 +564,7 @@ class PdvProvider extends ChangeNotifier with PdvOperacoesFinanceirasMixin {
     );
     _lojas[indice] = atualizada;
     notifyListeners();
-    await _salvarLojaNoCofreCorreto(atualizada);
+    await _enfileirarSalvamentoCofre(atualizada);
   }
 
   /// Consulta pedidos da loja sob demanda de forma paginada para relatórios e análises sem sobrecarregar a memória

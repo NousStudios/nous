@@ -337,6 +337,7 @@ class _PedidoAceitoConteudo extends StatelessWidget {
             loja.pedidosLoja,
             clienteId: cliente.id,
             clienteNome: cliente.nome,
+            pedidoAtual: pedido,
           )
         : null;
     try {

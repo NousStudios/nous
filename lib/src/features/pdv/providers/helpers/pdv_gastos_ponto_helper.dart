@@ -1,3 +1,4 @@
+import 'package:nous/src/core/services/relogio_rede_service.dart';
 import 'package:nous/src/features/pdv/models/contrato_trabalho_membro.dart';
 import 'package:nous/src/features/pdv/models/escala_trabalho_membro.dart';
 import 'package:nous/src/features/pdv/models/gasto_diario.dart';
@@ -21,8 +22,11 @@ class PdvGastosPontoHelper {
   }
 
   static Loja quitarGastoDiario(Loja loja, String gastoId) {
+    final agoraUtc = RelogioRedeService.agora().toUtc();
     final novos = loja.gastosDiarios.map((g) {
-      if (g.id == gastoId) return g.copyWith(pago: true);
+      if (g.id == gastoId) {
+        return g.copyWith(pago: true, atualizadaEm: agoraUtc);
+      }
       return g;
     }).toList();
     return loja.copyWith(gastosDiarios: novos);
@@ -34,13 +38,26 @@ class PdvGastosPontoHelper {
   }
 
   static Loja removerGastoFixo(Loja loja, String gastoId) {
-    final novos = loja.gastosFixos.where((g) => g.id != gastoId).toList();
+    final agoraUtc = RelogioRedeService.agora().toUtc();
+    final novos = loja.gastosFixos.map((g) {
+      if (g.id == gastoId) {
+        return g.copyWith(
+          excluido: true,
+          ativo: false,
+          atualizadaEm: agoraUtc,
+        );
+      }
+      return g;
+    }).toList();
     return loja.copyWith(gastosFixos: novos);
   }
 
   static Loja alternarAtivoGastoFixo(Loja loja, String gastoId) {
+    final agoraUtc = RelogioRedeService.agora().toUtc();
     final novos = loja.gastosFixos.map((g) {
-      if (g.id == gastoId) return g.copyWith(ativo: !g.ativo);
+      if (g.id == gastoId) {
+        return g.copyWith(ativo: !g.ativo, atualizadaEm: agoraUtc);
+      }
       return g;
     }).toList();
     return loja.copyWith(gastosFixos: novos);

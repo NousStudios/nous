@@ -196,6 +196,7 @@ class _VendaConcluidaConteudoState extends State<_VendaConcluidaConteudo> {
               loja.pedidosLoja,
               clienteId: widget.cliente!.id,
               clienteNome: widget.cliente!.nome,
+              pedidoAtual: pedido,
             )
           : null;
       await ImpressaoService.imprimirComanda(
@@ -402,6 +403,7 @@ class _VendaConcluidaConteudoState extends State<_VendaConcluidaConteudo> {
                                 lj.pedidosLoja,
                                 clienteId: widget.cliente!.id,
                                 clienteNome: widget.cliente!.nome,
+                                pedidoAtual: pedido,
                               )
                             : null;
                       })()

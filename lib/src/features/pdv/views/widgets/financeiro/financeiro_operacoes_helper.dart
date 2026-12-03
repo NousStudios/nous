@@ -280,12 +280,23 @@ class FinanceiroOperacoesHelper {
 
   /// Calcula totais de vendas de um turno de caixa (excluindo cancelados e
   /// pedidos `novo` ainda não confirmados/pagos, e descontando troco).
+  /// Quando [turno] está fechado com snapshot congelado, preserva os valores do fechamento.
   static ({double dinheiro, double eletronico, double aPrazo})
       calcularVendasTurno(
     List<PedidoLoja> pedidos,
     DateTime dataAbertura, {
     DateTime? dataFechamento,
+    TurnoCaixa? turno,
   }) {
+    if (turno != null &&
+        !turno.aberto &&
+        turno.vendasDinheiroFechamento != null) {
+      return (
+        dinheiro: turno.vendasDinheiroFechamento!,
+        eletronico: turno.vendasEletronicoFechamento ?? 0.0,
+        aPrazo: turno.vendasAPrazoFechamento ?? 0.0,
+      );
+    }
     var dinheiro = 0.0;
     var eletronico = 0.0;
     var aPrazo = 0.0;

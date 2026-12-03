@@ -1,12 +1,18 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nous/src/features/pdv/models/gasto_diario.dart';
+import 'package:nous/src/features/pdv/models/gasto_fixo.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
+import 'package:nous/src/features/pdv/models/mesa_loja.dart';
 import 'package:nous/src/features/pdv/models/movimento_estoque.dart';
 import 'package:nous/src/features/pdv/models/pagamento_funcionario.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
+import 'package:nous/src/features/pdv/models/pedido_programado.dart';
 import 'package:nous/src/features/pdv/models/turno_caixa.dart';
 import 'package:nous/src/features/pdv/providers/helpers/pdv_caixa_helper.dart';
+import 'package:nous/src/features/pdv/providers/helpers/pdv_pedidos_programados_helper.dart';
 import 'package:nous/src/features/pdv/services/backup_merge_helper.dart';
 import 'package:nous/src/features/pdv/services/loja/consolidador_loja_local.dart';
+import 'package:nous/src/features/pdv/services/rede_local/mesclador_entidades_rede.dart';
 import 'package:nous/src/features/pdv/views/widgets/financeiro/financeiro_operacoes_helper.dart';
 import 'package:nous/src/features/pdv/views/widgets/nova_venda/calculadora_nova_venda.dart';
 
@@ -319,6 +325,184 @@ void main() {
       expect(mesclada.turnosCaixa.first.aberto, isFalse);
       expect(mesclada.turnosCaixa.first.saldoFinalInformado, 150.0);
       expect(mesclada.movimentosEstoque.first.pago, isTrue);
+    });
+
+    test(
+        'TurnoCaixa fechado congela vendasDinheiro/Eletronico/APrazo e saldoEsperado mesmo após cancelamento posterior',
+        () {
+      final abertura = DateTime.now().subtract(const Duration(hours: 2));
+      final pedido = PedidoLoja(
+        id: 'ped-turno-1',
+        numero: 1,
+        clienteNome: 'João',
+        produtoNome: 'Marmita',
+        dataHora: abertura.add(const Duration(minutes: 30)),
+        valor: 80.0,
+        status: StatusPedido.concluido,
+        formaPagamento: 'Dinheiro',
+        quitado: true,
+        valorPago: 80.0,
+      );
+
+      final lojaAberta = Loja(
+        id: 'loja-1',
+        nome: 'Loja',
+        cnpj: '',
+        telefone: '',
+        endereco: '',
+        numero: '',
+        email: '',
+        categorias: '',
+        tags: '',
+        pedidosLoja: [pedido],
+        turnosCaixa: [
+          TurnoCaixa(
+            id: 't-1',
+            dataAbertura: abertura,
+            saldoInicial: 100.0,
+            status: StatusTurnoCaixa.aberto,
+          ),
+        ],
+      );
+
+      final lojaFechada = PdvCaixaHelper.fecharCaixa(
+        lojaAberta,
+        saldoInformado: 180.0,
+        cpf: '111',
+        nome: 'Operador',
+      )!;
+      final turnoFechado = lojaFechada.turnosCaixa.first;
+      expect(turnoFechado.vendasDinheiroFechamento, 80.0);
+      expect(turnoFechado.saldoEsperadoFechamento, 180.0);
+
+      // Mesmo se o pedido for cancelado depois, o turno fechado mantém o snapshot
+      final vendasAposCancelamento =
+          FinanceiroOperacoesHelper.calcularVendasTurno(
+        [pedido.copyWith(status: StatusPedido.cancelado)],
+        turnoFechado.dataAbertura,
+        dataFechamento: turnoFechado.dataFechamento,
+        turno: turnoFechado,
+      );
+      expect(vendasAposCancelamento.dinheiro, 80.0);
+    });
+
+    test(
+        'Tombstones de MesaLoja, GastoDiario, GastoFixo e PedidoProgramado impedem ressurreição em sync e backup',
+        () {
+      final tAntigo = DateTime(2026, 12, 3, 10, 0).toUtc();
+      final tExclusao = DateTime(2026, 12, 3, 12, 0).toUtc();
+
+      final mesaAtiva = MesaLoja(
+        id: 'm-1',
+        numero: '01',
+        atualizadaEm: tAntigo,
+      );
+      final mesaExcluida = mesaAtiva.copyWith(
+        excluido: true,
+        atualizadaEm: tExclusao,
+      );
+
+      final gastoDiarioAtivo = GastoDiario(
+        id: 'gd-1',
+        dataHora: tAntigo,
+        valor: 50.0,
+        pago: false,
+        atualizadaEm: tAntigo,
+      );
+      final gastoDiarioExcluido = gastoDiarioAtivo.copyWith(
+        excluido: true,
+        atualizadaEm: tExclusao,
+      );
+
+      final gastoFixoAtivo = GastoFixo(
+        id: 'gf-1',
+        descricao: 'Internet',
+        valor: 100.0,
+        dataCriacao: tAntigo,
+        atualizadaEm: tAntigo,
+      );
+      final gastoFixoExcluido = gastoFixoAtivo.copyWith(
+        excluido: true,
+        ativo: false,
+        atualizadaEm: tExclusao,
+      );
+
+      final progAtivo = PedidoProgramado(
+        id: 'pp-1',
+        lojaId: 'loja-1',
+        clienteNome: 'Empresa X',
+        itens: const [],
+        valorTotal: 50.0,
+        horario: '11:30',
+        recorrente: true,
+        diasSemana: const [1, 2, 3, 4, 5],
+        dataCriacao: tAntigo,
+        atualizadaEm: tAntigo,
+      );
+      final progExcluido = progAtivo.copyWith(
+        excluido: true,
+        ativo: false,
+        atualizadaEm: tExclusao,
+      );
+
+      final lojaComTombstones = Loja(
+        id: 'loja-1',
+        nome: 'Loja',
+        cnpj: '',
+        telefone: '',
+        endereco: '',
+        numero: '',
+        email: '',
+        categorias: '',
+        tags: '',
+        mesas: [mesaExcluida],
+        gastosDiarios: [gastoDiarioExcluido],
+        gastosFixos: [gastoFixoExcluido],
+        pedidosProgramados: [progExcluido],
+      );
+
+      final lojaPeerDesatualizada = Loja(
+        id: 'loja-1',
+        nome: 'Loja',
+        cnpj: '',
+        telefone: '',
+        endereco: '',
+        numero: '',
+        email: '',
+        categorias: '',
+        tags: '',
+        mesas: [mesaAtiva],
+        gastosDiarios: [gastoDiarioAtivo],
+        gastosFixos: [gastoFixoAtivo],
+        pedidosProgramados: [progAtivo],
+      );
+
+      final resRede = MescladorEntidadesRede.mesclarEntidades(
+        lojaBase: lojaPeerDesatualizada,
+        lojaLocal: lojaComTombstones,
+      );
+      expect(resRede.loja.mesas.single.excluido, isTrue);
+      expect(resRede.loja.gastosDiarios.single.excluido, isTrue);
+      expect(resRede.loja.gastosFixos.single.excluido, isTrue);
+      expect(resRede.loja.pedidosProgramados.single.excluido, isTrue);
+      expect(resRede.loja.mesasAtivas, isEmpty);
+      expect(resRede.loja.gastosFixosAtivos, isEmpty);
+      expect(resRede.loja.pedidosProgramadosAtivos, isEmpty);
+
+      final resBackup = BackupMergeHelper.mesclarLojas(
+        existente: lojaComTombstones,
+        importada: lojaPeerDesatualizada,
+      );
+      expect(resBackup.mesas.single.excluido, isTrue);
+      expect(resBackup.gastosDiarios.single.excluido, isTrue);
+      expect(resBackup.gastosFixos.single.excluido, isTrue);
+      expect(resBackup.pedidosProgramados.single.excluido, isTrue);
+
+      // Pedido programado excluído não gera pedido automático
+      final geracao = PdvPedidosProgramadosHelper.verificarEGerar(
+        lojaComTombstones,
+      );
+      expect(geracao.pedidosGerados, isEmpty);
     });
   });
 }

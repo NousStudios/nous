@@ -1,4 +1,5 @@
 import 'package:nous/src/core/services/gerador_id.dart';
+import 'package:nous/src/core/services/relogio_rede_service.dart';
 
 /// Registro de gastos operacionais diários declarados pelo lojista (ex: carnes, feira,
 /// insumos avulsos do dia) sem necessidade de cadastro individual no Kardex de estoque.
@@ -11,6 +12,8 @@ class GastoDiario {
   final String autorCpf;
   final String formaPagamento;
   final bool pago;
+  final DateTime? atualizadaEm;
+  final bool excluido;
 
   const GastoDiario({
     required this.id,
@@ -21,6 +24,8 @@ class GastoDiario {
     this.autorCpf = '',
     this.formaPagamento = 'Dinheiro',
     this.pago = true,
+    this.atualizadaEm,
+    this.excluido = false,
   });
 
   factory GastoDiario.novo({
@@ -32,15 +37,17 @@ class GastoDiario {
     String formaPagamento = 'Dinheiro',
     bool pago = true,
   }) {
+    final agora = RelogioRedeService.agora();
     return GastoDiario(
       id: gerarIdUnico(),
-      dataHora: dataHora ?? DateTime.now(),
+      dataHora: dataHora ?? agora,
       valor: valor,
       descricao: descricao,
       autorNome: autorNome,
       autorCpf: autorCpf,
       formaPagamento: formaPagamento,
       pago: pago,
+      atualizadaEm: agora.toUtc(),
     );
   }
 
@@ -53,6 +60,8 @@ class GastoDiario {
     String? autorCpf,
     String? formaPagamento,
     bool? pago,
+    DateTime? atualizadaEm,
+    bool? excluido,
   }) {
     return GastoDiario(
       id: id ?? this.id,
@@ -63,6 +72,8 @@ class GastoDiario {
       autorCpf: autorCpf ?? this.autorCpf,
       formaPagamento: formaPagamento ?? this.formaPagamento,
       pago: pago ?? this.pago,
+      atualizadaEm: atualizadaEm ?? this.atualizadaEm,
+      excluido: excluido ?? this.excluido,
     );
   }
 
@@ -76,12 +87,16 @@ class GastoDiario {
       'autorCpf': autorCpf,
       'formaPagamento': formaPagamento,
       'pago': pago,
+      if (atualizadaEm != null)
+        'atualizadaEm': atualizadaEm!.toIso8601String(),
+      'excluido': excluido,
     };
   }
 
   factory GastoDiario.fromJson(Map<String, dynamic> json) {
     final dataStr = json['dataHora'] as String?;
     final data = dataStr != null ? DateTime.tryParse(dataStr) : null;
+    final atualizadaEmStr = json['atualizadaEm'] as String?;
     return GastoDiario(
       id: json['id'] as String? ?? '',
       dataHora: data ?? DateTime.now(),
@@ -91,6 +106,9 @@ class GastoDiario {
       autorCpf: json['autorCpf'] as String? ?? '',
       formaPagamento: json['formaPagamento'] as String? ?? 'Dinheiro',
       pago: json['pago'] as bool? ?? true,
+      atualizadaEm:
+          atualizadaEmStr != null ? DateTime.tryParse(atualizadaEmStr) : null,
+      excluido: json['excluido'] as bool? ?? false,
     );
   }
 }

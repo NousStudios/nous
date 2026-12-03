@@ -1,4 +1,5 @@
 import 'package:nous/src/core/services/gerador_id.dart';
+import 'package:nous/src/core/services/relogio_rede_service.dart';
 
 enum StatusTurnoCaixa { aberto, fechado }
 
@@ -32,7 +33,7 @@ class MovimentoCaixa {
   }) {
     return MovimentoCaixa(
       id: gerarIdUnico(),
-      dataHora: DateTime.now(),
+      dataHora: RelogioRedeService.agora(),
       tipo: tipo,
       valor: valor,
       motivo: motivo,
@@ -109,6 +110,10 @@ class TurnoCaixa {
   final String observacao;
   final DateTime? atualizadaEm;
   final bool excluido;
+  final double? vendasDinheiroFechamento;
+  final double? vendasEletronicoFechamento;
+  final double? vendasAPrazoFechamento;
+  final double? saldoEsperadoFechamento;
 
   const TurnoCaixa({
     required this.id,
@@ -125,6 +130,10 @@ class TurnoCaixa {
     this.observacao = '',
     this.atualizadaEm,
     this.excluido = false,
+    this.vendasDinheiroFechamento,
+    this.vendasEletronicoFechamento,
+    this.vendasAPrazoFechamento,
+    this.saldoEsperadoFechamento,
   });
 
   factory TurnoCaixa.abrir({
@@ -132,7 +141,7 @@ class TurnoCaixa {
     String abertoPorCpf = '',
     String abertoPorNome = '',
   }) {
-    final agora = DateTime.now();
+    final agora = RelogioRedeService.agora();
     return TurnoCaixa(
       id: gerarIdUnico(),
       dataAbertura: agora,
@@ -173,6 +182,10 @@ class TurnoCaixa {
     String? observacao,
     DateTime? atualizadaEm,
     bool? excluido,
+    double? vendasDinheiroFechamento,
+    double? vendasEletronicoFechamento,
+    double? vendasAPrazoFechamento,
+    double? saldoEsperadoFechamento,
   }) {
     return TurnoCaixa(
       id: id ?? this.id,
@@ -189,6 +202,14 @@ class TurnoCaixa {
       observacao: observacao ?? this.observacao,
       atualizadaEm: atualizadaEm ?? this.atualizadaEm,
       excluido: excluido ?? this.excluido,
+      vendasDinheiroFechamento:
+          vendasDinheiroFechamento ?? this.vendasDinheiroFechamento,
+      vendasEletronicoFechamento:
+          vendasEletronicoFechamento ?? this.vendasEletronicoFechamento,
+      vendasAPrazoFechamento:
+          vendasAPrazoFechamento ?? this.vendasAPrazoFechamento,
+      saldoEsperadoFechamento:
+          saldoEsperadoFechamento ?? this.saldoEsperadoFechamento,
     );
   }
 
@@ -209,6 +230,14 @@ class TurnoCaixa {
       if (atualizadaEm != null)
         'atualizadaEm': atualizadaEm!.toIso8601String(),
       'excluido': excluido,
+      if (vendasDinheiroFechamento != null)
+        'vendasDinheiroFechamento': vendasDinheiroFechamento,
+      if (vendasEletronicoFechamento != null)
+        'vendasEletronicoFechamento': vendasEletronicoFechamento,
+      if (vendasAPrazoFechamento != null)
+        'vendasAPrazoFechamento': vendasAPrazoFechamento,
+      if (saldoEsperadoFechamento != null)
+        'saldoEsperadoFechamento': saldoEsperadoFechamento,
     };
   }
 
@@ -250,6 +279,14 @@ class TurnoCaixa {
       observacao: json['observacao'] as String? ?? '',
       atualizadaEm: atualizadaEm,
       excluido: json['excluido'] as bool? ?? false,
+      vendasDinheiroFechamento:
+          (json['vendasDinheiroFechamento'] as num?)?.toDouble(),
+      vendasEletronicoFechamento:
+          (json['vendasEletronicoFechamento'] as num?)?.toDouble(),
+      vendasAPrazoFechamento:
+          (json['vendasAPrazoFechamento'] as num?)?.toDouble(),
+      saldoEsperadoFechamento:
+          (json['saldoEsperadoFechamento'] as num?)?.toDouble(),
     );
   }
 }

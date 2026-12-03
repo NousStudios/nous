@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:nous/src/core/services/banco_dados_service.dart';
+import 'package:nous/src/core/services/relogio_rede_service.dart';
 import 'package:nous/src/features/auth/services/contas_nous_service.dart';
 import 'package:nous/src/features/auth/services/cpf_validator.dart';
 import 'package:nous/src/features/pdv/models/gasto_diario.dart';
@@ -304,21 +305,26 @@ class LojasService {
   }
 
   static Future<void> salvar(String cpf, List<Loja> lojas) async {
-    final db = await BancoDadosService.db;
-    final idsExcluidas = await LojasExcluidasService.carregarIds();
-    final lojasValidas = lojas
-        .where(
-          (l) =>
-              !l.excluido &&
-              !idsExcluidas.contains(l.id) &&
-              !ehLojaHostFalsa(l.id, l.tags, l.nome),
-        )
-        .toList();
-    final candidatos = _candidatosCpf(cpf);
-    if (candidatos.isEmpty) return;
-    final cpfPlaceholders = List.filled(candidatos.length, '?').join(',');
+    final pendentes = _filasSalvamentoPorLoja.values.toList();
+    Future<void> executar() async {
+      for (final f in pendentes) {
+        await f.catchError((_) {});
+      }
+      final db = await BancoDadosService.db;
+      final idsExcluidas = await LojasExcluidasService.carregarIds();
+      final lojasValidas = lojas
+          .where(
+            (l) =>
+                !l.excluido &&
+                !idsExcluidas.contains(l.id) &&
+                !ehLojaHostFalsa(l.id, l.tags, l.nome),
+          )
+          .toList();
+      final candidatos = _candidatosCpf(cpf);
+      if (candidatos.isEmpty) return;
+      final cpfPlaceholders = List.filled(candidatos.length, '?').join(',');
 
-    await db.transaction((txn) async {
+      await db.transaction((txn) async {
       final idsAtuais = lojasValidas.map((l) => l.id).toList();
 
       if (idsAtuais.isEmpty) {
@@ -414,6 +420,22 @@ class LojasService {
         // ou turnos existentes no banco SQLite por omissão na lista em memória!
       }
     });
+    }
+
+    final operacao = executar();
+    final chaves = lojas.map((l) => l.id).toSet();
+    for (final id in chaves) {
+      _filasSalvamentoPorLoja[id] = operacao;
+    }
+    try {
+      await operacao;
+    } finally {
+      for (final id in chaves) {
+        if (identical(_filasSalvamentoPorLoja[id], operacao)) {
+          _filasSalvamentoPorLoja.remove(id);
+        }
+      }
+    }
   }
 
   /// Consulta pedidos da loja de forma paginada para relatórios e históricos sem carregar tudo na memória RAM.
@@ -543,6 +565,31 @@ class LojasService {
     String gastoId,
   ) =>
       GastosDiariosRepositorioLoja.excluirIndividual(lojaId, gastoId);
+
+  /// Grava o gasto diário marcado com `excluido: true` (tombstone) no SQLite local,
+  /// impedindo que reapareça ao reiniciar o app ou em reconciliações de rede.
+  static Future<void> gravarTombstoneGastoDiario(
+    String lojaId,
+    GastoDiario gasto,
+  ) {
+    final anterior = _filasSalvamentoPorLoja[lojaId] ?? Future<void>.value();
+    final atual = anterior.catchError((_) {}).then((_) async {
+      final db = await BancoDadosService.db;
+      final tombstone = gasto.excluido
+          ? gasto
+          : gasto.copyWith(
+              excluido: true,
+              atualizadaEm: RelogioRedeService.agora().toUtc(),
+            );
+      await GastosDiariosRepositorioLoja.salvarLote(db, lojaId, [tombstone]);
+    });
+    _filasSalvamentoPorLoja[lojaId] = atual;
+    return atual.whenComplete(() {
+      if (identical(_filasSalvamentoPorLoja[lojaId], atual)) {
+        _filasSalvamentoPorLoja.remove(lojaId);
+      }
+    });
+  }
 
   /// Retorna a contagem total de pedidos sob os filtros informados diretamente pelo SQLite.
   static Future<int> contarTotalPedidos({
@@ -758,7 +805,7 @@ class LojasService {
           ? pedido
           : pedido.copyWith(
               excluido: true,
-              atualizadaEm: DateTime.now().toUtc(),
+              atualizadaEm: RelogioRedeService.agora().toUtc(),
             );
       await PedidosRepositorioLoja.salvarLote(db, lojaId, [tombstone]);
     });
@@ -783,7 +830,7 @@ class LojasService {
           ? turno
           : turno.copyWith(
               excluido: true,
-              atualizadaEm: DateTime.now().toUtc(),
+              atualizadaEm: RelogioRedeService.agora().toUtc(),
             );
       await TurnosRepositorioLoja.salvarLote(db, lojaId, [tombstone]);
     });

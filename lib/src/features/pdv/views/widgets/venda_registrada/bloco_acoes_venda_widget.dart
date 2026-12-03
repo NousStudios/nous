@@ -78,6 +78,7 @@ class _BlocoAcoesVendaWidgetState extends State<BlocoAcoesVendaWidget> {
               loja.pedidosLoja,
               clienteId: cliente.id,
               clienteNome: cliente.nome,
+              pedidoAtual: widget.pedido,
             )
           : null;
       await ImpressaoService.imprimirComanda(
@@ -108,6 +109,7 @@ class _BlocoAcoesVendaWidgetState extends State<BlocoAcoesVendaWidget> {
               loja.pedidosLoja,
               clienteId: cliente.id,
               clienteNome: cliente.nome,
+              pedidoAtual: widget.pedido,
             )
           : null;
       final caminho = await ImpressaoService.exportarComandaPDF(

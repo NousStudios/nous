@@ -251,6 +251,7 @@ class ComandaPedidoDialog extends StatelessWidget {
                 loja.pedidosLoja,
                 clienteId: cliente!.id,
                 clienteNome: cliente!.nome,
+                pedidoAtual: pedidoEfetivo,
               )
             : null;
         if (loja != null &&

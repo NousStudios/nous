@@ -22,6 +22,8 @@ class BlocoResumoOperacionalWidget extends StatelessWidget {
   final List<GastoDiario> gastosDiarios;
   final List<PedidoLoja>? pedidosPeriodo;
   final double? totalEntradasReais;
+  final bool desconsiderarQuitacoesDividas;
+  final ValueChanged<bool>? onToggleDesconsiderarQuitacoesDividas;
 
   const BlocoResumoOperacionalWidget({
     super.key,
@@ -38,6 +40,8 @@ class BlocoResumoOperacionalWidget extends StatelessWidget {
     this.gastosDiarios = const [],
     this.pedidosPeriodo,
     this.totalEntradasReais,
+    this.desconsiderarQuitacoesDividas = false,
+    this.onToggleDesconsiderarQuitacoesDividas,
   });
 
   Widget _itemMetricaResumo({
@@ -339,6 +343,47 @@ class BlocoResumoOperacionalWidget extends StatelessWidget {
               ),
             ],
           ),
+          if (onToggleDesconsiderarQuitacoesDividas != null) ...[
+            const SizedBox(height: 8),
+            InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: () => onToggleDesconsiderarQuitacoesDividas!(
+                !desconsiderarQuitacoesDividas,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: Checkbox(
+                        value: desconsiderarQuitacoesDividas,
+                        onChanged: (valor) =>
+                            onToggleDesconsiderarQuitacoesDividas!(
+                          valor ?? false,
+                        ),
+                        activeColor: theme.buttonColor,
+                        checkColor: theme.buttonTextColor,
+                        side: BorderSide(color: theme.borderColor),
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Desconsiderar quitações de dívidas',
+                        style: theme.getTextStyle(
+                          fontSize: 12,
+                          color: theme.secondaryTextColor,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
           if (totalGastosDeclarados > 0) ...[
             const SizedBox(height: 10),
             Row(

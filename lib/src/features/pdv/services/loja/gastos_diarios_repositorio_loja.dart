@@ -29,6 +29,7 @@ class GastosDiariosRepositorioLoja {
     int offset = 0,
     DateTime? dataInicio,
     DateTime? dataFim,
+    bool incluirExcluidos = false,
     DatabaseExecutor? executor,
   }) async {
     final db = executor ?? await BancoDadosService.db;
@@ -54,9 +55,11 @@ class GastosDiariosRepositorioLoja {
       offset: usarLimite ? offset : null,
     );
 
-    return rows
+    final lista = rows
         .map((r) => GastoDiario.fromJson(jsonDecode(r['dados_json'] as String)))
         .toList();
+    if (incluirExcluidos) return lista;
+    return lista.where((g) => !g.excluido).toList();
   }
 
   static Future<void> salvarLote(
