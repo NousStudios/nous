@@ -95,6 +95,7 @@ class PedidosRepositorioLoja {
     DateTime? dataInicio,
     DateTime? dataFim,
     StatusPedido? status,
+    bool incluirExcluidos = false,
     DatabaseExecutor? executor,
   }) async {
     final db = executor ?? await BancoDadosService.db;
@@ -124,9 +125,9 @@ class PedidosRepositorioLoja {
       offset: usarLimite ? offset : null,
     );
 
-    return rows
-        .map((r) => PedidoLoja.fromJson(jsonDecode(r['dados_json'] as String)))
-        .where((p) => !p.excluido)
+    final lista = rows
+        .map((r) => PedidoLoja.fromJson(jsonDecode(r['dados_json'] as String)));
+    return (incluirExcluidos ? lista : lista.where((p) => !p.excluido))
         .toList();
   }
 
@@ -331,6 +332,94 @@ class PedidosRepositorioLoja {
         conflictAlgorithm: ConflictAlgorithm.replace,
       );
     }
+  }
+
+  /// Busca um pedido específico no SQLite pelo [pedidoId], incluindo
+  /// pedidos históricos ou tombstones (`excluido == true`), para impedir
+  /// que um terminal desatualizado ressuscite dívidas já quitadas ou excluídas.
+  static Future<PedidoLoja?> buscarPorId(
+    String lojaId,
+    String pedidoId, {
+    DatabaseExecutor? executor,
+  }) async {
+    final db = executor ?? await BancoDadosService.db;
+    final rows = await db.query(
+      'pedidos',
+      where: 'loja_id = ? AND id = ?',
+      whereArgs: [lojaId, pedidoId],
+      limit: 1,
+    );
+    if (rows.isEmpty) return null;
+    return PedidoLoja.fromJson(
+      jsonDecode(rows.first['dados_json'] as String) as Map<String, dynamic>,
+    );
+  }
+
+  /// Busca múltiplos pedidos no SQLite pelos seus [ids] (incluindo históricos
+  /// e tombstones) em lotes seguros.
+  static Future<Map<String, PedidoLoja>> buscarPorIds(
+    String lojaId,
+    Iterable<String> ids, {
+    DatabaseExecutor? executor,
+  }) async {
+    final listaIds = ids.where((e) => e.isNotEmpty).toSet().toList();
+    if (listaIds.isEmpty) return const {};
+    final db = executor ?? await BancoDadosService.db;
+    final resultado = <String, PedidoLoja>{};
+    const tamanhoLote = 200;
+    for (var i = 0; i < listaIds.length; i += tamanhoLote) {
+      final fim = (i + tamanhoLote > listaIds.length)
+          ? listaIds.length
+          : i + tamanhoLote;
+      final lote = listaIds.sublist(i, fim);
+      final placeholders = List.filled(lote.length, '?').join(', ');
+      final rows = await db.query(
+        'pedidos',
+        where: 'loja_id = ? AND id IN ($placeholders)',
+        whereArgs: [lojaId, ...lote],
+      );
+      for (final r in rows) {
+        final p = PedidoLoja.fromJson(
+          jsonDecode(r['dados_json'] as String) as Map<String, dynamic>,
+        );
+        resultado[p.id] = p;
+      }
+    }
+    return resultado;
+  }
+
+  /// Carrega pedidos que tiveram `atualizadaEm` ou recebimentos de fiado
+  /// recentes (a partir de [desde]), garantindo que quitações de dívidas
+  /// antigas sejam propagadas para dispositivos que reconectam na rede.
+  static Future<List<PedidoLoja>> carregarAtualizadosRecentemente(
+    String lojaId, {
+    required DateTime desde,
+    DatabaseExecutor? executor,
+  }) async {
+    final db = executor ?? await BancoDadosService.db;
+    final rows = await db.query(
+      'pedidos',
+      where:
+          'loja_id = ? AND (dados_json LIKE ? OR dados_json LIKE ?)',
+      whereArgs: [lojaId, '%pagamentosFiado%', '%atualizadaEm%'],
+      orderBy: 'data_hora DESC',
+    );
+    if (rows.isEmpty) return const [];
+    final resultado = <PedidoLoja>[];
+    for (final r in rows) {
+      final p = PedidoLoja.fromJson(
+        jsonDecode(r['dados_json'] as String) as Map<String, dynamic>,
+      );
+      final atualizadoRecente =
+          p.atualizadaEm != null && !p.atualizadaEm!.toLocal().isBefore(desde);
+      final fiadoRecente = p.pagamentosFiado.any(
+        (pg) => !pg.dataHora.toLocal().isBefore(desde),
+      );
+      if (atualizadoRecente || fiadoRecente) {
+        resultado.add(p);
+      }
+    }
+    return resultado;
   }
 
   static Future<void> excluirPorId(

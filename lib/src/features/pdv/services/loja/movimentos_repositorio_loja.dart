@@ -53,6 +53,24 @@ class MovimentosRepositorioLoja {
     }
   }
 
+  static Future<MovimentoEstoque?> buscarPorId(
+    String lojaId,
+    String movimentoId, {
+    DatabaseExecutor? executor,
+  }) async {
+    final db = executor ?? await BancoDadosService.db;
+    final rows = await db.query(
+      'movimentos_estoque',
+      where: 'loja_id = ? AND id = ?',
+      whereArgs: [lojaId, movimentoId],
+      limit: 1,
+    );
+    if (rows.isEmpty) return null;
+    return MovimentoEstoque.fromJson(
+      jsonDecode(rows.first['dados_json'] as String) as Map<String, dynamic>,
+    );
+  }
+
   static Future<void> excluirPorId(
     String lojaId,
     String movimentoId, {

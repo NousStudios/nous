@@ -2,13 +2,14 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/core/widgets/texto_rolante.dart';
 import 'package:nous/src/features/pdv/models/cliente.dart';
 import 'package:nous/src/features/pdv/models/item_loja.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
+import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:nous/src/features/pdv/services/imagem_service.dart';
-import 'package:nous/src/features/pdv/services/lojas_service.dart';
 import 'package:nous/src/features/pdv/views/widgets/cancelar_pedido_dialog.dart';
 import 'package:nous/src/features/pdv/views/widgets/comanda_novo_pedido_dialog.dart';
 import 'package:nous/src/features/pdv/views/widgets/estado_vazio_container.dart';
@@ -96,12 +97,13 @@ class _BlocoPedidosGestaoWidgetState extends State<BlocoPedidosGestaoWidget> {
       final atuaisDaAba = _todosPedidosCombinados()
           .where((p) => p.status == status)
           .length;
-      final lote = await LojasService.carregarPedidosPaginados(
-        lojaId: widget.lojaId,
-        status: status,
-        limite: 100,
-        offset: atuaisDaAba,
-      );
+      final lote =
+          await context.read<PdvProvider>().obterHistoricoPedidosPaginado(
+                lojaId: widget.lojaId,
+                status: status,
+                limite: 100,
+                offset: atuaisDaAba,
+              );
       if (!mounted) return;
       setState(() {
         final idsExistentes = _pedidosExtrasBanco.map((p) => p.id).toSet();
@@ -129,11 +131,12 @@ class _BlocoPedidosGestaoWidgetState extends State<BlocoPedidosGestaoWidget> {
     if (termo.length < 2) return;
     _debounceBuscaBanco = Timer(const Duration(milliseconds: 300), () async {
       try {
-        final encontrados = await LojasService.buscarPedidosPorTermo(
-          lojaId: widget.lojaId,
-          termo: termo,
-          limite: 120,
-        );
+        final encontrados =
+            await context.read<PdvProvider>().buscarPedidosPorTermo(
+                  lojaId: widget.lojaId,
+                  termo: termo,
+                  limite: 120,
+                );
         if (!mounted) return;
         setState(() {
           final idsExistentes = _pedidosExtrasBanco.map((p) => p.id).toSet();

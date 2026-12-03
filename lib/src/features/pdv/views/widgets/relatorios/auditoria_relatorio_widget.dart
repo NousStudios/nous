@@ -160,7 +160,6 @@ class _AuditoriaRelatorioWidgetState extends State<AuditoriaRelatorioWidget> {
             clienteEncontrado != null && widget.aoAbrirClientes != null
                 ? () {
                     Navigator.of(ctx).pop();
-                    Navigator.of(context).pop();
                     widget.aoAbrirClientes!(clienteEncontrado!.id);
                   }
                 : null,

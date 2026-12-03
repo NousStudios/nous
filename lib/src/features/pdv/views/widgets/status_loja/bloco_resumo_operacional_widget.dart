@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
+import 'package:nous/src/features/auth/providers/auth_provider.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
+import 'package:nous/src/features/pdv/models/turno_caixa.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
+import 'package:nous/src/features/pdv/services/loja/pedidos_repositorio_loja.dart';
+import 'package:nous/src/features/pdv/services/rede_local/helpers/sincronizador_financeiro_rede.dart';
 import 'package:nous/src/features/pdv/views/widgets/financeiro/financeiro_operacoes_helper.dart';
 
 /// Card que exibe o resumo operacional e financeiro do dia da loja.
-class BlocoResumoOperacionalWidget extends StatelessWidget {
+class BlocoResumoOperacionalWidget extends StatefulWidget {
   final String lojaId;
   final AppTheme theme;
 
@@ -15,6 +19,75 @@ class BlocoResumoOperacionalWidget extends StatelessWidget {
     required this.lojaId,
     required this.theme,
   });
+
+  @override
+  State<BlocoResumoOperacionalWidget> createState() =>
+      _BlocoResumoOperacionalWidgetState();
+}
+
+class _BlocoResumoOperacionalWidgetState
+    extends State<BlocoResumoOperacionalWidget> {
+  List<PedidoLoja> _pedidosHojeBanco = const [];
+  List<TurnoCaixa> _turnosHojeBanco = const [];
+
+  String get lojaId => widget.lojaId;
+  AppTheme get theme => widget.theme;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _carregarDadosHoje();
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant BlocoResumoOperacionalWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.lojaId != widget.lojaId) {
+      _carregarDadosHoje();
+    }
+  }
+
+  Future<void> _carregarDadosHoje() async {
+    final agora = DateTime.now();
+    final hoje = DateTime(agora.year, agora.month, agora.day);
+    try {
+      final pdv = context.read<PdvProvider>();
+      final cpf = context.read<AuthProvider>().contaAtual?.cpf ?? '';
+      final doDia = await pdv.obterHistoricoPedidosPaginado(
+        lojaId: lojaId,
+        limite: null,
+        dataInicio: hoje,
+      );
+      final fiados = await PedidosRepositorioLoja.carregarComPagamentosFiado(
+        lojaId: lojaId,
+        dataInicio: hoje,
+      );
+      final mapa = <String, PedidoLoja>{
+        for (final p in doDia) p.id: p,
+        for (final p in fiados) p.id: p,
+      };
+      if (mounted) {
+        setState(() => _pedidosHojeBanco = mapa.values.toList());
+      }
+      final remoto =
+          await SincronizadorFinanceiroRede.buscarEMesclarPeriodoDoBalcao(
+        lojaId: lojaId,
+        cpfRemetente: cpf,
+        desde: hoje,
+      );
+      if (remoto != null && mounted) {
+        for (final p in remoto.pedidos) {
+          mapa[p.id] = p;
+        }
+        setState(() {
+          _pedidosHojeBanco = mapa.values.toList();
+          _turnosHojeBanco = remoto.turnosCaixa;
+        });
+      }
+    } catch (_) {}
+  }
 
   BoxDecoration _decoracaoDoBloco(AppTheme theme) {
     return BoxDecoration(
@@ -87,7 +160,18 @@ class BlocoResumoOperacionalWidget extends StatelessWidget {
     final agora = DateTime.now();
     final hoje = DateTime(agora.year, agora.month, agora.day);
 
-    final pedidosAtivos = loja.pedidosLoja.where((p) => !p.excluido).toList();
+    final mapaPedidos = <String, PedidoLoja>{
+      for (final p in _pedidosHojeBanco)
+        if (!p.excluido) p.id: p,
+    };
+    for (final p in loja.pedidosLoja) {
+      if (p.excluido) {
+        mapaPedidos.remove(p.id);
+      } else {
+        mapaPedidos[p.id] = p;
+      }
+    }
+    final pedidosAtivos = mapaPedidos.values.toList();
 
     final pedidosHojeConcluidos = pedidosAtivos.where((p) {
       final elegivel = p.status == StatusPedido.concluido ||
@@ -101,9 +185,8 @@ class BlocoResumoOperacionalWidget extends StatelessWidget {
 
     final pedidosHojeEmAberto = pedidosAtivos.where((p) {
       if (p.status == StatusPedido.cancelado || p.quitado) return false;
-      final emAberto = p.status == StatusPedido.aceito ||
-          p.status == StatusPedido.novo ||
-          p.aPrazoEmAberto;
+      final emAberto = (p.status == StatusPedido.aceito && !p.quitado) ||
+          (p.status == StatusPedido.concluido && p.aPrazoEmAberto);
       if (!emAberto) return false;
       final dataPedido =
           DateTime(p.dataHora.year, p.dataHora.month, p.dataHora.day);
@@ -124,13 +207,21 @@ class BlocoResumoOperacionalWidget extends StatelessWidget {
         totalVendasHoje == 0 ? 0.0 : faturamentoHoje / totalVendasHoje;
 
     // Situação do caixa e saldo em dinheiro
-    final turnoAberto = loja.turnosCaixa.where((t) => t.aberto).firstOrNull;
+    final mapaTurnos = <String, TurnoCaixa>{
+      for (final t in _turnosHojeBanco)
+        if (!t.excluido) t.id: t,
+      for (final t in loja.turnosCaixa)
+        if (!t.excluido) t.id: t,
+    };
+    final turnosAtivos = mapaTurnos.values.toList();
+    final turnoAberto =
+        turnosAtivos.where((t) => t.aberto && !t.excluido).firstOrNull;
     final caixaAberto = turnoAberto != null;
 
     double saldoEmDinheiro = 0.0;
     if (turnoAberto != null) {
       final vendasTurno = FinanceiroOperacoesHelper.calcularVendasTurno(
-        loja.pedidosLoja,
+        pedidosAtivos,
         turnoAberto.dataAbertura,
       );
       saldoEmDinheiro = turnoAberto.saldoInicial +
@@ -140,7 +231,7 @@ class BlocoResumoOperacionalWidget extends StatelessWidget {
       if (saldoEmDinheiro < 0) saldoEmDinheiro = 0.0;
     } else {
       final ultimoTurno =
-          FinanceiroOperacoesHelper.obterUltimoTurno(loja.turnosCaixa);
+          FinanceiroOperacoesHelper.obterUltimoTurno(turnosAtivos);
       if (ultimoTurno != null && ultimoTurno.saldoFinalInformado != null) {
         saldoEmDinheiro = ultimoTurno.saldoFinalInformado!;
       }

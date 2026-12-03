@@ -10,8 +10,10 @@ import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/movimento_estoque.dart';
 import 'package:nous/src/features/pdv/models/pagamento_funcionario.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
+import 'package:nous/src/features/pdv/models/turno_caixa.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:nous/src/features/pdv/services/impressao_service.dart';
+import 'package:nous/src/features/pdv/services/rede_local/helpers/sincronizador_financeiro_rede.dart';
 import 'package:nous/src/features/pdv/views/widgets/financeiro/seletor_periodo_financeiro_widget.dart';
 import 'package:nous/src/features/pdv/views/widgets/financeiro/bloco_compras_financeiro_widget.dart';
 import 'package:nous/src/features/pdv/views/widgets/financeiro/bloco_funcionarios_financeiro_widget.dart';
@@ -52,6 +54,7 @@ class _FinanceiroViewState extends State<FinanceiroView> {
   List<MovimentoEstoque> _movimentosPeriodoBanco = const [];
   List<PagamentoFuncionario> _pagamentosPeriodoBanco = const [];
   List<GastoDiario> _gastosPeriodoBanco = const [];
+  List<TurnoCaixa> _turnosPeriodoBanco = const [];
   String? _chavePeriodoCarregada;
 
   @override
@@ -165,6 +168,40 @@ class _FinanceiroViewState extends State<FinanceiroView> {
         _pagamentosPeriodoBanco = pagamentosSqlite;
         _gastosPeriodoBanco = gastosSqlite;
       });
+
+      final cpfRemetente = context.read<AuthProvider>().contaAtual?.cpf ?? '';
+      final remoto =
+          await SincronizadorFinanceiroRede.buscarEMesclarPeriodoDoBalcao(
+        lojaId: widget.lojaId,
+        cpfRemetente: cpfRemetente,
+        desde: desde,
+        ate: ate,
+      );
+      if (remoto != null && mounted && _chavePeriodoCarregada == chaveAlvo) {
+        final mapaPed = <String, PedidoLoja>{
+          for (final p in pedidosAcumulados) p.id: p,
+          for (final p in remoto.pedidos) p.id: p,
+        };
+        final mapaMov = <String, MovimentoEstoque>{
+          for (final m in movimentosSqlite) m.id: m,
+          for (final m in remoto.movimentos) m.id: m,
+        };
+        final mapaPag = <String, PagamentoFuncionario>{
+          for (final p in pagamentosSqlite) p.id: p,
+          for (final p in remoto.pagamentos) p.id: p,
+        };
+        final mapaGas = <String, GastoDiario>{
+          for (final g in gastosSqlite) g.id: g,
+          for (final g in remoto.gastosDiarios) g.id: g,
+        };
+        setState(() {
+          _pedidosPeriodoBanco = mapaPed.values.toList();
+          _movimentosPeriodoBanco = mapaMov.values.toList();
+          _pagamentosPeriodoBanco = mapaPag.values.toList();
+          _gastosPeriodoBanco = mapaGas.values.toList();
+          _turnosPeriodoBanco = remoto.turnosCaixa;
+        });
+      }
     } catch (_) {}
   }
 
@@ -188,10 +225,17 @@ class _FinanceiroViewState extends State<FinanceiroView> {
       ..sort((a, b) => b.dataHora.compareTo(a.dataHora));
     final gastos = mapaGastos.values.toList()
       ..sort((a, b) => b.dataHora.compareTo(a.dataHora));
+    final mapaTurnos = <String, TurnoCaixa>{
+      for (final t in _turnosPeriodoBanco) t.id: t,
+      for (final t in loja.turnosCaixa) t.id: t,
+    };
+    final turnos = mapaTurnos.values.toList()
+      ..sort((a, b) => b.dataAbertura.compareTo(a.dataAbertura));
     return loja.copyWith(
       movimentosEstoque: movs,
       pagamentosFuncionarios: pags,
       gastosDiarios: gastos,
+      turnosCaixa: turnos,
     );
   }
 

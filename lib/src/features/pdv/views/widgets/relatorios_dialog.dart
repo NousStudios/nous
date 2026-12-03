@@ -117,6 +117,7 @@ class _RelatoriosConteudoState extends State<_RelatoriosConteudo> {
 
   late final List<PedidoLoja> _pedidos;
   List<PedidoLoja> _pedidosBanco = const [];
+  List<PedidoLoja> _pedidosBusca = const [];
   List<RegistroAcao> _acoesBanco = const [];
   bool _temMaisPedidosBanco = false;
   bool _carregandoMaisPedidos = false;
@@ -207,7 +208,12 @@ class _RelatoriosConteudoState extends State<_RelatoriosConteudo> {
     setState(() {});
     _debounceBusca?.cancel();
     final termoLimpo = texto.trim().replaceAll('#', '');
-    if (termoLimpo.isEmpty) return;
+    if (termoLimpo.isEmpty) {
+      if (_pedidosBusca.isNotEmpty) {
+        setState(() => _pedidosBusca = const []);
+      }
+      return;
+    }
     final ehNumero = int.tryParse(termoLimpo) != null;
     if (!ehNumero && termoLimpo.length < 2) return;
 
@@ -222,12 +228,7 @@ class _RelatoriosConteudoState extends State<_RelatoriosConteudo> {
                 );
         if (!mounted || _buscaController.text != texto) return;
         setState(() {
-          final mapa = <String, PedidoLoja>{
-            for (final p in _pedidosBanco) p.id: p,
-            for (final p in resultados) p.id: p,
-          };
-          _pedidosBanco = mapa.values.toList()
-            ..sort((a, b) => b.dataHora.compareTo(a.dataHora));
+          _pedidosBusca = resultados;
         });
       } catch (_) {}
     });
@@ -321,11 +322,10 @@ class _RelatoriosConteudoState extends State<_RelatoriosConteudo> {
     final pdv = context.read<PdvProvider>();
     final loja = pdv.buscarPorId(widget.lojaId);
 
-    // 1. Se tem clienteId e o callback existe, abre a ficha do cliente
+    // 1. Se tem clienteId e o callback existe, abre a ficha do cliente por cima
     if (abrirClientes != null &&
         item.clienteId != null &&
         item.clienteId!.isNotEmpty) {
-      Navigator.of(context).pop();
       abrirClientes(item.clienteId!);
       return;
     }
@@ -336,7 +336,6 @@ class _RelatoriosConteudoState extends State<_RelatoriosConteudo> {
       final clienteEncontrado = loja.clientesLoja.where((c) =>
           c.nome.trim().toLowerCase() == clienteNomeLimpo).firstOrNull;
       if (clienteEncontrado != null) {
-        Navigator.of(context).pop();
         abrirClientes(clienteEncontrado.id);
         return;
       }
@@ -497,10 +496,13 @@ class _RelatoriosConteudoState extends State<_RelatoriosConteudo> {
   Widget build(BuildContext context) {
     final pdv = context.watch<PdvProvider>();
     final loja = pdv.buscarPorId(widget.lojaId);
+    final inicioFiltro = _dataInicial;
     final mapaPedidos = <String, PedidoLoja>{
       for (final p in _pedidosBanco) p.id: p,
+      for (final p in _pedidosBusca) p.id: p,
     };
     for (final p in (loja?.pedidosLoja ?? widget.pedidos)) {
+      if (inicioFiltro != null && p.dataHora.isBefore(inicioFiltro)) continue;
       mapaPedidos[p.id] = p;
     }
     _pedidos
@@ -511,8 +513,11 @@ class _RelatoriosConteudoState extends State<_RelatoriosConteudo> {
       );
     final mapaAcoes = <String, RegistroAcao>{
       for (final a in _acoesBanco) a.id: a,
-      for (final a in (loja?.acoes ?? const <RegistroAcao>[])) a.id: a,
     };
+    for (final a in (loja?.acoes ?? const <RegistroAcao>[])) {
+      if (inicioFiltro != null && a.dataHora.isBefore(inicioFiltro)) continue;
+      mapaAcoes[a.id] = a;
+    }
     final acoes = mapaAcoes.values.toList()
       ..sort((a, b) => b.dataHora.compareTo(a.dataHora));
     final pendencias = PendenciaClienteAgrupada.agrupar(_pedidos);

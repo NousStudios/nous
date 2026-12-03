@@ -1,5 +1,6 @@
 import 'package:nous/src/core/services/relogio_rede_service.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
+import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/models/turno_caixa.dart';
 import 'package:nous/src/features/pdv/views/widgets/financeiro/financeiro_operacoes_helper.dart';
 
@@ -61,13 +62,14 @@ class PdvCaixaHelper {
     required String cpf,
     required String nome,
     String observacao = '',
+    List<PedidoLoja>? pedidosTurno,
   }) {
     final aberto = loja.turnoCaixaAberto;
     if (aberto == null) return null;
 
     final agora = RelogioRedeService.agora();
     final vendas = FinanceiroOperacoesHelper.calcularVendasTurno(
-      loja.pedidosLoja,
+      pedidosTurno ?? loja.pedidosLoja,
       aberto.dataAbertura,
       dataFechamento: agora,
     );

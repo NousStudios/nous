@@ -3,6 +3,7 @@ import 'package:path/path.dart' as p;
 import 'package:nous/src/features/pdv/models/cargo_loja.dart';
 import 'package:nous/src/features/pdv/models/categoria_loja.dart';
 import 'package:nous/src/features/pdv/models/cliente.dart';
+import 'package:nous/src/features/pdv/models/configuracoes_impressora.dart';
 import 'package:nous/src/features/pdv/models/fornecedor.dart';
 import 'package:nous/src/features/pdv/models/gasto_diario.dart';
 import 'package:nous/src/features/pdv/models/gasto_fixo.dart';
@@ -533,20 +534,10 @@ class ConsolidadorLojaLocal {
         (dadosNova == null || dadosLocal.isAfter(dadosNova));
     final baseEscalar = localMaisRecente ? lojaLocal : lojaNova;
 
-    // Hardware físico da impressora (USB/IP/Bluetooth) é local por aparelho;
-    // opções de comanda, rodapé, margens, fonte e impressão automática sincronizam via LWW.
-    final cfgBase = baseEscalar.configuracoesImpressora;
-    final cfgLocal = lojaLocal.configuracoesImpressora;
-    final impressoraLocalTemHardware =
-        cfgLocal.nomeImpressora.trim().isNotEmpty ||
-            cfgLocal.enderecoRede.trim().isNotEmpty;
-    final configuracoesImpressoraFinal = impressoraLocalTemHardware
-        ? cfgBase.copyWith(
-            tipoConexao: cfgLocal.tipoConexao,
-            nomeImpressora: cfgLocal.nomeImpressora,
-            enderecoRede: cfgLocal.enderecoRede,
-          )
-        : cfgBase;
+    final configuracoesImpressoraFinal = mesclarConfiguracoesImpressora(
+      lojaLocal.configuracoesImpressora,
+      lojaNova.configuracoesImpressora,
+    );
     final cidadeFinal = baseEscalar.cidade.trim().isNotEmpty
         ? baseEscalar.cidade
         : (lojaNova.cidade.trim().isNotEmpty
@@ -558,12 +549,27 @@ class ConsolidadorLojaLocal {
     final latFinal = baseEscalar.latitude ?? lojaNova.latitude ?? lojaLocal.latitude;
     final lonFinal =
         baseEscalar.longitude ?? lojaNova.longitude ?? lojaLocal.longitude;
-    final permissoesNativasFinais =
-        Map<String, Map<String, bool>>.from(
-      localMaisRecente
-          ? lojaNova.permissoesCargosNativos
-          : lojaLocal.permissoesCargosNativos,
-    )..addAll(baseEscalar.permissoesCargosNativos);
+    final outraLoja = localMaisRecente ? lojaNova : lojaLocal;
+    final permissoesNativasFinais = <String, Map<String, bool>>{};
+    for (final entry in outraLoja.permissoesCargosNativos.entries) {
+      permissoesNativasFinais[entry.key] = Map<String, bool>.from(entry.value);
+    }
+    for (final entry in baseEscalar.permissoesCargosNativos.entries) {
+      final atual = permissoesNativasFinais[entry.key] ?? <String, bool>{};
+      atual.addAll(entry.value);
+      permissoesNativasFinais[entry.key] = atual;
+    }
+
+    final motLocal = lojaLocal.configuracaoMotorista;
+    final motNova = lojaNova.configuracaoMotorista;
+    final tsMotLocal = motLocal?.atualizadaEm;
+    final tsMotNova = motNova?.atualizadaEm;
+    final motoristaFinal = (tsMotLocal != null &&
+            (tsMotNova == null || tsMotLocal.isAfter(tsMotNova)))
+        ? motLocal
+        : (tsMotNova != null && tsMotLocal == null
+            ? motNova
+            : (baseEscalar.configuracaoMotorista ?? motLocal ?? motNova));
 
     return baseEscalar.copyWith(
       cidade: cidadeFinal,
@@ -571,6 +577,7 @@ class ConsolidadorLojaLocal {
       latitude: latFinal,
       longitude: lonFinal,
       permissoesCargosNativos: permissoesNativasFinais,
+      configuracaoMotorista: motoristaFinal,
       logo: logoFinal,
       categoriasLoja: categoriasConsolidadas,
       itensLoja: itensConsolidados,
@@ -596,11 +603,49 @@ class ConsolidadorLojaLocal {
       registrosPonto: listaPontos,
       escalasTrabalho: listaEscalas,
       configuracoesImpressora: configuracoesImpressoraFinal,
-      layoutExpandido: baseEscalar.layoutExpandido,
-      tipoLayoutMaior: baseEscalar.tipoLayoutMaior.isNotEmpty
-          ? baseEscalar.tipoLayoutMaior
-          : lojaLocal.tipoLayoutMaior,
+      layoutExpandido: lojaLocal.layoutExpandido,
+      tipoLayoutMaior: lojaLocal.tipoLayoutMaior.isNotEmpty
+          ? lojaLocal.tipoLayoutMaior
+          : baseEscalar.tipoLayoutMaior,
     );
+  }
+
+  /// Mescla configurações de impressora garantindo que um aparelho novo com
+  /// configuração padrão nunca resete as configurações personalizadas da loja.
+  /// O hardware físico (`tipoConexao`, `nomeImpressora`, `enderecoRede`) é sempre
+  /// preservado localmente quando configurado no aparelho [local].
+  static ConfiguracoesImpressora mesclarConfiguracoesImpressora(
+    ConfiguracoesImpressora local,
+    ConfiguracoesImpressora nova,
+  ) {
+    final ConfiguracoesImpressora escolhida;
+    if (local.ehPersonalizada && !nova.ehPersonalizada) {
+      escolhida = local;
+    } else if (!local.ehPersonalizada && nova.ehPersonalizada) {
+      escolhida = nova;
+    } else if (local.ehPersonalizada && nova.ehPersonalizada) {
+      final tsLocal = local.atualizadaEm;
+      final tsNova = nova.atualizadaEm;
+      if (tsLocal != null && tsNova != null) {
+        escolhida = tsNova.isAfter(tsLocal) ? nova : local;
+      } else if (tsNova != null && tsLocal == null) {
+        escolhida = nova;
+      } else {
+        escolhida = local;
+      }
+    } else {
+      escolhida = local;
+    }
+
+    final localTemHardware = local.nomeImpressora.trim().isNotEmpty ||
+        local.enderecoRede.trim().isNotEmpty;
+    return localTemHardware
+        ? escolhida.copyWith(
+            tipoConexao: local.tipoConexao,
+            nomeImpressora: local.nomeImpressora,
+            enderecoRede: local.enderecoRede,
+          )
+        : escolhida;
   }
 
   /// Resolve conflito LWW + Tombstone entre duas versões [a] e [b].
@@ -772,12 +817,13 @@ class ConsolidadorLojaLocal {
       ..sort((x, y) => x.dataHora.compareTo(y.dataHora));
 
     final TurnoCaixa base;
-    if (lww != null) {
-      base = lww ? b : a;
-    } else if (a.aberto && !b.aberto) {
+    if (a.aberto && !b.aberto) {
+      // Fechamento de caixa é monotônico: um turno fechado nunca reabre
       base = b;
     } else if (!a.aberto && b.aberto) {
       base = a;
+    } else if (lww != null) {
+      base = lww ? b : a;
     } else {
       base = b;
     }
@@ -844,9 +890,15 @@ class ConsolidadorLojaLocal {
     if (a.excluido && b.excluido) return b;
     final vencedor = lww != null ? (lww ? b : a) : (b.pago && !a.pago ? b : a);
     final pagoFinal = a.pago || b.pago;
-    return vencedor.pago == pagoFinal
-        ? vencedor
-        : vencedor.copyWith(pago: pagoFinal);
+    if (vencedor.pago == pagoFinal) return vencedor;
+    final outro = identical(vencedor, a) ? b : a;
+    return vencedor.copyWith(
+      pago: pagoFinal,
+      formaPagamento: outro.formaPagamento.isNotEmpty
+          ? outro.formaPagamento
+          : vencedor.formaPagamento,
+      atualizadaEm: outro.atualizadaEm ?? vencedor.atualizadaEm,
+    );
   }
 
   /// Mescla dois pagamentos de funcionário respeitando LWW, tombstones e quitação monotônica.
@@ -866,9 +918,15 @@ class ConsolidadorLojaLocal {
     if (a.excluido && b.excluido) return b;
     final vencedor = lww != null ? (lww ? b : a) : (b.pago && !a.pago ? b : a);
     final pagoFinal = a.pago || b.pago;
-    return vencedor.pago == pagoFinal
-        ? vencedor
-        : vencedor.copyWith(pago: pagoFinal);
+    if (vencedor.pago == pagoFinal) return vencedor;
+    final outro = identical(vencedor, a) ? b : a;
+    return vencedor.copyWith(
+      pago: pagoFinal,
+      formaPagamento: outro.formaPagamento.isNotEmpty
+          ? outro.formaPagamento
+          : vencedor.formaPagamento,
+      atualizadaEm: outro.atualizadaEm ?? vencedor.atualizadaEm,
+    );
   }
 
   /// Mescla duas versões de [MesaLoja] respeitando LWW, tombstones e união aditiva de itens em mesas ocupadas.
@@ -975,9 +1033,15 @@ class ConsolidadorLojaLocal {
     if (a.excluido && b.excluido) return b;
     final vencedor = lww != null ? (lww ? b : a) : (b.pago && !a.pago ? b : a);
     final pagoFinal = a.pago || b.pago;
-    return vencedor.pago == pagoFinal
-        ? vencedor
-        : vencedor.copyWith(pago: pagoFinal);
+    if (vencedor.pago == pagoFinal) return vencedor;
+    final outro = identical(vencedor, a) ? b : a;
+    return vencedor.copyWith(
+      pago: pagoFinal,
+      formaPagamento: outro.formaPagamento.isNotEmpty
+          ? outro.formaPagamento
+          : vencedor.formaPagamento,
+      atualizadaEm: outro.atualizadaEm ?? vencedor.atualizadaEm,
+    );
   }
 
   /// Mescla dois gastos fixos respeitando LWW e tombstones.

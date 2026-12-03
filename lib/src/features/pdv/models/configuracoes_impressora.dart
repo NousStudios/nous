@@ -26,6 +26,7 @@ class ConfiguracoesImpressora {
   final double margemDireitaMm;
   final String modeloFonte;
   final bool imprimirAutomaticoAoConcluir;
+  final DateTime? atualizadaEm;
 
   const ConfiguracoesImpressora({
     this.larguraPapelMm = 58.0,
@@ -40,7 +41,20 @@ class ConfiguracoesImpressora {
     this.margemDireitaMm = 3.0,
     this.modeloFonte = 'belleza',
     this.imprimirAutomaticoAoConcluir = false,
+    this.atualizadaEm,
   });
+
+  /// Indica se esta configuração foi explicitamente alterada em relação ao padrão de fábrica.
+  bool get ehPersonalizada =>
+      atualizadaEm != null ||
+      camposClientePersonalizados ||
+      larguraPapelMm != 58.0 ||
+      rodape != 'linktr.ee/nous72' ||
+      tamanhoFonte != 'normal' ||
+      margemEsquerdaMm != 5.0 ||
+      margemDireitaMm != 3.0 ||
+      modeloFonte != 'belleza' ||
+      imprimirAutomaticoAoConcluir;
 
   ConfiguracoesImpressora copyWith({
     double? larguraPapelMm,
@@ -55,6 +69,7 @@ class ConfiguracoesImpressora {
     double? margemDireitaMm,
     String? modeloFonte,
     bool? imprimirAutomaticoAoConcluir,
+    DateTime? atualizadaEm,
   }) {
     return ConfiguracoesImpressora(
       larguraPapelMm: larguraPapelMm ?? this.larguraPapelMm,
@@ -72,6 +87,7 @@ class ConfiguracoesImpressora {
       modeloFonte: modeloFonte ?? this.modeloFonte,
       imprimirAutomaticoAoConcluir:
           imprimirAutomaticoAoConcluir ?? this.imprimirAutomaticoAoConcluir,
+      atualizadaEm: atualizadaEm ?? this.atualizadaEm,
     );
   }
 
@@ -89,6 +105,8 @@ class ConfiguracoesImpressora {
       'margemDireitaMm': margemDireitaMm,
       'modeloFonte': modeloFonte,
       'imprimirAutomaticoAoConcluir': imprimirAutomaticoAoConcluir,
+      if (atualizadaEm != null)
+        'atualizadaEm': atualizadaEm!.toIso8601String(),
     };
   }
 
@@ -128,6 +146,9 @@ class ConfiguracoesImpressora {
       modeloFonte: json['modeloFonte'] as String? ?? 'belleza',
       imprimirAutomaticoAoConcluir:
           json['imprimirAutomaticoAoConcluir'] as bool? ?? false,
+      atualizadaEm: json['atualizadaEm'] != null
+          ? DateTime.tryParse(json['atualizadaEm'] as String)
+          : null,
     );
   }
 }

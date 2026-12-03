@@ -7,6 +7,7 @@ import 'package:nous/src/features/notificacoes/providers/notificacoes_provider.d
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/membro_loja.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
+import 'package:nous/src/features/pdv/services/loja/lojas_excluidas_service.dart';
 import 'package:nous/src/features/pdv/services/lojas_service.dart';
 import 'package:nous/src/features/pdv/services/rede_local/helpers/resolvedor_url_rede.dart';
 import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.dart';
@@ -50,6 +51,12 @@ class SnapshotLojaClienteHandler {
     final ehNuvem = ResolvedorUrlRede.ehHostNuvem(ipServidor);
     final timeout = Duration(seconds: ehNuvem ? 12 : 4);
     final client = HttpClient()..connectionTimeout = timeout;
+    final idsEmAbertoLocais = pdvProvider.lojas
+        .expand((l) => l.pedidosLoja)
+        .where((p) => p.aPrazoEmAberto)
+        .map((p) => p.id)
+        .take(120)
+        .join(',');
     final uriLoja = ResolvedorUrlRede.montarUriHttp(
       hostOuIp: ipServidor,
       porta: portaServidor,
@@ -59,6 +66,7 @@ class SnapshotLojaClienteHandler {
         if (nomeUsuario != null && nomeUsuario.isNotEmpty) 'nome': nomeUsuario,
         if (apelidoUsuario != null && apelidoUsuario.isNotEmpty)
           'apelido': apelidoUsuario,
+        if (idsEmAbertoLocais.isNotEmpty) 'idsEmAberto': idsEmAbertoLocais,
         'dispositivo': nomeDispositivo,
       },
     );
@@ -92,7 +100,9 @@ class SnapshotLojaClienteHandler {
     if (dados['sucesso'] == true) {
       if (dados['loja'] != null) {
         final lojaBruta = Loja.fromJson(dados['loja'] as Map<String, dynamic>);
-        if (!LojasService.ehLojaHostFalsa(lojaBruta.id, lojaBruta.tags, lojaBruta.nome)) {
+        if (!lojaBruta.excluido &&
+            !(await LojasExcluidasService.estaExcluida(lojaBruta.id)) &&
+            !LojasService.ehLojaHostFalsa(lojaBruta.id, lojaBruta.tags, lojaBruta.nome)) {
           lojaBrutaParaReconciliar = lojaBruta;
           imagensAusentes = (dados['imagensAusentes'] as List<dynamic>? ?? [])
               .map((e) => e.toString())

@@ -34,6 +34,7 @@ import 'package:nous/src/features/pdv/providers/helpers/pdv_pedidos_programados_
 import 'package:nous/src/features/pdv/providers/helpers/pdv_permissoes_helper.dart';
 import 'package:nous/src/features/pdv/providers/helpers/pdv_sessao_rede_helper.dart';
 import 'package:nous/src/features/pdv/providers/helpers/pdv_sincronizacao_dados_helper.dart';
+import 'package:nous/src/features/pdv/services/loja/lojas_excluidas_service.dart';
 import 'package:nous/src/features/pdv/services/lojas_service.dart';
 import 'package:nous/src/features/pdv/services/rede_local/cliente_rede_local.dart';
 
@@ -378,6 +379,9 @@ class PdvProvider extends ChangeNotifier with PdvOperacoesFinanceirasMixin {
   }
 
   Future<void> adicionarOuAtualizarLoja(Loja loja) async {
+    if (loja.excluido || await LojasExcluidasService.estaExcluida(loja.id)) {
+      return;
+    }
     final lojaConsolidada = PdvGestaoLojaHelper.consolidarEAtualizarLojaNaLista(_lojas, loja);
     if (lojaConsolidada == null) return;
     notifyListeners();
@@ -534,13 +538,9 @@ class PdvProvider extends ChangeNotifier with PdvOperacoesFinanceirasMixin {
 
   void _aplicarAtualizacaoLayout(Loja? atualizada) {
     if (atualizada != null) {
-      final comData = atualizada.copyWith(
-        dadosAtualizadosEm: DateTime.now(),
-        atualizadaEm: DateTime.now(),
-      );
-      final idx = _lojas.indexWhere((l) => l.id == comData.id);
-      if (idx != -1) _lojas[idx] = comData;
-      _salvarLojaNoCofreCorreto(comData);
+      final idx = _lojas.indexWhere((l) => l.id == atualizada.id);
+      if (idx != -1) _lojas[idx] = atualizada;
+      _salvarLojaNoCofreCorreto(atualizada);
     }
     notifyListeners();
   }

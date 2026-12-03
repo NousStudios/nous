@@ -82,24 +82,37 @@ class ServidorWsPdvConvitesHelper {
     if (lojaAtual != null) {
       final pedidos = List<PedidoLoja>.from(lojaAtual.pedidosLoja);
       final idx = pedidos.indexWhere((p) => p.id == pedido.id);
-      final ehNovo = !pedido.excluido && idx == -1;
+      var ehNovo = !pedido.excluido && idx == -1;
       PedidoLoja pedidoFinal = pedido;
-      if (pedido.excluido) {
-        pedidos.removeWhere((p) => p.id == pedido.id);
-        LojasService.gravarTombstonePedido(lojaAtual.id, pedido);
-      } else if (idx != -1) {
+      if (idx != -1) {
         pedidoFinal =
             ConsolidadorLojaLocal.mesclarDoisPedidos(pedidos[idx], pedido);
         if (pedidoFinal.excluido) {
           pedidos.removeAt(idx);
-          LojasService.gravarTombstonePedido(lojaAtual.id, pedidoFinal);
+          await LojasService.gravarTombstonePedido(lojaAtual.id, pedidoFinal);
         } else {
           pedidos[idx] = pedidoFinal;
         }
       } else {
-        pedidos.insert(0, pedido);
+        final pedidoBanco =
+            await LojasService.buscarPedidoPorId(lojaAtual.id, pedido.id);
+        if (pedidoBanco != null) {
+          ehNovo = false;
+          pedidoFinal =
+              ConsolidadorLojaLocal.mesclarDoisPedidos(pedidoBanco, pedido);
+          if (pedidoFinal.excluido) {
+            await LojasService.gravarTombstonePedido(lojaAtual.id, pedidoFinal);
+          } else {
+            pedidos.insert(0, pedidoFinal);
+          }
+        } else if (pedido.excluido) {
+          ehNovo = false;
+          await LojasService.gravarTombstonePedido(lojaAtual.id, pedido);
+        } else {
+          pedidos.insert(0, pedido);
+        }
       }
-      ctx.pdvProvider!.atualizarListasLoja(lojaAtual.id, pedidos: pedidos);
+      await ctx.pdvProvider!.atualizarListasLoja(lojaAtual.id, pedidos: pedidos);
 
       if (ehNovo) {
         SomService.tocarEvento(

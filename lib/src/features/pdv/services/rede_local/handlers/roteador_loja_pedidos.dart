@@ -17,8 +17,10 @@ import 'package:nous/src/features/pdv/models/registro_acao.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:nous/src/features/pdv/services/imagem_service.dart';
 import 'package:nous/src/features/pdv/services/loja/consolidador_loja_local.dart';
+import 'package:nous/src/features/pdv/services/loja/movimentos_repositorio_loja.dart';
 import 'package:nous/src/features/pdv/services/lojas_service.dart';
 import 'package:nous/src/features/pdv/services/rede_local/handlers/autorizador_loja_balcao.dart';
+import 'package:nous/src/features/pdv/services/rede_local/handlers/helpers/financeiro_periodo_servidor_helper.dart';
 import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.dart';
 
 /// Roteador responsável pelos endpoints REST de Loja, Pedidos, Estoque e Mesas no Servidor Local.
@@ -77,6 +79,13 @@ class RoteadorLojaPedidos {
     required ServidorRedeLocal servidor,
   }) async {
     final path = request.uri.path;
+
+    if (path == '/api/loja/financeiro_periodo' && request.method == 'GET') {
+      return FinanceiroPeriodoServidorHelper.atender(
+        request,
+        servidor: servidor,
+      );
+    }
 
     // 1. Obter dados completos da loja
     if (path == '/api/loja' && request.method == 'GET') {
@@ -264,7 +273,41 @@ class RoteadorLojaPedidos {
         }
       }
 
-      final lojaParaEnvio = ehCliente ? lojaRetorno.toVisaoPublica() : lojaRetorno;
+      var lojaEfetivaEnvio = lojaRetorno;
+      if (!ehCliente) {
+        final mapaPedidosEnvio = <String, PedidoLoja>{
+          for (final p in lojaRetorno.pedidosLoja) p.id: p,
+        };
+        final recentesAtualizados =
+            await LojasService.carregarPedidosAtualizadosRecentemente(
+          lojaRetorno.id,
+          desde: DateTime.now().subtract(const Duration(days: 60)),
+        );
+        for (final p in recentesAtualizados) {
+          mapaPedidosEnvio.putIfAbsent(p.id, () => p);
+        }
+        final idsEmAbertoParam = request.uri.queryParameters['idsEmAberto'];
+        if (idsEmAbertoParam != null && idsEmAbertoParam.trim().isNotEmpty) {
+          final idsSolicitados = idsEmAbertoParam
+              .split(',')
+              .map((e) => e.trim())
+              .where((e) => e.isNotEmpty && !mapaPedidosEnvio.containsKey(e))
+              .toList();
+          if (idsSolicitados.isNotEmpty) {
+            final encontrados = await LojasService.buscarPedidosPorIds(
+              lojaRetorno.id,
+              idsSolicitados,
+            );
+            mapaPedidosEnvio.addAll(encontrados);
+          }
+        }
+        final pedidosEnvio = mapaPedidosEnvio.values.toList()
+          ..sort((a, b) => b.dataHora.compareTo(a.dataHora));
+        lojaEfetivaEnvio = lojaRetorno.copyWith(pedidosLoja: pedidosEnvio);
+      }
+
+      final lojaParaEnvio =
+          ehCliente ? lojaRetorno.toVisaoPublica() : lojaEfetivaEnvio;
 
       ServidorRedeLocal.responderJson(request, {
         'sucesso': true,
@@ -333,10 +376,32 @@ class RoteadorLojaPedidos {
               }
             }
 
+            final idsNaMemoria =
+                lojaAtual.pedidosLoja.map((p) => p.id).toSet();
+            final idsAusentesDaMemoria = lojaRemota.pedidosLoja
+                .map((p) => p.id)
+                .where((id) => !idsNaMemoria.contains(id))
+                .toList();
+            var lojaBaseServidor = lojaAtual;
+            if (idsAusentesDaMemoria.isNotEmpty) {
+              final pedidosBanco = await LojasService.buscarPedidosPorIds(
+                lojaAtual.id,
+                idsAusentesDaMemoria,
+              );
+              if (pedidosBanco.isNotEmpty) {
+                lojaBaseServidor = lojaAtual.copyWith(
+                  pedidosLoja: [
+                    ...lojaAtual.pedidosLoja,
+                    ...pedidosBanco.values,
+                  ],
+                );
+              }
+            }
+
             final lojaConsolidada =
                 LojasService.consolidarLojaComImagensLocais(
               lojaRemota.copyWith(acoes: acoesMescladas),
-              lojaAtual,
+              lojaBaseServidor,
               manterItensAusentes: true,
             );
 
@@ -517,40 +582,70 @@ class RoteadorLojaPedidos {
                 'lojaId': lojaAtual.id,
                 'pedido': pedidoMesclado.toJson(),
               });
-            } else if (pedido.excluido) {
-              await LojasService.gravarTombstonePedido(lojaAtual.id, pedido);
-              servidor.notificarTodos({
-                'tipo': 'pedido_atualizado',
-                'lojaId': lojaAtual.id,
-                'pedido': pedido.toJson(),
-              });
             } else {
-              // Evita colisão de numeração caso dois terminais criem pedidos simultaneamente
-              var pedidoEfetivo = pedido;
-              final existeNumero =
-                  pedidos.any((p) => p.numero == pedidoEfetivo.numero);
-              if (existeNumero || pedidoEfetivo.numero <= 0) {
-                var maiorNumero = 0;
-                for (final p in pedidos) {
-                  if (p.numero > maiorNumero) maiorNumero = p.numero;
-                }
-                pedidoEfetivo = pedidoEfetivo.copyWith(numero: maiorNumero + 1);
-              }
-              pedidos.insert(0, pedidoEfetivo);
-              await servidor.pdvProvider!.atualizarListasLoja(
+              final pedidoBanco = await LojasService.buscarPedidoPorId(
                 lojaAtual.id,
-                pedidos: pedidos,
+                pedido.id,
               );
+              if (pedidoBanco != null) {
+                final pedidoMesclado =
+                    ConsolidadorLojaLocal.mesclarDoisPedidos(
+                  pedidoBanco,
+                  pedido,
+                );
+                if (pedidoMesclado.excluido) {
+                  await LojasService.gravarTombstonePedido(
+                    lojaAtual.id,
+                    pedidoMesclado,
+                  );
+                } else {
+                  pedidos.insert(0, pedidoMesclado);
+                  await servidor.pdvProvider!.atualizarListasLoja(
+                    lojaAtual.id,
+                    pedidos: pedidos,
+                  );
+                }
+                servidor.notificarTodos({
+                  'tipo': 'pedido_atualizado',
+                  'lojaId': lojaAtual.id,
+                  'pedido': pedidoMesclado.toJson(),
+                });
+              } else if (pedido.excluido) {
+                await LojasService.gravarTombstonePedido(lojaAtual.id, pedido);
+                servidor.notificarTodos({
+                  'tipo': 'pedido_atualizado',
+                  'lojaId': lojaAtual.id,
+                  'pedido': pedido.toJson(),
+                });
+              } else {
+                // Evita colisão de numeração caso dois terminais criem pedidos simultaneamente
+                var pedidoEfetivo = pedido;
+                final existeNumero =
+                    pedidos.any((p) => p.numero == pedidoEfetivo.numero);
+                if (existeNumero || pedidoEfetivo.numero <= 0) {
+                  var maiorNumero = 0;
+                  for (final p in pedidos) {
+                    if (p.numero > maiorNumero) maiorNumero = p.numero;
+                  }
+                  pedidoEfetivo =
+                      pedidoEfetivo.copyWith(numero: maiorNumero + 1);
+                }
+                pedidos.insert(0, pedidoEfetivo);
+                await servidor.pdvProvider!.atualizarListasLoja(
+                  lojaAtual.id,
+                  pedidos: pedidos,
+                );
 
-              SomService.tocarEvento(
-                SomService.eventoNovoPedido,
-                loja: lojaAtual,
-              );
+                SomService.tocarEvento(
+                  SomService.eventoNovoPedido,
+                  loja: lojaAtual,
+                );
 
-              servidor.notificarTodos({
-                'tipo': 'pedido_adicionado',
-                'pedido': pedidoEfetivo.toJson(),
-              });
+                servidor.notificarTodos({
+                  'tipo': 'pedido_adicionado',
+                  'pedido': pedidoEfetivo.toJson(),
+                });
+              }
             }
           }
         }
@@ -612,22 +707,48 @@ class RoteadorLojaPedidos {
         if (!autorizado) return true;
 
         if (servidor.pdvProvider != null) {
-          {
-            final movs =
-                List<MovimentoEstoque>.from(lojaAtual.movimentosEstoque);
-            if (!movs.any((m) => m.id == mov.id)) {
-              movs.insert(0, mov);
+          final movs =
+              List<MovimentoEstoque>.from(lojaAtual.movimentosEstoque);
+          final idx = movs.indexWhere((m) => m.id == mov.id);
+          MovimentoEstoque movFinal = mov;
+          if (idx != -1) {
+            movFinal = ConsolidadorLojaLocal.mesclarDoisMovimentosEstoque(
+              movs[idx],
+              mov,
+            );
+            if (movFinal.excluido) {
+              movs.removeAt(idx);
+            } else {
+              movs[idx] = movFinal;
+            }
+            await servidor.pdvProvider!.atualizarListasLoja(
+              lojaAtual.id,
+              movimentosEstoque: movs,
+            );
+          } else {
+            final movBanco = await MovimentosRepositorioLoja.buscarPorId(
+              lojaAtual.id,
+              mov.id,
+            );
+            if (movBanco != null) {
+              movFinal = ConsolidadorLojaLocal.mesclarDoisMovimentosEstoque(
+                movBanco,
+                mov,
+              );
+            }
+            if (!movFinal.excluido) {
+              movs.insert(0, movFinal);
               await servidor.pdvProvider!.atualizarListasLoja(
                 lojaAtual.id,
                 movimentosEstoque: movs,
               );
             }
-            servidor.notificarTodos({
-              'tipo': 'estoque_atualizado',
-              'lojaId': lojaAtual.id,
-              'movimento': mov.toJson(),
-            });
           }
+          servidor.notificarTodos({
+            'tipo': 'estoque_atualizado',
+            'lojaId': lojaAtual.id,
+            'movimento': movFinal.toJson(),
+          });
         }
 
         ServidorRedeLocal.responderJson(

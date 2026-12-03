@@ -9,6 +9,7 @@ import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/models/registro_acao.dart';
 import 'package:nous/src/features/pdv/models/turno_caixa.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
+import 'package:nous/src/features/pdv/services/lojas_service.dart';
 import 'package:nous/src/features/pdv/services/rede_local/cliente_rede_local.dart';
 import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.dart';
 
@@ -83,6 +84,19 @@ class GerenciadorClientesFornecedoresLoja {
     final indiceCliente = clientes.indexWhere((c) => c.id == clienteId);
     final nomeCliente =
         indiceCliente == -1 ? '' : clientes[indiceCliente].nome;
+
+    // Garante que dívidas antigas fora da janela de memória RAM também sejam incluídas na quitação
+    final doBancoCliente = await LojasService.carregarPedidosPorCliente(
+      lojaId: lojaId,
+      clienteId: clienteId,
+      clienteNome: nomeCliente,
+    );
+    final idsMemoria = pedidos.map((p) => p.id).toSet();
+    for (final pBanco in doBancoCliente) {
+      if (pBanco.aPrazoEmAberto && idsMemoria.add(pBanco.id)) {
+        pedidos.add(pBanco);
+      }
+    }
 
     final anterioresPorId = <String, PedidoLoja>{
       for (final p in pedidos) p.id: p,

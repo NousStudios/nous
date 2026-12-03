@@ -97,9 +97,9 @@ class PdvLayoutImpressoraHelper {
     final indice = lojas.indexWhere((loja) => loja.id == id);
     if (indice == -1) return;
 
-    final agora = DateTime.now();
+    final agora = DateTime.now().toUtc();
     final atualizada = lojas[indice].copyWith(
-      configuracoesImpressora: configuracoes,
+      configuracoesImpressora: configuracoes.copyWith(atualizadaEm: agora),
       dadosAtualizadosEm: agora,
       atualizadaEm: agora,
     );
@@ -207,6 +207,7 @@ class PdvLayoutImpressoraHelper {
           : configAtual.camposClienteComanda,
       camposClientePersonalizados:
           configAtual.camposClientePersonalizados || novas.camposClientePersonalizados,
+      atualizadaEm: DateTime.now().toUtc(),
     );
     final agora = DateTime.now();
     return alvo.copyWith(
@@ -226,7 +227,9 @@ class PdvLayoutImpressoraHelper {
     for (final l in lojas) {
       if (l.id == idLojaColetivaNous) continue;
       final c = l.configuracoesImpressora;
-      if (temCalibracaoTipografiaOuMargem(c) || c.camposClientePersonalizados) {
+      if (c.ehPersonalizada ||
+          temCalibracaoTipografiaOuMargem(c) ||
+          c.camposClientePersonalizados) {
         referenciaCalibrada = l;
         break;
       }
@@ -246,6 +249,23 @@ class PdvLayoutImpressoraHelper {
         continue;
       }
       final atual = loja.configuracoesImpressora;
+      if (atual.ehPersonalizada) {
+        // Apenas herda hardware físico se ainda não tiver impressora local definida
+        if (atual.nomeImpressora.isEmpty && ref.nomeImpressora.isNotEmpty) {
+          final novaConfig = atual.copyWith(
+            nomeImpressora: ref.nomeImpressora,
+            tipoConexao: ref.tipoConexao,
+            enderecoRede: atual.enderecoRede.isEmpty
+                ? ref.enderecoRede
+                : atual.enderecoRede,
+          );
+          final lojaAtualizada =
+              loja.copyWith(configuracoesImpressora: novaConfig);
+          lojas[i] = lojaAtualizada;
+          await salvarNoCofre(lojaAtualizada);
+        }
+        continue;
+      }
       final semCalibracaoFisica = !temCalibracaoTipografiaOuMargem(atual);
       final semImpressoraDefinida =
           atual.nomeImpressora.isEmpty && ref.nomeImpressora.isNotEmpty;

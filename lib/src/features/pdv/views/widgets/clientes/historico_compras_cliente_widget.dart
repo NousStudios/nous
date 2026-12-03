@@ -74,6 +74,8 @@ class _HistoricoComprasClienteWidgetState
         widget.lojaId != oldWidget.lojaId) {
       _pedidosBanco = const [];
       _carregarHistoricoCompleto();
+    } else if (widget.historico != oldWidget.historico) {
+      _carregarHistoricoCompleto();
     }
   }
 

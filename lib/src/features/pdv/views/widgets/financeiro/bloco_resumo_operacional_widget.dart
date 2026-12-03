@@ -196,7 +196,9 @@ class BlocoResumoOperacionalWidget extends StatelessWidget {
     final bool caixaAberto;
 
     if (periodo == PeriodoFinanceiro.hoje) {
-      final turnoAberto = loja!.turnosCaixa.where((t) => t.aberto).firstOrNull;
+      final turnoAberto = loja!.turnosCaixa
+          .where((t) => t.aberto && !t.excluido)
+          .firstOrNull;
       caixaAberto = turnoAberto != null;
       if (turnoAberto != null) {
         final vendasTurno = FinanceiroOperacoesHelper.calcularVendasTurno(
@@ -217,6 +219,7 @@ class BlocoResumoOperacionalWidget extends StatelessWidget {
       }
     } else {
       final turnosDoPeriodo = loja!.turnosCaixa.where((t) {
+        if (t.excluido) return false;
         if (desde != null && t.dataAbertura.isBefore(desde!)) return false;
         if (ate != null && t.dataAbertura.isAfter(ate!)) return false;
         return true;

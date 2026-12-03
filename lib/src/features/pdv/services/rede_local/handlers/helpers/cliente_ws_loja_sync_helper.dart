@@ -14,6 +14,8 @@ import 'package:nous/src/features/pdv/models/terminal_conectado_info.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:nous/src/features/pdv/services/imagem_service.dart';
 import 'package:nous/src/features/pdv/services/loja/consolidador_loja_local.dart';
+import 'package:nous/src/features/pdv/services/loja/lojas_excluidas_service.dart';
+import 'package:nous/src/features/pdv/services/loja/movimentos_repositorio_loja.dart';
 import 'package:nous/src/features/pdv/services/lojas_service.dart';
 import 'package:nous/src/features/pdv/services/rede_local/handlers/cliente_ws_message_handler.dart';
 import 'package:nous/src/features/pdv/services/rede_local/helpers/sincronizador_usuarios_mesclagem_helper.dart';
@@ -33,7 +35,7 @@ class ClienteWsLojaSyncHelper {
     }
 
     if (tipo == 'pedido_adicionado' || tipo == 'pedido_atualizado') {
-      _processarPedido(dados, ctx);
+      await _processarPedido(dados, ctx);
       return true;
     }
 
@@ -43,7 +45,7 @@ class ClienteWsLojaSyncHelper {
     }
 
     if (tipo == 'estoque_atualizado') {
-      _processarEstoque(dados, ctx);
+      await _processarEstoque(dados, ctx);
       return true;
     }
 
@@ -63,6 +65,10 @@ class ClienteWsLojaSyncHelper {
       ctx.definirAplicandoAtualizacaoRemota(true);
       try {
         final lojaBruta = Loja.fromJson(dados['loja'] as Map<String, dynamic>);
+        if (lojaBruta.excluido ||
+            await LojasExcluidasService.estaExcluida(lojaBruta.id)) {
+          return;
+        }
         final lojaRemotaComImagens = await ctx.sincronizarImagensRemotas(lojaBruta);
 
         final lojaLocalExistente = ctx.pdvProvider!.buscarPorId(lojaBruta.id) ??
@@ -323,7 +329,10 @@ class ClienteWsLojaSyncHelper {
     }
   }
 
-  static void _processarPedido(Map<String, dynamic> dados, ClienteWsContext ctx) {
+  static Future<void> _processarPedido(
+    Map<String, dynamic> dados,
+    ClienteWsContext ctx,
+  ) async {
     if (dados['pedido'] != null && ctx.pdvProvider != null) {
       final pedido = PedidoLoja.fromJson(dados['pedido'] as Map<String, dynamic>);
       final lojaSinc = ctx.obterLojaSincronizada();
@@ -334,26 +343,39 @@ class ClienteWsLojaSyncHelper {
 
       final lojaAtual = ctx.pdvProvider!.buscarPorId(lojaIdAlvo);
       if (lojaAtual != null) {
+        final pedidos = List<PedidoLoja>.from(lojaAtual.pedidosLoja);
+        final idx = pedidos.indexWhere((p) => p.id == pedido.id);
+        PedidoLoja? pedidoBanco;
+        if (idx == -1 && !pedido.excluido) {
+          pedidoBanco = await LojasService.buscarPedidoPorId(
+            lojaAtual.id,
+            pedido.id,
+          );
+        }
         ctx.definirAplicandoAtualizacaoRemota(true);
         try {
-          final pedidos = List<PedidoLoja>.from(lojaAtual.pedidosLoja);
           if (pedido.excluido) {
             pedidos.removeWhere((p) => p.id == pedido.id);
             LojasService.gravarTombstonePedido(lojaAtual.id, pedido);
-          } else {
-            final idx = pedidos.indexWhere((p) => p.id == pedido.id);
-            if (idx != -1) {
-              final mesclado =
-                  ConsolidadorLojaLocal.mesclarDoisPedidos(pedidos[idx], pedido);
-              if (mesclado.excluido) {
-                pedidos.removeAt(idx);
-                LojasService.gravarTombstonePedido(lojaAtual.id, mesclado);
-              } else {
-                pedidos[idx] = mesclado;
-              }
+          } else if (idx != -1) {
+            final mesclado =
+                ConsolidadorLojaLocal.mesclarDoisPedidos(pedidos[idx], pedido);
+            if (mesclado.excluido) {
+              pedidos.removeAt(idx);
+              LojasService.gravarTombstonePedido(lojaAtual.id, mesclado);
             } else {
-              pedidos.insert(0, pedido);
+              pedidos[idx] = mesclado;
             }
+          } else if (pedidoBanco != null) {
+            final mesclado =
+                ConsolidadorLojaLocal.mesclarDoisPedidos(pedidoBanco, pedido);
+            if (mesclado.excluido) {
+              LojasService.gravarTombstonePedido(lojaAtual.id, mesclado);
+            } else {
+              pedidos.insert(0, mesclado);
+            }
+          } else {
+            pedidos.insert(0, pedido);
           }
           ctx.pdvProvider!.atualizarListasLoja(lojaAtual.id, pedidos: pedidos);
         } finally {
@@ -391,7 +413,10 @@ class ClienteWsLojaSyncHelper {
     }
   }
 
-  static void _processarEstoque(Map<String, dynamic> dados, ClienteWsContext ctx) {
+  static Future<void> _processarEstoque(
+    Map<String, dynamic> dados,
+    ClienteWsContext ctx,
+  ) async {
     if (dados['movimento'] != null && ctx.pdvProvider != null) {
       final movMap = dados['movimento'] as Map<String, dynamic>;
       final mov = MovimentoEstoque.fromJson(movMap);
@@ -406,14 +431,43 @@ class ClienteWsLojaSyncHelper {
       final lojaAtual = ctx.pdvProvider!.buscarPorId(lojaIdAlvo);
       if (lojaAtual != null) {
         final movs = List<MovimentoEstoque>.from(lojaAtual.movimentosEstoque);
-        if (!movs.any((m) => m.id == mov.id)) {
-          movs.insert(0, mov);
-          ctx.definirAplicandoAtualizacaoRemota(true);
-          try {
-            ctx.pdvProvider!.atualizarListasLoja(lojaAtual.id, movimentosEstoque: movs);
-          } finally {
-            ctx.definirAplicandoAtualizacaoRemota(false);
+        final idx = movs.indexWhere((m) => m.id == mov.id);
+        MovimentoEstoque? movBanco;
+        if (idx == -1) {
+          movBanco = await MovimentosRepositorioLoja.buscarPorId(
+            lojaAtual.id,
+            mov.id,
+          );
+        }
+        ctx.definirAplicandoAtualizacaoRemota(true);
+        try {
+          if (idx != -1) {
+            final mesclado = ConsolidadorLojaLocal.mesclarDoisMovimentosEstoque(
+              movs[idx],
+              mov,
+            );
+            if (mesclado.excluido) {
+              movs.removeAt(idx);
+            } else {
+              movs[idx] = mesclado;
+            }
+          } else if (movBanco != null) {
+            final mesclado = ConsolidadorLojaLocal.mesclarDoisMovimentosEstoque(
+              movBanco,
+              mov,
+            );
+            if (!mesclado.excluido) {
+              movs.insert(0, mesclado);
+            }
+          } else if (!mov.excluido) {
+            movs.insert(0, mov);
           }
+          ctx.pdvProvider!.atualizarListasLoja(
+            lojaAtual.id,
+            movimentosEstoque: movs,
+          );
+        } finally {
+          ctx.definirAplicandoAtualizacaoRemota(false);
         }
       }
     }

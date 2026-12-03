@@ -446,6 +446,7 @@ class LojasService {
     DateTime? dataInicio,
     DateTime? dataFim,
     StatusPedido? status,
+    bool incluirExcluidos = false,
   }) =>
       PedidosRepositorioLoja.carregarPaginado(
         lojaId: lojaId,
@@ -454,6 +455,28 @@ class LojasService {
         dataInicio: dataInicio,
         dataFim: dataFim,
         status: status,
+        incluirExcluidos: incluirExcluidos,
+      );
+
+  static Future<PedidoLoja?> buscarPedidoPorId(
+    String lojaId,
+    String pedidoId,
+  ) =>
+      PedidosRepositorioLoja.buscarPorId(lojaId, pedidoId);
+
+  static Future<Map<String, PedidoLoja>> buscarPedidosPorIds(
+    String lojaId,
+    Iterable<String> ids,
+  ) =>
+      PedidosRepositorioLoja.buscarPorIds(lojaId, ids);
+
+  static Future<List<PedidoLoja>> carregarPedidosAtualizadosRecentemente(
+    String lojaId, {
+    required DateTime desde,
+  }) =>
+      PedidosRepositorioLoja.carregarAtualizadosRecentemente(
+        lojaId,
+        desde: desde,
       );
 
   /// Consulta todo o histórico de pedidos de um cliente diretamente no SQLite.

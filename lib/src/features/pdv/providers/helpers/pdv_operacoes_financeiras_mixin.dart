@@ -8,6 +8,7 @@ import 'package:nous/src/features/pdv/models/gasto_fixo.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/movimento_estoque.dart';
 import 'package:nous/src/features/pdv/models/pagamento_funcionario.dart';
+import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/models/registro_ponto_membro.dart';
 import 'package:nous/src/features/pdv/models/turno_caixa.dart';
 import 'package:nous/src/features/pdv/providers/helpers/pdv_caixa_helper.dart';
@@ -197,17 +198,34 @@ mixin PdvOperacoesFinanceirasMixin on ChangeNotifier {
     required String cpf,
     required String nome,
     String observacao = '',
-  }) =>
-      mutarLojaAsyncInterno(
-        lojaId,
-        (l) => PdvCaixaHelper.fecharCaixa(
-          l,
-          saldoInformado: saldoInformado,
-          cpf: cpf,
-          nome: nome,
-          observacao: observacao,
-        ),
+  }) async {
+    final lojaAtual = buscarPorId(lojaId);
+    final aberto = lojaAtual?.turnoCaixaAberto;
+    List<PedidoLoja>? pedidosCompletosTurno;
+    if (aberto != null && lojaAtual != null) {
+      final doBanco = await LojasService.carregarPedidosPaginados(
+        lojaId: lojaId,
+        limite: null,
+        dataInicio: aberto.dataAbertura,
       );
+      final mapa = <String, PedidoLoja>{
+        for (final p in doBanco) p.id: p,
+        for (final p in lojaAtual.pedidosLoja) p.id: p,
+      };
+      pedidosCompletosTurno = mapa.values.toList();
+    }
+    await mutarLojaAsyncInterno(
+      lojaId,
+      (l) => PdvCaixaHelper.fecharCaixa(
+        l,
+        saldoInformado: saldoInformado,
+        cpf: cpf,
+        nome: nome,
+        observacao: observacao,
+        pedidosTurno: pedidosCompletosTurno,
+      ),
+    );
+  }
 
   Future<void> excluirTurnoCaixa(String lojaId, String turnoId) async {
     final turnoAlvo = buscarPorId(lojaId)

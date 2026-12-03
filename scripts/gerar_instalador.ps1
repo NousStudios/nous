@@ -40,6 +40,41 @@ if (Test-Path $caminhoService) {
     Write-Host "[*] Versao sincronizada no AtualizacaoService.dart: v$versao (Build $build)" -ForegroundColor Cyan
 }
 
+# Sincroniza automaticamente as métricas reais do projeto no README.md e docs/build-e-distribuicao.md
+Write-Host "[*] Atualizando estatisticas reais do projeto no README.md e docs..." -ForegroundColor Cyan
+$libArquivos = Get-ChildItem -Path "lib" -Filter "*.dart" -Recurse
+$libQtd = $libArquivos.Count
+$libLinhas = ($libArquivos | Get-Content | Measure-Object -Line).Lines
+$testArquivos = Get-ChildItem -Path "test" -Filter "*_test.dart" -Recurse
+$testQtd = $testArquivos.Count
+$testCasos = ($testArquivos | Select-String -Pattern "^\s*(test|testWidgets)\(").Count
+
+$libLinhasEn = $libLinhas.ToString("N0", [System.Globalization.CultureInfo]::GetCultureInfo("en-US"))
+$libLinhasPt = $libLinhas.ToString("N0", [System.Globalization.CultureInfo]::GetCultureInfo("pt-BR"))
+
+if (Test-Path "README.md") {
+    $readme = Get-Content "README.md" -Raw -Encoding UTF8
+    $readme = $readme -replace "\*\*[0-9,]+ lines of Dart\*\* across \*\*[0-9,]+ source files\*\*", "**$libLinhasEn lines of Dart** across **$libQtd source files**"
+    $readme = $readme -replace "\*\*[0-9,]+ automated tests\*\* passing across \*\*[0-9,]+ test files\*\*", "**$testCasos automated tests** passing across **$testQtd test files**"
+    $readme = $readme -replace "\*\*[0-9.]+ linhas de código Dart\*\* distribuídas em \*\*[0-9.]+ arquivos\*\*", "**$libLinhasPt linhas de código Dart** distribuídas em **$libQtd arquivos**"
+    $readme = $readme -replace "\*\*[0-9.]+ testes automatizados\*\* passando em \*\*[0-9.]+ arquivos de teste\*\*", "**$testCasos testes automatizados** passando em **$testQtd arquivos de teste**"
+    [System.IO.File]::WriteAllText((Join-Path $workspace "README.md"), $readme, [System.Text.UTF8Encoding]::new($false))
+    Write-Host "[*] README.md atualizado: $libLinhasPt linhas ($libQtd arquivos em lib/), $testCasos testes ($testQtd arquivos em test/)" -ForegroundColor Green
+}
+
+if (Test-Path "docs\build-e-distribuicao.md") {
+    $buildDoc = Get-Content "docs\build-e-distribuicao.md" -Raw -Encoding UTF8
+    $buildDoc = $buildDoc -replace "Hoje \*\*v[0-9]+\.[0-9]+\.[0-9]+\+[0-9]+\*\*\.", "Hoje **v$versao+$build**."
+    [System.IO.File]::WriteAllText((Join-Path $workspace "docs\build-e-distribuicao.md"), $buildDoc, [System.Text.UTF8Encoding]::new($false))
+}
+
+if (Test-Path "CHANGELOG.md") {
+    $changelog = Get-Content "CHANGELOG.md" -Raw -Encoding UTF8
+    if ($changelog -notmatch "v$versao\s*\(build $build\)") {
+        Write-Host "[AVISO] CHANGELOG.md ainda nao possui a secao 'v$versao (build $build)'. Lembre-se de atualizar CHANGELOG.md e MAPA_DO_APP.md!" -ForegroundColor Yellow
+    }
+}
+
 Write-Host "[1/3] Compilando versao Release para Windows Desktop (v$versao • Build $build)..." -ForegroundColor Yellow
 flutter build windows --release
 

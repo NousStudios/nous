@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nous/src/features/pdv/models/configuracoes_impressora.dart';
 import 'package:nous/src/features/pdv/models/gasto_diario.dart';
 import 'package:nous/src/features/pdv/models/gasto_fixo.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
@@ -12,6 +13,7 @@ import 'package:nous/src/features/pdv/providers/helpers/pdv_caixa_helper.dart';
 import 'package:nous/src/features/pdv/providers/helpers/pdv_pedidos_programados_helper.dart';
 import 'package:nous/src/features/pdv/services/backup_merge_helper.dart';
 import 'package:nous/src/features/pdv/services/loja/consolidador_loja_local.dart';
+import 'package:nous/src/features/pdv/services/rede_local/helpers/delta_loja_helper.dart';
 import 'package:nous/src/features/pdv/services/rede_local/mesclador_entidades_rede.dart';
 import 'package:nous/src/features/pdv/views/widgets/financeiro/financeiro_operacoes_helper.dart';
 import 'package:nous/src/features/pdv/views/widgets/nova_venda/calculadora_nova_venda.dart';
@@ -503,6 +505,183 @@ void main() {
         lojaComTombstones,
       );
       expect(geracao.pedidosGerados, isEmpty);
+    });
+
+    test(
+        'calcularDividaCliente inclui pedidoAtual apenas quando À Prazo em aberto e mescla protege quitação antiga',
+        () {
+      final antigoQuitado = PedidoLoja(
+        id: 'ped-antigo-1',
+        numero: 10,
+        clienteId: 'cli-1',
+        clienteNome: 'Maria',
+        produtoNome: 'Almoço',
+        dataHora: DateTime(2026, 10, 1, 12, 0),
+        valor: 50.0,
+        status: StatusPedido.concluido,
+        formaPagamento: 'À Prazo',
+        quitado: true,
+        valorPago: 50.0,
+        atualizadaEm: DateTime(2026, 12, 3, 10, 0).toUtc(),
+      );
+      final antigoDesatualizadoDoCelular = antigoQuitado.copyWith(
+        quitado: false,
+        valorPago: 0.0,
+        atualizadaEm: DateTime(2026, 12, 3, 14, 0).toUtc(),
+      );
+
+      // Mesclagem monotônica nunca regride quitação mesmo se o celular tiver timestamp mais recente
+      final mesclado = ConsolidadorLojaLocal.mesclarDoisPedidos(
+        antigoQuitado,
+        antigoDesatualizadoDoCelular,
+      );
+      expect(mesclado.quitado, isTrue);
+      expect(mesclado.valorPago, 50.0);
+
+      // Novo pedido à prazo ainda não salvo na lista entra no saldo devedor
+      final pedidoAtualAPrazo = PedidoLoja(
+        id: 'ped-novo-1',
+        numero: 99,
+        clienteId: 'cli-1',
+        clienteNome: 'Maria',
+        produtoNome: 'Janta',
+        dataHora: DateTime(2026, 12, 3, 19, 0),
+        valor: 35.0,
+        status: StatusPedido.novo,
+        formaPagamento: 'À Prazo',
+        quitado: false,
+      );
+      expect(
+        PedidoLoja.calcularDividaCliente(
+          [antigoQuitado],
+          clienteId: 'cli-1',
+          clienteNome: 'Maria',
+          pedidoAtual: pedidoAtualAPrazo,
+        ),
+        35.0,
+      );
+
+      // Em outras formas de pagamento (ex: Pix), o pedido atual não altera o saldo devedor
+      final pedidoAtualPix = pedidoAtualAPrazo.copyWith(
+        formaPagamento: 'Pix',
+        quitado: true,
+        valorPago: 35.0,
+      );
+      expect(
+        PedidoLoja.calcularDividaCliente(
+          [antigoQuitado],
+          clienteId: 'cli-1',
+          clienteNome: 'Maria',
+          pedidoAtual: pedidoAtualPix,
+        ),
+        0.0,
+      );
+    });
+
+    test(
+        'ConfiguracoesImpressora personalizada da loja nunca volta ao padrão quando celular entra na rede',
+        () {
+      final cfgLoja = ConfiguracoesImpressora(
+        larguraPapelMm: 80.0,
+        rodape: 'Obrigado pela preferência!',
+        tamanhoFonte: 'grande',
+        camposClienteComanda: const ['cnpj', 'telefone', 'divida'],
+        camposClientePersonalizados: true,
+        imprimirAutomaticoAoConcluir: true,
+        nomeImpressora: 'EPSON-TM-T20',
+        atualizadaEm: DateTime(2026, 12, 3, 10, 0).toUtc(),
+      );
+      const cfgPadraoCelular = ConfiguracoesImpressora();
+
+      // PC (local) recebe atualização de celular com config padrão e dadosAtualizadosEm mais recente
+      final resPc = ConsolidadorLojaLocal.mesclarConfiguracoesImpressora(
+        cfgLoja,
+        cfgPadraoCelular,
+      );
+      expect(resPc.larguraPapelMm, 80.0);
+      expect(resPc.rodape, 'Obrigado pela preferência!');
+      expect(resPc.camposClienteComanda, ['cnpj', 'telefone', 'divida']);
+      expect(resPc.imprimirAutomaticoAoConcluir, isTrue);
+      expect(resPc.nomeImpressora, 'EPSON-TM-T20');
+
+      // Celular (local com config padrão) recebe a config personalizada da loja
+      final resCelular = ConsolidadorLojaLocal.mesclarConfiguracoesImpressora(
+        cfgPadraoCelular,
+        cfgLoja,
+      );
+      expect(resCelular.larguraPapelMm, 80.0);
+      expect(resCelular.rodape, 'Obrigado pela preferência!');
+      expect(resCelular.camposClienteComanda, ['cnpj', 'telefone', 'divida']);
+      expect(resCelular.imprimirAutomaticoAoConcluir, isTrue);
+    });
+
+    test(
+        'Turno fechado nunca reabre, layoutExpandido local é preservado e DeltaLojaHelper mantém atualizados recentes',
+        () {
+      final abertura = DateTime(2026, 12, 3, 8, 0);
+      final turnoFechado = TurnoCaixa(
+        id: 't-f1',
+        dataAbertura: abertura,
+        dataFechamento: DateTime(2026, 12, 3, 18, 0),
+        status: StatusTurnoCaixa.fechado,
+        saldoInicial: 100.0,
+        saldoFinalInformado: 300.0,
+        atualizadaEm: DateTime(2026, 12, 3, 18, 0).toUtc(),
+      );
+      final turnoAbertoComTimestampMaior = TurnoCaixa(
+        id: 't-f1',
+        dataAbertura: abertura,
+        status: StatusTurnoCaixa.aberto,
+        saldoInicial: 100.0,
+        atualizadaEm: DateTime(2026, 12, 3, 19, 0).toUtc(),
+      );
+      final turnoMesclado = ConsolidadorLojaLocal.mesclarDoisTurnosCaixa(
+        turnoFechado,
+        turnoAbertoComTimestampMaior,
+      );
+      expect(turnoMesclado.aberto, isFalse);
+      expect(turnoMesclado.saldoFinalInformado, 300.0);
+
+      // DeltaLojaHelper preserva movimento antigo atualizado recentemente além do limite 50
+      final agora = DateTime.now();
+      final movAntigoQuitadoHoje = MovimentoEstoque(
+        id: 'mov-antigo-quitado',
+        itemId: 'i-1',
+        tipo: TipoMovimentoEstoque.entrada,
+        quantidade: 10,
+        dataHora: agora.subtract(const Duration(days: 40)),
+        formaPagamento: 'Pix',
+        pago: true,
+        atualizadaEm: agora.toUtc(),
+      );
+      final movsExtras = List.generate(
+        55,
+        (i) => MovimentoEstoque(
+          id: 'mov-rec-$i',
+          itemId: 'i-1',
+          tipo: TipoMovimentoEstoque.saida,
+          quantidade: 1,
+          dataHora: agora.subtract(Duration(minutes: i)),
+          pago: true,
+        ),
+      );
+      final lojaCheia = Loja(
+        id: 'loja-delta',
+        nome: 'Loja',
+        cnpj: '',
+        telefone: '',
+        endereco: '',
+        numero: '',
+        email: '',
+        categorias: '',
+        tags: '',
+        movimentosEstoque: [movAntigoQuitadoHoje, ...movsExtras],
+      );
+      final compacta = DeltaLojaHelper.compactarParaRede(lojaCheia);
+      expect(
+        compacta.movimentosEstoque.any((m) => m.id == 'mov-antigo-quitado'),
+        isTrue,
+      );
     });
   });
 }

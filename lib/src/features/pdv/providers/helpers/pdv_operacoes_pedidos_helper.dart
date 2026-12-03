@@ -1,3 +1,4 @@
+import 'package:nous/src/core/services/banco_dados_service.dart';
 import 'package:nous/src/core/services/relogio_rede_service.dart';
 import 'package:nous/src/features/delivery/services/delivery_service.dart';
 import 'package:nous/src/features/pdv/models/gasto_diario.dart';
@@ -36,6 +37,32 @@ class PdvOperacoesPedidosHelper {
       ..sort((a, b) => b.dataHora.compareTo(a.dataHora));
   }
 
+  static Future<List<PedidoLoja>> _mesclarEPersistirRemotos(
+    String lojaId,
+    List<PedidoLoja> locais,
+    List<PedidoLoja> remotos,
+  ) async {
+    if (remotos.isEmpty) return locais;
+    try {
+      final existentesBanco = await PedidosRepositorioLoja.buscarPorIds(
+        lojaId,
+        remotos.map((p) => p.id),
+      );
+      final paraSalvar = <PedidoLoja>[];
+      for (final r in remotos) {
+        final b = existentesBanco[r.id];
+        paraSalvar.add(
+          b != null ? ConsolidadorLojaLocal.mesclarDoisPedidos(b, r) : r,
+        );
+      }
+      final db = await BancoDadosService.db;
+      await db.transaction(
+        (txn) => PedidosRepositorioLoja.salvarLote(txn, lojaId, paraSalvar),
+      );
+    } catch (_) {}
+    return _mesclarLocaisERemotos(locais, remotos);
+  }
+
   static Future<List<PedidoLoja>> obterHistoricoPedidosPaginado({
     required String lojaId,
     int? limite = 100,
@@ -63,7 +90,7 @@ class PdvOperacoesPedidosHelper {
       status: status,
     );
     if (remotos.isEmpty) return locais;
-    return _mesclarLocaisERemotos(locais, remotos);
+    return _mesclarEPersistirRemotos(lojaId, locais, remotos);
   }
 
   static Future<List<PedidoLoja>> obterPedidosComFiadoNoPeriodo({
@@ -95,7 +122,7 @@ class PdvOperacoesPedidosHelper {
       clienteNome: clienteNome,
     );
     if (remotos.isEmpty) return locais;
-    return _mesclarLocaisERemotos(locais, remotos);
+    return _mesclarEPersistirRemotos(lojaId, locais, remotos);
   }
 
   static Future<List<PedidoLoja>> buscarPedidosPorTermo({
@@ -235,9 +262,11 @@ class PdvOperacoesPedidosHelper {
     );
     if (remotosRaw.isEmpty) return locais;
     final mapa = <String, TurnoCaixa>{
-      for (final t in locais) t.id: t,
+      for (final t in locais)
+        if (!t.excluido) t.id: t,
       for (final raw in remotosRaw)
-        TurnoCaixa.fromJson(raw).id: TurnoCaixa.fromJson(raw),
+        if (!TurnoCaixa.fromJson(raw).excluido)
+          TurnoCaixa.fromJson(raw).id: TurnoCaixa.fromJson(raw),
     };
     return mapa.values.toList()
       ..sort((a, b) => b.dataAbertura.compareTo(a.dataAbertura));

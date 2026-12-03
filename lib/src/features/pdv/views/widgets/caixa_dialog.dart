@@ -148,6 +148,7 @@ class _CaixaConteudoState extends State<_CaixaConteudo> {
   bool _salvando = false;
   String? _aviso;
   List<TurnoCaixa> _turnosBanco = const [];
+  List<PedidoLoja> _pedidosTurnoAbertoBanco = const [];
 
   AppTheme get theme => widget.theme;
 
@@ -161,14 +162,24 @@ class _CaixaConteudoState extends State<_CaixaConteudo> {
     final lojaId = widget.lojaId;
     if (lojaId == null || lojaId.isEmpty) return;
     try {
-      final turnosSqlite =
-          await context.read<PdvProvider>().obterHistoricoTurnosPaginado(
-                lojaId: lojaId,
-                limite: 150,
-              );
+      final pdv = context.read<PdvProvider>();
+      final turnosSqlite = await pdv.obterHistoricoTurnosPaginado(
+        lojaId: lojaId,
+        limite: 150,
+      );
+      List<PedidoLoja> pedidosTurno = const [];
+      final aberto = widget.turnoAberto;
+      if (aberto != null) {
+        pedidosTurno = await pdv.obterHistoricoPedidosPaginado(
+          lojaId: lojaId,
+          limite: null,
+          dataInicio: aberto.dataAbertura,
+        );
+      }
       if (!mounted) return;
       setState(() {
         _turnosBanco = turnosSqlite;
+        _pedidosTurnoAbertoBanco = pedidosTurno;
       });
     } catch (_) {}
   }
@@ -206,11 +217,26 @@ class _CaixaConteudoState extends State<_CaixaConteudo> {
         border: Border.all(color: theme.borderColor.withValues(alpha: 0.6)),
       );
 
+  List<PedidoLoja> get _pedidosTurnoAbertoEfetivos {
+    final mapa = <String, PedidoLoja>{
+      for (final p in _pedidosTurnoAbertoBanco)
+        if (!p.excluido) p.id: p,
+    };
+    for (final p in widget.pedidosLoja) {
+      if (p.excluido) {
+        mapa.remove(p.id);
+      } else {
+        mapa[p.id] = p;
+      }
+    }
+    return mapa.values.toList();
+  }
+
   double get _vendasDinheiro {
     final t = widget.turnoAberto;
     if (t == null) return 0.0;
     return FinanceiroOperacoesHelper.calcularVendasTurno(
-      widget.pedidosLoja,
+      _pedidosTurnoAbertoEfetivos,
       t.dataAbertura,
     ).dinheiro;
   }
@@ -219,7 +245,7 @@ class _CaixaConteudoState extends State<_CaixaConteudo> {
     final t = widget.turnoAberto;
     if (t == null) return 0.0;
     return FinanceiroOperacoesHelper.calcularVendasTurno(
-      widget.pedidosLoja,
+      _pedidosTurnoAbertoEfetivos,
       t.dataAbertura,
     ).eletronico;
   }
@@ -228,7 +254,7 @@ class _CaixaConteudoState extends State<_CaixaConteudo> {
     final t = widget.turnoAberto;
     if (t == null) return 0.0;
     return FinanceiroOperacoesHelper.calcularVendasTurno(
-      widget.pedidosLoja,
+      _pedidosTurnoAbertoEfetivos,
       t.dataAbertura,
     ).aPrazo;
   }
@@ -457,11 +483,16 @@ class _CaixaConteudoState extends State<_CaixaConteudo> {
     final lojaAtual =
         widget.lojaId != null ? pdv.buscarPorId(widget.lojaId!) : null;
     final listaBase = lojaAtual != null
-        ? lojaAtual.turnosCaixa.where((t) => !t.aberto).toList()
-        : widget.turnosAnteriores.where((t) => !t.aberto).toList();
+        ? lojaAtual.turnosCaixa
+            .where((t) => !t.aberto && !t.excluido)
+            .toList()
+        : widget.turnosAnteriores
+            .where((t) => !t.aberto && !t.excluido)
+            .toList();
 
     final mapa = <String, TurnoCaixa>{
-      for (final t in _turnosBanco.where((t) => !t.aberto)) t.id: t,
+      for (final t in _turnosBanco.where((t) => !t.aberto && !t.excluido))
+        t.id: t,
       for (final t in listaBase) t.id: t,
     };
 
