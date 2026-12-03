@@ -48,13 +48,20 @@ class PdvPedidosProgramadosHelper {
         temPedidoHoje = true;
         if (p.status == StatusPedido.novo) {
           novosPedidosLoja.add(
-            pedido.toPedidoLoja(
-              numero: p.numero,
-              dataHora: p.dataHora,
-              nomeVendedor: p.nomeVendedor,
-              cnpjVendedor: p.cnpjVendedor,
-              lojaId: p.lojaId,
-            ),
+            pedido
+                .toPedidoLoja(
+                  numero: p.numero,
+                  dataHora: p.dataHora,
+                  nomeVendedor: p.nomeVendedor,
+                  cnpjVendedor: p.cnpjVendedor,
+                  lojaId: p.lojaId,
+                )
+                .copyWith(
+                  quitado: p.quitado,
+                  valorPago: p.valorPago,
+                  pagamentosFiado: p.pagamentosFiado,
+                  atualizadaEm: p.atualizadaEm,
+                ),
           );
           continue;
         }
@@ -220,12 +227,10 @@ class PdvPedidosProgramadosHelper {
         final idEsperadoHoje = 'prog_${prog.id}_${agora.year}_${mesStr}_$diaStr';
 
         final jaExisteHoje = novosPedidosLoja.any((p) {
+          if (p.excluido) return false;
           if (p.id == idEsperadoHoje) return true;
-          if (p.id.startsWith('prog_${prog.id}_') && mesmoDia(p.dataHora, agora)) return true;
-          if (prog.clienteId.isNotEmpty &&
-              p.clienteId == prog.clienteId &&
-              mesmoDia(p.dataHora, agora) &&
-              p.status != StatusPedido.cancelado) {
+          if (p.id.startsWith('prog_${prog.id}_') &&
+              mesmoDia(p.dataHora, agora)) {
             return true;
           }
           return false;

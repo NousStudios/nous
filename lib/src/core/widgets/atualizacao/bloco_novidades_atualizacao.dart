@@ -8,6 +8,7 @@ class BlocoNovidadesAtualizacao extends StatefulWidget {
   final String versao;
   final String? descricao;
   final List<String> alteracoesRemotas;
+  final bool ehNovaVersao;
 
   const BlocoNovidadesAtualizacao({
     super.key,
@@ -15,6 +16,7 @@ class BlocoNovidadesAtualizacao extends StatefulWidget {
     required this.versao,
     this.descricao,
     this.alteracoesRemotas = const [],
+    this.ehNovaVersao = false,
   });
 
   @override
@@ -26,35 +28,32 @@ class _BlocoNovidadesAtualizacaoState extends State<BlocoNovidadesAtualizacao> {
   bool _expandido = false;
 
   List<String> _resolverItens() {
-    if (widget.alteracoesRemotas.isNotEmpty) {
-      return widget.alteracoesRemotas;
-    }
+    if (widget.ehNovaVersao) {
+      if (widget.alteracoesRemotas.isNotEmpty) {
+        final filtradas = widget.alteracoesRemotas
+            .map((item) => ChangelogService.sanitizarLinhaParaUsuario(item))
+            .whereType<String>()
+            .toList();
+        if (filtradas.isNotEmpty) return filtradas;
+      }
 
-    if (widget.descricao != null && widget.descricao!.trim().isNotEmpty) {
-      final linhas = widget.descricao!
-          .split('\n')
-          .map((l) => l.trim())
-          .where((l) => l.isNotEmpty && !l.startsWith('## '))
-          .map((l) {
-            if (l.startsWith('### ')) {
-              return l.replaceFirst(RegExp(r'^#{1,6}\s*'), '').trim();
-            }
-            var limpa = l.replaceAll(RegExp(r'^[-*•]\s*'), '');
-            limpa = limpa.replaceAll('**', '').replaceAll('__', '').replaceAll('`', '');
-            limpa = limpa.replaceAllMapped(
-              RegExp(r'\[([^\]]+)\]\([^)]+\)'),
-              (m) => m.group(1) ?? '',
-            );
-            return limpa.trim();
-          })
-          .where((l) => l.isNotEmpty && !l.startsWith('#'))
-          .toList();
-      if (linhas.isNotEmpty) return linhas;
+      if (widget.descricao != null && widget.descricao!.trim().isNotEmpty) {
+        final daDescricao = ChangelogService.sanitizarMarkdownParaUsuario(
+          widget.descricao!,
+        );
+        if (daDescricao.isNotEmpty) return daDescricao;
+      }
+
+      final exata = ChangelogService.obterPorVersaoExata(widget.versao);
+      if (exata != null && exata.alteracoes.isNotEmpty) {
+        return exata.alteracoes;
+      }
+
+      return const [];
     }
 
     final novidade = widget.versao.isNotEmpty
-        ? (ChangelogService.obterUltimaVersao(widget.versao) ??
-            ChangelogService.obterUltimaVersao())
+        ? ChangelogService.obterUltimaVersao(widget.versao)
         : ChangelogService.obterUltimaVersao();
 
     if (novidade != null && novidade.alteracoes.isNotEmpty) {
@@ -130,8 +129,9 @@ class _BlocoNovidadesAtualizacaoState extends State<BlocoNovidadesAtualizacao> {
                 children: [
                   if (itens.isEmpty)
                     Text(
-                      widget.descricao ??
-                          'Melhorias de desempenho e correções gerais.',
+                      widget.ehNovaVersao
+                          ? 'Novas melhorias e correções disponíveis nesta atualização.'
+                          : 'Melhorias de desempenho e correções gerais.',
                       style: theme.getTextStyle(
                         fontSize: 11,
                         color: theme.secondaryTextColor,
@@ -183,7 +183,9 @@ class _BlocoNovidadesAtualizacaoState extends State<BlocoNovidadesAtualizacao> {
                   ),
                   const SizedBox(width: 6),
                   Text(
-                    'Toque para ver o resumo das novas mudanças',
+                    widget.ehNovaVersao
+                        ? 'Toque para ver as novidades desta atualização'
+                        : 'Toque para ver as últimas mudanças',
                     style: theme.getTextStyle(
                       fontSize: 11,
                       color: theme.secondaryTextColor,

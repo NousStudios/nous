@@ -72,16 +72,22 @@ class PdvGastosPontoHelper {
   }
 
   static Loja quitarPagamentoFuncionario(Loja loja, String pagamentoId) {
+    final agora = DateTime.now().toUtc();
     final novos = loja.pagamentosFuncionarios.map((p) {
-      if (p.id == pagamentoId) return p.copyWith(pago: true);
+      if (p.id == pagamentoId) {
+        return p.copyWith(pago: true, atualizadaEm: agora);
+      }
       return p;
     }).toList();
     return loja.copyWith(pagamentosFuncionarios: novos);
   }
 
   static Loja quitarCompraEstoque(Loja loja, String movimentoId) {
+    final agora = DateTime.now().toUtc();
     final novos = loja.movimentosEstoque.map((m) {
-      if (m.id == movimentoId) return m.copyWith(pago: true);
+      if (m.id == movimentoId) {
+        return m.copyWith(pago: true, atualizadaEm: agora);
+      }
       return m;
     }).toList();
     return loja.copyWith(movimentosEstoque: novos);

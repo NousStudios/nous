@@ -200,9 +200,17 @@ mixin PdvOperacoesFinanceirasMixin on ChangeNotifier {
         ),
       );
 
-  Future<void> excluirTurnoCaixa(String lojaId, String turnoId) =>
-      mutarLojaAsyncInterno(
-        lojaId,
-        (l) => PdvCaixaHelper.excluirTurnoCaixa(l, turnoId),
-      );
+  Future<void> excluirTurnoCaixa(String lojaId, String turnoId) async {
+    final turnoAlvo = buscarPorId(lojaId)
+        ?.turnosCaixa
+        .where((t) => t.id == turnoId)
+        .firstOrNull;
+    await mutarLojaAsyncInterno(
+      lojaId,
+      (l) => PdvCaixaHelper.excluirTurnoCaixa(l, turnoId),
+    );
+    if (turnoAlvo != null) {
+      await LojasService.gravarTombstoneTurno(lojaId, turnoAlvo);
+    }
+  }
 }

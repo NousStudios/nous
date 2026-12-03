@@ -132,13 +132,15 @@ class TurnoCaixa {
     String abertoPorCpf = '',
     String abertoPorNome = '',
   }) {
+    final agora = DateTime.now();
     return TurnoCaixa(
       id: gerarIdUnico(),
-      dataAbertura: DateTime.now(),
+      dataAbertura: agora,
       abertoPorCpf: abertoPorCpf,
       abertoPorNome: abertoPorNome,
       saldoInicial: saldoInicial,
       status: StatusTurnoCaixa.aberto,
+      atualizadaEm: agora.toUtc(),
     );
   }
 

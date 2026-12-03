@@ -10,6 +10,7 @@ import 'package:nous/src/features/busca/services/projetos_comunitarios_service.d
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/models/terminal_conectado_info.dart';
+import 'package:nous/src/features/pdv/providers/helpers/pdv_lojas_cofre_helper.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:nous/src/features/pdv/services/rede_local/handlers/helpers/cliente_ws_chamada_webrtc_helper.dart';
 import 'package:nous/src/features/pdv/services/rede_local/handlers/helpers/cliente_ws_chat_social_helper.dart';
@@ -151,9 +152,20 @@ class ClienteWsMessageHandler {
       }
 
       if (tipo == 'loja_excluida') {
-        final lojaId = dados['lojaId'] as String?;
-        if (lojaId != null && ctx.pdvProvider != null) {
-          await ctx.pdvProvider!.excluirLoja(lojaId, originadaDaRede: true);
+        final lojaId = (dados['lojaId'] as String? ?? '').trim();
+        if (lojaId.isNotEmpty) {
+          if (ctx.pdvProvider != null) {
+            await ctx.pdvProvider!.excluirLoja(lojaId, originadaDaRede: true);
+          } else {
+            await PdvLojasCofreHelper.excluirLoja(
+              loja: null,
+              id: lojaId,
+              cpfAtual: null,
+              originadaDaRede: true,
+              cpfDonoFallback: dados['cpfDono']?.toString(),
+              nomeFallback: dados['nome']?.toString(),
+            );
+          }
         }
         return;
       }

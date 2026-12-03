@@ -66,11 +66,11 @@ SuperApp brasileiro, livre e de código aberto, de **Autogestão Comercial e Soc
 - **Feature-first:** `lib/src/features/<feature>/{models,providers,services,views,views/widgets}`. Transversal em `lib/src/core/` (`theme`, `widgets`, `services`).
 - Imports sempre completos: `import 'package:nous/src/...';`.
 - Estado com `Provider`: `AuthProvider`, `PdvProvider`, `NotificacoesProvider` (registrados em `main.dart`). Use `context.read<T>()` em callbacks e `context.watch<T>()` só onde o rebuild é necessário.
-- Persistência: SQLite (`nous.db`, `BancoDadosService`) em `%APPDATA%\Nous`, com fallback/migração de `shared_preferences`. Cada loja mora no cofre do `cpfDonoOriginal`; participantes acessam por `ReferenciaLoja`.
+- Persistência: SQLite (`nous.db`, `BancoDadosService`) em `%APPDATA%\Nous`, `PreferenciasSoberanasService` (`preferencias_usuario` sincronizadas por CPF em tempo real via `SincronizadorPreferenciasRede`), tombstones de lojas (`LojasExcluidasService`), filas offline (`OutboxPdvService`, `ChatOutboxERecibosService`, `OutboxMidiaService`) e `shared_preferences` apenas para configurações locais de hardware/login. Inventário completo em `docs/rede-local.md` (Seção 10).
 
 ## 5. Regras de engenharia (para não quebrar o sistema)
 
-1. **Modelos persistidos** (`Loja`, `Cliente`, `Fornecedor`, `PedidoLoja`, `ItemLoja`, `CategoriaLoja`, `GrupoComponentesLoja`, `ConfiguracoesImpressora`, `MembroLoja`, `RegistroAcao`, `ConviteLoja`, `ReferenciaLoja`, `MovimentoEstoque`, `PagamentoFuncionario`, `TurnoCaixa`, `MovimentoCaixa`, `UsuarioNous`, `PedidoProgramado`, `ConversaChat`, `MensagemChat`):
+1. **Modelos persistidos** (`Loja`, `LojaExcluidaNous`, `Cliente`, `Fornecedor`, `PedidoLoja`, `PagamentoFiado`, `ItemLoja`, `CategoriaLoja`, `GrupoComponentesLoja`, `ConfiguracoesImpressora`, `MembroLoja`, `RegistroAcao`, `ConviteLoja`, `ReferenciaLoja`, `MovimentoEstoque`, `PagamentoFuncionario`, `TurnoCaixa`, `MovimentoCaixa`, `GastoDiario`, `GastoFixo`, `MesaLoja`, `CargoLoja`, `UsuarioNous`, `PedidoProgramado`, `ConversaChat`, `MensagemChat`, `PublicacaoSocial`, `StorySocial`, `ComentarioSocial`, `ProjetoComunitario`, `AvaliacaoProduto`):
    - `fromJson` com padrão para nulos (`?? ''`, `?? false`, `?? 0.0`).
    - Atualizar sempre os quatro: construtor, `copyWith`, `toJson`, `fromJson`.
    - Enums com `firstWhere(..., orElse: () => Padrao)`.

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -5,15 +6,48 @@ import 'package:nous/src/core/services/banco_dados_service.dart';
 
 /// Armazena preferências de negócio do usuário/loja diretamente no SQLite
 /// para que sobrevivam a trocas de máquina e façam parte do Backup Soberano.
-/// Faz migração transparente de chaves legadas do SharedPreferences.
+/// Faz migração transparente de chaves legadas do SharedPreferences e emite
+/// notificações reativas quando preferências sincronizadas chegam da rede.
 class PreferenciasSoberanasService {
   PreferenciasSoberanasService._();
 
-  static bool _tabelaCriada = false;
+  static Database? _ultimoDb;
+
+  /// Hook registrado pela camada de rede para despachar preferências em tempo real.
+  static void Function(String chave, String valor, String atualizadoEm)?
+      aoSalvarSincronizavel;
+
+  static final StreamController<Set<String>> _aoAtualizarRemotasController =
+      StreamController<Set<String>>.broadcast();
+
+  /// Stream emitida após `mesclarRemotas` atualizar uma ou mais chaves no SQLite.
+  static Stream<Set<String>> get aoAtualizarRemotas =>
+      _aoAtualizarRemotasController.stream;
+
+  /// Chaves estritamente locais (hardware, fila offline, cursor de sync ou credencial local).
+  static bool ehChaveSincronizavel(String chave) {
+    if (chave.isEmpty) return false;
+    const prefixosLocais = [
+      'biometria_',
+      'nous_google_oauth_',
+      'nous_servidor_externo_nuvem',
+      'chat_ultima_sync_',
+      'timeline_ultima_sync_',
+      'nous_dispensas_pendentes_envio',
+      'convites_excluidos_tombstones',
+      'convites_pendentes_envio',
+      'convites_pendentes_remocao',
+      'nous_notificacoes_dispensadas_loja_',
+    ];
+    for (final prefixo in prefixosLocais) {
+      if (chave.startsWith(prefixo)) return false;
+    }
+    return true;
+  }
 
   static Future<Database> _obterDb() async {
     final db = await BancoDadosService.db;
-    if (!_tabelaCriada) {
+    if (!identical(_ultimoDb, db)) {
       await db.execute('''
         CREATE TABLE IF NOT EXISTS preferencias_usuario (
           chave TEXT PRIMARY KEY,
@@ -21,7 +55,7 @@ class PreferenciasSoberanasService {
           atualizado_em TEXT NOT NULL
         );
       ''');
-      _tabelaCriada = true;
+      _ultimoDb = db;
     }
     return db;
   }
@@ -58,21 +92,30 @@ class PreferenciasSoberanasService {
   }
 
   /// Persiste uma lista de strings no SQLite (e mantém espelho no SharedPreferences para compatibilidade).
-  static Future<void> salvarLista(String chave, List<String> valores) async {
+  static Future<void> salvarLista(
+    String chave,
+    List<String> valores, {
+    bool notificarRede = true,
+  }) async {
     try {
       final unicos = valores.toSet().toList();
+      final valorJson = jsonEncode(unicos);
+      final agoraIso = DateTime.now().toIso8601String();
       final db = await _obterDb();
       await db.insert(
         'preferencias_usuario',
         {
           'chave': chave,
-          'valor': jsonEncode(unicos),
-          'atualizado_em': DateTime.now().toIso8601String(),
+          'valor': valorJson,
+          'atualizado_em': agoraIso,
         },
         conflictAlgorithm: ConflictAlgorithm.replace,
       );
       final prefs = await SharedPreferences.getInstance();
       await prefs.setStringList(chave, unicos);
+      if (notificarRede && ehChaveSincronizavel(chave)) {
+        aoSalvarSincronizavel?.call(chave, valorJson, agoraIso);
+      }
     } catch (_) {}
   }
 
@@ -106,20 +149,28 @@ class PreferenciasSoberanasService {
   }
 
   /// Persiste uma string no SQLite (e mantém espelho no SharedPreferences para compatibilidade).
-  static Future<void> salvarTexto(String chave, String valor) async {
+  static Future<void> salvarTexto(
+    String chave,
+    String valor, {
+    bool notificarRede = true,
+  }) async {
     try {
+      final agoraIso = DateTime.now().toIso8601String();
       final db = await _obterDb();
       await db.insert(
         'preferencias_usuario',
         {
           'chave': chave,
           'valor': valor,
-          'atualizado_em': DateTime.now().toIso8601String(),
+          'atualizado_em': agoraIso,
         },
         conflictAlgorithm: ConflictAlgorithm.replace,
       );
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(chave, valor);
+      if (notificarRede && ehChaveSincronizavel(chave)) {
+        aoSalvarSincronizavel?.call(chave, valor, agoraIso);
+      }
     } catch (_) {}
   }
 
@@ -176,7 +227,7 @@ class PreferenciasSoberanasService {
     } catch (_) {}
   }
 
-  /// Exporta preferências pessoais associadas ao [cpf] (e carrinhos/histórico) para sync na rede.
+  /// Exporta preferências pessoais associadas ao [cpf] (e carrinhos/histórico/silenciamentos) para sync na rede.
   static Future<List<Map<String, dynamic>>> exportarDoCpf(String cpf) async {
     final cpfLimpo = cpf.replaceAll(RegExp(r'\D'), '');
     if (cpfLimpo.isEmpty) return const [];
@@ -184,20 +235,25 @@ class PreferenciasSoberanasService {
       final todas = await exportarTodas();
       return todas.where((item) {
         final chave = item['chave']?.toString() ?? '';
+        if (!ehChaveSincronizavel(chave)) return false;
         return chave.contains(cpfLimpo) ||
             chave.startsWith('vitrine_carrinho_pendente_') ||
-            chave.startsWith('mapa_');
+            chave.startsWith('mapa_') ||
+            chave == 'nous_conversas_silenciadas';
       }).map((e) => Map<String, dynamic>.from(e)).toList();
     } catch (_) {
       return const [];
     }
   }
 
-  /// Mescla preferências remotas usando LWW por `atualizado_em`.
-  static Future<void> mesclarRemotas(List<dynamic> itens) async {
-    if (itens.isEmpty) return;
+  /// Mescla preferências remotas usando LWW por `atualizado_em`,
+  /// espelhando para [SharedPreferences] e notificando listeners reativos.
+  static Future<Set<String>> mesclarRemotas(List<dynamic> itens) async {
+    if (itens.isEmpty) return const {};
+    final chavesAtualizadas = <String>{};
     try {
       final db = await _obterDb();
+      final prefs = await SharedPreferences.getInstance();
       for (final item in itens) {
         if (item is! Map) continue;
         final chave = item['chave']?.toString() ?? '';
@@ -205,7 +261,7 @@ class PreferenciasSoberanasService {
         final atualizadoRemoto = DateTime.tryParse(
           item['atualizado_em']?.toString() ?? '',
         );
-        if (chave.isEmpty) continue;
+        if (chave.isEmpty || !ehChaveSincronizavel(chave)) continue;
 
         final existentes = await db.query(
           'preferencias_usuario',
@@ -214,17 +270,9 @@ class PreferenciasSoberanasService {
           whereArgs: [chave],
           limit: 1,
         );
+        var deveGravar = false;
         if (existentes.isEmpty) {
-          await db.insert(
-            'preferencias_usuario',
-            {
-              'chave': chave,
-              'valor': valor,
-              'atualizado_em': item['atualizado_em']?.toString() ??
-                  DateTime.now().toIso8601String(),
-            },
-            conflictAlgorithm: ConflictAlgorithm.replace,
-          );
+          deveGravar = true;
         } else {
           final atualizadoLocal = DateTime.tryParse(
             existentes.first['atualizado_em']?.toString() ?? '',
@@ -232,18 +280,50 @@ class PreferenciasSoberanasService {
           if (atualizadoRemoto != null &&
               (atualizadoLocal == null ||
                   atualizadoRemoto.isAfter(atualizadoLocal))) {
-            await db.insert(
-              'preferencias_usuario',
-              {
-                'chave': chave,
-                'valor': valor,
-                'atualizado_em': atualizadoRemoto.toIso8601String(),
-              },
-              conflictAlgorithm: ConflictAlgorithm.replace,
-            );
+            deveGravar = true;
           }
         }
+
+        if (deveGravar) {
+          final isoEfetivo =
+              atualizadoRemoto?.toIso8601String() ??
+              item['atualizado_em']?.toString() ??
+              DateTime.now().toIso8601String();
+          await db.insert(
+            'preferencias_usuario',
+            {
+              'chave': chave,
+              'valor': valor,
+              'atualizado_em': isoEfetivo,
+            },
+            conflictAlgorithm: ConflictAlgorithm.replace,
+          );
+          await _espelharEmSharedPreferences(prefs, chave, valor);
+          chavesAtualizadas.add(chave);
+        }
+      }
+      if (chavesAtualizadas.isNotEmpty) {
+        _aoAtualizarRemotasController.add(chavesAtualizadas);
       }
     } catch (_) {}
+    return chavesAtualizadas;
+  }
+
+  static Future<void> _espelharEmSharedPreferences(
+    SharedPreferences prefs,
+    String chave,
+    String valor,
+  ) async {
+    try {
+      final decoded = jsonDecode(valor);
+      if (decoded is List) {
+        await prefs.setStringList(
+          chave,
+          decoded.map((e) => e.toString()).toList(),
+        );
+        return;
+      }
+    } catch (_) {}
+    await prefs.setString(chave, valor);
   }
 }

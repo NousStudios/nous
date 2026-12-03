@@ -30,7 +30,7 @@ class CalculadoraNovaVenda {
       final limpo = t.replaceAll('%', '').trim();
       final percentual = precoComoNumero(limpo);
       if (percentual <= 0) return 0.0;
-      return base * (percentual / 100.0);
+      return ((base * (percentual / 100.0)) * 100).roundToDouble() / 100.0;
     }
     return precoComoNumero(t);
   }

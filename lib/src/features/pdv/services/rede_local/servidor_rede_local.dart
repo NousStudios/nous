@@ -16,6 +16,7 @@ import 'package:nous/src/features/pdv/services/lojas_service.dart';
 import 'package:nous/src/features/pdv/services/rede_local/helpers/delta_loja_helper.dart';
 import 'package:nous/src/features/pdv/services/rede_local/helpers/anunciador_udp_servidor.dart';
 import 'package:nous/src/features/pdv/services/rede_local/helpers/consolidador_conta_terminal.dart';
+import 'package:nous/src/features/pdv/services/rede_local/helpers/sincronizador_preferencias_rede.dart';
 import 'package:nous/src/features/pdv/services/rede_local/handlers/servidor_ws_upgrade_handler.dart';
 import 'package:nous/src/features/pdv/services/rede_local/manipulador_midia_servidor.dart';
 import 'package:nous/src/features/pdv/services/rede_local/handlers/roteador_chat.dart';
@@ -97,6 +98,11 @@ class ServidorRedeLocal {
     return _lojaAtiva;
   }
   set lojaAtiva(Loja? l) => _lojaAtiva = l;
+  void limparLojaAtivaSeFor(String lojaId) {
+    if (_lojaAtiva?.id == lojaId) {
+      _lojaAtiva = null;
+    }
+  }
   PdvProvider? get pdvProvider => _pdvProvider;
   AuthProvider? get authProvider => _authProvider;
   Map<String, ResultadoAutorizacaoConexao> get decisoesTerminais =>
@@ -209,6 +215,7 @@ class ServidorRedeLocal {
     _lojaAtiva = loja;
     _pdvProvider = pdv;
     if (auth != null) _authProvider = auth;
+    SincronizadorPreferenciasRede.garantirRegistrado();
     _ipServidor = await obterIpLocal() ?? '0.0.0.0';
 
     // Tenta alocar a porta inicial ou próximas caso ocupada

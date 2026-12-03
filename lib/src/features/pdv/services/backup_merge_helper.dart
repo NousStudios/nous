@@ -237,8 +237,14 @@ class BackupMergeHelper {
 
     final estoqueMesclado = <MovimentoEstoque>[...existente.movimentosEstoque];
     for (final mImp in importada.movimentosEstoque) {
-      if (!estoqueMesclado.any((m) => m.id == mImp.id)) {
+      final idx = estoqueMesclado.indexWhere((m) => m.id == mImp.id);
+      if (idx == -1) {
         estoqueMesclado.add(mImp);
+      } else {
+        estoqueMesclado[idx] = ConsolidadorLojaLocal.mesclarDoisMovimentosEstoque(
+          estoqueMesclado[idx],
+          mImp,
+        );
       }
     }
     estoqueMesclado.sort((a, b) => b.dataHora.compareTo(a.dataHora));
@@ -246,8 +252,15 @@ class BackupMergeHelper {
     final pagamentosMesclados =
         <PagamentoFuncionario>[...existente.pagamentosFuncionarios];
     for (final pagImp in importada.pagamentosFuncionarios) {
-      if (!pagamentosMesclados.any((pag) => pag.id == pagImp.id)) {
+      final idx = pagamentosMesclados.indexWhere((pag) => pag.id == pagImp.id);
+      if (idx == -1) {
         pagamentosMesclados.add(pagImp);
+      } else {
+        pagamentosMesclados[idx] =
+            ConsolidadorLojaLocal.mesclarDoisPagamentosFuncionario(
+          pagamentosMesclados[idx],
+          pagImp,
+        );
       }
     }
     pagamentosMesclados.sort((a, b) => b.dataHora.compareTo(a.dataHora));
@@ -292,8 +305,14 @@ class BackupMergeHelper {
 
     final turnosMesclados = <TurnoCaixa>[...existente.turnosCaixa];
     for (final tImp in importada.turnosCaixa) {
-      if (!turnosMesclados.any((t) => t.id == tImp.id)) {
+      final idx = turnosMesclados.indexWhere((t) => t.id == tImp.id);
+      if (idx == -1) {
         turnosMesclados.add(tImp);
+      } else {
+        turnosMesclados[idx] = ConsolidadorLojaLocal.mesclarDoisTurnosCaixa(
+          turnosMesclados[idx],
+          tImp,
+        );
       }
     }
     turnosMesclados.sort((a, b) => b.dataAbertura.compareTo(a.dataAbertura));

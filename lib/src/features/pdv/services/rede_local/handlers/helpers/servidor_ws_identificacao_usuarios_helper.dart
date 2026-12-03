@@ -209,6 +209,23 @@ class ServidorWsIdentificacaoUsuariosHelper {
         );
       }
 
+      try {
+        final prefsCpf = await PreferenciasSoberanasService.exportarDoCpf(
+          cpfLimpoTerm,
+        );
+        if (prefsCpf.isNotEmpty) {
+          ws.add(jsonEncode({
+            'tipo': 'preferencias_cpf_sync',
+            'cpf': cpfLimpoTerm,
+            'itens': prefsCpf,
+          }));
+        }
+      } catch (e) {
+        debugPrint(
+          '[ServidorRedeLocal] Erro ao sincronizar preferências do CPF: $e',
+        );
+      }
+
       // Portabilidade automática de chaves E2EE/Ed25519 entre aparelhos do MESMO CPF
       final cpfBalcao = ChatService.normalizarCpf(
         ctx.authProvider?.contaAtual?.cpf ?? ctx.authProvider?.cpf ?? '',
@@ -223,16 +240,6 @@ class ServidorWsIdentificacaoUsuariosHelper {
               'tipo': 'chaves_proprias_cpf',
               'cpf': cpfLimpoTerm,
               'pacote': pacoteChaves,
-            }));
-          }
-          final prefsCpf = await PreferenciasSoberanasService.exportarDoCpf(
-            cpfLimpoTerm,
-          );
-          if (prefsCpf.isNotEmpty) {
-            ws.add(jsonEncode({
-              'tipo': 'preferencias_cpf_sync',
-              'cpf': cpfLimpoTerm,
-              'itens': prefsCpf,
             }));
           }
         } catch (e) {

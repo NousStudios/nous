@@ -26,6 +26,7 @@ class PedidosRepositorioLoja {
       );
       return pedRows
           .map((r) => PedidoLoja.fromJson(jsonDecode(r['dados_json'] as String)))
+          .where((p) => !p.excluido)
           .toList();
     }
 
@@ -38,6 +39,7 @@ class PedidosRepositorioLoja {
     );
     final pedidosAtivos = ativosRows
         .map((r) => PedidoLoja.fromJson(jsonDecode(r['dados_json'] as String)))
+        .where((p) => !p.excluido)
         .toList();
 
     // 2. Sempre carrega todos os pedidos finalizados que ainda possuem dívida a prazo em aberto,
@@ -58,7 +60,7 @@ class PedidosRepositorioLoja {
     );
     final pedidosAPrazoEmAberto = aPrazoCandidatosRows
         .map((r) => PedidoLoja.fromJson(jsonDecode(r['dados_json'] as String)))
-        .where((p) => p.aPrazoEmAberto)
+        .where((p) => !p.excluido && p.aPrazoEmAberto)
         .toList();
 
     // 3. Carrega a janela mais recente de pedidos finalizados
@@ -71,6 +73,7 @@ class PedidosRepositorioLoja {
     );
     final pedidosHistorico = historicoRows
         .map((r) => PedidoLoja.fromJson(jsonDecode(r['dados_json'] as String)))
+        .where((p) => !p.excluido)
         .toList();
 
     final mapaUnificado = <String, PedidoLoja>{
@@ -123,6 +126,7 @@ class PedidosRepositorioLoja {
 
     return rows
         .map((r) => PedidoLoja.fromJson(jsonDecode(r['dados_json'] as String)))
+        .where((p) => !p.excluido)
         .toList();
   }
 
@@ -146,7 +150,7 @@ class PedidosRepositorioLoja {
     final resultado = <PedidoLoja>[];
     for (final r in rows) {
       final p = PedidoLoja.fromJson(jsonDecode(r['dados_json'] as String));
-      if (p.pagamentosFiado.isEmpty) continue;
+      if (p.excluido || p.pagamentosFiado.isEmpty) continue;
       final temNoPeriodo = p.pagamentosFiado.any((pg) {
         if (dataInicio != null && pg.dataHora.isBefore(dataInicio)) {
           return false;
@@ -195,6 +199,7 @@ class PedidosRepositorioLoja {
     for (final row in rows) {
       final pedido =
           PedidoLoja.fromJson(jsonDecode(row['dados_json'] as String));
+      if (pedido.excluido) continue;
       final bateId = idLimpo.isNotEmpty && pedido.clienteId == idLimpo;
       final bateNome = nomeAlvo.isNotEmpty &&
           pedido.clienteNome.trim().toLowerCase() == nomeAlvo;

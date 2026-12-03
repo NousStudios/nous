@@ -24,6 +24,7 @@ class PagamentosRepositorioLoja {
     return rows
         .map((r) =>
             PagamentoFuncionario.fromJson(jsonDecode(r['dados_json'] as String)))
+        .where((p) => !p.excluido)
         .toList();
   }
 
@@ -109,6 +110,7 @@ class PagamentosRepositorioLoja {
     var lista = rows
         .map((r) =>
             PagamentoFuncionario.fromJson(jsonDecode(r['dados_json'] as String)))
+        .where((p) => !p.excluido)
         .toList();
 
     if (cpfFuncionario != null && cpfFuncionario.isNotEmpty) {

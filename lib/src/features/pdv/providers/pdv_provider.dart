@@ -288,6 +288,7 @@ class PdvProvider extends ChangeNotifier with PdvOperacoesFinanceirasMixin {
               atualizadaEm: agora,
             ),
             aberta: false,
+            dadosAtualizadosEm: agora,
             atualizadaEm: agora,
           );
           _lojas[i] = desligada;
@@ -300,6 +301,7 @@ class PdvProvider extends ChangeNotifier with PdvOperacoesFinanceirasMixin {
       return loja.copyWith(
         configuracaoMotorista: configComData,
         aberta: configComData.online,
+        dadosAtualizadosEm: agora,
         atualizadaEm: agora,
       );
     });
@@ -488,21 +490,25 @@ class PdvProvider extends ChangeNotifier with PdvOperacoesFinanceirasMixin {
 
   void _aplicarAtualizacaoLayout(Loja? atualizada) {
     if (atualizada != null) {
-      final idx = _lojas.indexWhere((l) => l.id == atualizada.id);
-      if (idx != -1) _lojas[idx] = atualizada;
-      _salvarLojaNoCofreCorreto(atualizada);
+      final comData = atualizada.copyWith(
+        dadosAtualizadosEm: DateTime.now(),
+        atualizadaEm: DateTime.now(),
+      );
+      final idx = _lojas.indexWhere((l) => l.id == comData.id);
+      if (idx != -1) _lojas[idx] = comData;
+      _salvarLojaNoCofreCorreto(comData);
     }
     notifyListeners();
   }
 
-  void atualizarListasLoja(
+  Future<void> atualizarListasLoja(
     String id, {
     List<CategoriaLoja>? categorias, List<ItemLoja>? itens,
     List<GrupoComponentesLoja>? gruposComponentes, List<Cliente>? clientes,
     List<Fornecedor>? fornecedores, List<PedidoLoja>? pedidos,
     List<MesaLoja>? mesas, List<MovimentoEstoque>? movimentosEstoque,
     List<PagamentoFuncionario>? pagamentosFuncionarios,
-  }) {
+  }) async {
     final indice = _lojas.indexWhere((loja) => loja.id == id);
     if (indice == -1) return;
     final atualizada = PdvGestaoLojaHelper.atualizarColecoesLoja(
@@ -514,7 +520,7 @@ class PdvProvider extends ChangeNotifier with PdvOperacoesFinanceirasMixin {
     );
     _lojas[indice] = atualizada;
     notifyListeners();
-    _salvarLojaNoCofreCorreto(atualizada);
+    await _salvarLojaNoCofreCorreto(atualizada);
   }
 
   /// Consulta pedidos da loja sob demanda de forma paginada para relatórios e análises sem sobrecarregar a memória
@@ -693,15 +699,17 @@ class PdvProvider extends ChangeNotifier with PdvOperacoesFinanceirasMixin {
     );
   }
 
-  void quitarPedidoLoja(
+  Future<bool> quitarPedidoLoja(
     String lojaId, String pedidoId, {
     String formaRecebimento = 'Dinheiro', String autorCpf = '',
     String autorNome = '', String autorEmail = '',
+    PedidoLoja? pedidoFallback,
   }) =>
       PdvOperacoesPedidosHelper.executarQuitarPedido(
         loja: buscarPorId(lojaId), pedidoId: pedidoId,
         formaRecebimento: formaRecebimento, autorCpf: autorCpf,
         autorNome: autorNome, autorEmail: autorEmail,
+        pedidoFallback: pedidoFallback,
         salvarEAtualizar: _salvarEAtualizar,
         registrarMovimentoCaixa: registrarMovimentoCaixa,
         registrarAcao: registrarAcao,

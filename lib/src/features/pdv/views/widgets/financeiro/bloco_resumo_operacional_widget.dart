@@ -139,14 +139,27 @@ class BlocoResumoOperacionalWidget extends StatelessWidget {
         gastosDiarios.fold<double>(0.0, (soma, g) => soma + g.valor);
     final saldoOperacional = faturamento - totalGastosDeclarados;
 
-    // Cálculo do Total Devido (Passivo pendente a prazo: diárias, compras estoque, gastos avulsos)
+    // Cálculo do Total Devido (Passivo pendente a prazo no período: diárias, compras estoque, gastos avulsos)
+    bool dentroDoPeriodo(DateTime data) {
+      if (desde != null && data.isBefore(desde!)) return false;
+      if (ate != null && data.isAfter(ate!)) return false;
+      return true;
+    }
+
     final pagamentosDevidos = loja!.pagamentosFuncionarios
-        .where((p) => p.formaPagamento.toLowerCase().contains('prazo') && !p.pago)
+        .where((p) =>
+            !p.excluido &&
+            dentroDoPeriodo(p.dataHora) &&
+            p.formaPagamento.toLowerCase().contains('prazo') &&
+            !p.pago)
         .fold<double>(0.0, (s, p) => s + p.valor);
 
     final comprasEstoqueDevidas = loja!.movimentosEstoque
         .where((m) =>
-            m.formaPagamento.toLowerCase().contains('prazo') && !m.pago)
+            !m.excluido &&
+            dentroDoPeriodo(m.dataHora) &&
+            m.formaPagamento.toLowerCase().contains('prazo') &&
+            !m.pago)
         .fold<double>(0.0, (s, m) => s + m.custoTotal);
 
     final gastosDiariosDevidos = gastosDiarios

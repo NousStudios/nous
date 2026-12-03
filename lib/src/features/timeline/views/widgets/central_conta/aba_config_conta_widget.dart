@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/core/widgets/themed_switch.dart';
 import 'package:nous/src/features/auth/models/usuario_nous.dart';
+import 'package:nous/src/features/auth/providers/auth_provider.dart';
 import 'package:nous/src/features/auth/views/widgets/editar_perfil_dialog.dart';
 import 'package:nous/src/features/timeline/models/publicacao_social.dart';
 import 'package:nous/src/features/timeline/services/timeline_service.dart';
@@ -125,6 +127,9 @@ class AbaConfigContaWidget extends StatelessWidget {
                     usuario.cpf,
                     nova,
                   );
+                  context.read<AuthProvider>().atualizarOrganizacaoTimelines(
+                        timelinesVisiveis: nova.map((e) => e.name).toList(),
+                      );
                 },
                 theme: theme,
               ),

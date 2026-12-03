@@ -9,6 +9,7 @@ class CategoriaLoja {
   final String foto;
   final List<String> itemIds;
   final List<String> grupoIds;
+  final bool ativo;
 
   const CategoriaLoja({
     required this.id,
@@ -18,6 +19,7 @@ class CategoriaLoja {
     this.foto = '',
     this.itemIds = const [],
     this.grupoIds = const [],
+    this.ativo = true,
   });
 
   factory CategoriaLoja.nova({
@@ -27,6 +29,7 @@ class CategoriaLoja {
     String foto = '',
     List<String> itemIds = const [],
     List<String> grupoIds = const [],
+    bool ativo = true,
   }) {
     return CategoriaLoja(
       id: gerarIdUnico(),
@@ -36,6 +39,7 @@ class CategoriaLoja {
       foto: foto,
       itemIds: itemIds,
       grupoIds: grupoIds,
+      ativo: ativo,
     );
   }
 
@@ -46,6 +50,7 @@ class CategoriaLoja {
     String? foto,
     List<String>? itemIds,
     List<String>? grupoIds,
+    bool? ativo,
   }) {
     return CategoriaLoja(
       id: id,
@@ -55,6 +60,7 @@ class CategoriaLoja {
       foto: foto ?? this.foto,
       itemIds: itemIds ?? this.itemIds,
       grupoIds: grupoIds ?? this.grupoIds,
+      ativo: ativo ?? this.ativo,
     );
   }
 
@@ -67,6 +73,7 @@ class CategoriaLoja {
       'foto': foto,
       'itemIds': itemIds,
       'grupoIds': grupoIds,
+      'ativo': ativo,
     };
   }
 
@@ -89,6 +96,7 @@ class CategoriaLoja {
       grupoIds: (json['grupoIds'] as List<dynamic>? ?? const [])
           .map((item) => item as String)
           .toList(),
+      ativo: json['ativo'] as bool? ?? true,
     );
   }
 }

@@ -313,7 +313,10 @@ class ChatRepositorioSqlite {
   }
 
   /// Alterna o status de favorita de uma mensagem
-  static Future<bool> alternarFavoritaMensagem(String id) async {
+  static Future<bool> alternarFavoritaMensagem(
+    String id, {
+    bool? favoritar,
+  }) async {
     try {
       final db = await obterDb();
       final rows = await db.query(
@@ -325,7 +328,7 @@ class ChatRepositorioSqlite {
       );
       if (rows.isEmpty) return false;
       final atual = (rows.first['favorita'] as int? ?? 0) == 1;
-      final novoValor = atual ? 0 : 1;
+      final novoValor = (favoritar ?? !atual) ? 1 : 0;
       await db.update(
         'mensagens_chat',
         {'favorita': novoValor},

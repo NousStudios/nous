@@ -11,6 +11,7 @@ import 'package:nous/src/features/notificacoes/providers/notificacoes_provider.d
 import 'package:nous/src/features/notificacoes/services/convites_service.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/services/imagem_service.dart';
+import 'package:nous/src/features/pdv/services/loja/lojas_excluidas_service.dart';
 import 'package:nous/src/features/pdv/services/lojas_service.dart';
 import 'package:nous/src/features/pdv/services/rede_local/handlers/cliente_ws_message_handler.dart';
 
@@ -85,6 +86,14 @@ class ClienteWsUsuariosConvitesHelper {
     }
 
     if (tipo == 'preferencias_cpf_sync') {
+      final cpfPacote = (dados['cpf']?.toString() ?? '').replaceAll(RegExp(r'\D'), '');
+      final cpfLogado = (ctx.authProvider?.contaAtual?.cpf ?? ctx.authProvider?.cpf ?? '')
+          .replaceAll(RegExp(r'\D'), '');
+      if (cpfPacote.isNotEmpty &&
+          cpfLogado.isNotEmpty &&
+          cpfPacote != cpfLogado) {
+        return true;
+      }
       final itens = dados['itens'] as List<dynamic>? ?? const [];
       await PreferenciasSoberanasService.mesclarRemotas(itens);
       return true;
@@ -242,11 +251,17 @@ class ClienteWsUsuariosConvitesHelper {
       try {
         final convite =
             ConviteLoja.fromJson(dados['convite'] as Map<String, dynamic>);
+        if (await LojasExcluidasService.estaExcluida(convite.lojaId)) {
+          return;
+        }
         if (dados['loja'] != null) {
           try {
             final lojaAnexa =
                 Loja.fromJson(dados['loja'] as Map<String, dynamic>);
-            await LojasService.salvarLojaIndividual(lojaAnexa);
+            if (!lojaAnexa.excluido &&
+                !(await LojasExcluidasService.estaExcluida(lojaAnexa.id))) {
+              await LojasService.salvarLojaIndividual(lojaAnexa);
+            }
           } catch (_) {}
         }
         await ConvitesService.adicionar(
@@ -267,13 +282,17 @@ class ClienteWsUsuariosConvitesHelper {
   static Future<void> _processarSincronizacaoConvites(
     Map<String, dynamic> dados,
   ) async {
+    final idsLojasExcluidas = await LojasExcluidasService.carregarIds();
     final lojasAnexas = dados['lojas'];
     if (lojasAnexas is Map) {
       for (final entry in lojasAnexas.entries) {
         if (entry.value is Map<String, dynamic>) {
           try {
             final lojaAnexa = Loja.fromJson(entry.value as Map<String, dynamic>);
-            await LojasService.salvarLojaIndividual(lojaAnexa);
+            if (!lojaAnexa.excluido &&
+                !idsLojasExcluidas.contains(lojaAnexa.id)) {
+              await LojasService.salvarLojaIndividual(lojaAnexa);
+            }
           } catch (_) {}
         }
       }
@@ -283,6 +302,7 @@ class ClienteWsUsuariosConvitesHelper {
       if (cJson is Map<String, dynamic>) {
         try {
           final c = ConviteLoja.fromJson(cJson);
+          if (idsLojasExcluidas.contains(c.lojaId)) continue;
           await ConvitesService.adicionar(
             c.cpfConvidado,
             c,

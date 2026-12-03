@@ -24,6 +24,7 @@ class MovimentosRepositorioLoja {
     return rows
         .map((r) =>
             MovimentoEstoque.fromJson(jsonDecode(r['dados_json'] as String)))
+        .where((m) => !m.excluido)
         .toList();
   }
 
@@ -111,6 +112,7 @@ class MovimentosRepositorioLoja {
     var lista = rows
         .map((r) =>
             MovimentoEstoque.fromJson(jsonDecode(r['dados_json'] as String)))
+        .where((m) => !m.excluido)
         .toList();
 
     if (itemId != null && itemId.isNotEmpty) {

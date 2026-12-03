@@ -43,6 +43,7 @@ class RelatoriosDialog {
           child: Consumer<PdvProvider>(
             builder: (ctx, pdv, child) {
               final expandido = pdv.layoutDesktopAtivo(lojaId);
+              final lojaAtual = pdv.buscarPorId(lojaId);
               final larguraTela = MediaQuery.sizeOf(ctx).width;
               final maxWidth = expandido
                   ? (larguraTela > 1150 ? 1050.0 : larguraTela * 0.92)
@@ -61,7 +62,7 @@ class RelatoriosDialog {
                     theme: theme,
                     lojaId: lojaId,
                     expandido: expandido,
-                    pedidos: pedidos,
+                    pedidos: lojaAtual?.pedidosLoja ?? pedidos,
                     autorCpf: autorCpf,
                     autorNome: autorNome,
                     autorEmail: autorEmail,
@@ -130,6 +131,16 @@ class _RelatoriosConteudoState extends State<_RelatoriosConteudo> {
     super.initState();
     _pedidos = List.of(widget.pedidos);
     _carregarPaginaInicialBanco();
+  }
+
+  @override
+  void didUpdateWidget(covariant _RelatoriosConteudo oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.pedidos != oldWidget.pedidos) {
+      setState(() {
+        _pedidos = List.of(widget.pedidos);
+      });
+    }
   }
 
   Future<void> _carregarPaginaInicialBanco({DateTime? dataInicio}) async {

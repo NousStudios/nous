@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:nous/src/core/services/janela_windows_service.dart';
@@ -34,6 +35,9 @@ class ImpressoraDialog {
           child: Consumer<PdvProvider>(
             builder: (ctx, pdv, child) {
               final expandido = pdv.layoutDesktopAtivo(lojaId);
+              final lojaAtual = (lojaId != null && lojaId.isNotEmpty)
+                  ? pdv.buscarPorId(lojaId)
+                  : null;
               final larguraTela = MediaQuery.sizeOf(ctx).width;
               final maxWidth = expandido
                   ? (larguraTela > 1150 ? 1050.0 : larguraTela * 0.92)
@@ -55,7 +59,8 @@ class ImpressoraDialog {
                   child: _ImpressoraConteudo(
                     theme: theme,
                     expandido: expandido,
-                    configuracoesIniciais: configuracoes,
+                    configuracoesIniciais:
+                        lojaAtual?.configuracoesImpressora ?? configuracoes,
                     onSalvar: onSalvar,
                   ),
                 ),
@@ -138,6 +143,43 @@ class _ImpressoraConteudoState extends State<_ImpressoraConteudo> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _carregarImpressoras();
     });
+  }
+
+  @override
+  void didUpdateWidget(covariant _ImpressoraConteudo oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final nova = widget.configuracoesIniciais;
+    final antiga = oldWidget.configuracoesIniciais;
+    if (nova.rodape != antiga.rodape ||
+        nova.tamanhoFonte != antiga.tamanhoFonte ||
+        nova.modeloFonte != antiga.modeloFonte ||
+        nova.larguraPapelMm != antiga.larguraPapelMm ||
+        nova.margemEsquerdaMm != antiga.margemEsquerdaMm ||
+        nova.margemDireitaMm != antiga.margemDireitaMm ||
+        nova.imprimirAutomaticoAoConcluir !=
+            antiga.imprimirAutomaticoAoConcluir ||
+        nova.camposClientePersonalizados !=
+            antiga.camposClientePersonalizados ||
+        !listEquals(nova.camposClienteComanda, antiga.camposClienteComanda)) {
+      setState(() {
+        if (_rodapeController.text != nova.rodape) {
+          _rodapeController.text = nova.rodape;
+        }
+        _tamanhoFonte = nova.tamanhoFonte;
+        _modeloFonte = nova.modeloFonte;
+        _larguraPapelMm = nova.larguraPapelMm;
+        _margemEsquerdaMm = nova.margemEsquerdaMm;
+        _margemDireitaMm = nova.margemDireitaMm;
+        _imprimirAutomaticoAoConcluir = nova.imprimirAutomaticoAoConcluir;
+        final camposConfig = nova.camposClienteComanda;
+        final ehPadraoAntigoCompleto = !nova.camposClientePersonalizados &&
+            camposConfig.length == kCamposClienteComanda.length &&
+            kCamposClienteComanda.every((ch) => camposConfig.contains(ch));
+        _camposClienteComanda = ehPadraoAntigoCompleto
+            ? List.of(kCamposClienteComandaPadrao)
+            : List.of(camposConfig);
+      });
+    }
   }
 
   @override

@@ -10,6 +10,7 @@ import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/referencia_loja.dart';
 import 'package:nous/src/features/pdv/services/dados_locais_service.dart';
 import 'package:nous/src/features/pdv/services/imagem_service.dart';
+import 'package:nous/src/features/pdv/services/loja/lojas_excluidas_service.dart';
 import 'package:nous/src/features/pdv/services/lojas_service.dart';
 import 'package:nous/src/features/pdv/services/rede_local/helpers/sincronizador_usuarios_mesclagem_helper.dart';
 import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.dart';
@@ -259,6 +260,21 @@ class RoteadorUsuarios {
             (dados['cpf'] as String? ?? '').replaceAll(RegExp(r'\D'), '');
 
         if (cpf.isNotEmpty) {
+          final lojasExcluidasRecebidas =
+              dados['lojasExcluidas'] as List<dynamic>? ?? [];
+          for (final exJson in lojasExcluidasRecebidas) {
+            if (exJson is! Map<String, dynamic>) continue;
+            final reg = LojaExcluidaNous.fromMap(exJson);
+            if (reg.lojaId.isEmpty) continue;
+            await LojasExcluidasService.salvarRegistro(reg);
+            await LojasService.excluirLojaFisicamenteDoBanco(reg.lojaId);
+            await servidor.pdvProvider?.excluirLoja(
+              reg.lojaId,
+              originadaDaRede: true,
+            );
+            servidor.limparLojaAtivaSeFor(reg.lojaId);
+          }
+
           final referenciasRecebidas =
               dados['referencias'] as List<dynamic>? ?? [];
           final lojasRecebidas = dados['lojas'] as List<dynamic>? ?? [];
@@ -266,7 +282,9 @@ class RoteadorUsuarios {
           for (final lJson in lojasRecebidas) {
             try {
               final loja = Loja.fromJson(lJson as Map<String, dynamic>);
-              if (LojasService.ehLojaHostFalsa(loja.id, loja.tags, loja.nome)) {
+              if (loja.excluido ||
+                  LojasService.ehLojaHostFalsa(loja.id, loja.tags, loja.nome) ||
+                  await LojasExcluidasService.estaExcluida(loja.id)) {
                 continue;
               }
               final lojaExistente =
@@ -382,11 +400,15 @@ class RoteadorUsuarios {
             }
           }
 
+          final lojasExcluidasServidor =
+              await LojasExcluidasService.carregarTodas();
           ServidorRedeLocal.responderJson(request, {
             'sucesso': true,
             'referencias':
                 referenciasValidas.map((r) => r.toJson()).toList(),
             'lojas': lojasDoServidor,
+            'lojasExcluidas':
+                lojasExcluidasServidor.map((e) => e.toJson()).toList(),
           });
           return true;
         }

@@ -212,11 +212,22 @@ class ChatService {
         aoNotificar: notificarAlteracao,
       );
 
-  /// Alterna o status de favorita de uma mensagem
-  static Future<bool> alternarFavoritaMensagem(String id) async {
-    final res = await ChatRepositorioSqlite.alternarFavoritaMensagem(id);
+  /// Alterna o status de favorita de uma mensagem e propaga pela rede
+  static Future<bool> alternarFavoritaMensagem(
+    String id, {
+    bool? favoritar,
+  }) async {
+    final novo = await ChatRepositorioSqlite.alternarFavoritaMensagem(
+      id,
+      favoritar: favoritar,
+    );
     notificarAlteracao(imediato: true);
-    return res;
+    ChatSincronizacaoService.despacharEventoRede({
+      'tipo': 'mensagem_favoritada',
+      'id': id,
+      'favorita': novo,
+    });
+    return novo;
   }
 
   /// Alterna o silenciamento de notificações de uma conversa

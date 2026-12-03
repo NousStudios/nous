@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 
@@ -55,6 +57,17 @@ class AutorizadorLojaBalcao {
     );
 
     return (ehDono || ehMembro) ? lojaCandidata : null;
+  }
+
+  /// Valida se o header `x-cpf-remetente` pertence ao dono ou a um membro ativo da [loja].
+  /// Mantém compatibilidade quando o header não é enviado por nós legados.
+  static bool remetenteHttpAutorizado(HttpRequest request, Loja loja) {
+    final cpfRemetente =
+        _normalizarCpf(request.headers.value('x-cpf-remetente') ?? '');
+    if (cpfRemetente.isEmpty) return true;
+    final donoNorm = _normalizarCpf(loja.cpfDonoOriginal);
+    return cpfRemetente == donoNorm ||
+        loja.membros.any((m) => _normalizarCpf(m.cpf) == cpfRemetente);
   }
 
   static String _normalizarCpf(String cpf) => cpf.replaceAll(RegExp(r'\D'), '');

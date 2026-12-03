@@ -87,30 +87,38 @@ class BlocoResumoOperacionalWidget extends StatelessWidget {
     final agora = DateTime.now();
     final hoje = DateTime(agora.year, agora.month, agora.day);
 
-    final pedidosHojeConcluidos = loja.pedidosLoja.where((p) {
-      if (p.status != StatusPedido.concluido) return false;
+    final pedidosAtivos = loja.pedidosLoja.where((p) => !p.excluido).toList();
+
+    final pedidosHojeConcluidos = pedidosAtivos.where((p) {
+      final elegivel = p.status == StatusPedido.concluido ||
+          (p.status == StatusPedido.aceito &&
+              (p.quitado || p.valorPago > 0.005));
+      if (!elegivel) return false;
       final dataPedido =
           DateTime(p.dataHora.year, p.dataHora.month, p.dataHora.day);
       return dataPedido == hoje;
     }).toList();
 
-    final pedidosHojeEmAberto = loja.pedidosLoja.where((p) {
-      if (p.status != StatusPedido.aceito && p.status != StatusPedido.novo) {
-        return false;
-      }
+    final pedidosHojeEmAberto = pedidosAtivos.where((p) {
+      if (p.status == StatusPedido.cancelado || p.quitado) return false;
+      final emAberto = p.status == StatusPedido.aceito ||
+          p.status == StatusPedido.novo ||
+          p.aPrazoEmAberto;
+      if (!emAberto) return false;
       final dataPedido =
           DateTime(p.dataHora.year, p.dataHora.month, p.dataHora.day);
       return dataPedido == hoje;
     }).toList();
 
     final totalVendasHoje = pedidosHojeConcluidos.length;
-    final faturamentoHoje = pedidosHojeConcluidos.fold<double>(
-      0.0,
-      (soma, p) => soma + p.valor,
+    final faturamentoHoje = FinanceiroOperacoesHelper.calcularTotalEntradas(
+      pedidosHojeConcluidos,
+      pedidosComFiado: pedidosAtivos,
+      desde: hoje,
     );
     final totalEmAbertoHoje = pedidosHojeEmAberto.fold<double>(
       0.0,
-      (soma, p) => soma + p.valor,
+      (soma, p) => soma + p.valorRestante,
     );
     final ticketMedio =
         totalVendasHoje == 0 ? 0.0 : faturamentoHoje / totalVendasHoje;

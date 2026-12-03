@@ -28,12 +28,12 @@ class TurnosRepositorioLoja {
     );
 
     final turnos = <TurnoCaixa>[
-      ...rowsAbertos.map(
-        (r) => TurnoCaixa.fromJson(jsonDecode(r['dados_json'] as String)),
-      ),
-      ...rowsFechados.map(
-        (r) => TurnoCaixa.fromJson(jsonDecode(r['dados_json'] as String)),
-      ),
+      ...rowsAbertos
+          .map((r) => TurnoCaixa.fromJson(jsonDecode(r['dados_json'] as String)))
+          .where((t) => !t.excluido),
+      ...rowsFechados
+          .map((r) => TurnoCaixa.fromJson(jsonDecode(r['dados_json'] as String)))
+          .where((t) => !t.excluido),
     ];
     turnos.sort((a, b) => b.dataAbertura.compareTo(a.dataAbertura));
     return turnos;
@@ -119,6 +119,7 @@ class TurnosRepositorioLoja {
 
     return rows
         .map((r) => TurnoCaixa.fromJson(jsonDecode(r['dados_json'] as String)))
+        .where((t) => !t.excluido)
         .toList();
   }
 

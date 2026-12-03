@@ -10,6 +10,7 @@ import 'package:nous/src/features/pdv/models/turno_caixa.dart';
 import 'package:nous/src/features/pdv/providers/helpers/pdv_estoque_financeiro_helper.dart';
 import 'package:nous/src/features/pdv/providers/helpers/pdv_pedidos_programados_helper.dart';
 import 'package:nous/src/features/pdv/providers/helpers/pdv_sessao_rede_helper.dart';
+import 'package:nous/src/features/pdv/services/loja/consolidador_loja_local.dart';
 import 'package:nous/src/features/pdv/services/loja/pedidos_repositorio_loja.dart';
 import 'package:nous/src/features/pdv/services/lojas_service.dart';
 import 'package:nous/src/features/pdv/services/rede_local/cliente_rede_local.dart';
@@ -17,6 +18,23 @@ import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.da
 
 /// Helper que centraliza operações de pedidos, pedidos programados e quitação de vendas.
 class PdvOperacoesPedidosHelper {
+  static List<PedidoLoja> _mesclarLocaisERemotos(
+    List<PedidoLoja> locais,
+    List<PedidoLoja> remotos,
+  ) {
+    final mapa = <String, PedidoLoja>{
+      for (final p in locais) p.id: p,
+    };
+    for (final remoto in remotos) {
+      final existente = mapa[remoto.id];
+      mapa[remoto.id] = existente == null
+          ? remoto
+          : ConsolidadorLojaLocal.mesclarDoisPedidos(existente, remoto);
+    }
+    return mapa.values.toList()
+      ..sort((a, b) => b.dataHora.compareTo(a.dataHora));
+  }
+
   static Future<List<PedidoLoja>> obterHistoricoPedidosPaginado({
     required String lojaId,
     int? limite = 100,
@@ -44,12 +62,7 @@ class PdvOperacoesPedidosHelper {
       status: status,
     );
     if (remotos.isEmpty) return locais;
-    final mapa = <String, PedidoLoja>{
-      for (final p in locais) p.id: p,
-      for (final p in remotos) p.id: p,
-    };
-    return mapa.values.toList()
-      ..sort((a, b) => b.dataHora.compareTo(a.dataHora));
+    return _mesclarLocaisERemotos(locais, remotos);
   }
 
   static Future<List<PedidoLoja>> obterPedidosComFiadoNoPeriodo({
@@ -81,12 +94,7 @@ class PdvOperacoesPedidosHelper {
       clienteNome: clienteNome,
     );
     if (remotos.isEmpty) return locais;
-    final mapa = <String, PedidoLoja>{
-      for (final p in locais) p.id: p,
-      for (final p in remotos) p.id: p,
-    };
-    return mapa.values.toList()
-      ..sort((a, b) => b.dataHora.compareTo(a.dataHora));
+    return _mesclarLocaisERemotos(locais, remotos);
   }
 
   static Future<List<PedidoLoja>> buscarPedidosPorTermo({
@@ -110,12 +118,7 @@ class PdvOperacoesPedidosHelper {
       dataInicio: dataInicio,
     );
     if (remotos.isEmpty) return locais;
-    final mapa = <String, PedidoLoja>{
-      for (final p in locais) p.id: p,
-      for (final p in remotos) p.id: p,
-    };
-    return mapa.values.toList()
-      ..sort((a, b) => b.dataHora.compareTo(a.dataHora));
+    return _mesclarLocaisERemotos(locais, remotos);
   }
 
   static Future<List<MovimentoEstoque>> obterHistoricoMovimentosPaginado({
@@ -285,13 +288,14 @@ class PdvOperacoesPedidosHelper {
         status: status,
       );
 
-  static void executarQuitarPedido({
+  static Future<bool> executarQuitarPedido({
     required Loja? loja,
     required String pedidoId,
     required String formaRecebimento,
     required String autorCpf,
     required String autorNome,
     required String autorEmail,
+    PedidoLoja? pedidoFallback,
     required Future<void> Function(Loja) salvarEAtualizar,
     required Future<void> Function(
       String lojaId, {
@@ -302,15 +306,16 @@ class PdvOperacoesPedidosHelper {
       required String nome,
     }) registrarMovimentoCaixa,
     required void Function(String lojaId, RegistroAcao acao) registrarAcao,
-  }) {
-    if (loja == null) return;
-    PdvEstoqueFinanceiroHelper.executarQuitarPedido(
+  }) async {
+    if (loja == null) return false;
+    return PdvEstoqueFinanceiroHelper.executarQuitarPedido(
       loja: loja,
       pedidoId: pedidoId,
       formaRecebimento: formaRecebimento,
       autorCpf: autorCpf,
       autorNome: autorNome,
       autorEmail: autorEmail,
+      pedidoFallback: pedidoFallback,
       salvarEAtualizar: salvarEAtualizar,
       registrarSuprimentoCaixa: (valor, motivo) => registrarMovimentoCaixa(
         loja.id,
@@ -401,16 +406,15 @@ class PdvOperacoesPedidosHelper {
     required String autorCpf,
     required String autorNome,
   }) async {
-    await LojasService.excluirPedidoIndividual(lojaId, pedido.id);
-    if (pedido.corridaFreteId.trim().isNotEmpty) {
-      await DeliveryService.excluirCorridaLogicamente(pedido.corridaFreteId);
-    }
-
     final tombstone = pedido.copyWith(
       lojaId: pedido.lojaId.isNotEmpty ? pedido.lojaId : lojaId,
       excluido: true,
       atualizadaEm: DateTime.now().toUtc(),
     );
+    await LojasService.gravarTombstonePedido(lojaId, tombstone);
+    if (pedido.corridaFreteId.trim().isNotEmpty) {
+      await DeliveryService.excluirCorridaLogicamente(pedido.corridaFreteId);
+    }
     if (ClienteRedeLocal().conectado) {
       ClienteRedeLocal().enviarPedido(tombstone);
     }

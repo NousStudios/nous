@@ -33,8 +33,8 @@ class InfoAtualizacao {
 }
 
 class AtualizacaoService {
-  static String versaoAtual = '1.1.74';
-  static int buildAtual = 176;
+  static String versaoAtual = '1.1.76';
+  static int buildAtual = 178;
 
   /// Inicializa a identificação da versão do aplicativo.
   /// No Android, consulta dinamicamente a versão real instalada no sistema operacional via MethodChannel.
@@ -242,10 +242,11 @@ class AtualizacaoService {
     );
 
     if (tagName.isNotEmpty && novaVersaoDisponivel) {
-      final novidade = ChangelogService.obterUltimaVersao(tagName);
-      final alteracoes = (novidade != null && novidade.alteracoes.isNotEmpty)
-          ? novidade.alteracoes
-          : <String>[];
+      final novidadeExata = ChangelogService.obterPorVersaoExata(tagName);
+      final alteracoes =
+          (novidadeExata != null && novidadeExata.alteracoes.isNotEmpty)
+              ? novidadeExata.alteracoes
+              : ChangelogService.sanitizarMarkdownParaUsuario(corpoDesc);
 
       infoAtualizacao.value = InfoAtualizacao(
         versao: tagName,

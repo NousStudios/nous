@@ -7,6 +7,7 @@ import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:nous/src/features/pdv/views/widgets/categoria_loja_container.dart';
 import 'package:nous/src/features/pdv/views/widgets/estado_vazio_container.dart';
 import 'package:nous/src/features/pdv/views/widgets/grupo_componentes_loja_container.dart';
+import 'package:nous/src/features/pdv/views/widgets/loja/persistencia_loja_helper.dart';
 import 'package:provider/provider.dart';
 
 class PainelCategoriasGruposWidget extends StatelessWidget {
@@ -140,6 +141,18 @@ class PainelCategoriasGruposWidget extends StatelessWidget {
       itensDisponiveis: itens,
       expandida: categoria.id == categoriaExpandidaId,
       podeEditar: podeEditarLoja,
+      ativa: categoria.ativo,
+      onAlternarAtiva: (ativo) async {
+        final pdv = context.read<PdvProvider>();
+        final atualizadas = categorias
+            .map((c) => c.id == categoria.id ? c.copyWith(ativo: ativo) : c)
+            .toList();
+        await pdv.atualizarListasLoja(lojaId, categorias: atualizadas);
+        final lojaAtual = pdv.buscarPorId(lojaId);
+        if (lojaAtual != null) {
+          PersistenciaLojaHelper.notificarLojaAtualizada(lojaAtual);
+        }
+      },
       aoAlternarExpansao: () => onAlternarExpansaoCategoria(categoria.id),
       onAdicionarItem: (itemId) => onAdicionarItemNaCategoria(categoria, itemId),
       onRemoverItem: (itemId) => onRemoverItemDaCategoria(categoria, itemId),
@@ -310,6 +323,18 @@ class PainelCategoriasGruposWidget extends StatelessWidget {
       itensDisponiveis: itens,
       expandida: grupo.id == grupoExpandidoId,
       podeEditar: podeEditarLoja,
+      ativa: grupo.ativo,
+      onAlternarAtiva: (ativo) async {
+        final pdv = context.read<PdvProvider>();
+        final atualizados = gruposComponentes
+            .map((g) => g.id == grupo.id ? g.copyWith(ativo: ativo) : g)
+            .toList();
+        await pdv.atualizarListasLoja(lojaId, gruposComponentes: atualizados);
+        final lojaAtual = pdv.buscarPorId(lojaId);
+        if (lojaAtual != null) {
+          PersistenciaLojaHelper.notificarLojaAtualizada(lojaAtual);
+        }
+      },
       aoAlternarExpansao: () => onAlternarExpansaoGrupo(grupo.id),
       onAdicionarItem: (itemId) => onAdicionarItemNoGrupo(grupo, itemId),
       onRemoverItem: (itemId) => onRemoverItemDoGrupo(grupo, itemId),

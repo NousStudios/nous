@@ -16,6 +16,7 @@ import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/referencia_loja.dart';
 import 'package:nous/src/features/pdv/services/backup_merge_helper.dart';
 import 'package:nous/src/features/pdv/services/imagem_service.dart';
+import 'package:nous/src/features/pdv/services/loja/lojas_excluidas_service.dart';
 import 'package:nous/src/features/pdv/services/lojas_service.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -167,12 +168,14 @@ class BackupService {
     }
 
     final preferenciasUsuario = await PreferenciasSoberanasService.exportarTodas();
+    final lojasExcluidas = await LojasExcluidasService.carregarTodas();
 
     return {
       'versao': 2,
       'exportadoEm': DateTime.now().toIso8601String(),
       'contas': contas.map((c) => c.toJson()).toList(),
       'cofres': cofres,
+      'lojasExcluidas': lojasExcluidas.map((e) => e.toJson()).toList(),
       'convites': convites,
       'conversas': conversasChat,
       'mensagens': mensagensChat,
@@ -264,6 +267,7 @@ class BackupService {
     final db = await BancoDadosService.db;
 
     if (substituir) {
+      await LojasExcluidasService.garantirTabela(db);
       await db.transaction((txn) async {
         await txn.delete('contas_usuarios');
         await txn.delete('lojas');
@@ -272,8 +276,24 @@ class BackupService {
         await txn.delete('pagamentos_funcionarios');
         await txn.delete('referencias_loja');
         await txn.delete('convites');
+        await txn.delete('lojas_excluidas_nous');
       });
     }
+
+    final lojasExcluidasJson =
+        json['lojasExcluidas'] as List<dynamic>? ?? const [];
+    if (lojasExcluidasJson.isNotEmpty) {
+      final registrosExcluidos = lojasExcluidasJson
+          .whereType<Map<String, dynamic>>()
+          .map(LojaExcluidaNous.fromMap)
+          .where((r) => r.lojaId.isNotEmpty)
+          .toList();
+      await LojasExcluidasService.registrarLote(registrosExcluidos);
+      for (final reg in registrosExcluidos) {
+        await LojasService.excluirLojaFisicamenteDoBanco(reg.lojaId);
+      }
+    }
+    final idsLojasExcluidas = await LojasExcluidasService.carregarIds();
 
     int contasImportadas = 0;
     int lojasImportadas = 0;
@@ -315,6 +335,9 @@ class BackupService {
       final redirecionamentoIds = <String, String>{};
 
       for (final nova in lojasNovas) {
+        if (nova.excluido || idsLojasExcluidas.contains(nova.id)) {
+          continue;
+        }
         final indice = lojasMescladas.indexWhere((l) {
           return _ehMesmaLojaParaDesduplicar(l, nova);
         });
@@ -323,10 +346,17 @@ class BackupService {
           lojasMescladas.add(nova);
         } else {
           final existente = lojasMescladas[indice];
+          var novaAjustada = nova;
           if (existente.id != nova.id) {
             redirecionamentoIds[nova.id] = existente.id;
+            novaAjustada = nova.copyWith(
+              pedidosLoja: nova.pedidosLoja
+                  .map((p) => p.copyWith(lojaId: existente.id))
+                  .toList(),
+            );
           }
-          final mesclada = mesclarLojas(existente: existente, importada: nova);
+          final mesclada =
+              mesclarLojas(existente: existente, importada: novaAjustada);
           lojasMescladas[indice] = mesclada;
         }
         lojasImportadas++;
@@ -340,6 +370,9 @@ class BackupService {
 
       for (final nova in refsNovas) {
         final lojaIdEfetivo = redirecionamentoIds[nova.lojaId] ?? nova.lojaId;
+        if (idsLojasExcluidas.contains(lojaIdEfetivo)) {
+          continue;
+        }
         final refAjustada = ReferenciaLoja(
           lojaId: lojaIdEfetivo,
           cpfDonoOriginal: nova.cpfDonoOriginal,

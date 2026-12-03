@@ -141,7 +141,6 @@ class ClientePosConexaoOrquestrador {
       await NotificacoesProvider.instanciaAtiva?.drenarDispensasOffline();
       unawaited(
         OutboxPdvService.drenarPendentes(
-          lojaId: idLojaSincronizada,
           despachante: (evento) => DespachanteClienteRede.despacharEventoOutbox(
             ipServidor: ipServidor,
             portaServidor: portaServidor,

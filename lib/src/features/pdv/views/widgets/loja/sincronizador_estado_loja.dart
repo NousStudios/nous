@@ -68,16 +68,13 @@ class SincronizadorEstadoLoja {
         );
 
     final novosPedidos = lojaAtual.pedidosLoja;
+    String assinaturaPedido(PedidoLoja p) =>
+        '${p.id}_${p.excluido}_${p.status.name}_${p.valor}_${p.formaPagamento}_${p.pagamentosExtras.length}_${p.itens.length}_${p.desconto}_${p.acrescimo}_${p.frete}_${p.quitado}_${p.valorPago}_${p.pagamentosFiado.length}_${p.atualizadaEm?.millisecondsSinceEpoch ?? 0}_${p.motivoCancelamento}_${p.comentario}';
+
     final pedidosMudaram = pedidos.length != novosPedidos.length ||
         !listEquals(
-          pedidos
-              .map((p) =>
-                  '${p.id}_${p.status.name}_${p.quitado}_${p.valorPago}_${p.motivoCancelamento}_${p.comentario}')
-              .toList(),
-          novosPedidos
-              .map((p) =>
-                  '${p.id}_${p.status.name}_${p.quitado}_${p.valorPago}_${p.motivoCancelamento}_${p.comentario}')
-              .toList(),
+          pedidos.map(assinaturaPedido).toList(),
+          novosPedidos.map(assinaturaPedido).toList(),
         );
 
     final membrosMudaram = membros.length != lojaAtual.membros.length ||
@@ -108,11 +105,11 @@ class SincronizadorEstadoLoja {
         !listEquals(
           itens
               .map((i) =>
-                  '${i.id}_${i.nome}_${i.preco}_${i.precoCusto}_${i.imagens.join(",")}')
+                  '${i.id}_${i.nome}_${i.preco}_${i.precoCusto}_${i.ativo}_${i.oculto}_${i.possuiDelivery}_${i.freteGratisAte}_${i.valorPorKm}_${i.descricao}_${i.variantes.length}_${i.imagens.join(",")}')
               .toList(),
           novosItens
               .map((i) =>
-                  '${i.id}_${i.nome}_${i.preco}_${i.precoCusto}_${i.imagens.join(",")}')
+                  '${i.id}_${i.nome}_${i.preco}_${i.precoCusto}_${i.ativo}_${i.oculto}_${i.possuiDelivery}_${i.freteGratisAte}_${i.valorPorKm}_${i.descricao}_${i.variantes.length}_${i.imagens.join(",")}')
               .toList(),
         );
 
@@ -120,10 +117,10 @@ class SincronizadorEstadoLoja {
     final categoriasMudaram = categorias.length != novasCategorias.length ||
         !listEquals(
           categorias
-              .map((c) => '${c.id}_${c.nome}_${c.foto}_${c.itemIds.join(",")}')
+              .map((c) => '${c.id}_${c.nome}_${c.preco}_${c.tipo}_${c.ativo}_${c.foto}_${c.grupoIds.join(",")}_${c.itemIds.join(",")}')
               .toList(),
           novasCategorias
-              .map((c) => '${c.id}_${c.nome}_${c.foto}_${c.itemIds.join(",")}')
+              .map((c) => '${c.id}_${c.nome}_${c.preco}_${c.tipo}_${c.ativo}_${c.foto}_${c.grupoIds.join(",")}_${c.itemIds.join(",")}')
               .toList(),
         );
 
@@ -131,25 +128,25 @@ class SincronizadorEstadoLoja {
     final gruposMudaram = gruposComponentes.length != novosGrupos.length ||
         !listEquals(
           gruposComponentes
-              .map((g) => '${g.id}_${g.nome}_${g.itemIds.length}')
+              .map((g) => '${g.id}_${g.nome}_${g.ativo}_${g.foto}_${g.itemIds.join(",")}')
               .toList(),
           novosGrupos
-              .map((g) => '${g.id}_${g.nome}_${g.itemIds.length}')
+              .map((g) => '${g.id}_${g.nome}_${g.ativo}_${g.foto}_${g.itemIds.join(",")}')
               .toList(),
         );
 
     final novosClientes = lojaAtual.clientesLoja;
     final clientesMudaram = clientes.length != novosClientes.length ||
         !listEquals(
-          clientes.map((c) => '${c.id}_${c.nome}_${c.cnpj}_${c.telefone}_${c.foto}').toList(),
-          novosClientes.map((c) => '${c.id}_${c.nome}_${c.cnpj}_${c.telefone}_${c.foto}').toList(),
+          clientes.map((c) => '${c.id}_${c.nome}_${c.cnpj}_${c.telefone}_${c.endereco}_${c.numero}_${c.email}_${c.redesSociais}_${c.descricao}_${c.foto}').toList(),
+          novosClientes.map((c) => '${c.id}_${c.nome}_${c.cnpj}_${c.telefone}_${c.endereco}_${c.numero}_${c.email}_${c.redesSociais}_${c.descricao}_${c.foto}').toList(),
         );
 
     final novosFornecedores = lojaAtual.fornecedoresLoja;
     final fornecedoresMudaram = fornecedores.length != novosFornecedores.length ||
         !listEquals(
-          fornecedores.map((f) => '${f.id}_${f.nome}_${f.cnpj}_${f.telefone}_${f.foto}').toList(),
-          novosFornecedores.map((f) => '${f.id}_${f.nome}_${f.cnpj}_${f.telefone}_${f.foto}').toList(),
+          fornecedores.map((f) => '${f.id}_${f.nome}_${f.cnpj}_${f.telefone}_${f.endereco}_${f.numero}_${f.email}_${f.redesSociais}_${f.descricao}_${f.foto}').toList(),
+          novosFornecedores.map((f) => '${f.id}_${f.nome}_${f.cnpj}_${f.telefone}_${f.endereco}_${f.numero}_${f.email}_${f.redesSociais}_${f.descricao}_${f.foto}').toList(),
         );
 
     final logoMudou = logoAtual != lojaAtual.logo;

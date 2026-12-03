@@ -256,6 +256,52 @@ class ConsolidadorLojaLocal {
     final arquivosConsolidados = consolidarAnexos(lojaNova.arquivos, lojaLocal.arquivos);
 
     if (!mesclarColecoesRemotas) {
+      final mapaLocalPedidos = <String, PedidoLoja>{
+        for (final p in lojaLocal.pedidosLoja) p.id: p,
+      };
+      int pesoStatus(StatusPedido s) {
+        switch (s) {
+          case StatusPedido.novo:
+            return 1;
+          case StatusPedido.aceito:
+            return 2;
+          case StatusPedido.concluido:
+            return 3;
+          case StatusPedido.cancelado:
+            return 4;
+        }
+      }
+
+      final pedidosProtegidos = lojaNova.pedidosLoja.map((pNovo) {
+        final pLocal = mapaLocalPedidos[pNovo.id];
+        if (pLocal == null || pNovo.excluido) return pNovo;
+        if (pLocal.excluido) {
+          final lww = _bVencePorLwwOuTombstone(
+            atualizadaEmA: pLocal.atualizadaEm,
+            excluidoA: true,
+            atualizadaEmB: pNovo.atualizadaEm,
+            excluidoB: false,
+          );
+          if (lww != true) return pLocal;
+        }
+        final pg = _mesclarPagamentoMonotonico(pLocal, pNovo);
+        final statusFinal = pesoStatus(pLocal.status) > pesoStatus(pNovo.status)
+            ? pLocal.status
+            : pNovo.status;
+        if (pg.quitado == pNovo.quitado &&
+            (pg.valorPago - pNovo.valorPago).abs() < 0.0001 &&
+            pg.pagamentosFiado.length == pNovo.pagamentosFiado.length &&
+            statusFinal == pNovo.status) {
+          return pNovo;
+        }
+        return pNovo.copyWith(
+          status: statusFinal,
+          quitado: pg.quitado,
+          valorPago: pg.valorPago,
+          pagamentosFiado: pg.pagamentosFiado,
+        );
+      }).toList();
+
       return SanitizadorImagensLoja.sanitizar(
         lojaNova.copyWith(
           logo: logoFinal,
@@ -263,6 +309,7 @@ class ConsolidadorLojaLocal {
           itensLoja: itensConsolidados,
           clientesLoja: clientesConsolidados,
           fornecedoresLoja: fornecedoresConsolidados,
+          pedidosLoja: pedidosProtegidos,
           galeria: galeriaConsolidada,
           musicas: musicasConsolidadas,
           arquivosAudio: audiosConsolidados,
@@ -465,22 +512,26 @@ class ConsolidadorLojaLocal {
     }
     final listaEscalas = escalasMescladas.values.toList();
 
-    final impressoraNovaTemHardware =
-        lojaNova.configuracoesImpressora.nomeImpressora.trim().isNotEmpty ||
-            lojaNova.configuracoesImpressora.enderecoRede.trim().isNotEmpty;
-    final impressoraLocalTemHardware =
-        lojaLocal.configuracoesImpressora.nomeImpressora.trim().isNotEmpty ||
-            lojaLocal.configuracoesImpressora.enderecoRede.trim().isNotEmpty;
-    final configuracoesImpressoraFinal =
-        (!impressoraNovaTemHardware && impressoraLocalTemHardware)
-            ? lojaLocal.configuracoesImpressora
-            : lojaNova.configuracoesImpressora;
-
-    final localMaisRecente = lojaLocal.dadosAtualizadosEm != null &&
-        (lojaNova.dadosAtualizadosEm == null ||
-            lojaLocal.dadosAtualizadosEm!
-                .isAfter(lojaNova.dadosAtualizadosEm!));
+    final dadosLocal = lojaLocal.dadosAtualizadosEm ?? lojaLocal.atualizadaEm;
+    final dadosNova = lojaNova.dadosAtualizadosEm ?? lojaNova.atualizadaEm;
+    final localMaisRecente = dadosLocal != null &&
+        (dadosNova == null || dadosLocal.isAfter(dadosNova));
     final baseEscalar = localMaisRecente ? lojaLocal : lojaNova;
+
+    // Hardware físico da impressora (USB/IP/Bluetooth) é local por aparelho;
+    // opções de comanda, rodapé, margens, fonte e impressão automática sincronizam via LWW.
+    final cfgBase = baseEscalar.configuracoesImpressora;
+    final cfgLocal = lojaLocal.configuracoesImpressora;
+    final impressoraLocalTemHardware =
+        cfgLocal.nomeImpressora.trim().isNotEmpty ||
+            cfgLocal.enderecoRede.trim().isNotEmpty;
+    final configuracoesImpressoraFinal = impressoraLocalTemHardware
+        ? cfgBase.copyWith(
+            tipoConexao: cfgLocal.tipoConexao,
+            nomeImpressora: cfgLocal.nomeImpressora,
+            enderecoRede: cfgLocal.enderecoRede,
+          )
+        : cfgBase;
     final cidadeFinal = baseEscalar.cidade.trim().isNotEmpty
         ? baseEscalar.cidade
         : (lojaNova.cidade.trim().isNotEmpty
@@ -530,10 +581,10 @@ class ConsolidadorLojaLocal {
       registrosPonto: listaPontos,
       escalasTrabalho: listaEscalas,
       configuracoesImpressora: configuracoesImpressoraFinal,
-      layoutExpandido: lojaLocal.layoutExpandido,
-      tipoLayoutMaior: lojaLocal.tipoLayoutMaior.isNotEmpty
-          ? lojaLocal.tipoLayoutMaior
-          : lojaNova.tipoLayoutMaior,
+      layoutExpandido: baseEscalar.layoutExpandido,
+      tipoLayoutMaior: baseEscalar.tipoLayoutMaior.isNotEmpty
+          ? baseEscalar.tipoLayoutMaior
+          : lojaLocal.tipoLayoutMaior,
     );
   }
 
@@ -630,18 +681,10 @@ class ConsolidadorLojaLocal {
       statusFinal = a.status;
     }
 
-    final quitadoFinal = a.quitado || b.quitado;
-    final valorPagoFinal = a.valorPago >= b.valorPago ? a.valorPago : b.valorPago;
-
-    final mapaPagamentosFiado = <String, PagamentoFiado>{};
-    for (final pg in a.pagamentosFiado) {
-      mapaPagamentosFiado[pg.id] = pg;
-    }
-    for (final pg in b.pagamentosFiado) {
-      mapaPagamentosFiado.putIfAbsent(pg.id, () => pg);
-    }
-    final pagamentosFiadoFinal = mapaPagamentosFiado.values.toList()
-      ..sort((x, y) => x.dataHora.compareTo(y.dataHora));
+    final pg = _mesclarPagamentoMonotonico(a, b);
+    final quitadoFinal = pg.quitado;
+    final valorPagoFinal = pg.valorPago;
+    final pagamentosFiadoFinal = pg.pagamentosFiado;
 
     final comandaFinal = b.comanda.isNotEmpty ? b.comanda : a.comanda;
 
@@ -730,7 +773,46 @@ class ConsolidadorLojaLocal {
     );
   }
 
-  /// Mescla dois movimentos de estoque respeitando LWW, tombstones e quitação.
+  static ({bool quitado, double valorPago, List<PagamentoFiado> pagamentosFiado})
+      _mesclarPagamentoMonotonico(
+    PedidoLoja a,
+    PedidoLoja b, {
+    double? valorReferencia,
+    bool? temAPrazo,
+  }) {
+    final mapa = <String, PagamentoFiado>{};
+    for (final pg in a.pagamentosFiado) {
+      mapa[pg.id] = pg;
+    }
+    for (final pg in b.pagamentosFiado) {
+      mapa.putIfAbsent(pg.id, () => pg);
+    }
+    final lista = mapa.values.toList()
+      ..sort((x, y) => x.dataHora.compareTo(y.dataHora));
+
+    final valRef = valorReferencia ?? (a.valor >= b.valor ? a.valor : b.valor);
+    final aPrazo = temAPrazo ?? (a.temAPrazo || b.temAPrazo);
+    final somaA = a.pagamentosFiado.fold<double>(0.0, (s, p) => s + p.valor);
+    final somaB = b.pagamentosFiado.fold<double>(0.0, (s, p) => s + p.valor);
+    final somaFinal = lista.fold<double>(0.0, (s, p) => s + p.valor);
+
+    final entA = (a.valorPago - somaA).clamp(0.0, valRef);
+    final entB = (b.valorPago - somaB).clamp(0.0, valRef);
+    final entBase = entA >= entB ? entA : entB;
+    final porSoma = entBase + somaFinal;
+    final maxPg = a.valorPago >= b.valorPago ? a.valorPago : b.valorPago;
+    final bruto = porSoma > maxPg ? porSoma : maxPg;
+
+    final quitado = a.quitado ||
+        b.quitado ||
+        (aPrazo && valRef > 0 && bruto >= valRef - 0.005);
+    final valorPago = quitado
+        ? (valRef > 0 ? valRef : bruto)
+        : (bruto > valRef && valRef > 0 ? valRef : bruto);
+    return (quitado: quitado, valorPago: valorPago, pagamentosFiado: lista);
+  }
+
+  /// Mescla dois movimentos de estoque respeitando LWW, tombstones e quitação monotônica.
   static MovimentoEstoque mesclarDoisMovimentosEstoque(
     MovimentoEstoque a,
     MovimentoEstoque b,
@@ -741,13 +823,18 @@ class ConsolidadorLojaLocal {
       atualizadaEmB: b.atualizadaEm,
       excluidoB: b.excluido,
     );
-    if (lww != null) return lww ? b : a;
+    if ((a.excluido || b.excluido) && lww != null) {
+      return lww ? b : a;
+    }
     if (a.excluido && b.excluido) return b;
-    if (b.pago && !a.pago) return b;
-    return a;
+    final vencedor = lww != null ? (lww ? b : a) : (b.pago && !a.pago ? b : a);
+    final pagoFinal = a.pago || b.pago;
+    return vencedor.pago == pagoFinal
+        ? vencedor
+        : vencedor.copyWith(pago: pagoFinal);
   }
 
-  /// Mescla dois pagamentos de funcionário respeitando LWW, tombstones e quitação.
+  /// Mescla dois pagamentos de funcionário respeitando LWW, tombstones e quitação monotônica.
   static PagamentoFuncionario mesclarDoisPagamentosFuncionario(
     PagamentoFuncionario a,
     PagamentoFuncionario b,
@@ -758,9 +845,14 @@ class ConsolidadorLojaLocal {
       atualizadaEmB: b.atualizadaEm,
       excluidoB: b.excluido,
     );
-    if (lww != null) return lww ? b : a;
+    if ((a.excluido || b.excluido) && lww != null) {
+      return lww ? b : a;
+    }
     if (a.excluido && b.excluido) return b;
-    if (b.pago && !a.pago) return b;
-    return a;
+    final vencedor = lww != null ? (lww ? b : a) : (b.pago && !a.pago ? b : a);
+    final pagoFinal = a.pago || b.pago;
+    return vencedor.pago == pagoFinal
+        ? vencedor
+        : vencedor.copyWith(pago: pagoFinal);
   }
 }

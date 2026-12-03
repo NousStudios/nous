@@ -33,6 +33,8 @@ class CategoriaLojaContainer extends StatefulWidget {
   final void Function(ItemLoja item) onEditarItem;
 
   final bool podeEditar;
+  final bool ativa;
+  final ValueChanged<bool>? onAlternarAtiva;
 
   const CategoriaLojaContainer({
     super.key,
@@ -53,6 +55,8 @@ class CategoriaLojaContainer extends StatefulWidget {
     required this.onEditarItem,
     this.onNomeAlterado,
     this.podeEditar = true,
+    this.ativa = true,
+    this.onAlternarAtiva,
   });
 
   @override
@@ -61,7 +65,7 @@ class CategoriaLojaContainer extends StatefulWidget {
 }
 
 class _CategoriaLojaContainerState extends State<CategoriaLojaContainer> {
-  bool _ativa = true;
+  late bool _ativa = widget.ativa;
   bool _editandoNome = false;
 
   late final TextEditingController _nomeController =
@@ -86,6 +90,9 @@ class _CategoriaLojaContainerState extends State<CategoriaLojaContainer> {
     super.didUpdateWidget(oldWidget);
     if (widget.nome != oldWidget.nome && widget.nome != _nomeController.text) {
       _nomeController.text = widget.nome;
+    }
+    if (widget.ativa != oldWidget.ativa && widget.ativa != _ativa) {
+      _ativa = widget.ativa;
     }
   }
 
@@ -298,7 +305,10 @@ class _CategoriaLojaContainerState extends State<CategoriaLojaContainer> {
                     theme: theme,
                     value: _ativa,
                     onChanged: podeEditar
-                        ? (valor) => setState(() => _ativa = valor)
+                        ? (valor) {
+                            setState(() => _ativa = valor);
+                            widget.onAlternarAtiva?.call(valor);
+                          }
                         : null,
                   ),
                 ),

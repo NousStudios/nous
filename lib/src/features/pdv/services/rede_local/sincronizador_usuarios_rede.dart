@@ -8,6 +8,7 @@ import 'package:nous/src/features/auth/services/contas_nous_service.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/referencia_loja.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
+import 'package:nous/src/features/pdv/services/loja/lojas_excluidas_service.dart';
 import 'package:nous/src/features/pdv/services/lojas_service.dart';
 import 'package:nous/src/features/pdv/services/rede_local/helpers/resolvedor_url_rede.dart';
 import 'package:nous/src/features/pdv/services/rede_local/helpers/sincronizador_usuarios_fotos_helper.dart';
@@ -384,10 +385,13 @@ class SincronizadorUsuariosRede {
       final req = await client.postUrl(uri);
       req.headers.contentType = ContentType.json;
 
+      final lojasExcluidasLocais = await LojasExcluidasService.carregarTodas();
       final payload = {
         'cpf': cpf,
         'referencias': referenciasLocais.map((r) => r.toJson()).toList(),
         'lojas': lojasAEnviar,
+        'lojasExcluidas':
+            lojasExcluidasLocais.map((e) => e.toJson()).toList(),
       };
 
       req.write(jsonEncode(payload));
@@ -398,15 +402,32 @@ class SincronizadorUsuariosRede {
         final dados = jsonDecode(body) as Map<String, dynamic>;
 
         if (dados['sucesso'] == true) {
+          final lojasExcluidasRecebidas =
+              dados['lojasExcluidas'] as List<dynamic>? ?? [];
+          var houveAlteracao = false;
+
+          for (final exJson in lojasExcluidasRecebidas) {
+            if (exJson is! Map<String, dynamic>) continue;
+            final reg = LojaExcluidaNous.fromMap(exJson);
+            if (reg.lojaId.isEmpty) continue;
+            await LojasExcluidasService.salvarRegistro(reg);
+            await LojasService.excluirLojaFisicamenteDoBanco(reg.lojaId);
+            if (pdvProvider != null) {
+              await pdvProvider.excluirLoja(reg.lojaId, originadaDaRede: true);
+            }
+            houveAlteracao = true;
+          }
+
           final referenciasRecebidas =
               dados['referencias'] as List<dynamic>? ?? [];
           final lojasRecebidas = dados['lojas'] as List<dynamic>? ?? [];
-          var houveAlteracao = false;
 
           for (final lJson in lojasRecebidas) {
             try {
               final loja = Loja.fromJson(lJson as Map<String, dynamic>);
-              if (LojasService.ehLojaHostFalsa(loja.id, loja.tags, loja.nome)) {
+              if (loja.excluido ||
+                  LojasService.ehLojaHostFalsa(loja.id, loja.tags, loja.nome) ||
+                  await LojasExcluidasService.estaExcluida(loja.id)) {
                 continue;
               }
               final lojaComImagens =

@@ -32,6 +32,8 @@ class GrupoComponentesLojaContainer extends StatefulWidget {
   final void Function(ItemLoja item) onEditarItem;
 
   final bool podeEditar;
+  final bool ativa;
+  final ValueChanged<bool>? onAlternarAtiva;
 
   const GrupoComponentesLojaContainer({
     super.key,
@@ -51,6 +53,8 @@ class GrupoComponentesLojaContainer extends StatefulWidget {
     required this.onEditarItem,
     this.onNomeAlterado,
     this.podeEditar = true,
+    this.ativa = true,
+    this.onAlternarAtiva,
   });
 
   @override
@@ -60,7 +64,7 @@ class GrupoComponentesLojaContainer extends StatefulWidget {
 
 class _GrupoComponentesLojaContainerState
     extends State<GrupoComponentesLojaContainer> {
-  bool _ativa = true;
+  late bool _ativa = widget.ativa;
   bool _editandoNome = false;
 
   late final TextEditingController _nomeController =
@@ -85,6 +89,9 @@ class _GrupoComponentesLojaContainerState
     super.didUpdateWidget(oldWidget);
     if (widget.nome != oldWidget.nome && widget.nome != _nomeController.text) {
       _nomeController.text = widget.nome;
+    }
+    if (widget.ativa != oldWidget.ativa && widget.ativa != _ativa) {
+      _ativa = widget.ativa;
     }
   }
 
@@ -273,7 +280,10 @@ class _GrupoComponentesLojaContainerState
                     theme: theme,
                     value: _ativa,
                     onChanged: podeEditar
-                        ? (valor) => setState(() => _ativa = valor)
+                        ? (valor) {
+                            setState(() => _ativa = valor);
+                            widget.onAlternarAtiva?.call(valor);
+                          }
                         : null,
                   ),
                 ),

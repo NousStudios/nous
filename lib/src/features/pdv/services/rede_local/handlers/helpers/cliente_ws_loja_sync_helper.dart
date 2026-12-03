@@ -123,9 +123,20 @@ class ClienteWsLojaSyncHelper {
               final mapaReconciliados = {
                 for (final p in reconciliados) p.id: p,
               };
-              final novaLista = lojaAtualizada.pedidosLoja
-                  .map((p) => mapaReconciliados[p.id] ?? p)
-                  .toList();
+              final novaLista = <PedidoLoja>[];
+              for (final p in lojaAtualizada.pedidosLoja) {
+                final rec = mapaReconciliados[p.id];
+                if (rec != null) {
+                  if (rec.excluido) {
+                    unawaited(LojasService.gravarTombstonePedido(
+                        lojaAtualizada.id, rec));
+                    continue;
+                  }
+                  novaLista.add(rec);
+                } else {
+                  novaLista.add(p);
+                }
+              }
               ctx.pdvProvider!.atualizarListasLoja(
                 lojaAtualizada.id,
                 pedidos: novaLista,
@@ -136,13 +147,7 @@ class ClienteWsLojaSyncHelper {
             enviarParaCura = idsAusentes.any((id) => !idsEncontrados.contains(id));
           }
 
-          final servidorTinhaMenosTurnos = lojaLocalExistente.turnosCaixa.any(
-            (tLoc) =>
-                tLoc.status.name == 'aberto' &&
-                !lojaBruta.turnosCaixa.any((tRem) => tRem.id == tLoc.id),
-          );
-
-          if (enviarParaCura || servidorTinhaMenosTurnos) {
+          if (enviarParaCura) {
             debugPrint(
               '[ClienteRedeLocal] Novidades operacionais ativas detectadas neste aparelho. Transmitindo ao balcão para cura mútua...',
             );
@@ -334,12 +339,18 @@ class ClienteWsLojaSyncHelper {
           final pedidos = List<PedidoLoja>.from(lojaAtual.pedidosLoja);
           if (pedido.excluido) {
             pedidos.removeWhere((p) => p.id == pedido.id);
-            LojasService.excluirPedidoIndividual(lojaAtual.id, pedido.id);
+            LojasService.gravarTombstonePedido(lojaAtual.id, pedido);
           } else {
             final idx = pedidos.indexWhere((p) => p.id == pedido.id);
             if (idx != -1) {
-              pedidos[idx] =
+              final mesclado =
                   ConsolidadorLojaLocal.mesclarDoisPedidos(pedidos[idx], pedido);
+              if (mesclado.excluido) {
+                pedidos.removeAt(idx);
+                LojasService.gravarTombstonePedido(lojaAtual.id, mesclado);
+              } else {
+                pedidos[idx] = mesclado;
+              }
             } else {
               pedidos.insert(0, pedido);
             }

@@ -12,7 +12,7 @@ import 'package:nous/src/features/pdv/services/rede_local/cliente_rede_local.dar
 import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.dart';
 
 class PersistenciaLojaHelper {
-  static void persistirListasLoja({
+  static Future<void> persistirListasLoja({
     required PdvProvider pdv,
     required String lojaId,
     required List<CategoriaLoja> categorias,
@@ -23,8 +23,8 @@ class PersistenciaLojaHelper {
     required List<PedidoLoja> pedidos,
     required List<MesaLoja> mesas,
     required List<MovimentoEstoque> movimentosEstoque,
-  }) {
-    pdv.atualizarListasLoja(
+  }) async {
+    await pdv.atualizarListasLoja(
       lojaId,
       categorias: categorias,
       itens: itens,

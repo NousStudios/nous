@@ -14,6 +14,7 @@ class ClienteWsChatSocialHelper {
     'mensagem_excluida',
     'mensagem_reacao',
     'mensagem_fixada',
+    'mensagem_favoritada',
     'comanda_atualizada',
   };
 

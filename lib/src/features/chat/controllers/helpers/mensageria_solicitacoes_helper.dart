@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:nous/src/core/services/preferencias_soberanas_service.dart';
 import 'package:nous/src/features/auth/models/usuario_nous.dart';
 import 'package:nous/src/features/chat/models/conversa_chat.dart';
@@ -12,10 +13,19 @@ class MensageriaSolicitacoesHelper {
   static final Set<String> _aceitas = {};
   static bool _carregado = false;
   static String _ultimoCpf = '';
+  static StreamSubscription<Set<String>>? _inscricaoPrefs;
 
   static Future<void> carregarAceitas(String meuCpf) async {
     final meuNorm = ChatService.normalizarCpf(meuCpf);
     if (meuNorm.isEmpty) return;
+    _inscricaoPrefs ??=
+        PreferenciasSoberanasService.aoAtualizarRemotas.listen((chaves) {
+      if (_ultimoCpf.isNotEmpty &&
+          chaves.contains('chat_solicitacoes_aceitas_$_ultimoCpf')) {
+        _carregado = false;
+        carregarAceitas(_ultimoCpf);
+      }
+    });
     if (_carregado && _ultimoCpf == meuNorm) return;
 
     try {

@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:nous/src/core/services/banco_dados_service.dart';
 import 'package:nous/src/features/auth/services/contas_nous_service.dart';
+import 'package:nous/src/features/auth/services/cpf_validator.dart';
 import 'package:nous/src/features/pdv/models/gasto_diario.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/movimento_estoque.dart';
@@ -14,6 +15,7 @@ import 'package:nous/src/features/pdv/models/turno_caixa.dart';
 import 'package:nous/src/features/pdv/services/loja/acoes_repositorio_loja.dart';
 import 'package:nous/src/features/pdv/services/loja/autocura_imagens_loja.dart';
 import 'package:nous/src/features/pdv/services/loja/gastos_diarios_repositorio_loja.dart';
+import 'package:nous/src/features/pdv/services/loja/lojas_excluidas_service.dart';
 import 'package:nous/src/features/pdv/services/loja/sanitizador_imagens_loja.dart';
 import 'package:nous/src/features/pdv/services/loja/consolidador_loja_local.dart';
 import 'package:nous/src/features/pdv/services/loja/pedidos_repositorio_loja.dart';
@@ -21,9 +23,21 @@ import 'package:nous/src/features/pdv/services/loja/movimentos_repositorio_loja.
 import 'package:nous/src/features/pdv/services/loja/pagamentos_repositorio_loja.dart';
 import 'package:nous/src/features/pdv/services/loja/referencias_repositorio_loja.dart';
 import 'package:nous/src/features/pdv/services/loja/turnos_repositorio_loja.dart';
+import 'package:nous/src/features/pdv/services/outbox_pdv_service.dart';
 
 class LojasService {
   LojasService._();
+
+  static final Map<String, Future<void>> _filasSalvamentoPorLoja = {};
+
+  static List<String> _candidatosCpf(String cpf) {
+    final limpo = CpfValidator.onlyDigits(cpf);
+    return <String>{
+      cpf,
+      if (limpo.isNotEmpty) limpo,
+      if (limpo.length == 11) CpfValidator.format(limpo),
+    }.where((c) => c.isNotEmpty).toList();
+  }
 
   static Loja sanitizarCaminhosImagens(Loja loja) =>
       SanitizadorImagensLoja.sanitizar(loja);
@@ -83,21 +97,30 @@ class LojasService {
     bool completo = false,
   }) async {
     final db = await BancoDadosService.db;
+    final candidatos = _candidatosCpf(cpf);
+    if (candidatos.isEmpty) return [];
+    final placeholders = List.filled(candidatos.length, '?').join(',');
     final rows = await db.query(
       'lojas',
-      where: 'cpf_dono = ?',
-      whereArgs: [cpf],
+      where: 'cpf_dono IN ($placeholders)',
+      whereArgs: candidatos,
     );
 
     if (rows.isEmpty) return [];
 
+    final idsExcluidas = await LojasExcluidasService.carregarIds();
     final listaLojas = <Loja>[];
     for (final row in rows) {
       final lojaMap =
           jsonDecode(row['dados_json'] as String) as Map<String, dynamic>;
       final lojaId = row['id'] as String;
 
-      if (ehLojaHostFalsa(lojaId, lojaMap['tags'] as String?, lojaMap['nome'] as String?)) {
+      if (idsExcluidas.contains(lojaId) ||
+          ehLojaHostFalsa(
+            lojaId,
+            lojaMap['tags'] as String?,
+            lojaMap['nome'] as String?,
+          )) {
         continue;
       }
 
@@ -138,6 +161,7 @@ class LojasService {
       );
 
       final lojaDesserializada = Loja.fromJson(lojaMap);
+      if (lojaDesserializada.excluido) continue;
       final lojaBruta = lojaDesserializada.copyWith(
         pedidosLoja: pedidos,
         movimentosEstoque: movimentos,
@@ -169,6 +193,7 @@ class LojasService {
         c.cpf.replaceAll(RegExp(r'\D'), ''): c.possuiValidacao,
     };
 
+    final idsExcluidas = await LojasExcluidasService.carregarIds();
     final listaLojas = <Loja>[];
     for (final row in rows) {
       final lojaMap =
@@ -176,6 +201,7 @@ class LojasService {
       final lojaId = row['id'] as String;
 
       if (lojaId == 'loja_nous_coletiva' ||
+          idsExcluidas.contains(lojaId) ||
           ehLojaHostFalsa(
             lojaId,
             lojaMap['tags'] as String?,
@@ -185,6 +211,7 @@ class LojasService {
       }
 
       final loja = sanitizarCaminhosImagens(Loja.fromJson(lojaMap));
+      if (loja.excluido) continue;
       final cpfDonoLimpo =
           loja.cpfDonoOriginal.replaceAll(RegExp(r'\D'), '');
       if (cpfDonoLimpo.isNotEmpty && mapaVerificadas[cpfDonoLimpo] == false) {
@@ -197,6 +224,7 @@ class LojasService {
 
   static Future<Loja?> carregarLojaPorId(String lojaId) async {
     if (ehLojaHostFalsa(lojaId)) return null;
+    if (await LojasExcluidasService.estaExcluida(lojaId)) return null;
     final db = await BancoDadosService.db;
     final rows = await db.query(
       'lojas',
@@ -243,6 +271,7 @@ class LojasService {
     );
 
     final lojaDesserializada = Loja.fromJson(lojaMap);
+    if (lojaDesserializada.excluido) return null;
     final lojaBruta = lojaDesserializada.copyWith(
       pedidosLoja: pedidos,
       movimentosEstoque: movimentos,
@@ -257,11 +286,37 @@ class LojasService {
     return sanitizarCaminhosImagens(lojaBruta);
   }
 
+  static Future<void> _deletarDependenciasLoja(
+    DatabaseExecutor executor,
+    String lojaId,
+  ) async {
+    await executor.delete('pedidos', where: 'loja_id = ?', whereArgs: [lojaId]);
+    await executor.delete('movimentos_estoque',
+        where: 'loja_id = ?', whereArgs: [lojaId]);
+    await executor.delete('pagamentos_funcionarios',
+        where: 'loja_id = ?', whereArgs: [lojaId]);
+    await executor.delete('turnos_caixa',
+        where: 'loja_id = ?', whereArgs: [lojaId]);
+    await executor.delete('acoes_loja',
+        where: 'loja_id = ?', whereArgs: [lojaId]);
+    await executor.delete('gastos_diarios_loja',
+        where: 'loja_id = ?', whereArgs: [lojaId]);
+  }
+
   static Future<void> salvar(String cpf, List<Loja> lojas) async {
     final db = await BancoDadosService.db;
+    final idsExcluidas = await LojasExcluidasService.carregarIds();
     final lojasValidas = lojas
-        .where((l) => !ehLojaHostFalsa(l.id, l.tags, l.nome))
+        .where(
+          (l) =>
+              !l.excluido &&
+              !idsExcluidas.contains(l.id) &&
+              !ehLojaHostFalsa(l.id, l.tags, l.nome),
+        )
         .toList();
+    final candidatos = _candidatosCpf(cpf);
+    if (candidatos.isEmpty) return;
+    final cpfPlaceholders = List.filled(candidatos.length, '?').join(',');
 
     await db.transaction((txn) async {
       final idsAtuais = lojasValidas.map((l) => l.id).toList();
@@ -270,50 +325,29 @@ class LojasService {
         final lojasParaDeletar = await txn.query(
           'lojas',
           columns: ['id'],
-          where: 'cpf_dono = ?',
-          whereArgs: [cpf],
+          where: 'cpf_dono IN ($cpfPlaceholders)',
+          whereArgs: candidatos,
         );
         for (final row in lojasParaDeletar) {
-          final lId = row['id'] as String;
-          await txn.delete('pedidos', where: 'loja_id = ?', whereArgs: [lId]);
-          await txn.delete('movimentos_estoque',
-              where: 'loja_id = ?', whereArgs: [lId]);
-          await txn.delete('pagamentos_funcionarios',
-              where: 'loja_id = ?', whereArgs: [lId]);
-          await txn.delete('turnos_caixa',
-              where: 'loja_id = ?', whereArgs: [lId]);
-          await txn.delete('acoes_loja',
-              where: 'loja_id = ?', whereArgs: [lId]);
-          await txn.delete('gastos_diarios_loja',
-              where: 'loja_id = ?', whereArgs: [lId]);
+          await _deletarDependenciasLoja(txn, row['id'] as String);
         }
-        await txn.delete('lojas', where: 'cpf_dono = ?', whereArgs: [cpf]);
+        await txn.delete('lojas',
+            where: 'cpf_dono IN ($cpfPlaceholders)', whereArgs: candidatos);
       } else {
         final placeholders = List.filled(idsAtuais.length, '?').join(',');
         final lojasParaDeletar = await txn.query(
           'lojas',
           columns: ['id'],
-          where: 'cpf_dono = ? AND id NOT IN ($placeholders)',
-          whereArgs: [cpf, ...idsAtuais],
+          where: 'cpf_dono IN ($cpfPlaceholders) AND id NOT IN ($placeholders)',
+          whereArgs: [...candidatos, ...idsAtuais],
         );
         for (final row in lojasParaDeletar) {
-          final lId = row['id'] as String;
-          await txn.delete('pedidos', where: 'loja_id = ?', whereArgs: [lId]);
-          await txn.delete('movimentos_estoque',
-              where: 'loja_id = ?', whereArgs: [lId]);
-          await txn.delete('pagamentos_funcionarios',
-              where: 'loja_id = ?', whereArgs: [lId]);
-          await txn.delete('turnos_caixa',
-              where: 'loja_id = ?', whereArgs: [lId]);
-          await txn.delete('acoes_loja',
-              where: 'loja_id = ?', whereArgs: [lId]);
-          await txn.delete('gastos_diarios_loja',
-              where: 'loja_id = ?', whereArgs: [lId]);
+          await _deletarDependenciasLoja(txn, row['id'] as String);
         }
         await txn.delete(
           'lojas',
-          where: 'cpf_dono = ? AND id NOT IN ($placeholders)',
-          whereArgs: [cpf, ...idsAtuais],
+          where: 'cpf_dono IN ($cpfPlaceholders) AND id NOT IN ($placeholders)',
+          whereArgs: [...candidatos, ...idsAtuais],
         );
       }
 
@@ -571,73 +605,137 @@ class LojasService {
   static Future<void> removerReferencia(String cpf, String lojaId) =>
       ReferenciasRepositorioLoja.remover(cpf, lojaId);
 
-  /// Salva ou atualiza uma única loja de forma atômica e isolada no SQLite,
+  /// Salva ou atualiza uma única loja de forma atômica, serializada e isolada no SQLite,
   /// sem recarregar nem tocar nas demais lojas do mesmo CPF dono.
   static Future<void> salvarLojaIndividual(
     Loja loja, {
     bool mesclarColecoesRemotas = false,
-  }) async {
-    if (ehLojaHostFalsa(loja.id, loja.tags, loja.nome)) return;
-    final dono =
-        loja.cpfDonoOriginal.isNotEmpty ? loja.cpfDonoOriginal : 'sistema';
-    final existente = await carregarLojaPorId(loja.id);
-    var lojaConsolidada = consolidarLojaComImagensLocais(
-      loja.copyWith(cpfDonoOriginal: dono),
-      existente,
-      mesclarColecoesRemotas: mesclarColecoesRemotas,
-    );
-    lojaConsolidada = sanitizarCaminhosImagens(lojaConsolidada);
-
-    final db = await BancoDadosService.db;
-    await db.transaction((txn) async {
-      final lojaMap = lojaConsolidada.toJson();
-      final lojaBaseMap = Map<String, dynamic>.from(lojaMap)
-        ..['pedidosLoja'] = const []
-        ..['movimentosEstoque'] = const []
-        ..['pagamentosFuncionarios'] = const []
-        ..['turnosCaixa'] = const []
-        ..['gastosDiarios'] = const [];
-
-      await txn.insert(
-        'lojas',
-        {
-          'id': lojaConsolidada.id,
-          'cpf_dono': dono,
-          'nome': lojaConsolidada.nome,
-          'dados_json': jsonEncode(lojaBaseMap),
-        },
-        conflictAlgorithm: ConflictAlgorithm.replace,
+  }) {
+    if (loja.excluido || ehLojaHostFalsa(loja.id, loja.tags, loja.nome)) {
+      return Future.value();
+    }
+    final anterior = _filasSalvamentoPorLoja[loja.id] ?? Future<void>.value();
+    final atual = anterior.catchError((_) {}).then((_) async {
+      if (await LojasExcluidasService.estaExcluida(loja.id)) return;
+      final dono =
+          loja.cpfDonoOriginal.isNotEmpty ? loja.cpfDonoOriginal : 'sistema';
+      final existente = await carregarLojaPorId(loja.id);
+      var lojaConsolidada = consolidarLojaComImagensLocais(
+        loja.copyWith(cpfDonoOriginal: dono),
+        existente,
+        mesclarColecoesRemotas: mesclarColecoesRemotas,
       );
+      lojaConsolidada = sanitizarCaminhosImagens(lojaConsolidada);
 
-      await PedidosRepositorioLoja.salvarLote(
-        txn,
-        lojaConsolidada.id,
-        lojaConsolidada.pedidosLoja,
-      );
+      final db = await BancoDadosService.db;
+      await db.transaction((txn) async {
+        final lojaMap = lojaConsolidada.toJson();
+        final lojaBaseMap = Map<String, dynamic>.from(lojaMap)
+          ..['pedidosLoja'] = const []
+          ..['movimentosEstoque'] = const []
+          ..['pagamentosFuncionarios'] = const []
+          ..['turnosCaixa'] = const []
+          ..['acoes'] = const []
+          ..['gastosDiarios'] = const [];
 
-      await MovimentosRepositorioLoja.salvarLote(
-        txn,
-        lojaConsolidada.id,
-        lojaConsolidada.movimentosEstoque,
-      );
+        await txn.insert(
+          'lojas',
+          {
+            'id': lojaConsolidada.id,
+            'cpf_dono': dono,
+            'nome': lojaConsolidada.nome,
+            'dados_json': jsonEncode(lojaBaseMap),
+          },
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
 
-      await PagamentosRepositorioLoja.salvarLote(
-        txn,
-        lojaConsolidada.id,
-        lojaConsolidada.pagamentosFuncionarios,
-      );
+        await PedidosRepositorioLoja.salvarLote(
+          txn,
+          lojaConsolidada.id,
+          lojaConsolidada.pedidosLoja,
+        );
 
-      await TurnosRepositorioLoja.salvarLote(
-        txn,
-        lojaConsolidada.id,
-        lojaConsolidada.turnosCaixa,
-      );
+        await MovimentosRepositorioLoja.salvarLote(
+          txn,
+          lojaConsolidada.id,
+          lojaConsolidada.movimentosEstoque,
+        );
 
-      await GastosDiariosRepositorioLoja.salvarLote(
-        txn,
-        lojaConsolidada.id,
-        lojaConsolidada.gastosDiarios,
-      );
+        await PagamentosRepositorioLoja.salvarLote(
+          txn,
+          lojaConsolidada.id,
+          lojaConsolidada.pagamentosFuncionarios,
+        );
+
+        await TurnosRepositorioLoja.salvarLote(
+          txn,
+          lojaConsolidada.id,
+          lojaConsolidada.turnosCaixa,
+        );
+
+        await AcoesRepositorioLoja.salvarLote(
+          txn,
+          lojaConsolidada.id,
+          lojaConsolidada.acoes,
+        );
+
+        await GastosDiariosRepositorioLoja.salvarLote(
+          txn,
+          lojaConsolidada.id,
+          lojaConsolidada.gastosDiarios,
+        );
+      });
+    });
+    _filasSalvamentoPorLoja[loja.id] = atual;
+    return atual.whenComplete(() {
+      if (identical(_filasSalvamentoPorLoja[loja.id], atual)) {
+        _filasSalvamentoPorLoja.remove(loja.id);
+      }
+    });
+  }
+
+  /// Remove fisicamente uma loja e todas as suas coleções/referências/convites do SQLite local.
+  static Future<void> excluirLojaFisicamenteDoBanco(String lojaId) async {
+    final anterior = _filasSalvamentoPorLoja[lojaId] ?? Future<void>.value();
+    final atual = anterior.catchError((_) {}).then((_) async {
+      final db = await BancoDadosService.db;
+      await db.transaction((txn) async {
+        await _deletarDependenciasLoja(txn, lojaId);
+        await txn.delete('lojas', where: 'id = ?', whereArgs: [lojaId]);
+        await txn.delete(
+          'referencias_loja',
+          where: 'loja_id = ?',
+          whereArgs: [lojaId],
+        );
+        await txn.delete(
+          'outbox_eventos',
+          where: 'loja_id = ?',
+          whereArgs: [lojaId],
+        );
+        final convitesRows = await txn.query('convites');
+        for (final row in convitesRows) {
+          final raw = row['dados_json'] as String? ?? '';
+          if (raw.contains(lojaId)) {
+            try {
+              final mapa = jsonDecode(raw) as Map<String, dynamic>;
+              if (mapa['lojaId'] == lojaId) {
+                await txn.delete(
+                  'convites',
+                  where: 'id = ?',
+                  whereArgs: [row['id']],
+                );
+              }
+            } catch (_) {}
+          }
+        }
+      });
+      await OutboxPdvService.limparPorLoja(lojaId);
+    });
+    _filasSalvamentoPorLoja[lojaId] = atual;
+    return atual.whenComplete(() {
+      if (identical(_filasSalvamentoPorLoja[lojaId], atual)) {
+        _filasSalvamentoPorLoja.remove(lojaId);
+      }
     });
   }
 
@@ -646,6 +744,56 @@ class LojasService {
     String pedidoId,
   ) =>
       PedidosRepositorioLoja.excluirPorId(lojaId, pedidoId);
+
+  /// Grava o pedido marcado com `excluido: true` (tombstone) no SQLite local,
+  /// impedindo que reapareça em reconciliações de rede.
+  static Future<void> gravarTombstonePedido(
+    String lojaId,
+    PedidoLoja pedido,
+  ) {
+    final anterior = _filasSalvamentoPorLoja[lojaId] ?? Future<void>.value();
+    final atual = anterior.catchError((_) {}).then((_) async {
+      final db = await BancoDadosService.db;
+      final tombstone = pedido.excluido
+          ? pedido
+          : pedido.copyWith(
+              excluido: true,
+              atualizadaEm: DateTime.now().toUtc(),
+            );
+      await PedidosRepositorioLoja.salvarLote(db, lojaId, [tombstone]);
+    });
+    _filasSalvamentoPorLoja[lojaId] = atual;
+    return atual.whenComplete(() {
+      if (identical(_filasSalvamentoPorLoja[lojaId], atual)) {
+        _filasSalvamentoPorLoja.remove(lojaId);
+      }
+    });
+  }
+
+  /// Grava o turno de caixa marcado com `excluido: true` (tombstone) no SQLite local,
+  /// impedindo que reapareça ao reiniciar o app ou em reconciliações de rede.
+  static Future<void> gravarTombstoneTurno(
+    String lojaId,
+    TurnoCaixa turno,
+  ) {
+    final anterior = _filasSalvamentoPorLoja[lojaId] ?? Future<void>.value();
+    final atual = anterior.catchError((_) {}).then((_) async {
+      final db = await BancoDadosService.db;
+      final tombstone = turno.excluido
+          ? turno
+          : turno.copyWith(
+              excluido: true,
+              atualizadaEm: DateTime.now().toUtc(),
+            );
+      await TurnosRepositorioLoja.salvarLote(db, lojaId, [tombstone]);
+    });
+    _filasSalvamentoPorLoja[lojaId] = atual;
+    return atual.whenComplete(() {
+      if (identical(_filasSalvamentoPorLoja[lojaId], atual)) {
+        _filasSalvamentoPorLoja.remove(lojaId);
+      }
+    });
+  }
 
   static Future<void> excluirMovimentoEstoqueIndividual(
     String lojaId,

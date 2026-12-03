@@ -49,6 +49,8 @@ class CaixaDialog {
           child: Consumer<PdvProvider>(
             builder: (ctx, pdv, child) {
               final expandido = pdv.layoutDesktopAtivo(lojaId);
+              final lojaAtual =
+                  (lojaId != null && lojaId.isNotEmpty) ? pdv.buscarPorId(lojaId) : null;
               final larguraTela = MediaQuery.sizeOf(ctx).width;
               final maxWidth = expandido
                   ? (larguraTela > 1150 ? 1050.0 : larguraTela * 0.92)
@@ -67,12 +69,16 @@ class CaixaDialog {
                     theme: theme,
                     expandido: expandido,
                     lojaId: lojaId,
-                    lojaNome: lojaNome,
-                    lojaCnpj: lojaCnpj,
-                    turnoAberto: turnoAberto,
-                    turnosAnteriores: turnosAnteriores,
-                    pedidosLoja: pedidosLoja,
-                    configuracoesImpressora: configuracoesImpressora,
+                    lojaNome: lojaAtual?.nome ?? lojaNome,
+                    lojaCnpj: lojaAtual?.cnpj ?? lojaCnpj,
+                    turnoAberto: (lojaId != null && lojaAtual != null)
+                        ? pdv.turnoCaixaAberto(lojaId)
+                        : turnoAberto,
+                    turnosAnteriores: lojaAtual?.turnosCaixa ?? turnosAnteriores,
+                    pedidosLoja: lojaAtual?.pedidosLoja ?? pedidosLoja,
+                    configuracoesImpressora:
+                        lojaAtual?.configuracoesImpressora ??
+                            configuracoesImpressora,
                     aoAbrirCaixa: aoAbrirCaixa,
                     aoRegistrarMovimento: aoRegistrarMovimento,
                     aoFecharCaixa: aoFecharCaixa,

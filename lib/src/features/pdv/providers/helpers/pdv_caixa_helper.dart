@@ -9,6 +9,9 @@ class PdvCaixaHelper {
     required String cpf,
     required String nome,
   }) {
+    final jaTemAberto = loja.turnosCaixa.any((t) => !t.excluido && t.aberto);
+    if (jaTemAberto) return loja;
+
     final novoTurno = TurnoCaixa.abrir(
       saldoInicial: saldoInicial,
       abertoPorCpf: cpf,
@@ -40,6 +43,7 @@ class PdvCaixaHelper {
 
     final turnoAtualizado = aberto.copyWith(
       movimentacoes: [...aberto.movimentacoes, mov],
+      atualizadaEm: DateTime.now().toUtc(),
     );
 
     final novosTurnos = loja.turnosCaixa
@@ -59,13 +63,15 @@ class PdvCaixaHelper {
     final aberto = loja.turnoCaixaAberto;
     if (aberto == null) return null;
 
+    final agora = DateTime.now();
     final turnoFechado = aberto.copyWith(
       status: StatusTurnoCaixa.fechado,
-      dataFechamento: DateTime.now(),
+      dataFechamento: agora,
       fechadoPorCpf: cpf,
       fechadoPorNome: nome,
       saldoFinalInformado: saldoInformado,
       observacao: observacao,
+      atualizadaEm: agora.toUtc(),
     );
 
     final novosTurnos = loja.turnosCaixa

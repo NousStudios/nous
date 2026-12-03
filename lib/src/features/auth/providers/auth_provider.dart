@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:nous/src/core/services/preferencias_soberanas_service.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/features/auth/models/usuario_nous.dart';
 import 'package:nous/src/features/auth/providers/helpers/auth_conta_sincronizacao_helper.dart';
@@ -42,6 +43,7 @@ class AuthProvider extends ChangeNotifier {
   Set<String> _dadosReveladosDono = {};
   bool _modoVisitante = false;
   bool _disposed = false;
+  StreamSubscription<Set<String>>? _inscricaoPrefs;
 
   String get cpf => _cpf;
   String? get errorMessage => _errorMessage;
@@ -85,9 +87,18 @@ class AuthProvider extends ChangeNotifier {
   }
 
   Future<void> carregarDadosReveladosDono(String cpf) async {
+    _inscricaoPrefs ??=
+        PreferenciasSoberanasService.aoAtualizarRemotas.listen((chaves) {
+      final atual = _contaAtual?.cpf ?? _cpf;
+      final digitos = CpfValidator.onlyDigits(atual);
+      if (digitos.isEmpty || _disposed) return;
+      if (chaves.contains('dados_revelados_$digitos')) {
+        carregarDadosReveladosDono(atual);
+      }
+    });
     _dadosReveladosDono =
         await AuthPerfilOperacoesHelper.carregarDadosReveladosDono(cpf);
-    notifyListeners();
+    if (!_disposed) notifyListeners();
   }
 
   Future<void> alternarRevelacaoParaDono(String chave) async {

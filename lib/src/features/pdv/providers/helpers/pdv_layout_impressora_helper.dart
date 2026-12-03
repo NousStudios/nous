@@ -97,8 +97,12 @@ class PdvLayoutImpressoraHelper {
     final indice = lojas.indexWhere((loja) => loja.id == id);
     if (indice == -1) return;
 
-    final atualizada =
-        lojas[indice].copyWith(configuracoesImpressora: configuracoes);
+    final agora = DateTime.now();
+    final atualizada = lojas[indice].copyWith(
+      configuracoesImpressora: configuracoes,
+      dadosAtualizadosEm: agora,
+      atualizadaEm: agora,
+    );
     lojas[indice] = atualizada;
     await salvarNoCofre(atualizada);
 
@@ -204,7 +208,12 @@ class PdvLayoutImpressoraHelper {
       camposClientePersonalizados:
           configAtual.camposClientePersonalizados || novas.camposClientePersonalizados,
     );
-    return alvo.copyWith(configuracoesImpressora: configPropagada);
+    final agora = DateTime.now();
+    return alvo.copyWith(
+      configuracoesImpressora: configPropagada,
+      dadosAtualizadosEm: agora,
+      atualizadaEm: agora,
+    );
   }
 
   /// Propaga calibração tipográfica e de impressora térmica da loja de referência para lojas locais

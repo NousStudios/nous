@@ -74,11 +74,12 @@ class PdvEstoqueFinanceiroHelper {
     String formaRecebimento = 'Dinheiro',
     String autorCpf = '',
     String autorNome = '',
+    PedidoLoja? pedidoFallback,
   }) {
     final pedidos = List<PedidoLoja>.from(loja.pedidosLoja);
     final idxPed = pedidos.indexWhere((p) => p.id == pedidoId);
-    if (idxPed == -1) return null;
-    final pedido = pedidos[idxPed];
+    if (idxPed == -1 && pedidoFallback == null) return null;
+    final pedido = idxPed != -1 ? pedidos[idxPed] : pedidoFallback!;
     final valorQuitado = pedido.valorRestante;
     final agora = DateTime.now();
 
@@ -102,7 +103,11 @@ class PdvEstoqueFinanceiroHelper {
       pagamentosFiado: novosPagamentosFiado,
       atualizadaEm: agora,
     );
-    pedidos[idxPed] = pedidoAtualizado;
+    if (idxPed != -1) {
+      pedidos[idxPed] = pedidoAtualizado;
+    } else {
+      pedidos.insert(0, pedidoAtualizado);
+    }
 
     final atualizada = loja.copyWith(pedidosLoja: pedidos);
     return (
@@ -179,25 +184,27 @@ class PdvEstoqueFinanceiroHelper {
     await salvarEAtualizar(atualizada);
   }
 
-  static void executarQuitarPedido({
+  static Future<bool> executarQuitarPedido({
     required Loja loja,
     required String pedidoId,
     required String formaRecebimento,
     required String autorCpf,
     required String autorNome,
     required String autorEmail,
+    PedidoLoja? pedidoFallback,
     required FutureOr<void> Function(Loja) salvarEAtualizar,
     required void Function(double valor, String motivo) registrarSuprimentoCaixa,
     required void Function(RegistroAcao acao) registrarAcao,
-  }) {
+  }) async {
     final res = quitarPedido(
       loja,
       pedidoId,
       formaRecebimento: formaRecebimento,
       autorCpf: autorCpf,
       autorNome: autorNome,
+      pedidoFallback: pedidoFallback,
     );
-    if (res == null) return;
+    if (res == null) return false;
 
     void concluirPosSalvamento() {
       if (formaRecebimento.trim().toLowerCase() == 'dinheiro' &&
@@ -210,15 +217,14 @@ class PdvEstoqueFinanceiroHelper {
 
       final pedidoQuitado = res.pedidoQuitado;
       if (pedidoQuitado != null) {
-        if (ClienteRedeLocal().conectado) {
-          ClienteRedeLocal().enviarPedido(pedidoQuitado);
-        }
         if (ServidorRedeLocal().ativo) {
           ServidorRedeLocal().notificarTodos({
             'tipo': 'pedido_atualizado',
             'lojaId': res.loja.id,
             'pedido': pedidoQuitado.toJson(),
           });
+        } else {
+          ClienteRedeLocal().enviarPedido(pedidoQuitado);
         }
       }
 
@@ -238,9 +244,9 @@ class PdvEstoqueFinanceiroHelper {
 
     final salvamento = salvarEAtualizar(res.loja);
     if (salvamento is Future) {
-      salvamento.then((_) => concluirPosSalvamento());
-    } else {
-      concluirPosSalvamento();
+      await salvamento;
     }
+    concluirPosSalvamento();
+    return true;
   }
 }

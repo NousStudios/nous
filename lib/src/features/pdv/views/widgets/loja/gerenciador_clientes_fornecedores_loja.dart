@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
@@ -22,7 +24,7 @@ class GerenciadorClientesFornecedoresLoja {
   final bool Function() podeEditarAbaLoja;
   final VoidCallback avisarSemPermissao;
   final void Function(void Function()) setState;
-  final VoidCallback persistirListasLoja;
+  final FutureOr<void> Function() persistirListasLoja;
   final void Function(TipoAcao tipo, String descricao) registrarAcao;
   final String Function(double valor) formatarValor;
 
@@ -74,7 +76,8 @@ class GerenciadorClientesFornecedoresLoja {
     );
   }
 
-  void pagarCliente(String clienteId, double valor, String formaPagamento) {
+  Future<void> pagarCliente(
+      String clienteId, double valor, String formaPagamento) async {
     final clientes = obterClientes();
     final pedidos = obterPedidos();
     final indiceCliente = clientes.indexWhere((c) => c.id == clienteId);
@@ -102,13 +105,13 @@ class GerenciadorClientesFornecedoresLoja {
 
     // Persiste primeiro os pedidos abatidos antes de mutar o turno de caixa,
     // evitando que o suprimento assíncrono sobrescreva a lista antiga de pedidos.
-    persistirListasLoja();
+    await persistirListasLoja();
 
     final context = obterContext();
-    if (formaPagamento.trim().toLowerCase() == 'dinheiro') {
+    if (formaPagamento.trim().toLowerCase() == 'dinheiro' && context.mounted) {
       final pdv = context.read<PdvProvider>();
       if (pdv.turnoCaixaAberto(lojaId) != null) {
-        pdv.registrarMovimentoCaixa(
+        await pdv.registrarMovimentoCaixa(
           lojaId,
           tipo: TipoMovimentoCaixa.suprimento,
           valor: valor,
@@ -133,15 +136,15 @@ class GerenciadorClientesFornecedoresLoja {
       if (anterior != null &&
           (anterior.quitado != p.quitado ||
               (anterior.valorPago - p.valorPago).abs() > 0.001)) {
-        if (ClienteRedeLocal().conectado) {
-          ClienteRedeLocal().enviarPedido(p);
-        }
         if (ServidorRedeLocal().ativo) {
           ServidorRedeLocal().notificarTodos({
             'tipo': 'pedido_atualizado',
             'lojaId': lojaId,
             'pedido': p.toJson(),
           });
+        } else {
+          // Envia via REST ou enfileira automaticamente no OutboxPdvService se offline
+          ClienteRedeLocal().enviarPedido(p);
         }
       }
     }

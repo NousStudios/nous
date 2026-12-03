@@ -431,7 +431,7 @@ class PedidoLoja {
   }
 
   bool get aPrazoEmAberto =>
-      status != StatusPedido.cancelado && temAPrazo && !quitado;
+      !excluido && status != StatusPedido.cancelado && temAPrazo && !quitado;
 
   double get valorRestante {
     final restante = valor - valorPago;
@@ -702,6 +702,16 @@ List<PedidoLoja> aplicarPagamentoAPrazo(
     final pedido = abertos[i];
     if (restante <= 0.0001) break;
     final falta = pedido.valorRestante;
+    if (falta <= 0.0001) {
+      if (!pedido.quitado) {
+        atualizados[pedido.id] = pedido.copyWith(
+          quitado: true,
+          valorPago: pedido.valor,
+          atualizadaEm: agora,
+        );
+      }
+      continue;
+    }
     final quitaIntegral = restante >= falta - 0.005;
     final valorAplicado = quitaIntegral ? falta : restante;
     final novoRegistro = PagamentoFiado(

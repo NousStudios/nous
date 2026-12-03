@@ -318,6 +318,15 @@ class BancoDadosService {
     await db.execute(
         'CREATE INDEX IF NOT EXISTS idx_gastos_diarios_loja_data ON gastos_diarios_loja (loja_id, data_hora DESC);');
 
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS lojas_excluidas_nous (
+        loja_id TEXT PRIMARY KEY,
+        cpf_dono TEXT NOT NULL DEFAULT '',
+        nome TEXT NOT NULL DEFAULT '',
+        excluido_em TEXT NOT NULL
+      );
+    ''');
+
     await _migrarAcoesEmbutidasSeNecessario(db);
     await _migrarGastosDiariosEmbutidosSeNecessario(db);
   }
@@ -415,6 +424,15 @@ class BancoDadosService {
 
   static Future<void> _migrarDadosDoSharedPreferencesSeNecessario(
       Database db) async {
+    const chaveMigracaoConcluida = 'nous_migracao_sp_v1_concluida';
+    SharedPreferences? prefs;
+    try {
+      prefs = await SharedPreferences.getInstance();
+      if (prefs.getBool(chaveMigracaoConcluida) == true) {
+        return;
+      }
+    } catch (_) {}
+
     final contagemLojas = _primeiroValorInteiro(
       await db.rawQuery('SELECT COUNT(*) FROM lojas'),
     );
@@ -423,10 +441,13 @@ class BancoDadosService {
     );
 
     if (contagemLojas > 0 || contagemContas > 0) {
+      try {
+        await prefs?.setBool(chaveMigracaoConcluida, true);
+      } catch (_) {}
       return;
     }
 
-    final prefs = await SharedPreferences.getInstance();
+    if (prefs == null) return;
 
     final contasTexto = prefs.getString('nous_contas_cpf');
     if (contasTexto != null && contasTexto.isNotEmpty) {
@@ -608,5 +629,9 @@ class BancoDadosService {
         } catch (_) {}
       }
     }
+
+    try {
+      await prefs.setBool(chaveMigracaoConcluida, true);
+    } catch (_) {}
   }
 }

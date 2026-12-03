@@ -19,6 +19,7 @@ import 'package:nous/src/features/pdv/services/rede_local/helpers/envio_http_cli
 import 'package:nous/src/features/pdv/services/rede_local/helpers/historico_remoto_cliente_helper.dart';
 import 'package:nous/src/features/pdv/services/rede_local/helpers/gerenciador_dispositivo_local.dart';
 import 'package:nous/src/features/pdv/services/rede_local/helpers/gerenciador_ws_cliente_helper.dart';
+import 'package:nous/src/features/pdv/services/rede_local/helpers/sincronizador_preferencias_rede.dart';
 import 'package:nous/src/features/pdv/services/rede_local/reconciliador_loja_rede.dart';
 import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.dart';
 import 'package:nous/src/features/pdv/services/rede_local/sincronizador_usuarios_rede.dart';
@@ -144,6 +145,7 @@ class ClienteRedeLocal {
   /// Inicia escuta UDP para encontrar servidores de lojas transmitindo no Wi-Fi
   /// acompanhada de radar ativo HTTP pela sub-rede local.
   Future<void> iniciarDescoberta({PdvProvider? pdv, AuthProvider? auth}) async {
+    SincronizadorPreferenciasRede.garantirRegistrado();
     if (pdv != null) _pdvProvider = pdv;
     if (auth != null) _authProvider = auth;
     await _descoberta.iniciarDescoberta();

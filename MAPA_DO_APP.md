@@ -7,14 +7,16 @@ Este documento descreve o Nous **por tela**: Tela → Container → Botão → o
 - **(a confirmar)** = informação deduzida do nome do arquivo ou do texto antigo, ainda não conferida no código.
 - Regras detalhadas de negócio: `docs/regras-de-negocio-pdv.md`. Rede/sincronização: `docs/rede-local.md`. Visual: `docs/design-system.md`.
 
-## Mapa Rápido de Reatividade e Ponteiros (para economia de buscas)
-| Domínio | Fonte Reativa / Notifier | Handshake / Sync Principal |
-|---|---|---|
-| **PDV / Lojas / Estoque / Mesas** | `PdvProvider` (`context.watch`) | `ServidorRedeLocal`, `ClienteRedeLocal`, `SincronizadorEstadoLoja` |
-| **Conta / Perfil / Endereço** | `AuthProvider` (`context.watch`) | `ContasNousService`, `GerenciadorWsClienteHelper` |
-| **Timeline / Posts / Stories / Player** | `TimelineService.alteracoesTimelineNotifier` | `TimelineSyncRepositorio`, `TimelineSyncService` |
-| **Chat / Salas / Participantes** | `ChatService.alteracoesChatNotifier` | `ChatProcessadorRedeService`, `SincronizadorChatBalcao` |
-| **Notificações / Sininho** | `NotificacoesProvider` + listeners Chat/Timeline | `NotificacoesDialog`, `ConvitesService` |
+## Mapa Rápido de Reatividade, Persistência e Ponteiros (para economia de buscas)
+| Domínio | Fonte Reativa / Notifier | Persistência Local & Outbox | Handshake / Sync Principal |
+|---|---|---|---|
+| **PDV / Lojas / Estoque / Mesas** | `PdvProvider` (`context.watch`) | SQLite (`lojas`, `pedidos`, `turnos_caixa`, `lojas_excluidas_nous`, `outbox_eventos` via `OutboxPdvService`) | `ServidorRedeLocal`, `ClienteRedeLocal`, `ConsolidadorLojaLocal`, `SincronizadorEstadoLoja` |
+| **Conta / Perfil / Preferências** | `AuthProvider` (`context.watch`), `ThemeController` | SQLite (`contas_usuarios`, `preferencias_usuario` via `PreferenciasSoberanasService`, `validacoes_identidade`) + `SharedPreferences` (hardware/login) | `ContasNousService`, `SincronizadorPreferenciasRede`, `GerenciadorWsClienteHelper` |
+| **Timeline / Posts / Stories / Player** | `TimelineService.alteracoesTimelineNotifier` | SQLite (`publicacoes_sociais`, `stories_sociais`, `outbox_midias` via `OutboxMidiaService`) | `TimelineSyncRepositorio`, `TimelineSyncService` |
+| **Chat / Salas / Participantes** | `ChatService.alteracoesChatNotifier` | SQLite (`conversas_chat`, `mensagens_chat`, `outbox_eventos_chat` via `ChatOutboxERecibosService`) | `ChatProcessadorRedeService`, `SincronizadorChatBalcao` |
+| **Notificações / Sininho** | `NotificacoesProvider` + listeners Chat/Timeline | SQLite (`convites`, `preferencias_usuario` dispensadas por loja/CPF) | `NotificacoesDialog`, `ConvitesService` |
+
+> Inventário completo do que fica local no aparelho vs. o que sincroniza por CPF/Loja em `docs/rede-local.md` (Seção 10).
 
 ---
 
@@ -92,8 +94,8 @@ Dois estados mudam o comportamento de várias telas:
      - Modo Lupa (`search`): abre a tela inicial padrão para novos usuários **Busca e Mapa** (`BuscaMapaView` com `BuscaMapaController`, `MapaGeoService` e `ProjetosComunitariosService`, aberta também ao clicar no endereço completo de uma loja em `VitrineCabecalhoPublicoWidget`; usuários recorrentes voltam para a última aba selecionada na `FloatingBottomNavBar`), exibindo mapa interativo OpenStreetMap (com filtro escuro nativo sem API key via `tileBuilder` + `RepaintBoundary`), barra de pesquisa universal no topo com histórico de pesquisas recentes, busca por voz (Android `RecognizerIntent` / Windows `System.Speech`), filtros ocultos até tocar no botão de filtro (*Ao vivo: Oculto/Ativo*, *Local: Visível/Oculto*, *Todos, Produtos, Serviços, Perfis, Lojas, Endereços, Projetos* — todos ligáveis/desligáveis individualmente e combináveis entre si, com altura adaptável ao tamanho da fonte), subtítulo dinâmico *"Rua, Bairro, Cidade"*, botões flutuantes de **Rotas** e **Centralizar**, marcadores de lojas com miniatura da logo (usando `endereco`, `numero`, `cidade` e `cep`), usuários online somente quando compartilham localização ao vivo, pino vermelho ao clicar no mapa com menu para **Criar projeto** comunitário ou **Rota até aqui**, além de rotas OSRM reais em azul com card inferior (**Iniciar**), inclinação 3D suave, triângulo direcional, bússola (*Norte fixo / Adaptável*) e navegação imersiva sem a barra inferior. Na busca padrão, a seção **Produtos & Serviços** também exibe os itens considerando suas **Categorias** (nome composto e preço somado). Quando apenas **Produtos** e/ou **Serviços** estão ligados e o usuário realiza uma busca (sem perder o foco do campo de texto), a tela sobrepõe o mapa com o catálogo comercial estilo marketplace (`GradeProdutosMercadoWidget` + `CardProdutoMercadoWidget`), ordenado gradualmente por proximidade (GPS prioritário ou endereço da loja, exibindo também itens de outros estados abaixo). Tocar em um item abre `DetalhesProdutoMercadoView` (com seta para voltar à esquerda do cabeçalho, carrossel de fotos clicável para tela cheia via `VisualizadorGaleriaDialog`, selos visuais de **Ativo/Indisponível** e **Loja aberta/fechada**, loja clicável para abrir o Perfil Público `VitrineLojaView`, estrelas reais de avaliação acima de **Comentários**, seleção direta de variantes com preço dinâmico, exibição de taxa por km, diálogo `DialogComentariosProduto` sem dados fictícios com filtro interativo de 1 a 5 estrelas e diálogo centralizado `DialogAdicionarCarrinhoVariantes` com variações pré-selecionadas, quantidade e animação de empacotamento voando até o ícone de Compras). Na busca pública de produtos (`BuscaMapaFiltrosHelper`), itens que pertencem apenas a **Grupos de Componentes** ficam ocultos, mantendo itens avulsos e junções com **Categorias**, e produtos com preço apenas nas variantes exibem *"A partir de R$ ..."*.
      - Modo Player (`play_circle`): **Player Universal** (`PlayerUniversalView` com `PlayerUniversalController`, `MiniPlayerUniversalWidget` e `PlayerUniversalExpandidoView`), centralizando **PDF**, **Música** e **Vídeo** da rede com mini-player persistente, fila (`A SEGUIR`), `LETRA`, `CIFRA` com zoom de fonte e ações sociais.
   4. **Slot 3 (Feeds):**
-     - Modo Descoberta (`explore`): Feed público e memes da rede (em construção).
-     - Modo Conexões (`people`): Feed de amigos e rede de confiança (em construção).
+     - Modo Descoberta (`explore`): Feed público "Para você" (`FeedDescobertaView`).
+     - Modo Conexões (`people`): Feed "Seguindo" com publicações das contas seguidas (`FeedDescobertaView`).
   5. **Slot 4 (Autogestão / Governança):**
      - Modo Autogestão (`hub`): Painel geral de assembleias e deliberações populares (em construção).
      - Modo Governança (`account_tree`): Ferramentas específicas de autogestão (em construção).

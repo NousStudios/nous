@@ -56,6 +56,49 @@ void main() {
       expect(r2, 'Botão de atualização aprimorado.');
       expect(r3, 'Script atualizado.');
     });
+
+    test('simplifica termos técnicos como PDV Provider, SQLite e WebSocket para usuário leigo', () {
+      const linhaTecnica =
+          'Melhorada a sincronização do PDV Provider via WebSocket e SQLite com OutboxPdvService.';
+      const linhaSuiteTestes =
+          'Nova Suíte de Testes de Segurança, Interações de Tela e Rede E2E (`test`, `pdv`).';
+
+      final resultado = ChangelogService.sanitizarLinhaParaUsuario(linhaTecnica);
+
+      expect(resultado, isNotNull);
+      expect(resultado!.toLowerCase(), isNot(contains('pdv provider')));
+      expect(resultado.toLowerCase(), isNot(contains('websocket')));
+      expect(resultado.toLowerCase(), isNot(contains('sqlite')));
+      expect(resultado.toLowerCase(), isNot(contains('outboxpdvservice')));
+      expect(resultado, contains('sistema de vendas'));
+      expect(resultado, contains('rede local'));
+      expect(resultado, contains('memória do aparelho'));
+      expect(ChangelogService.sanitizarLinhaParaUsuario(linhaSuiteTestes), isNull);
+    });
+
+    test('obterPorVersaoExata não retorna versão antiga quando a nova ainda não existe no changelog local', () {
+      final exata = ChangelogService.obterPorVersaoExata('99.99.99');
+      expect(exata, isNull);
+    });
+
+    test('sanitizarMarkdownParaUsuario converte descrição da release do GitHub em itens simples', () {
+      const releaseMarkdown = '''
+## Novidades da versão v1.2.0
+### Melhorias Gerais
+- **Vendas mais rápidas (`pdv`):** Melhorado o PDV Provider para salvar pedidos direto na memória do aparelho (SQLite).
+  - Detalhe técnico interno via PdvProvider.copyWith.
+- **Nova Suíte de Testes (`test`):** Adicionados 10 novos testes.
+''';
+
+      final itens = ChangelogService.sanitizarMarkdownParaUsuario(releaseMarkdown);
+
+      expect(itens, contains('Melhorias Gerais.'));
+      expect(
+        itens.any((i) => i.contains('sistema de vendas') && !i.contains('PDV Provider') && !i.contains('SQLite')),
+        isTrue,
+      );
+      expect(itens.any((i) => i.contains('copyWith') || i.contains('Suíte de Testes')), isFalse);
+    });
   });
 
   group('SessaoRetorno - Serialização e Desserialização', () {

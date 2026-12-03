@@ -301,8 +301,7 @@ class DespachanteClienteRede {
 
           var alteracoesFinais = alteracoesRemotas;
           if (alteracoesFinais.isEmpty) {
-            final nov = ChangelogService.obterUltimaVersao(versaoRemota) ??
-                ChangelogService.obterUltimaVersao();
+            final nov = ChangelogService.obterPorVersaoExata(versaoRemota);
             if (nov != null && nov.alteracoes.isNotEmpty) {
               alteracoesFinais = nov.alteracoes;
             }

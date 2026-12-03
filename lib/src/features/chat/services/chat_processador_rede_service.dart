@@ -216,6 +216,13 @@ class ChatProcessadorRedeService {
         return;
       }
 
+      if (tipoEvento == 'mensagem_favoritada') {
+        final favVal = payloadMensagem['favorita'] == true || payloadMensagem['favorita'] == 1;
+        await ChatRepositorioSqlite.alternarFavoritaMensagem(msgIdBruto, favoritar: favVal);
+        aoNotificar();
+        return;
+      }
+
       if (tipoEvento == 'mensagem_reacao') {
         final db = await ChatRepositorioSqlite.obterDb();
         final reacoesRaw = payloadMensagem['reacoes'];

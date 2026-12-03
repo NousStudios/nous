@@ -107,6 +107,7 @@ class CardStatusAtualizacao extends StatelessWidget {
               versao: novaInfo.versao,
               descricao: novaInfo.descricao,
               alteracoesRemotas: novaInfo.alteracoes,
+              ehNovaVersao: true,
             ),
             ValueListenableBuilder<bool>(
               valueListenable: AtualizacaoService.baixando,

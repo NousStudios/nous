@@ -126,7 +126,10 @@ class PedidosAcoesHelper {
     final pedido = pedidos[indice];
     final eraNovoEAceitou =
         pedido.status == StatusPedido.novo && novoStatus == StatusPedido.aceito;
-    final pedidoAtualizado = pedido.copyWith(status: novoStatus);
+    final pedidoAtualizado = pedido.copyWith(
+      status: novoStatus,
+      atualizadaEm: DateTime.now().toUtc(),
+    );
 
     final itens = obterItens();
     final movimentos = obterMovimentos();
@@ -188,6 +191,7 @@ class PedidosAcoesHelper {
       comentarioAutorNome: dados.nomeAutor,
       comentarioAutorEmail: dados.emailAutor,
       comentarioDataHora: dados.dataHora,
+      atualizadaEm: DateTime.now().toUtc(),
     );
 
     setState(() {
@@ -211,11 +215,14 @@ class PedidosAcoesHelper {
     if (indice == -1) return;
 
     final pedido = pedidos[indice];
+    if (pedido.status == StatusPedido.cancelado) return;
+    final agora = DateTime.now();
     final cancelado = pedido.copyWith(
       status: StatusPedido.cancelado,
       motivoCancelamento: motivo,
-      dataHoraCancelamento: DateTime.now(),
+      dataHoraCancelamento: agora,
       canceladoPorNome: 'Sistema',
+      atualizadaEm: agora.toUtc(),
     );
     setState(() {
       pedidos[indice] = cancelado;
@@ -232,6 +239,7 @@ class PedidosAcoesHelper {
     final indice = pedidos.indexWhere((p) => p.id == id);
     if (indice == -1) return;
     final pedido = pedidos[indice];
+    if (pedido.status == StatusPedido.cancelado) return;
 
     final resultado = await CancelarPedidoDialog.mostrar(
       obterContext(),
@@ -241,20 +249,24 @@ class PedidosAcoesHelper {
 
     if (resultado == null || !estaMontado()) return;
 
+    final deveEstornarEstoque =
+        resultado.devolverEstoque && !pedido.estoqueEstornado;
+    final agora = DateTime.now();
     final pedidoCancelado = pedido.copyWith(
       status: StatusPedido.cancelado,
       motivoCancelamento: resultado.motivo,
-      dataHoraCancelamento: DateTime.now(),
+      dataHoraCancelamento: agora,
       canceladoPorCpf: obterCpfLogado(),
       canceladoPorNome: obterNomeLogado(),
-      estoqueEstornado: resultado.devolverEstoque,
+      estoqueEstornado: pedido.estoqueEstornado || deveEstornarEstoque,
+      atualizadaEm: agora.toUtc(),
     );
 
     final movimentosEstorno = <MovimentoEstoque>[];
     setState(() {
       pedidos[indice] = pedidoCancelado;
 
-      if (resultado.devolverEstoque) {
+      if (deveEstornarEstoque) {
         movimentosEstorno.addAll(
           EstoqueBaixaService.calcularMovimentosEstorno(
             itensVendidos: pedido.itens,
@@ -277,10 +289,10 @@ class PedidosAcoesHelper {
       TipoAcao.pedidoCancelado,
       'Pedido ${formatarNumeroPedido(pedido.numero)} cancelado '
       '(${formatarValor(pedido.valor)}). Motivo: ${resultado.motivo}'
-      '${resultado.devolverEstoque ? " [Estoque estornado]" : ""}',
+      '${deveEstornarEstoque ? " [Estoque estornado]" : ""}',
     );
 
-    if (resultado.devolverEstoque) {
+    if (deveEstornarEstoque) {
       for (final item in pedido.itens) {
         registrarAcao(
           TipoAcao.movimentoEstoqueRegistrado,
@@ -296,6 +308,7 @@ class PedidosAcoesHelper {
     final indice = _encontrarIndicePedido(pedidos, id);
     if (indice == -1) return;
     final pedido = pedidos[indice];
+    if (pedido.status == StatusPedido.cancelado) return;
 
     final agora = DateTime.now();
     final pedidoCancelado = pedido.copyWith(
@@ -304,6 +317,7 @@ class PedidosAcoesHelper {
       dataHoraCancelamento: agora,
       canceladoPorCpf: obterCpfLogado(),
       canceladoPorNome: obterNomeLogado(),
+      atualizadaEm: agora.toUtc(),
     );
 
     setState(() {
@@ -384,10 +398,25 @@ class PedidosAcoesHelper {
         movimentos.addAll(movimentosEstorno);
       }
     });
-    await LojasService.excluirPedidoIndividual(lojaId, id);
+    final tombstone = pedido.copyWith(
+      lojaId: pedido.lojaId.isNotEmpty ? pedido.lojaId : lojaId,
+      excluido: true,
+      atualizadaEm: DateTime.now().toUtc(),
+    );
+    await LojasService.gravarTombstonePedido(lojaId, tombstone);
     if (pedido.corridaFreteId.trim().isNotEmpty) {
       await CorridasRepositorio.excluirLogicamente(pedido.corridaFreteId);
       DeliveryService.notificarMudanca();
+    }
+    if (ClienteRedeLocal().conectado) {
+      ClienteRedeLocal().enviarPedido(tombstone);
+    }
+    if (ServidorRedeLocal().ativo) {
+      ServidorRedeLocal().notificarTodos({
+        'tipo': 'pedido_atualizado',
+        'lojaId': lojaId,
+        'pedido': tombstone.toJson(),
+      });
     }
     aoPersistir();
 

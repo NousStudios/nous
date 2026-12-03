@@ -35,6 +35,9 @@ class FornecedoresDialog {
           child: Consumer<PdvProvider>(
             builder: (ctx, pdv, child) {
               final expandido = pdv.layoutDesktopAtivo(lojaId);
+              final lojaAtual = (lojaId != null && lojaId.isNotEmpty)
+                  ? pdv.buscarPorId(lojaId)
+                  : null;
               final larguraTela = MediaQuery.sizeOf(ctx).width;
               final maxWidth = expandido
                   ? (larguraTela > 1150 ? 1050.0 : larguraTela * 0.92)
@@ -52,8 +55,8 @@ class FornecedoresDialog {
                   child: _FornecedoresConteudo(
                     theme: theme,
                     expandido: expandido,
-                    clientes: clientes,
-                    fornecedores: fornecedores,
+                    clientes: lojaAtual?.clientesLoja ?? clientes,
+                    fornecedores: lojaAtual?.fornecedoresLoja ?? fornecedores,
                     onSalvar: onSalvar,
                     onExcluir: onExcluir,
                   ),
@@ -113,6 +116,18 @@ class _FornecedoresConteudoState extends State<_FornecedoresConteudo> {
     super.initState();
     _fornecedores = List.of(widget.fornecedores);
     _clientes = List.of(widget.clientes);
+  }
+
+  @override
+  void didUpdateWidget(covariant _FornecedoresConteudo oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.fornecedores != oldWidget.fornecedores ||
+        widget.clientes != oldWidget.clientes) {
+      setState(() {
+        _fornecedores = List.of(widget.fornecedores);
+        _clientes = List.of(widget.clientes);
+      });
+    }
   }
 
   @override

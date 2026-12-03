@@ -346,6 +346,11 @@ class GerenciadorMesasLoja {
 
     if (resultado == null || !context.mounted || !estaMontado()) return;
 
+    final mesasAtuais = obterMesas();
+    final indiceAtual = mesasAtuais.indexWhere((m) => m.id == mesa.id);
+    if (indiceAtual == -1 || mesasAtuais[indiceAtual].itens.isEmpty) return;
+    final mesaAtual = mesasAtuais[indiceAtual];
+
     final lojaAtual = context.read<PdvProvider>().buscarPorId(lojaId);
     final pedidos = obterPedidos();
     final proximoNumero = pedidos.fold<int>(
@@ -354,8 +359,7 @@ class GerenciadorMesasLoja {
         ) +
         1;
 
-    final itensVendidos = mesa.itens.map((i) => i.item).toList();
-    final totalValor = mesa.totalAcumulado;
+    final itensVendidos = mesaAtual.itens.map((i) => i.item).toList();
     final nomesItens = itensVendidos
         .map((i) => '${i.quantidade}x ${i.nomeItem}')
         .join(', ');

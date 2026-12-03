@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:nous/src/core/services/assinatura_rede_service.dart';
 import 'package:nous/src/core/services/banco_dados_service.dart';
 import 'package:nous/src/core/services/som_service.dart';
 import 'package:nous/src/core/utils/json_isolate_utils.dart';
@@ -23,6 +24,53 @@ import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.da
 /// Roteador responsável pelos endpoints REST de Loja, Pedidos, Estoque e Mesas no Servidor Local.
 class RoteadorLojaPedidos {
   RoteadorLojaPedidos._();
+
+  static Future<bool> _verificarAutorizacaoEAssinatura(
+    HttpRequest request,
+    Loja lojaAtual,
+    Map<String, dynamic> dados, {
+    bool permitirNaoMembroSePedidoNovo = false,
+    PedidoLoja? pedido,
+  }) async {
+    final ehMembro =
+        AutorizadorLojaBalcao.remetenteHttpAutorizado(request, lojaAtual);
+    if (!ehMembro) {
+      final podeAutoatendimento = permitirNaoMembroSePedidoNovo &&
+          pedido != null &&
+          pedido.status == StatusPedido.novo &&
+          !pedido.quitado &&
+          pedido.valorPago <= 0.0;
+      if (!podeAutoatendimento) {
+        ServidorRedeLocal.responderJson(
+          request,
+          {
+            'sucesso': false,
+            'mensagem':
+                'Apenas membros autorizados podem executar esta operação na loja.',
+          },
+          statusCode: HttpStatus.forbidden,
+        );
+        return false;
+      }
+    }
+
+    if ((dados['assinaturaEd25519'] as String? ?? '').trim().isNotEmpty) {
+      final integra = await AssinaturaRedeService.verificarPayload(dados);
+      if (!integra) {
+        ServidorRedeLocal.responderJson(
+          request,
+          {
+            'sucesso': false,
+            'mensagem': 'Assinatura Ed25519 inválida ou adulterada.',
+          },
+          statusCode: HttpStatus.forbidden,
+        );
+        return false;
+      }
+    }
+
+    return true;
+  }
 
   static Future<bool> atender(
     HttpRequest request, {
@@ -260,28 +308,12 @@ class RoteadorLojaPedidos {
           );
 
           if (lojaAtual != null) {
-            final cpfRemetente = (request.headers.value('x-cpf-remetente') ?? '')
-                .replaceAll(RegExp(r'\D'), '');
-            if (cpfRemetente.isNotEmpty) {
-              final donoNorm =
-                  lojaAtual.cpfDonoOriginal.replaceAll(RegExp(r'\D'), '');
-              final ehMembroAutorizado = cpfRemetente == donoNorm ||
-                  lojaAtual.membros.any(
-                    (m) => m.cpf.replaceAll(RegExp(r'\D'), '') == cpfRemetente,
-                  );
-              if (!ehMembroAutorizado) {
-                ServidorRedeLocal.responderJson(
-                  request,
-                  {
-                    'sucesso': false,
-                    'mensagem':
-                        'Apenas membros autorizados podem atualizar esta loja.',
-                  },
-                  statusCode: HttpStatus.forbidden,
-                );
-                return true;
-              }
-            }
+            final autorizado = await _verificarAutorizacaoEAssinatura(
+              request,
+              lojaAtual,
+              dados,
+            );
+            if (!autorizado) return true;
 
             for (final m in lojaAtual.membros) {
               final aindaExiste =
@@ -370,6 +402,12 @@ class RoteadorLojaPedidos {
           );
           return true;
         }
+        final autorizado = await _verificarAutorizacaoEAssinatura(
+          request,
+          lojaAtual,
+          dados,
+        );
+        if (!autorizado) return true;
 
         final encontrados = <String, PedidoLoja>{};
         for (final p in lojaAtual.pedidosLoja) {
@@ -442,6 +480,14 @@ class RoteadorLojaPedidos {
           );
           return true;
         }
+        final autorizado = await _verificarAutorizacaoEAssinatura(
+          request,
+          lojaAtual,
+          dados,
+          permitirNaoMembroSePedidoNovo: true,
+          pedido: pedido,
+        );
+        if (!autorizado) return true;
 
         if (servidor.pdvProvider != null) {
           {
@@ -452,19 +498,35 @@ class RoteadorLojaPedidos {
                 pedidos[idx],
                 pedido,
               );
-              pedidos[idx] = pedidoMesclado;
-              servidor.pdvProvider!.atualizarListasLoja(
+              if (pedidoMesclado.excluido) {
+                pedidos.removeAt(idx);
+                await LojasService.gravarTombstonePedido(
+                  lojaAtual.id,
+                  pedidoMesclado,
+                );
+              } else {
+                pedidos[idx] = pedidoMesclado;
+              }
+              await servidor.pdvProvider!.atualizarListasLoja(
                 lojaAtual.id,
                 pedidos: pedidos,
               );
 
               servidor.notificarTodos({
                 'tipo': 'pedido_atualizado',
+                'lojaId': lojaAtual.id,
                 'pedido': pedidoMesclado.toJson(),
+              });
+            } else if (pedido.excluido) {
+              await LojasService.gravarTombstonePedido(lojaAtual.id, pedido);
+              servidor.notificarTodos({
+                'tipo': 'pedido_atualizado',
+                'lojaId': lojaAtual.id,
+                'pedido': pedido.toJson(),
               });
             } else {
               pedidos.insert(0, pedido);
-              servidor.pdvProvider!.atualizarListasLoja(
+              await servidor.pdvProvider!.atualizarListasLoja(
                 lojaAtual.id,
                 pedidos: pedidos,
               );
@@ -526,6 +588,12 @@ class RoteadorLojaPedidos {
           );
           return true;
         }
+        final autorizado = await _verificarAutorizacaoEAssinatura(
+          request,
+          lojaAtual,
+          dados,
+        );
+        if (!autorizado) return true;
 
         if (servidor.pdvProvider != null) {
           {
@@ -533,7 +601,7 @@ class RoteadorLojaPedidos {
                 List<MovimentoEstoque>.from(lojaAtual.movimentosEstoque);
             if (!movs.any((m) => m.id == mov.id)) {
               movs.insert(0, mov);
-              servidor.pdvProvider!.atualizarListasLoja(
+              await servidor.pdvProvider!.atualizarListasLoja(
                 lojaAtual.id,
                 movimentosEstoque: movs,
               );
@@ -589,6 +657,12 @@ class RoteadorLojaPedidos {
           );
           return true;
         }
+        final autorizado = await _verificarAutorizacaoEAssinatura(
+          request,
+          lojaAtual,
+          dados,
+        );
+        if (!autorizado) return true;
 
         if (servidor.pdvProvider != null) {
           {
@@ -619,7 +693,7 @@ class RoteadorLojaPedidos {
             } else {
               mesas.add(mesaEfetiva);
             }
-            servidor.pdvProvider!.atualizarListasLoja(
+            await servidor.pdvProvider!.atualizarListasLoja(
               lojaAtual.id,
               mesas: mesas,
             );

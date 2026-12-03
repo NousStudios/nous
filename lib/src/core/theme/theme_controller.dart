@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -242,19 +243,37 @@ class ThemeController {
 
   static String? _cpfAtivo;
   static String? get cpfAtivo => _cpfAtivo;
+  static StreamSubscription<Set<String>>? _inscricaoPrefsRemotas;
+
+  static String _normalizarCpf(String? cpf) =>
+      (cpf ?? '').replaceAll(RegExp(r'\D'), '');
 
   static String _keyTemaAtual([String? cpf]) {
-    final alvo = cpf ?? _cpfAtivo;
-    return (alvo != null && alvo.trim().isNotEmpty)
-        ? '${_currentThemePrefsKey}_${alvo.trim()}'
-        : _currentThemePrefsKey;
+    final alvo = _normalizarCpf(cpf ?? _cpfAtivo);
+    return alvo.isNotEmpty ? '${_currentThemePrefsKey}_$alvo' : _currentThemePrefsKey;
   }
 
   static String _keyTemasSalvos([String? cpf]) {
-    final alvo = cpf ?? _cpfAtivo;
-    return (alvo != null && alvo.trim().isNotEmpty)
-        ? '${_savedThemesPrefsKey}_${alvo.trim()}'
-        : _savedThemesPrefsKey;
+    final alvo = _normalizarCpf(cpf ?? _cpfAtivo);
+    return alvo.isNotEmpty ? '${_savedThemesPrefsKey}_$alvo' : _savedThemesPrefsKey;
+  }
+
+  static void _garantirEscutaRemota() {
+    _inscricaoPrefsRemotas ??=
+        PreferenciasSoberanasService.aoAtualizarRemotas.listen((chaves) {
+      final cpf = _cpfAtivo;
+      if (cpf == null || cpf.isEmpty) return;
+      final alterouTema = chaves.any(
+        (c) =>
+            c == _keyTemaAtual(cpf) ||
+            c == _keyTemasSalvos(cpf) ||
+            c.startsWith('${_currentThemePrefsKey}_$cpf') ||
+            c.startsWith('${_savedThemesPrefsKey}_$cpf'),
+      );
+      if (alterouTema) {
+        carregarTemaDoUsuario(cpf);
+      }
+    });
   }
 
   static const double minFontScale = 0.7;
@@ -424,13 +443,20 @@ class ThemeController {
   }
 
   static Future<void> carregarTemaDoUsuario(String cpf) async {
-    final cpfLimpo = cpf.trim();
+    _garantirEscutaRemota();
+    final cpfLimpo = _normalizarCpf(cpf);
     if (cpfLimpo.isEmpty) return;
     _cpfAtivo = cpfLimpo;
 
     final chaveUsuario = _keyTemaAtual(cpfLimpo);
-    final rawThemeJson =
+    var rawThemeJson =
         await PreferenciasSoberanasService.obterTexto(chaveUsuario);
+    if ((rawThemeJson == null || rawThemeJson.isEmpty) &&
+        cpf.trim() != cpfLimpo) {
+      rawThemeJson = await PreferenciasSoberanasService.obterTexto(
+        '${_currentThemePrefsKey}_${cpf.trim()}',
+      );
+    }
 
     if (rawThemeJson != null && rawThemeJson.isNotEmpty) {
       try {
@@ -503,6 +529,7 @@ class ThemeController {
   }
 
   static Future<void> init() async {
+    _garantirEscutaRemota();
     final prefs = await SharedPreferences.getInstance();
 
     final rawTheme = prefs.getString(_currentThemePrefsKey);

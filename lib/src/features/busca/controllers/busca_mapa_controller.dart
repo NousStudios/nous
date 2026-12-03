@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:nous/src/core/services/preferencias_soberanas_service.dart';
 import 'package:nous/src/features/auth/models/usuario_nous.dart';
 import 'package:nous/src/features/busca/controllers/helpers/busca_mapa_coordenadas_helper.dart';
 import 'package:nous/src/features/busca/controllers/helpers/busca_mapa_filtros_helper.dart';
@@ -78,6 +79,7 @@ class BuscaMapaController extends ChangeNotifier {
 
   Timer? _debounceEnderecos;
   DateTime? _ultimoRecalculoRota;
+  StreamSubscription<Set<String>>? _inscricaoPrefsMapa;
 
   void _moverCameraSuave(
     LatLng destino,
@@ -107,6 +109,7 @@ class BuscaMapaController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _inscricaoPrefsMapa?.cancel();
     _debounceEnderecos?.cancel();
     mapController.dispose();
     super.dispose();
@@ -118,6 +121,18 @@ class BuscaMapaController extends ChangeNotifier {
     String cpfUsuario = '',
   }) async {
     cpfAtivo = cpfUsuario;
+    _inscricaoPrefsMapa ??=
+        PreferenciasSoberanasService.aoAtualizarRemotas.listen((chaves) async {
+      if (_disposed) return;
+      if (chaves.any((c) => c.startsWith('mapa_'))) {
+        compartilharLocalizacaoTempoReal =
+            await BuscaMapaHistoricoHelper.carregarCompartilharLocalizacao();
+        exibirLocalUsuario =
+            await BuscaMapaHistoricoHelper.carregarExibirLocalUsuario();
+        historicoBusca = await BuscaMapaHistoricoHelper.carregarHistorico();
+        _notificar();
+      }
+    });
     if (lojaDestinoInicial != null) {
       modoRota = true;
       destinoRotaLabel = lojaDestinoInicial.nome;

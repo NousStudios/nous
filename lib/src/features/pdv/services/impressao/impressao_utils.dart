@@ -22,6 +22,7 @@ const List<String> kFormasDePagamentoImpressao = [
   'Débito',
   'Crédito',
   'Voucher',
+  'Outro',
   'À Prazo',
 ];
 

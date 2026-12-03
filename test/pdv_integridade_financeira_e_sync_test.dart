@@ -1,0 +1,324 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nous/src/features/pdv/models/loja.dart';
+import 'package:nous/src/features/pdv/models/movimento_estoque.dart';
+import 'package:nous/src/features/pdv/models/pagamento_funcionario.dart';
+import 'package:nous/src/features/pdv/models/pedido_loja.dart';
+import 'package:nous/src/features/pdv/models/turno_caixa.dart';
+import 'package:nous/src/features/pdv/providers/helpers/pdv_caixa_helper.dart';
+import 'package:nous/src/features/pdv/services/backup_merge_helper.dart';
+import 'package:nous/src/features/pdv/services/loja/consolidador_loja_local.dart';
+import 'package:nous/src/features/pdv/views/widgets/financeiro/financeiro_operacoes_helper.dart';
+import 'package:nous/src/features/pdv/views/widgets/nova_venda/calculadora_nova_venda.dart';
+
+void main() {
+  group('Integridade Financeira e Cálculos do PDV', () {
+    test('calcularTotalAReceber não duplica pedido aceito com pagamento parcial',
+        () {
+      final pedidoParcial = PedidoLoja(
+        id: 'ped-parcial-1',
+        numero: 10,
+        clienteNome: 'Maria',
+        produtoNome: 'Almoço',
+        dataHora: DateTime(2026, 12, 3, 12, 0),
+        valor: 100.0,
+        status: StatusPedido.aceito,
+        formaPagamento: 'À Prazo',
+        quitado: false,
+        valorPago: 30.0,
+      );
+
+      final total = FinanceiroOperacoesHelper.calcularTotalAReceber(
+        pedidosAceitos: [pedidoParcial],
+        vendasConcluidas: [pedidoParcial],
+      );
+
+      expect(total, closeTo(70.0, 0.001));
+    });
+
+    test('formasDePagamento inclui Outro e soma bate com calcularTotalEntradas',
+        () {
+      expect(
+        FinanceiroOperacoesHelper.formasDePagamento.contains('Outro'),
+        isTrue,
+      );
+
+      final agora = DateTime(2026, 12, 3, 14, 0);
+      final pedidoFiadoQuitadoOutro = PedidoLoja(
+        id: 'ped-outro-1',
+        numero: 11,
+        clienteNome: 'João',
+        produtoNome: 'Produto',
+        dataHora: agora.subtract(const Duration(days: 2)),
+        valor: 50.0,
+        status: StatusPedido.concluido,
+        formaPagamento: 'À Prazo',
+        quitado: true,
+        valorPago: 50.0,
+        pagamentosFiado: [
+          PagamentoFiado(
+            id: 'pg-1',
+            dataHora: agora,
+            valor: 50.0,
+            formaPagamento: 'Outro',
+          ),
+        ],
+      );
+
+      final porOutro = FinanceiroOperacoesHelper.calcularEntradasPorForma(
+        const [],
+        'Outro',
+        pedidosComFiado: [pedidoFiadoQuitadoOutro],
+        desde: DateTime(2026, 12, 3, 0, 0),
+        ate: DateTime(2026, 12, 3, 23, 59),
+      );
+      final totalEntradas = FinanceiroOperacoesHelper.calcularTotalEntradas(
+        const [],
+        pedidosComFiado: [pedidoFiadoQuitadoOutro],
+        desde: DateTime(2026, 12, 3, 0, 0),
+        ate: DateTime(2026, 12, 3, 23, 59),
+      );
+
+      expect(porOutro, closeTo(50.0, 0.001));
+      expect(totalEntradas, closeTo(50.0, 0.001));
+    });
+
+    test('Pedidos excluídos são ignorados em aPrazoEmAberto, entradas e turno',
+        () {
+      final agora = DateTime(2026, 12, 3, 15, 0);
+      final pedidoExcluido = PedidoLoja(
+        id: 'ped-excl-1',
+        numero: 12,
+        clienteNome: 'Carlos',
+        produtoNome: 'Item',
+        dataHora: agora,
+        valor: 80.0,
+        status: StatusPedido.concluido,
+        formaPagamento: 'À Prazo',
+        quitado: false,
+        excluido: true,
+      );
+
+      expect(pedidoExcluido.aPrazoEmAberto, isFalse);
+      expect(
+        FinanceiroOperacoesHelper.calcularTotalAReceber(
+          pedidosAceitos: [pedidoExcluido],
+          vendasConcluidas: [pedidoExcluido],
+        ),
+        0.0,
+      );
+      final vendasTurno = FinanceiroOperacoesHelper.calcularVendasTurno(
+        [pedidoExcluido],
+        agora.subtract(const Duration(hours: 1)),
+      );
+      expect(vendasTurno.aPrazo, 0.0);
+      expect(vendasTurno.dinheiro, 0.0);
+      expect(vendasTurno.eletronico, 0.0);
+    });
+
+    test('calcularValorOuPorcentagem arredonda percentual para 2 casas', () {
+      final resultado =
+          CalculadoraNovaVenda.calcularValorOuPorcentagem('10%', 33.33);
+      expect(resultado, 3.33);
+    });
+
+    test('aplicarPagamentoAPrazo não cria PagamentoFiado com valor zero', () {
+      final pedidoSemSaldo = PedidoLoja(
+        id: 'ped-zero',
+        numero: 13,
+        clienteNome: 'Ana',
+        produtoNome: 'Item',
+        dataHora: DateTime(2026, 12, 3, 10, 0),
+        valor: 40.0,
+        status: StatusPedido.concluido,
+        formaPagamento: 'À Prazo',
+        quitado: false,
+        valorPago: 40.0,
+      );
+
+      final resultado = aplicarPagamentoAPrazo(
+        [pedidoSemSaldo],
+        '',
+        20.0,
+        clienteNome: 'Ana',
+        formaPagamento: 'Pix',
+      );
+
+      expect(resultado.first.quitado, isTrue);
+      expect(resultado.first.pagamentosFiado, isEmpty);
+    });
+  });
+
+  group('Tombstones, Caixa e Mesclagem Soberana', () {
+    test('PdvCaixaHelper bloqueia duplo turno aberto e exclui com tombstone',
+        () {
+      final lojaInicial = Loja(
+        id: 'loja-1',
+        nome: 'Loja Teste',
+        cnpj: '',
+        telefone: '',
+        endereco: '',
+        numero: '',
+        email: '',
+        categorias: '',
+        tags: '',
+        cpfDonoOriginal: '11122233344',
+      );
+
+      final comPrimeiro = PdvCaixaHelper.abrirCaixa(
+        lojaInicial,
+        saldoInicial: 100.0,
+        cpf: '11122233344',
+        nome: 'Dono',
+      );
+      expect(comPrimeiro.turnosCaixa.length, 1);
+
+      final tentativaSegundo = PdvCaixaHelper.abrirCaixa(
+        comPrimeiro,
+        saldoInicial: 200.0,
+        cpf: '11122233344',
+        nome: 'Dono',
+      );
+      expect(tentativaSegundo.turnosCaixa.length, 1);
+
+      final turnoId = comPrimeiro.turnosCaixa.first.id;
+      final aposExclusao =
+          PdvCaixaHelper.excluirTurnoCaixa(comPrimeiro, turnoId);
+      expect(aposExclusao.turnosCaixa, isEmpty);
+      expect(
+        FinanceiroOperacoesHelper.obterUltimoTurno([
+          comPrimeiro.turnosCaixa.first.copyWith(excluido: true),
+        ]),
+        isNull,
+      );
+    });
+
+    test('Quitação de estoque e funcionário nunca regride na mesclagem', () {
+      final tAntigo = DateTime.utc(2026, 12, 3, 10, 0);
+      final movPagoSemTs = MovimentoEstoque(
+        id: 'mov-1',
+        itemId: 'item-1',
+        tipo: TipoMovimentoEstoque.entrada,
+        quantidade: 5,
+        custoUnitario: 10,
+        dataHora: DateTime(2026, 12, 3, 9, 0),
+        formaPagamento: 'À Prazo',
+        pago: true,
+        atualizadaEm: null,
+      );
+      final movNaoPagoComTs = movPagoSemTs.copyWith(
+        pago: false,
+        atualizadaEm: tAntigo,
+      );
+
+      final mescladoMov = ConsolidadorLojaLocal.mesclarDoisMovimentosEstoque(
+        movNaoPagoComTs,
+        movPagoSemTs,
+      );
+      expect(mescladoMov.pago, isTrue);
+
+      final pagPagoSemTs = PagamentoFuncionario(
+        id: 'pag-1',
+        cpf: '123',
+        nome: 'Func',
+        valor: 150,
+        dataHora: DateTime(2026, 12, 3, 9, 0),
+        formaPagamento: 'À Prazo',
+        pago: true,
+      );
+      final pagNaoPagoComTs = pagPagoSemTs.copyWith(
+        pago: false,
+        atualizadaEm: tAntigo,
+      );
+
+      final mescladoPag =
+          ConsolidadorLojaLocal.mesclarDoisPagamentosFuncionario(
+        pagNaoPagoComTs,
+        pagPagoSemTs,
+      );
+      expect(mescladoPag.pago, isTrue);
+    });
+
+    test('BackupMergeHelper mescla fechamento de turno e quitação de estoque',
+        () {
+      final abertura = DateTime(2026, 12, 3, 8, 0);
+      final fechamento = DateTime(2026, 12, 3, 18, 0);
+
+      final lojaLocal = Loja(
+        id: 'loja-1',
+        nome: 'Loja',
+        cnpj: '',
+        telefone: '',
+        endereco: '',
+        numero: '',
+        email: '',
+        categorias: '',
+        tags: '',
+        turnosCaixa: [
+          TurnoCaixa(
+            id: 't-1',
+            dataAbertura: abertura,
+            status: StatusTurnoCaixa.aberto,
+            saldoInicial: 50.0,
+          ),
+        ],
+        movimentosEstoque: [
+          MovimentoEstoque(
+            id: 'm-1',
+            itemId: 'i-1',
+            tipo: TipoMovimentoEstoque.entrada,
+            quantidade: 2,
+            custoUnitario: 20,
+            dataHora: abertura,
+            formaPagamento: 'À Prazo',
+            pago: false,
+          ),
+        ],
+      );
+
+      final lojaBackup = Loja(
+        id: 'loja-1',
+        nome: 'Loja',
+        cnpj: '',
+        telefone: '',
+        endereco: '',
+        numero: '',
+        email: '',
+        categorias: '',
+        tags: '',
+        turnosCaixa: [
+          TurnoCaixa(
+            id: 't-1',
+            dataAbertura: abertura,
+            dataFechamento: fechamento,
+            status: StatusTurnoCaixa.fechado,
+            saldoInicial: 50.0,
+            saldoFinalInformado: 150.0,
+            atualizadaEm: fechamento.toUtc(),
+          ),
+        ],
+        movimentosEstoque: [
+          MovimentoEstoque(
+            id: 'm-1',
+            itemId: 'i-1',
+            tipo: TipoMovimentoEstoque.entrada,
+            quantidade: 2,
+            custoUnitario: 20,
+            dataHora: abertura,
+            formaPagamento: 'À Prazo',
+            pago: true,
+            atualizadaEm: fechamento.toUtc(),
+          ),
+        ],
+      );
+
+      final mesclada = BackupMergeHelper.mesclarLojas(
+        existente: lojaLocal,
+        importada: lojaBackup,
+      );
+
+      expect(mesclada.turnosCaixa.first.aberto, isFalse);
+      expect(mesclada.turnosCaixa.first.saldoFinalInformado, 150.0);
+      expect(mesclada.movimentosEstoque.first.pago, isTrue);
+    });
+  });
+}

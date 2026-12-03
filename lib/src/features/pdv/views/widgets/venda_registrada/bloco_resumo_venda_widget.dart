@@ -241,35 +241,46 @@ class BlocoResumoVendaWidget extends StatelessWidget {
 
     if (resultado == null || !context.mounted) return;
 
-    context.read<PdvProvider>().quitarPedidoLoja(
+    final ok = await context.read<PdvProvider>().quitarPedidoLoja(
           lojaId,
           pedido.id,
           formaRecebimento: resultado,
           autorCpf: autorCpf,
           autorNome: autorNome,
           autorEmail: autorEmail,
+          pedidoFallback: pedido,
         );
 
-    final agora = DateTime.now();
-    final restanteQuitado = pedido.valorRestante;
-    final atualizado = pedido.copyWith(
-      quitado: true,
-      valorPago: pedido.valor,
-      pagamentosFiado: [
-        ...pedido.pagamentosFiado,
-        if (restanteQuitado > 0.005)
-          PagamentoFiado(
-            id: 'pgto_${pedido.id}_${agora.microsecondsSinceEpoch}',
-            dataHora: agora,
-            valor: restanteQuitado,
-            formaPagamento: resultado,
-            autorCpf: autorCpf,
-            autorNome: autorNome,
+    if (!context.mounted) return;
+    if (!ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: theme.cardBackgroundColor,
+          content: Text(
+            'Não foi possível localizar a loja para quitar o pedido.',
+            style: theme.getTextStyle(color: theme.dangerColor),
           ),
-      ],
-      atualizadaEm: agora,
-    );
-    onPedidoAtualizado(atualizado);
+        ),
+      );
+      return;
+    }
+
+    final lojaAtualizada = context.read<PdvProvider>().buscarPorId(lojaId);
+    final pedidoAtualizado = lojaAtualizada?.pedidosLoja
+        .where((p) => p.id == pedido.id)
+        .firstOrNull;
+    if (pedidoAtualizado != null) {
+      onPedidoAtualizado(pedidoAtualizado);
+    } else {
+      final agora = DateTime.now();
+      onPedidoAtualizado(
+        pedido.copyWith(
+          quitado: true,
+          valorPago: pedido.valor,
+          atualizadaEm: agora,
+        ),
+      );
+    }
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(

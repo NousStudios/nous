@@ -109,6 +109,7 @@ class ServidorWsChatSocialHelper {
         tipo == 'mensagem_excluida' ||
         tipo == 'mensagem_reacao' ||
         tipo == 'mensagem_fixada' ||
+        tipo == 'mensagem_favoritada' ||
         tipo == 'comanda_atualizada') {
       await ChatService.processarMensagemRecebidaDaRede(
         dados,

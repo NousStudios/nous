@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
+import 'package:nous/src/core/services/assinatura_rede_service.dart';
 import 'package:nous/src/core/services/som_service.dart';
 import 'package:nous/src/features/notificacoes/models/convite_loja.dart';
 import 'package:nous/src/features/notificacoes/providers/notificacoes_provider.dart';
@@ -9,6 +10,7 @@ import 'package:nous/src/features/pdv/models/cliente.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/services/loja/consolidador_loja_local.dart';
+import 'package:nous/src/features/pdv/services/loja/lojas_excluidas_service.dart';
 import 'package:nous/src/features/pdv/services/lojas_service.dart';
 import 'package:nous/src/features/pdv/services/rede_local/handlers/autorizador_loja_balcao.dart';
 import 'package:nous/src/features/pdv/services/rede_local/handlers/servidor_ws_message_handler.dart';
@@ -23,12 +25,12 @@ class ServidorWsPdvConvitesHelper {
     ServidorWsContext ctx,
   ) async {
     if (tipo == 'pedido_atualizado' || tipo == 'pedido_adicionado') {
-      processarPedidoAtualizado(ws, dados, ctx);
+      await processarPedidoAtualizado(ws, dados, ctx);
       return true;
     }
 
     if (tipo == 'cliente_atualizado') {
-      processarClienteAtualizado(ws, dados, ctx);
+      await processarClienteAtualizado(ws, dados, ctx);
       return true;
     }
 
@@ -50,12 +52,16 @@ class ServidorWsPdvConvitesHelper {
     return false;
   }
 
-  static void processarPedidoAtualizado(
+  static Future<void> processarPedidoAtualizado(
     WebSocket ws,
     Map<String, dynamic> dados,
     ServidorWsContext ctx,
-  ) {
+  ) async {
     if (dados['pedido'] == null || ctx.pdvProvider == null) return;
+    if ((dados['assinaturaEd25519'] as String? ?? '').trim().isNotEmpty &&
+        !(await AssinaturaRedeService.verificarPayload(dados))) {
+      return;
+    }
     final pedido = PedidoLoja.fromJson(
       dados['pedido'] as Map<String, dynamic>,
     );
@@ -80,11 +86,16 @@ class ServidorWsPdvConvitesHelper {
       PedidoLoja pedidoFinal = pedido;
       if (pedido.excluido) {
         pedidos.removeWhere((p) => p.id == pedido.id);
-        LojasService.excluirPedidoIndividual(lojaAtual.id, pedido.id);
+        LojasService.gravarTombstonePedido(lojaAtual.id, pedido);
       } else if (idx != -1) {
         pedidoFinal =
             ConsolidadorLojaLocal.mesclarDoisPedidos(pedidos[idx], pedido);
-        pedidos[idx] = pedidoFinal;
+        if (pedidoFinal.excluido) {
+          pedidos.removeAt(idx);
+          LojasService.gravarTombstonePedido(lojaAtual.id, pedidoFinal);
+        } else {
+          pedidos[idx] = pedidoFinal;
+        }
       } else {
         pedidos.insert(0, pedido);
       }
@@ -110,15 +121,27 @@ class ServidorWsPdvConvitesHelper {
     }
   }
 
-  static void processarClienteAtualizado(
+  static Future<void> processarClienteAtualizado(
     WebSocket ws,
     Map<String, dynamic> dados,
     ServidorWsContext ctx,
-  ) {
+  ) async {
     if (dados['cliente'] == null || ctx.pdvProvider == null) return;
+    if ((dados['assinaturaEd25519'] as String? ?? '').trim().isNotEmpty &&
+        !(await AssinaturaRedeService.verificarPayload(dados))) {
+      return;
+    }
     final cliente = Cliente.fromJson(
       dados['cliente'] as Map<String, dynamic>,
     );
+    final terminal = ctx.terminaisWs[ws];
+    if (terminal?.tipoConexao == 'cliente') {
+      final cpfTerminal = (terminal?.cpf ?? '').replaceAll(RegExp(r'\D'), '');
+      final cpfCliente = cliente.cnpj.replaceAll(RegExp(r'\D'), '');
+      if (cpfTerminal.isEmpty || cpfTerminal != cpfCliente) {
+        return;
+      }
+    }
     final lojaAtiva = ctx.obterLojaAtiva();
     final lojaIdExplicito = (dados['lojaId'] as String?)?.trim() ?? '';
     final lojaIdAlvo = lojaIdExplicito.isNotEmpty
@@ -155,21 +178,53 @@ class ServidorWsPdvConvitesHelper {
     Map<String, dynamic> dados,
     ServidorWsContext ctx,
   ) async {
-    final lojaId = dados['lojaId'] as String?;
+    final lojaId = (dados['lojaId'] as String? ?? '').trim();
+    if (lojaId.isEmpty) return;
+
+    if ((dados['assinaturaEd25519'] as String? ?? '').trim().isNotEmpty &&
+        !(await AssinaturaRedeService.verificarPayload(dados))) {
+      return;
+    }
+
     final lojaAtual = AutorizadorLojaBalcao.obterLojaHospedada(
       lojaIdBruto: lojaId,
       lojaAtiva: ctx.obterLojaAtiva(),
       pdvProvider: ctx.pdvProvider,
       cpfOperadorBalcao: ctx.authProvider?.contaAtual?.cpf,
     );
-    if (lojaAtual != null && ctx.pdvProvider != null) {
-      await ctx.pdvProvider!.excluirLoja(lojaAtual.id, originadaDaRede: true);
-      final payload = jsonEncode({
-        'tipo': 'loja_excluida',
-        'lojaId': lojaAtual.id,
-      });
-      ctx.retransmitirParaOutros(payload, exceto: ws);
+
+    final terminal = ctx.terminaisWs[ws];
+    if (terminal != null) {
+      if (terminal.tipoConexao == 'cliente') return;
+      final cpfTerm = (terminal.cpf ?? '').replaceAll(RegExp(r'\D'), '');
+      final cpfDono =
+          (lojaAtual?.cpfDonoOriginal ?? '').replaceAll(RegExp(r'\D'), '');
+      if (cpfTerm.isNotEmpty && cpfDono.isNotEmpty && cpfTerm != cpfDono) {
+        return;
+      }
     }
+
+    final idEfetivo = lojaAtual?.id ?? lojaId;
+
+    await LojasExcluidasService.registrarExclusao(
+      lojaId: idEfetivo,
+      cpfDono: dados['cpfDono']?.toString() ?? lojaAtual?.cpfDonoOriginal ?? '',
+      nome: dados['nome']?.toString() ?? lojaAtual?.nome ?? '',
+    );
+
+    if (ctx.pdvProvider != null) {
+      await ctx.pdvProvider!.excluirLoja(idEfetivo, originadaDaRede: true);
+    } else {
+      await LojasService.excluirLojaFisicamenteDoBanco(idEfetivo);
+    }
+
+    final payload = jsonEncode({
+      'tipo': 'loja_excluida',
+      'lojaId': idEfetivo,
+      if (dados['cpfDono'] != null) 'cpfDono': dados['cpfDono'],
+      if (dados['nome'] != null) 'nome': dados['nome'],
+    });
+    ctx.retransmitirParaOutros(payload, exceto: ws);
   }
 
   static Future<void> processarNovoConviteLoja(
@@ -182,9 +237,16 @@ class ServidorWsPdvConvitesHelper {
       final convite = ConviteLoja.fromJson(
         dados['convite'] as Map<String, dynamic>,
       );
+      if (await LojasExcluidasService.estaExcluida(convite.lojaId)) {
+        return;
+      }
       Loja? lojaAnexa;
       if (dados['loja'] != null) {
         lojaAnexa = Loja.fromJson(dados['loja'] as Map<String, dynamic>);
+        if (lojaAnexa.excluido ||
+            await LojasExcluidasService.estaExcluida(lojaAnexa.id)) {
+          return;
+        }
         await LojasService.salvarLojaIndividual(lojaAnexa);
       }
       await ConvitesService.adicionar(

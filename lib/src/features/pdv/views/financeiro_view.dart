@@ -197,10 +197,15 @@ class _FinanceiroViewState extends State<FinanceiroView> {
   List<PedidoLoja> _todosPedidosDisponiveis(Loja? loja) {
     final memoria = loja?.pedidosLoja ?? widget.pedidos;
     final mapa = <String, PedidoLoja>{
-      for (final p in _pedidosPeriodoBanco) p.id: p,
+      for (final p in _pedidosPeriodoBanco)
+        if (!p.excluido) p.id: p,
     };
     for (final p in memoria) {
-      mapa[p.id] = p;
+      if (p.excluido) {
+        mapa.remove(p.id);
+      } else {
+        mapa[p.id] = p;
+      }
     }
     return mapa.values.toList()
       ..sort((a, b) => b.dataHora.compareTo(a.dataHora));
@@ -341,12 +346,16 @@ class _FinanceiroViewState extends State<FinanceiroView> {
         if (ate != null && g.dataHora.isAfter(ate)) return false;
         return true;
       }).toList();
+      final todosPedidos = _todosPedidosDisponiveis(loja);
       await ImpressaoService.imprimirFinanceiro(
         config: loja.configuracoesImpressora,
         loja: loja,
         periodo: _rotuloPeriodoAtual,
         vendas: _vendasConcluidas,
         pedidosAceitos: _pedidosAceitos,
+        pedidosComFiado: todosPedidos,
+        desde: desde,
+        ate: ate,
         pagamentos: FinanceiroOperacoesHelper.obterPagamentosDoPeriodo(loja: loja, desde: desde, ate: ate),
         movimentos: FinanceiroOperacoesHelper.obterMovimentosDoPeriodo(loja: loja, desde: desde, ate: ate),
         gastos: gastosDoPeriodo,

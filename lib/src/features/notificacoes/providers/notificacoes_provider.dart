@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:nous/src/core/services/preferencias_soberanas_service.dart';
 import 'package:nous/src/features/notificacoes/models/convite_loja.dart';
@@ -15,13 +16,24 @@ class NotificacoesProvider extends ChangeNotifier {
 
   final Set<String> _notificacoesDispensadasSessao = {};
   final Map<String, Set<String>> _notificacoesDispensadasPorLoja = {};
+  StreamSubscription<Set<String>>? _inscricaoPrefs;
 
   NotificacoesProvider() {
     _instanciaAtiva = this;
+    _inscricaoPrefs =
+        PreferenciasSoberanasService.aoAtualizarRemotas.listen((chaves) {
+      final cpf = _cpfAtual;
+      if (cpf == null || cpf.isEmpty) return;
+      final chave = _chaveDispensadasUsuario;
+      if (chaves.contains(chave)) {
+        carregarParaCpf(cpf);
+      }
+    });
   }
 
   @override
   void dispose() {
+    _inscricaoPrefs?.cancel();
     if (_instanciaAtiva == this) {
       _instanciaAtiva = null;
     }

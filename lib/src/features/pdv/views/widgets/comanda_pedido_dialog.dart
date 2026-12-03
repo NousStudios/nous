@@ -317,7 +317,10 @@ class ComandaPedidoDialog extends StatelessWidget {
                           children: [
                             if (loja != null &&
                                 (pedidoEfetivo.status == StatusPedido.novo ||
-                                    pedidoEfetivo.status == StatusPedido.aceito))
+                                    (pedidoEfetivo.status ==
+                                            StatusPedido.aceito &&
+                                        !pedidoEfetivo.quitado &&
+                                        pedidoEfetivo.valorPago <= 0.005)))
                               IconButton(
                                 visualDensity: VisualDensity.compact,
                                 icon: Icon(

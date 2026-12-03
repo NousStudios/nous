@@ -17,6 +17,9 @@ class ExportadorPdfFinanceiro {
     required String rodape,
     required List<PedidoLoja> vendas,
     required List<PedidoLoja> pedidosAceitos,
+    List<PedidoLoja> pedidosComFiado = const [],
+    DateTime? desde,
+    DateTime? ate,
     required List<PagamentoFuncionario> pagamentos,
     required List<MovimentoEstoque> movimentos,
     List<GastoDiario> gastos = const [],
@@ -41,11 +44,21 @@ class ExportadorPdfFinanceiro {
 
     final entradasPorForma = <String, double>{
       for (final f in kFormasDePagamento)
-        f: FinanceiroOperacoesHelper.calcularEntradasPorForma(vendas, f),
+        f: FinanceiroOperacoesHelper.calcularEntradasPorForma(
+          vendas,
+          f,
+          pedidosComFiado: pedidosComFiado,
+          desde: desde,
+          ate: ate,
+        ),
     };
 
-    final totalEntradas =
-        FinanceiroOperacoesHelper.calcularTotalEntradas(vendas);
+    final totalEntradas = FinanceiroOperacoesHelper.calcularTotalEntradas(
+      vendas,
+      pedidosComFiado: pedidosComFiado,
+      desde: desde,
+      ate: ate,
+    );
     final totalAReceber = FinanceiroOperacoesHelper.calcularTotalAReceber(
       pedidosAceitos: pedidosAceitos,
       vendasConcluidas: vendas,

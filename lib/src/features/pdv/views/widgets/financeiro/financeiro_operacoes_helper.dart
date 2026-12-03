@@ -23,6 +23,7 @@ class FinanceiroOperacoesHelper {
     'Débito',
     'Crédito',
     'Voucher',
+    'Outro',
     'À Prazo',
   ];
 
@@ -193,7 +194,7 @@ class FinanceiroOperacoesHelper {
     final ehPrazo = _ehFormaPrazo(forma);
 
     for (final venda in vendasConcluidas) {
-      if (venda.status == StatusPedido.cancelado) continue;
+      if (venda.excluido || venda.status == StatusPedido.cancelado) continue;
       for (final p in venda.pagamentosLiquidos) {
         final pEhPrazo = _ehFormaPrazo(p.forma);
         if (ehPrazo && pEhPrazo) {
@@ -208,7 +209,7 @@ class FinanceiroOperacoesHelper {
 
     if (!ehPrazo && pedidosComFiado.isNotEmpty) {
       for (final pedido in pedidosComFiado) {
-        if (pedido.status == StatusPedido.cancelado) continue;
+        if (pedido.excluido || pedido.status == StatusPedido.cancelado) continue;
         for (final pg in pedido.pagamentosFiado) {
           if (!_dentroDoPeriodo(pg.dataHora, desde, ate)) continue;
           if (PedidoLoja.mesmaFormaPagamento(pg.formaPagamento, forma)) {
@@ -244,7 +245,7 @@ class FinanceiroOperacoesHelper {
 
     if (pedidosComFiado.isNotEmpty) {
       for (final pedido in pedidosComFiado) {
-        if (pedido.status == StatusPedido.cancelado) continue;
+        if (pedido.excluido || pedido.status == StatusPedido.cancelado) continue;
         for (final pg in pedido.pagamentosFiado) {
           if (!_dentroDoPeriodo(pg.dataHora, desde, ate)) continue;
           final bateEmAlguma = formasReais.any(
@@ -263,14 +264,18 @@ class FinanceiroOperacoesHelper {
     required List<PedidoLoja> pedidosAceitos,
     required List<PedidoLoja> vendasConcluidas,
   }) {
-    final aReceberPedidosAceitos = pedidosAceitos.fold(
-      0.0,
-      (soma, p) => soma + (p.quitado ? 0.0 : p.valorRestante),
-    );
-    final aReceberPrazoConcluidas = vendasConcluidas
-        .where((p) => p.aPrazoEmAberto)
-        .fold(0.0, (soma, p) => soma + p.valorRestante);
-    return aReceberPedidosAceitos + aReceberPrazoConcluidas;
+    final mapa = <String, PedidoLoja>{};
+    for (final p in pedidosAceitos) {
+      if (p.excluido || p.status == StatusPedido.cancelado || p.quitado) {
+        continue;
+      }
+      mapa[p.id] = p;
+    }
+    for (final p in vendasConcluidas) {
+      if (!p.aPrazoEmAberto) continue;
+      mapa[p.id] = p;
+    }
+    return mapa.values.fold(0.0, (soma, p) => soma + p.valorRestante);
   }
 
   /// Calcula totais de vendas de um turno de caixa (excluindo cancelados e
@@ -286,7 +291,9 @@ class FinanceiroOperacoesHelper {
     var aPrazo = 0.0;
 
     for (final p in pedidos) {
-      if (p.status == StatusPedido.cancelado || p.status == StatusPedido.novo) {
+      if (p.excluido ||
+          p.status == StatusPedido.cancelado ||
+          p.status == StatusPedido.novo) {
         continue;
       }
       final aposAbertura = p.dataHora.isAfter(dataAbertura) ||
@@ -316,9 +323,10 @@ class FinanceiroOperacoesHelper {
 
   /// Retorna o turno mais recente por `dataAbertura` (independente da ordenação da lista).
   static TurnoCaixa? obterUltimoTurno(List<TurnoCaixa> turnos) {
-    if (turnos.isEmpty) return null;
-    var maisRecente = turnos.first;
-    for (final t in turnos.skip(1)) {
+    final ativos = turnos.where((t) => !t.excluido);
+    if (ativos.isEmpty) return null;
+    var maisRecente = ativos.first;
+    for (final t in ativos.skip(1)) {
       if (t.dataAbertura.isAfter(maisRecente.dataAbertura)) {
         maisRecente = t;
       }

@@ -5,6 +5,7 @@ import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/membro_loja.dart';
 import 'package:nous/src/features/pdv/models/referencia_loja.dart';
 import 'package:nous/src/features/pdv/services/backup_service.dart';
+import 'package:nous/src/features/pdv/services/loja/lojas_excluidas_service.dart';
 import 'package:nous/src/features/pdv/services/lojas_service.dart';
 import 'package:nous/src/features/pdv/services/rede_local/cliente_rede_local.dart';
 import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.dart';
@@ -319,12 +320,23 @@ class PdvLojasCofreHelper {
     required String id,
     required String? cpfAtual,
     bool originadaDaRede = false,
+    String? cpfDonoFallback,
+    String? nomeFallback,
   }) async {
-    if (loja == null) return;
+    final lojaResolvida = loja ?? await LojasService.carregarLojaPorId(id);
+    final dono = (lojaResolvida?.cpfDonoOriginal.isNotEmpty ?? false)
+        ? lojaResolvida!.cpfDonoOriginal
+        : (cpfDonoFallback?.isNotEmpty ?? false)
+            ? cpfDonoFallback!
+            : (cpfAtual ?? '');
+    final nomeLoja = lojaResolvida?.nome ?? nomeFallback ?? '';
 
-    final dono = loja.cpfDonoOriginal.isEmpty
-        ? (cpfAtual ?? '')
-        : loja.cpfDonoOriginal;
+    await LojasExcluidasService.registrarExclusao(
+      lojaId: id,
+      cpfDono: dono,
+      nome: nomeLoja,
+    );
+
     if (dono.isNotEmpty) {
       final cofre = await LojasService.carregar(dono);
       await LojasService.salvar(
@@ -333,7 +345,7 @@ class PdvLojasCofreHelper {
       );
     }
 
-    if (cpfAtual != null && cpfAtual.isNotEmpty && cpfAtual != dono) {
+    if (cpfAtual != null && cpfAtual.isNotEmpty && !mesmoCpf(cpfAtual, dono)) {
       final cofreAtual = await LojasService.carregar(cpfAtual);
       await LojasService.salvar(
         cpfAtual,
@@ -341,12 +353,17 @@ class PdvLojasCofreHelper {
       );
     }
 
-    for (final membro in loja.membros) {
-      await LojasService.removerReferencia(membro.cpf, id);
+    if (lojaResolvida != null) {
+      for (final membro in lojaResolvida.membros) {
+        await LojasService.removerReferencia(membro.cpf, id);
+      }
     }
-    if (cpfAtual != null) {
+    if (cpfAtual != null && cpfAtual.isNotEmpty) {
       await LojasService.removerReferencia(cpfAtual, id);
     }
+
+    await LojasService.excluirLojaFisicamenteDoBanco(id);
+    ServidorRedeLocal().limparLojaAtivaSeFor(id);
 
     // Excluir conversas da loja
     await ChatService.excluirConversaLocal('loja_${id}_geral');
@@ -358,6 +375,7 @@ class PdvLojasCofreHelper {
           'tipo': 'loja_excluida',
           'lojaId': id,
           'cpfDono': dono,
+          'nome': nomeLoja,
         });
       }
       if (ServidorRedeLocal().ativo) {
@@ -365,6 +383,7 @@ class PdvLojasCofreHelper {
           'tipo': 'loja_excluida',
           'lojaId': id,
           'cpfDono': dono,
+          'nome': nomeLoja,
         });
       }
     }

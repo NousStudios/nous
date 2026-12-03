@@ -81,14 +81,17 @@ class OutboxPdvService {
   static Future<List<Map<String, dynamic>>> listarPendentes({
     String? lojaId,
     int limite = 100,
+    int maxTentativas = 10,
   }) async {
     try {
       final db = await _obterDb();
       final temLoja = lojaId != null && lojaId.trim().isNotEmpty;
       final rows = await db.query(
         'outbox_eventos',
-        where: temLoja ? 'loja_id = ?' : null,
-        whereArgs: temLoja ? [lojaId.trim()] : null,
+        where: temLoja
+            ? 'loja_id = ? AND tentativas < ?'
+            : 'tentativas < ?',
+        whereArgs: temLoja ? [lojaId.trim(), maxTentativas] : [maxTentativas],
         orderBy: 'criado_em ASC',
         limit: limite,
       );
@@ -168,7 +171,10 @@ class OutboxPdvService {
     int entregues = 0;
     int falhas = 0;
     try {
-      final pendentes = await listarPendentes(lojaId: lojaId);
+      final pendentes = await listarPendentes(
+        lojaId: lojaId,
+        maxTentativas: maxTentativas,
+      );
       for (final evento in pendentes) {
         final id = evento['id']?.toString() ?? '';
         if (id.isEmpty) continue;
