@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nous/src/core/utils/texto_utils.dart';
 import 'package:nous/src/features/pdv/models/configuracoes_impressora.dart';
+import 'package:nous/src/features/pdv/models/item_loja.dart';
 import 'package:nous/src/features/pdv/models/gasto_diario.dart';
 import 'package:nous/src/features/pdv/models/gasto_fixo.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
@@ -14,6 +16,7 @@ import 'package:nous/src/features/pdv/providers/helpers/pdv_pedidos_programados_
 import 'package:nous/src/features/pdv/services/backup_merge_helper.dart';
 import 'package:nous/src/features/pdv/services/loja/consolidador_loja_local.dart';
 import 'package:nous/src/features/pdv/services/rede_local/helpers/delta_loja_helper.dart';
+import 'package:nous/src/features/pdv/views/widgets/nova_venda/helpers/nova_venda_busca_helper.dart';
 import 'package:nous/src/features/pdv/services/rede_local/mesclador_entidades_rede.dart';
 import 'package:nous/src/features/pdv/views/widgets/financeiro/financeiro_operacoes_helper.dart';
 import 'package:nous/src/features/pdv/views/widgets/nova_venda/calculadora_nova_venda.dart';
@@ -681,6 +684,41 @@ void main() {
       expect(
         compacta.movimentosEstoque.any((m) => m.id == 'mov-antigo-quitado'),
         isTrue,
+      );
+    });
+
+    test(
+        'Busca humana encontra "Coca Coca Zero" ao digitar "Coca zero" e reconhece datas dd/mm e dd/mm/aaaa',
+        () {
+      const coca = ItemLoja(id: '1', nome: 'Coca Coca Zero', preco: '7,00');
+      const suco = ItemLoja(id: '2', nome: 'Suco de Laranja', preco: '8,00');
+      final encontrados = NovaVendaBuscaHelper.filtrarItens(
+        termo: 'Coca zero',
+        itensDisponiveis: const [coca, suco],
+        categoriasEncontradas: const [],
+      );
+      expect(encontrados.map((e) => e.id).toList(), ['1']);
+
+      final dataDiaMes = TextoUtils.extrairFiltroDataHumana('3/12');
+      expect(dataDiaMes, isNotNull);
+      expect(
+        TextoUtils.correspondeDataHumana(DateTime(2026, 12, 3, 14, 30), dataDiaMes!),
+        isTrue,
+      );
+      expect(
+        TextoUtils.correspondeDataHumana(DateTime(2026, 12, 4, 14, 30), dataDiaMes),
+        isFalse,
+      );
+
+      final dataCompleta = TextoUtils.extrairFiltroDataHumana('03/12/2026');
+      expect(dataCompleta, isNotNull);
+      expect(
+        TextoUtils.correspondeDataHumana(DateTime(2026, 12, 3, 22, 0), dataCompleta!),
+        isTrue,
+      );
+      expect(
+        TextoUtils.correspondeDataHumana(DateTime(2025, 12, 3, 22, 0), dataCompleta),
+        isFalse,
       );
     });
   });

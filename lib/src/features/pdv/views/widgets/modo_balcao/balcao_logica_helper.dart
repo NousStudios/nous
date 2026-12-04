@@ -1,3 +1,4 @@
+import 'package:nous/src/core/utils/texto_utils.dart';
 import 'package:nous/src/features/pdv/models/categoria_loja.dart';
 import 'package:nous/src/features/pdv/models/cliente.dart';
 import 'package:nous/src/features/pdv/models/grupo_componentes_loja.dart';
@@ -90,9 +91,9 @@ class BalcaoLogicaHelper {
         }
       }
       if (termoLimpo.isEmpty) return true;
-      final nome = i.nome.toLowerCase();
       final codigo = i.codigoBarras.trim().toLowerCase();
-      return nome.contains(termoLimpo) || codigo.contains(termoLimpo);
+      return TextoUtils.contemTodasPalavrasIgnorandoAcentos(i.nome, termo) ||
+          codigo.contains(termoLimpo);
     }).toList();
   }
 

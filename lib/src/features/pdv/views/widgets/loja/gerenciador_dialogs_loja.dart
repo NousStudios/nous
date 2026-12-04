@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:nous/src/core/services/guarda_acao_ui.dart';
 import 'package:nous/src/core/services/janela_windows_service.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
@@ -103,50 +104,57 @@ class GerenciadorDialogsLoja {
     required this.sairDaLoja,
   });
 
-  Future<void> abrirPopupClientes() {
-    final context = obterContext();
-    return ClientesDialog.mostrar(
-      context,
-      theme: ThemeController.currentTheme.value,
-      lojaId: lojaId,
-      clientes: obterClientes(),
-      pedidos: obterPedidos(),
-      onSalvar: salvarCliente,
-      onPagar: pagarCliente,
-      onExcluir: excluirCliente,
-    );
+  Future<void> abrirPopupClientes() async {
+    await GuardaAcaoUi.executarUnico('pdv_clientes_$lojaId', () {
+      final context = obterContext();
+      return ClientesDialog.mostrar(
+        context,
+        theme: ThemeController.currentTheme.value,
+        lojaId: lojaId,
+        clientes: obterClientes(),
+        pedidos: obterPedidos(),
+        onSalvar: salvarCliente,
+        onPagar: pagarCliente,
+        onExcluir: excluirCliente,
+      );
+    });
   }
 
-  Future<void> abrirPopupClienteEspecifico(String clienteId) {
-    final context = obterContext();
-    return ClientesDialog.mostrar(
-      context,
-      theme: ThemeController.currentTheme.value,
-      lojaId: lojaId,
-      clientes: obterClientes(),
-      pedidos: obterPedidos(),
-      onSalvar: salvarCliente,
-      onPagar: pagarCliente,
-      onExcluir: excluirCliente,
-      clienteInicialId: clienteId,
-    );
+  Future<void> abrirPopupClienteEspecifico(String clienteId) async {
+    await GuardaAcaoUi.executarUnico('pdv_clientes_$lojaId', () {
+      final context = obterContext();
+      return ClientesDialog.mostrar(
+        context,
+        theme: ThemeController.currentTheme.value,
+        lojaId: lojaId,
+        clientes: obterClientes(),
+        pedidos: obterPedidos(),
+        onSalvar: salvarCliente,
+        onPagar: pagarCliente,
+        onExcluir: excluirCliente,
+        clienteInicialId: clienteId,
+      );
+    });
   }
 
-  Future<void> abrirPopupFornecedores() {
-    final context = obterContext();
-    return FornecedoresDialog.mostrar(
-      context,
-      theme: ThemeController.currentTheme.value,
-      lojaId: lojaId,
-      clientes: obterClientes(),
-      fornecedores: obterFornecedores(),
-      onSalvar: salvarFornecedor,
-      onExcluir: excluirFornecedor,
-    );
+  Future<void> abrirPopupFornecedores() async {
+    await GuardaAcaoUi.executarUnico('pdv_fornecedores_$lojaId', () {
+      final context = obterContext();
+      return FornecedoresDialog.mostrar(
+        context,
+        theme: ThemeController.currentTheme.value,
+        lojaId: lojaId,
+        clientes: obterClientes(),
+        fornecedores: obterFornecedores(),
+        onSalvar: salvarFornecedor,
+        onExcluir: excluirFornecedor,
+      );
+    });
   }
 
-  Future<void> abrirPopupRelatorios() =>
-      LojaVendasCaixaDialogsHelper.abrirPopupRelatorios(
+  Future<void> abrirPopupRelatorios() async {
+    await GuardaAcaoUi.executarUnico('pdv_relatorios_$lojaId', () {
+      return LojaVendasCaixaDialogsHelper.abrirPopupRelatorios(
         obterContext: obterContext,
         lojaId: lojaId,
         obterPedidos: obterPedidos,
@@ -157,82 +165,107 @@ class GerenciadorDialogsLoja {
         onSalvarComentarioPedido: onSalvarComentarioPedido,
         aoAbrirClientes: abrirPopupClienteEspecifico,
       );
-
-  void abrirPopupImpressora() =>
-      LojaVendasCaixaDialogsHelper.abrirPopupImpressora(
-        obterContext: obterContext,
-        lojaId: lojaId,
-        avisarSemPermissao: avisarSemPermissao,
-      );
-
-  void abrirFinanceiro() => LojaVendasCaixaDialogsHelper.abrirFinanceiro(
-        obterContext: obterContext,
-        lojaId: lojaId,
-        obterPedidos: obterPedidos,
-        avisarSemPermissao: avisarSemPermissao,
-      );
-
-  void abrirPopupCaixa() => LojaVendasCaixaDialogsHelper.abrirPopupCaixa(
-        obterContext: obterContext,
-        lojaId: lojaId,
-        obterPedidos: obterPedidos,
-        obterCpfLogado: obterCpfLogado,
-        obterNomeLogado: obterNomeLogado,
-        registrarAcao: registrarAcao,
-        setState: setState,
-      );
-
-  void abrirCriarMesa() => LojaVendasCaixaDialogsHelper.abrirCriarMesa(
-        obterContext: obterContext,
-        lojaId: lojaId,
-        obterMesas: obterMesas,
-        setState: setState,
-        persistirListasLoja: persistirListasLoja,
-        registrarAcao: registrarAcao,
-      );
-
-  void abrirStatusLoja() {
-    final context = obterContext();
-    final cpfLogado = context.read<AuthProvider>().contaAtual?.cpf ?? '';
-    final meuPapel = context.read<PdvProvider>().meuPapel(lojaId);
-    final ehLojaColetiva = lojaId == PdvProvider.idLojaColetivaNous;
-    final podeSair = !ehLojaColetiva && meuPapel != null;
-
-    final lojaAtual = context.read<PdvProvider>().buscarPorId(lojaId);
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (context) => StatusLojaView(
-          lojaId: lojaId,
-          lojaOnlineInicial: lojaAtual?.aberta ?? obterLojaOnline(),
-          aoAlterarOnline: alternarStatusLojaOnline,
-          membros: List.of(obterMembros()),
-          cpfLogado: cpfLogado,
-          podeSair: podeSair,
-          onSair: sairDaLoja,
-        ),
-      ),
-    );
+    });
   }
 
-  void abrirPopupNovaVenda() =>
-      LojaVendasCaixaDialogsHelper.abrirPopupNovaVenda(
-        obterContext: obterContext,
-        lojaId: lojaId,
-        obterItens: obterItens,
-        obterCategorias: obterCategorias,
-        obterGruposComponentes: obterGruposComponentes,
-        obterClientes: obterClientes,
-        obterPedidos: obterPedidos,
-        aoAbrirClientes: abrirPopupClientes,
-        obterCpfLogado: obterCpfLogado,
-        obterNomeLogado: obterNomeLogado,
-        obterMovimentosEstoque: obterMovimentosEstoque,
-        processarConclusaoVenda: processarConclusaoVenda,
-        onCriarItem: onCriarItem,
+  void abrirPopupImpressora() => GuardaAcaoUi.executarSincrono(
+        'pdv_impressora_$lojaId',
+        () => LojaVendasCaixaDialogsHelper.abrirPopupImpressora(
+          obterContext: obterContext,
+          lojaId: lojaId,
+          avisarSemPermissao: avisarSemPermissao,
+        ),
+        cooldown: const Duration(milliseconds: 900),
       );
 
-  Future<void> abrirPopupNovoMovimento({ItemLoja? itemInicial}) =>
-      LojaEstoqueDialogsHelper.abrirPopupNovoMovimento(
+  void abrirFinanceiro() => GuardaAcaoUi.executarSincrono(
+        'pdv_financeiro_$lojaId',
+        () => LojaVendasCaixaDialogsHelper.abrirFinanceiro(
+          obterContext: obterContext,
+          lojaId: lojaId,
+          obterPedidos: obterPedidos,
+          avisarSemPermissao: avisarSemPermissao,
+        ),
+        cooldown: const Duration(milliseconds: 900),
+      );
+
+  void abrirPopupCaixa() => GuardaAcaoUi.executarSincrono(
+        'pdv_caixa_$lojaId',
+        () => LojaVendasCaixaDialogsHelper.abrirPopupCaixa(
+          obterContext: obterContext,
+          lojaId: lojaId,
+          obterPedidos: obterPedidos,
+          obterCpfLogado: obterCpfLogado,
+          obterNomeLogado: obterNomeLogado,
+          registrarAcao: registrarAcao,
+          setState: setState,
+        ),
+        cooldown: const Duration(milliseconds: 900),
+      );
+
+  void abrirCriarMesa() => GuardaAcaoUi.executarSincrono(
+        'pdv_criar_mesa_$lojaId',
+        () => LojaVendasCaixaDialogsHelper.abrirCriarMesa(
+          obterContext: obterContext,
+          lojaId: lojaId,
+          obterMesas: obterMesas,
+          setState: setState,
+          persistirListasLoja: persistirListasLoja,
+          registrarAcao: registrarAcao,
+        ),
+        cooldown: const Duration(milliseconds: 900),
+      );
+
+  void abrirStatusLoja() => GuardaAcaoUi.executarSincrono(
+        'pdv_status_$lojaId',
+        () {
+          final context = obterContext();
+          final cpfLogado = context.read<AuthProvider>().contaAtual?.cpf ?? '';
+          final meuPapel = context.read<PdvProvider>().meuPapel(lojaId);
+          final ehLojaColetiva = lojaId == PdvProvider.idLojaColetivaNous;
+          final podeSair = !ehLojaColetiva && meuPapel != null;
+
+          final lojaAtual = context.read<PdvProvider>().buscarPorId(lojaId);
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (context) => StatusLojaView(
+                lojaId: lojaId,
+                lojaOnlineInicial: lojaAtual?.aberta ?? obterLojaOnline(),
+                aoAlterarOnline: alternarStatusLojaOnline,
+                membros: List.of(obterMembros()),
+                cpfLogado: cpfLogado,
+                podeSair: podeSair,
+                onSair: sairDaLoja,
+              ),
+            ),
+          );
+        },
+        cooldown: const Duration(milliseconds: 900),
+      );
+
+  void abrirPopupNovaVenda() => GuardaAcaoUi.executarSincrono(
+        'pdv_nova_venda_$lojaId',
+        () => LojaVendasCaixaDialogsHelper.abrirPopupNovaVenda(
+          obterContext: obterContext,
+          lojaId: lojaId,
+          obterItens: obterItens,
+          obterCategorias: obterCategorias,
+          obterGruposComponentes: obterGruposComponentes,
+          obterClientes: obterClientes,
+          obterPedidos: obterPedidos,
+          aoAbrirClientes: abrirPopupClientes,
+          obterCpfLogado: obterCpfLogado,
+          obterNomeLogado: obterNomeLogado,
+          obterMovimentosEstoque: obterMovimentosEstoque,
+          processarConclusaoVenda: processarConclusaoVenda,
+          onCriarItem: onCriarItem,
+        ),
+        cooldown: const Duration(milliseconds: 900),
+      );
+
+  Future<void> abrirPopupNovoMovimento({ItemLoja? itemInicial}) async {
+    await GuardaAcaoUi.executarUnico('pdv_novo_movimento_$lojaId', () {
+      return LojaEstoqueDialogsHelper.abrirPopupNovoMovimento(
         obterContext: obterContext,
         estaMontado: estaMontado,
         lojaId: lojaId,
@@ -248,6 +281,8 @@ class GerenciadorDialogsLoja {
         avisarSemPermissao: avisarSemPermissao,
         itemInicial: itemInicial,
       );
+    });
+  }
 
   void removerMovimentoEstoque(MovimentoEstoque movimento) =>
       LojaEstoqueDialogsHelper.removerMovimentoEstoque(
@@ -262,48 +297,60 @@ class GerenciadorDialogsLoja {
         avisarSemPermissao: avisarSemPermissao,
       );
 
-  void abrirPopupEstoque() => LojaEstoqueDialogsHelper.abrirPopupEstoque(
-        obterContext: obterContext,
-        lojaId: lojaId,
-        obterItens: obterItens,
-        obterMovimentosEstoque: obterMovimentosEstoque,
-        onNovoMovimento: abrirPopupNovoMovimento,
-        onRemoverMovimento: removerMovimentoEstoque,
-        avisarSemPermissao: avisarSemPermissao,
-        onAbrirFornecedores: abrirPopupFornecedores,
+  void abrirPopupEstoque() => GuardaAcaoUi.executarSincrono(
+        'pdv_estoque_$lojaId',
+        () => LojaEstoqueDialogsHelper.abrirPopupEstoque(
+          obterContext: obterContext,
+          lojaId: lojaId,
+          obterItens: obterItens,
+          obterMovimentosEstoque: obterMovimentosEstoque,
+          onNovoMovimento: abrirPopupNovoMovimento,
+          onRemoverMovimento: removerMovimentoEstoque,
+          avisarSemPermissao: avisarSemPermissao,
+          onAbrirFornecedores: abrirPopupFornecedores,
+        ),
+        cooldown: const Duration(milliseconds: 900),
       );
 
-  void abrirMensagensLoja() {
-    final context = obterContext();
-    final pdv = context.read<PdvProvider>();
-    final lojaAtual = pdv.buscarPorId(lojaId);
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (context) => MensageriaView(
-          modoLoja: true,
-          lojaId: lojaId,
-          nomeLoja: lojaAtual?.nome ?? '',
-          logoLoja: lojaAtual?.logo ?? '',
-          operadorNome: obterNomeLogado(),
-          operadorCpf: obterCpfLogado(),
-        ),
-      ),
-    );
-  }
+  void abrirMensagensLoja() => GuardaAcaoUi.executarSincrono(
+        'pdv_mensagens_$lojaId',
+        () {
+          final context = obterContext();
+          final pdv = context.read<PdvProvider>();
+          final lojaAtual = pdv.buscarPorId(lojaId);
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (context) => MensageriaView(
+                modoLoja: true,
+                lojaId: lojaId,
+                nomeLoja: lojaAtual?.nome ?? '',
+                logoLoja: lojaAtual?.logo ?? '',
+                operadorNome: obterNomeLogado(),
+                operadorCpf: obterCpfLogado(),
+              ),
+            ),
+          );
+        },
+        cooldown: const Duration(milliseconds: 900),
+      );
 
-  void abrirPerfilPublicoLoja() {
-    final context = obterContext();
-    final pdv = context.read<PdvProvider>();
-    final lojaAtual = pdv.buscarPorId(lojaId);
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => VitrineLojaView(
-          lojaId: lojaId,
-          lojaFallback: lojaAtual,
-        ),
-      ),
-    );
-  }
+  void abrirPerfilPublicoLoja() => GuardaAcaoUi.executarSincrono(
+        'pdv_perfil_publico_$lojaId',
+        () {
+          final context = obterContext();
+          final pdv = context.read<PdvProvider>();
+          final lojaAtual = pdv.buscarPorId(lojaId);
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => VitrineLojaView(
+                lojaId: lojaId,
+                lojaFallback: lojaAtual,
+              ),
+            ),
+          );
+        },
+        cooldown: const Duration(milliseconds: 900),
+      );
 
   void executarAcaoPorNome(String acao) {
     switch (acao) {

@@ -20,7 +20,7 @@ class NovaVendaBuscaHelper {
     final limpo = termo.trim();
     if (limpo.isEmpty) return [];
     return categoriasDisponiveis
-        .where((c) => TextoUtils.contemIgnorandoAcentos(c.nome, limpo))
+        .where((c) => TextoUtils.contemTodasPalavrasIgnorandoAcentos(c.nome, limpo))
         .toList();
   }
 
@@ -39,7 +39,8 @@ class NovaVendaBuscaHelper {
     final termoLimpo = _normalizarAlfanumerico(limpo);
     return itensDisponiveis
         .where((item) {
-          final nomeMatch = TextoUtils.contemIgnorandoAcentos(item.nome, limpo);
+          final nomeMatch =
+              TextoUtils.contemTodasPalavrasIgnorandoAcentos(item.nome, limpo);
           final codigoLimpo = _normalizarAlfanumerico(item.codigoBarras);
           final codigoMatch = codigoLimpo.isNotEmpty &&
               (codigoLimpo == termoLimpo || codigoLimpo.contains(termoLimpo));

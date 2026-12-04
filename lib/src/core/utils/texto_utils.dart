@@ -30,6 +30,67 @@ class TextoUtils {
     return alvoNorm.contains(termoNorm);
   }
 
+  /// Verifica se todas as palavras digitadas em [termoPesquisa] aparecem em
+  /// [textoAlvo] (em qualquer ordem), ignorando acentos, caixa e hífens.
+  /// Ex.: "Coca zero" encontra "Coca Coca Zero" e "Coca-Cola Zero".
+  static bool contemTodasPalavrasIgnorandoAcentos(
+    String textoAlvo,
+    String termoPesquisa,
+  ) {
+    final termoNorm = normalizarParaBusca(termoPesquisa);
+    if (termoNorm.isEmpty) return true;
+    final tokens = termoNorm
+        .replaceAll(RegExp(r'[-_]+'), ' ')
+        .split(RegExp(r'\s+'))
+        .where((t) => t.isNotEmpty)
+        .toList();
+    if (tokens.isEmpty) return true;
+    final alvoNorm = normalizarParaBusca(textoAlvo);
+    final alvoEspacado = alvoNorm.replaceAll(RegExp(r'[-_]+'), ' ');
+    return tokens.every(
+      (t) => alvoNorm.contains(t) || alvoEspacado.contains(t),
+    );
+  }
+
+  /// Extrai uma data humana no formato `d/m`, `dd/mm`, `dd/mm/aa` ou
+  /// `dd/mm/aaaa` (aceitando `/`, `-` ou `.` e espaços em volta).
+  static ({int dia, int mes, int? ano})? extrairFiltroDataHumana(String termo) {
+    final limpo = termo.trim().replaceAll(RegExp(r'\s+'), '');
+    if (limpo.isEmpty) return null;
+    final match = RegExp(
+      r'^(\d{1,2})[\/\-\.](\d{1,2})(?:[\/\-\.](\d{2}|\d{4}))?$',
+    ).firstMatch(limpo);
+    if (match == null) return null;
+
+    final dia = int.tryParse(match.group(1)!);
+    final mes = int.tryParse(match.group(2)!);
+    if (dia == null || mes == null || dia < 1 || dia > 31 || mes < 1 || mes > 12) {
+      return null;
+    }
+
+    int? ano;
+    final anoStr = match.group(3);
+    if (anoStr != null) {
+      final parsedAno = int.tryParse(anoStr);
+      if (parsedAno == null) return null;
+      ano = anoStr.length == 2 ? 2000 + parsedAno : parsedAno;
+      if (ano < 1900 || ano > 2100) return null;
+    }
+
+    return (dia: dia, mes: mes, ano: ano);
+  }
+
+  /// Verifica se [dataHora] (em horário local) corresponde ao filtro de data humana.
+  static bool correspondeDataHumana(
+    DateTime dataHora,
+    ({int dia, int mes, int? ano}) filtro,
+  ) {
+    final local = dataHora.toLocal();
+    if (local.day != filtro.dia || local.month != filtro.mes) return false;
+    if (filtro.ano != null && local.year != filtro.ano) return false;
+    return true;
+  }
+
   /// Calcula relevância entre `0.0` (sem relação) e `1.0` (igual) tolerando
   /// pequenos erros de digitação ou transcrição de voz (distância de Levenshtein).
   static double calcularRelevanciaBusca(

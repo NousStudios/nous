@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nous/src/core/services/guarda_acao_ui.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/core/widgets/texto_rolante.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
@@ -76,16 +77,19 @@ class _BarraVendaWidgetState extends State<BarraVendaWidget> {
       onExit: (_) => setState(() => _hover = false),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: () => VendaRegistradaDialog.mostrar(
-          context,
-          theme: theme,
-          lojaId: widget.lojaId,
-          pedido: pedido,
-          autorCpf: widget.autorCpf,
-          autorNome: widget.autorNome,
-          autorEmail: widget.autorEmail,
-          onSalvarComentario: widget.onSalvarComentario,
-          onExcluir: widget.onExcluir,
+        onTap: () => GuardaAcaoUi.executarUnico(
+          'pdv_venda_${pedido.id}',
+          () => VendaRegistradaDialog.mostrar(
+            context,
+            theme: theme,
+            lojaId: widget.lojaId,
+            pedido: pedido,
+            autorCpf: widget.autorCpf,
+            autorNome: widget.autorNome,
+            autorEmail: widget.autorEmail,
+            onSalvarComentario: widget.onSalvarComentario,
+            onExcluir: widget.onExcluir,
+          ),
         ),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),

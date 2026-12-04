@@ -142,8 +142,8 @@ class DadosPerfilLojaController {
   void registrarAcao(TipoAcao tipo, String descricao) =>
       DadosPerfilLojaAcoesHelper.registrarAcao(this, tipo, descricao);
 
-  void persistirListasLoja() {
-    PersistenciaLojaHelper.persistirListasLoja(
+  Future<void> persistirListasLoja() {
+    return PersistenciaLojaHelper.persistirListasLoja(
       pdv: obterContext().read<PdvProvider>(),
       lojaId: lojaId,
       categorias: categorias,

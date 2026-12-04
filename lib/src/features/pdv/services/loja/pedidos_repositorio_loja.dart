@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:nous/src/core/services/banco_dados_service.dart';
+import 'package:nous/src/core/utils/texto_utils.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 
 /// Repositório SQLite especializado em consultas e persistência de pedidos de loja,
@@ -224,12 +225,28 @@ class PedidosRepositorioLoja {
     if (limpo.isEmpty) return [];
 
     final db = executor ?? await BancoDadosService.db;
-    final whereClauses = <String>[
-      'loja_id = ?',
-      '(CAST(numero AS TEXT) LIKE ? OR LOWER(COALESCE(cliente_nome, \'\')) LIKE ? OR LOWER(dados_json) LIKE ?)',
-    ];
-    final like = '%$limpo%';
-    final whereArgs = <dynamic>[lojaId, like, like, like];
+    final filtroData = TextoUtils.extrairFiltroDataHumana(termo);
+    final whereClauses = <String>['loja_id = ?'];
+    final whereArgs = <dynamic>[lojaId];
+
+    if (filtroData != null) {
+      final mm = filtroData.mes.toString().padLeft(2, '0');
+      final dd = filtroData.dia.toString().padLeft(2, '0');
+      if (filtroData.ano != null) {
+        final yyyy = filtroData.ano!.toString().padLeft(4, '0');
+        whereClauses.add('data_hora LIKE ?');
+        whereArgs.add('$yyyy-$mm-$dd%');
+      } else {
+        whereClauses.add('data_hora LIKE ?');
+        whereArgs.add('%-$mm-$dd%');
+      }
+    } else {
+      whereClauses.add(
+        '(CAST(numero AS TEXT) LIKE ? OR LOWER(COALESCE(cliente_nome, \'\')) LIKE ? OR LOWER(dados_json) LIKE ?)',
+      );
+      final like = '%$limpo%';
+      whereArgs.addAll([like, like, like]);
+    }
 
     if (dataInicio != null) {
       whereClauses.add('data_hora >= ?');
@@ -244,9 +261,15 @@ class PedidosRepositorioLoja {
       limit: limite,
     );
 
-    return rows
+    final lista = rows
         .map((r) => PedidoLoja.fromJson(jsonDecode(r['dados_json'] as String)))
-        .toList();
+        .where((p) => !p.excluido);
+    if (filtroData != null) {
+      return lista
+          .where((p) => TextoUtils.correspondeDataHumana(p.dataHora, filtroData))
+          .toList();
+    }
+    return lista.toList();
   }
 
   /// Conta o total de pedidos que correspondem aos filtros sem decodificar objetos na memória.

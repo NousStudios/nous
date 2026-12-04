@@ -2,6 +2,18 @@
 
 Uma linha por mudança, da mais recente para a mais antiga. O agente deve acrescentar aqui o que fez em cada ciclo (versão do `pubspec.yaml` + o que mudou). Este arquivo guarda **histórico**; a descrição atual do app fica em `MAPA_DO_APP.md`.
 
+## v1.1.79 (build 181) — 03/12/2026
+
+- **Trava Contra Cliques Múltiplos em Janelas do PDV (`pdv`):**
+  - Integrado `GuardaAcaoUi` ([guarda_acao_ui.dart](file:///d:/Nous/nous/lib/src/core/services/guarda_acao_ui.dart)) ao `GerenciadorDialogsLoja` ([gerenciador_dialogs_loja.dart](file:///d:/Nous/nous/lib/src/features/pdv/views/widgets/loja/gerenciador_dialogs_loja.dart)), `BarraVendaWidget` ([barra_venda_widget.dart](file:///d:/Nous/nous/lib/src/features/pdv/views/widgets/venda_registrada/barra_venda_widget.dart)) e `BlocoPedidosGestaoWidget` ([bloco_pedidos_gestao_widget.dart](file:///d:/Nous/nous/lib/src/features/pdv/views/widgets/gestao_loja/bloco_pedidos_gestao_widget.dart)) para impedir abertura duplicada de janelas/comandas em cliques repetidos durante lentidão.
+- **Busca Humana por Data nas 4 Abas de Pedidos e por Palavras na Comanda (`core`, `pdv`, `test`):**
+  - Liberada a barra de busca em todas as 4 abas (**Novos**, **Aceitos**, **Concluídos** e **Cancelados**) em [bloco_pedidos_gestao_widget.dart](file:///d:/Nous/nous/lib/src/features/pdv/views/widgets/gestao_loja/bloco_pedidos_gestao_widget.dart), com suporte a datas humanas (`dd/mm/aaaa`, `d/m/aa`, `dd/mm`, com `/`, `-` ou `.`) tanto em memória quanto no SQLite ([pedidos_repositorio_loja.dart](file:///d:/Nous/nous/lib/src/features/pdv/services/loja/pedidos_repositorio_loja.dart)) via [texto_utils.dart](file:///d:/Nous/nous/lib/src/core/utils/texto_utils.dart).
+  - Atualizada a busca de produtos e categorias na comanda ([nova_venda_busca_helper.dart](file:///d:/Nous/nous/lib/src/features/pdv/views/widgets/nova_venda/helpers/nova_venda_busca_helper.dart)) e no balcão ([balcao_logica_helper.dart](file:///d:/Nous/nous/lib/src/features/pdv/views/widgets/modo_balcao/balcao_logica_helper.dart)) para aceitar palavras fora de ordem ou não contíguas (ex.: `"Coca zero"` encontra `"Coca Coca Zero"`).
+- **Estabilidade na Quitação de Dívidas e Reatividade do Histórico do Cliente (`pdv`, `test`):**
+  - Alterado `DadosPerfilLojaController.persistirListasLoja()` para retornar `Future<void>` ([dados_perfil_loja_controller.dart](file:///d:/Nous/nous/lib/src/features/pdv/views/widgets/loja/dados_perfil_loja_controller.dart)), garantindo que o `await` em `pagarCliente` aguarde a persistência antes de lançar suprimento no caixa e notificar na rede.
+  - Substituída a comparação por referência de lista no `didUpdateWidget` de `HistoricoComprasClienteWidget` ([historico_compras_cliente_widget.dart](file:///d:/Nous/nous/lib/src/features/pdv/views/widgets/clientes/historico_compras_cliente_widget.dart)) por `_assinaturaHistorico`, agendando a recarga via `addPostFrameCallback` e definindo `primary: false` nas `ListView.separated` internas.
+  - Adicionado `maxHeight: MediaQuery.sizeOf(ctx).height * 0.90` no `ConstrainedBox` de `ClientesDialog` ([clientes_dialog.dart](file:///d:/Nous/nous/lib/src/features/pdv/views/widgets/clientes_dialog.dart)) e teste de abate parcial em [pdv_dialogos_interacoes_test.dart](file:///d:/Nous/nous/test/pdv_dialogos_interacoes_test.dart).
+
 ## v1.1.78 (build 180) — 03/12/2026
 
 - **Retorno de Navegação em Pendências e Auditoria de Relatórios (`pdv`):**

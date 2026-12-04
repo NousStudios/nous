@@ -66,6 +66,11 @@ class _HistoricoComprasClienteWidgetState
     _carregarHistoricoCompleto();
   }
 
+  String _assinaturaHistorico(List<PedidoLoja> lista) => lista
+      .map((p) =>
+          '${p.id}:${p.excluido}:${p.status.name}:${p.quitado}:${p.valorPago.toStringAsFixed(2)}:${p.pagamentosFiado.length}')
+      .join('|');
+
   @override
   void didUpdateWidget(covariant HistoricoComprasClienteWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -73,9 +78,14 @@ class _HistoricoComprasClienteWidgetState
         widget.cliente.nome != oldWidget.cliente.nome ||
         widget.lojaId != oldWidget.lojaId) {
       _pedidosBanco = const [];
-      _carregarHistoricoCompleto();
-    } else if (widget.historico != oldWidget.historico) {
-      _carregarHistoricoCompleto();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _carregarHistoricoCompleto();
+      });
+    } else if (_assinaturaHistorico(widget.historico) !=
+        _assinaturaHistorico(oldWidget.historico)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _carregarHistoricoCompleto();
+      });
     }
   }
 
@@ -694,6 +704,7 @@ class _HistoricoComprasClienteWidgetState
             ConstrainedBox(
               constraints: const BoxConstraints(maxHeight: 280),
               child: ListView.separated(
+                primary: false,
                 shrinkWrap: true,
                 itemCount: filtrados.length,
                 separatorBuilder: (context, index) => const SizedBox(height: 8),
@@ -733,6 +744,7 @@ class _HistoricoComprasClienteWidgetState
             ConstrainedBox(
               constraints: const BoxConstraints(maxHeight: 150),
               child: ListView.separated(
+                primary: false,
                 shrinkWrap: true,
                 itemCount: todosAbates.length,
                 separatorBuilder: (context, index) => const SizedBox(height: 4),

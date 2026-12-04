@@ -3,7 +3,9 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:nous/src/core/services/guarda_acao_ui.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
+import 'package:nous/src/core/utils/texto_utils.dart';
 import 'package:nous/src/core/widgets/texto_rolante.dart';
 import 'package:nous/src/features/pdv/models/cliente.dart';
 import 'package:nous/src/features/pdv/models/item_loja.dart';
@@ -267,6 +269,14 @@ class _BlocoPedidosGestaoWidgetState extends State<BlocoPedidosGestaoWidget> {
   }
 
   void _aoClicarPedido(BuildContext context, PedidoLoja pedido) {
+    GuardaAcaoUi.executarSincrono(
+      'pdv_pedido_${pedido.id}',
+      () => _abrirDetalhesPedido(context, pedido),
+      cooldown: const Duration(milliseconds: 900),
+    );
+  }
+
+  void _abrirDetalhesPedido(BuildContext context, PedidoLoja pedido) {
     if (pedido.status == StatusPedido.cancelado) {
       PedidoCanceladoDetalhesDialog.mostrar(
         context,
@@ -501,25 +511,29 @@ class _BlocoPedidosGestaoWidgetState extends State<BlocoPedidosGestaoWidget> {
       return b.numero.compareTo(a.numero);
     });
 
-    final termo = _buscaPedidosController.text.trim().toLowerCase();
-    final aplicarBusca = (widget.abaPedidos == AbaPedidos.concluidos ||
-            widget.abaPedidos == AbaPedidos.cancelados) &&
-        termo.isNotEmpty;
+    final termo = _buscaPedidosController.text.trim();
+    final aplicarBusca = termo.isNotEmpty;
+    final filtroData =
+        aplicarBusca ? TextoUtils.extrairFiltroDataHumana(termo) : null;
 
     final pedidosFiltrados = aplicarBusca
         ? pedidosDaAba.where((p) {
+            if (filtroData != null) {
+              return TextoUtils.correspondeDataHumana(p.dataHora, filtroData);
+            }
             final numStr = p.numero.toString();
             final numFormatado = _numeroFormatado(p.numero).toLowerCase();
-            final cliente = p.clienteNome.toLowerCase();
-            final produto = p.produtoNome.toLowerCase();
+            final termoLower = termo.toLowerCase();
             final itensStr = p.itens
-                .map((i) => '${i.nomeItem} ${i.nomeCategoria ?? ''}'.toLowerCase())
+                .map((i) => '${i.nomeItem} ${i.nomeCategoria ?? ''}')
                 .join(' ');
-            return numStr.contains(termo) ||
-                numFormatado.contains(termo) ||
-                cliente.contains(termo) ||
-                produto.contains(termo) ||
-                itensStr.contains(termo);
+            return numStr.contains(termoLower) ||
+                numFormatado.contains(termoLower) ||
+                TextoUtils.contemTodasPalavrasIgnorandoAcentos(
+                    p.clienteNome, termo) ||
+                TextoUtils.contemTodasPalavrasIgnorandoAcentos(
+                    p.produtoNome, termo) ||
+                TextoUtils.contemTodasPalavrasIgnorandoAcentos(itensStr, termo);
           }).toList()
         : pedidosDaAba;
 
@@ -587,8 +601,7 @@ class _BlocoPedidosGestaoWidgetState extends State<BlocoPedidosGestaoWidget> {
 
   @override
   Widget build(BuildContext context) {
-    final exibirBusca = widget.abaPedidos == AbaPedidos.concluidos ||
-        widget.abaPedidos == AbaPedidos.cancelados;
+    const exibirBusca = true;
 
     return Container(
       width: double.infinity,
@@ -630,7 +643,7 @@ class _BlocoPedidosGestaoWidgetState extends State<BlocoPedidosGestaoWidget> {
                   isDense: true,
                   contentPadding:
                       const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                  hintText: 'Buscar pedido, cliente ou item...',
+                  hintText: 'Buscar pedido, cliente, item ou data (dd/mm)...',
                   hintStyle: theme.getTextStyle(
                     fontSize: 12,
                     color: theme.secondaryTextColor,

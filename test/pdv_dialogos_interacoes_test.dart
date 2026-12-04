@@ -18,6 +18,7 @@ import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:nous/src/features/pdv/services/lojas_service.dart';
 import 'package:nous/src/features/pdv/views/dialogs/estoque_dialog.dart';
 import 'package:nous/src/features/pdv/views/widgets/caixa_dialog.dart';
+import 'package:nous/src/features/pdv/views/widgets/clientes_dialog.dart';
 import 'package:nous/src/features/pdv/views/widgets/fornecedores_dialog.dart';
 import 'package:nous/src/features/pdv/views/widgets/impressora_dialog.dart';
 import 'package:nous/src/features/pdv/views/widgets/nova_venda_dialog.dart';
@@ -454,6 +455,89 @@ void main() {
       expect(pedidoConcluido!.formaPagamento, 'Pix');
       expect(pedidoConcluido!.quitado, isTrue);
 
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+      });
+      await tester.pump(const Duration(seconds: 2));
+      pdv.dispose();
+    });
+
+    testWidgets('ClientesDialog realiza abate parcial sem erro de layout ou loop', (tester) async {
+      final pedidoAPrazo = PedidoLoja(
+        id: 'ped_fiado_cli_1',
+        numero: 10,
+        produtoNome: 'Marmita Grande',
+        dataHora: DateTime(2026, 12, 3, 10, 0),
+        valor: 100.0,
+        formaPagamento: 'À Prazo',
+        status: StatusPedido.concluido,
+        clienteId: 'cli_1',
+        clienteNome: 'Maria Silva',
+        quitado: false,
+        valorPago: 0.0,
+      );
+      final loja = criarLojaBase().copyWith(pedidosLoja: [pedidoAPrazo]);
+      late PdvProvider pdv;
+      await tester.runAsync(() async {
+        await LojasService.salvar(cpfDono, [loja]);
+        pdv = PdvProvider();
+        await pdv.entrarComCpf(cpfDono);
+      });
+
+      await montarAppComBotao(
+        tester,
+        tamanho: const Size(1280, 800),
+        pdv: pdv,
+        aoAbrir: (ctx) => ClientesDialog.mostrar(
+          ctx,
+          theme: const AppTheme(),
+          lojaId: lojaId,
+          clientes: loja.clientesLoja,
+          pedidos: loja.pedidosLoja,
+          clienteInicialId: 'cli_1',
+          onSalvar: (_) {},
+          onExcluir: (_) {},
+          onPagar: (cliId, valor, forma) {
+            final atualizados = aplicarPagamentoAPrazo(
+              pdv.buscarPorId(lojaId)!.pedidosLoja,
+              cliId,
+              valor,
+              clienteNome: 'Maria Silva',
+              formaPagamento: forma,
+            );
+            pdv.atualizarListasLoja(lojaId, pedidos: atualizados);
+          },
+        ),
+      );
+
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('R\$ 100,00'), findsWidgets);
+
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Valor (R\$)'),
+        '40,00',
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+
+      final btnQuitar = find.widgetWithText(OutlinedButton, 'Quitar valor');
+      await tester.ensureVisible(btnQuitar);
+      await tester.tap(btnQuitar);
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.text('Confirmar Quitação'), findsOneWidget);
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Confirmar Abate'));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.text('R\$ 60,00'), findsWidgets);
+      expect(find.textContaining('Abatimentos Registrados'), findsOneWidget);
+
+      await tester.tap(find.byIcon(Icons.arrow_back));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+      });
+      await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(seconds: 2));
       pdv.dispose();
     });
