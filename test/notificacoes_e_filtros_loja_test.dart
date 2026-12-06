@@ -1,4 +1,10 @@
+import 'dart:io';
+
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:nous/src/core/services/banco_dados_service.dart';
 import 'package:nous/src/features/notificacoes/providers/notificacoes_provider.dart';
 import 'package:nous/src/features/pdv/models/item_loja.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
@@ -6,8 +12,30 @@ import 'package:nous/src/features/pdv/models/movimento_estoque.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  late Directory tempDir;
+
+  setUpAll(() async {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+    tempDir = await Directory.systemTemp.createTemp('nous_notif_test_');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+      const MethodChannel('plugins.flutter.io/path_provider'),
+      (MethodCall methodCall) async => tempDir.path,
+    );
+    SharedPreferences.setMockInitialValues({});
+    BancoDadosService.resetDbInstanciaParaTestes();
+  });
+
+  tearDownAll(() async {
+    try {
+      await tempDir.delete(recursive: true);
+    } catch (_) {}
+  });
+
   group('Filtro de Notificações por Loja e Limpeza em Massa', () {
-    test('itensEstoqueBaixoPorLoja retorna apenas alertas da loja especificada', () {
+    test('itensEstoqueBaixoPorLoja retorna apenas alertas da loja especificada', () async {
       final pdv = PdvProvider();
 
       const itemLojaA = ItemLoja(
@@ -64,8 +92,8 @@ void main() {
         movimentosEstoque: [movEstoqueBaixoB],
       );
 
-      pdv.adicionarOuAtualizarLoja(lojaA);
-      pdv.adicionarOuAtualizarLoja(lojaB);
+      await pdv.adicionarOuAtualizarLoja(lojaA);
+      await pdv.adicionarOuAtualizarLoja(lojaB);
 
       // Todos os alertas de todas as lojas
       expect(pdv.todosItensEstoqueBaixo.length, 2);

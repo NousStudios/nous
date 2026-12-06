@@ -100,7 +100,7 @@ class _CancelarPedidoDialogState extends State<CancelarPedidoDialog> {
                 style: theme.getTextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
-                  color: Colors.redAccent,
+                  color: theme.dangerColor,
                 ),
               ),
               const SizedBox(height: 16),
@@ -196,7 +196,7 @@ class _CancelarPedidoDialogState extends State<CancelarPedidoDialog> {
                   textAlign: TextAlign.center,
                   style: theme.getTextStyle(
                     fontSize: 12,
-                    color: Colors.redAccent,
+                    color: theme.dangerColor,
                   ),
                 ),
               ],
@@ -272,8 +272,8 @@ class _CancelarPedidoDialogState extends State<CancelarPedidoDialog> {
                   const SizedBox(width: 10),
                   OutlinedButton(
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.redAccent,
-                      side: const BorderSide(color: Colors.redAccent),
+                      foregroundColor: theme.dangerColor,
+                      side: BorderSide(color: theme.dangerColor),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(10),
                       ),
@@ -282,7 +282,7 @@ class _CancelarPedidoDialogState extends State<CancelarPedidoDialog> {
                     child: Text(
                       'Confirmar Cancelamento',
                       style: theme.getTextStyle(
-                        color: Colors.redAccent,
+                        color: theme.dangerColor,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -354,7 +354,7 @@ class PedidoCanceladoDetalhesDialog extends StatelessWidget {
                 style: theme.getTextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
-                  color: Colors.redAccent,
+                  color: theme.dangerColor,
                 ),
               ),
               const SizedBox(height: 16),
@@ -437,10 +437,10 @@ class PedidoCanceladoDetalhesDialog extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: Colors.redAccent.withValues(alpha: 0.08),
+                  color: theme.dangerColor.withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(
-                    color: Colors.redAccent.withValues(alpha: 0.4),
+                    color: theme.dangerColor.withValues(alpha: 0.4),
                   ),
                 ),
                 child: Column(
@@ -451,7 +451,7 @@ class PedidoCanceladoDetalhesDialog extends StatelessWidget {
                       style: theme.getTextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.bold,
-                        color: Colors.redAccent,
+                        color: theme.dangerColor,
                       ),
                     ),
                     const SizedBox(height: 4),

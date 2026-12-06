@@ -141,9 +141,9 @@ class AbaAjustesLojaWidget extends StatelessWidget {
                   : 'Apenas Dono, Sócios ou usuários com permissão podem resetar transações',
               child: OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: Colors.redAccent,
+                  foregroundColor: theme.dangerColor,
                   side: BorderSide(
-                    color: Colors.redAccent.withValues(alpha: 0.6),
+                    color: theme.dangerColor.withValues(alpha: 0.6),
                   ),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 16,
@@ -235,7 +235,7 @@ class AbaAjustesLojaWidget extends StatelessWidget {
                         Icon(
                           Icons.dns_rounded,
                           size: 18,
-                          color: ativo ? Colors.greenAccent : theme.textColor,
+                          color: ativo ? theme.textColor : theme.secondaryTextColor,
                         ),
                         const SizedBox(width: 10),
                         Expanded(
@@ -257,7 +257,7 @@ class AbaAjustesLojaWidget extends StatelessWidget {
                                 style: theme.getTextStyle(
                                   fontSize: 11,
                                   color: ativo
-                                      ? Colors.greenAccent
+                                      ? theme.textColor
                                       : theme.secondaryTextColor,
                                 ),
                               ),
@@ -303,26 +303,26 @@ class AbaAjustesLojaWidget extends StatelessWidget {
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.greenAccent.withValues(alpha: 0.1),
+                          color: theme.backgroundColor.withValues(alpha: 0.3),
                           borderRadius: BorderRadius.circular(6),
                           border: Border.all(
-                            color: Colors.greenAccent.withValues(alpha: 0.3),
+                            color: theme.borderColor.withValues(alpha: 0.5),
                           ),
                         ),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            const Icon(
+                            Icon(
                               Icons.link_rounded,
                               size: 14,
-                              color: Colors.greenAccent,
+                              color: theme.textColor,
                             ),
                             const SizedBox(width: 6),
                             Text(
                               'Conectado ao Balcão: ${cliente.enderecoServidor}',
                               style: theme.getTextStyle(
                                 fontSize: 11,
-                                color: Colors.greenAccent,
+                                color: theme.textColor,
                               ),
                             ),
                           ],

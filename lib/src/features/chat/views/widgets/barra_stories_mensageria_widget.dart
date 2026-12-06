@@ -78,9 +78,9 @@ class _BarraStoriesMensageriaWidgetState
     final meuCpf = (meuUsuario?.cpf ?? '').replaceAll(RegExp(r'\D'), '');
     final theme = widget.theme;
 
-    // Filtra apenas autores com stories ainda não vistos pelo usuário atual
-    // (mantendo sempre o próprio usuário no início).
+    // Separa autores com stories não vistos na frente e já vistos no fim (estilo Instagram).
     final outrosNaoVistos = <MapEntry<String, List<StorySocial>>>[];
+    final outrosJaVistos = <MapEntry<String, List<StorySocial>>>[];
     for (final entry in _storiesPorAutor.entries) {
       if (entry.key == meuCpf) continue;
       final temNaoVisto = meuCpf.isEmpty ||
@@ -91,8 +91,12 @@ class _BarraStoriesMensageriaWidgetState
           );
       if (temNaoVisto) {
         outrosNaoVistos.add(entry);
+      } else {
+        outrosJaVistos.add(entry);
       }
     }
+    final outrosOrdenados = [...outrosNaoVistos, ...outrosJaVistos];
+    final gruposOrdenados = outrosOrdenados.map((e) => e.value).toList();
 
     final meusStories = meuCpf.isNotEmpty
         ? (_storiesPorAutor[meuCpf] ?? const <StorySocial>[])
@@ -101,7 +105,7 @@ class _BarraStoriesMensageriaWidgetState
     // Contatos com nota de pensamento ativa (24h) mesmo sem story ativo
     final cpfsJaNaBarra = {
       if (meuCpf.isNotEmpty) meuCpf,
-      for (final e in outrosNaoVistos) e.key,
+      for (final e in outrosOrdenados) e.key,
     };
     final contatosSoComNota = <UsuarioNous>[];
     for (final c in auth.contasCache) {
@@ -114,7 +118,7 @@ class _BarraStoriesMensageriaWidgetState
     }
 
     if (meuUsuario == null &&
-        outrosNaoVistos.isEmpty &&
+        outrosOrdenados.isEmpty &&
         contatosSoComNota.isEmpty) {
       return const SizedBox.shrink();
     }
@@ -171,11 +175,22 @@ class _BarraStoriesMensageriaWidgetState
                 }
               },
             ),
-          for (final entry in outrosNaoVistos)
+          for (var i = 0; i < outrosOrdenados.length; i++)
             Builder(
               builder: (_) {
+                final entry = outrosOrdenados[i];
+                final naoVisto = i < outrosNaoVistos.length;
+                final idxInicial = meuCpf.isEmpty
+                    ? 0
+                    : entry.value
+                        .indexWhere(
+                          (s) => !s.visualizadoPorCpfs
+                              .map((c) => c.replaceAll(RegExp(r'\D'), ''))
+                              .contains(meuCpf),
+                        )
+                        .clamp(0, entry.value.length - 1);
                 final conta = auth.buscarContaPorCpf(entry.key);
-                final primeiro = entry.value.first;
+                final primeiro = entry.value[idxInicial];
                 final nome = (conta?.nomeExibicao.isNotEmpty ?? false)
                     ? conta!.nomeExibicao
                     : (primeiro.autorNome.isNotEmpty
@@ -184,9 +199,9 @@ class _BarraStoriesMensageriaWidgetState
                 final foto = (conta?.fotoExibicao.isNotEmpty ?? false)
                     ? conta!.fotoExibicao
                     : primeiro.autorFoto;
-                final corAnel = _parseColor(
-                  conta?.corStoryHex ?? '#2E7D32',
-                );
+                final corAnel = naoVisto
+                    ? _parseColor(conta?.corStoryHex ?? '#2E7D32')
+                    : theme.borderColor.withValues(alpha: 0.45);
                 final nota = (conta?.temNotaPensamentoAtiva ?? false)
                     ? conta!.notaPensamento
                     : null;
@@ -203,10 +218,13 @@ class _BarraStoriesMensageriaWidgetState
                   onTap: () => DialogVisualizarStory.mostrar(
                     context,
                     theme: theme,
-                    story: entry.value.first,
+                    story: primeiro,
                     stories: entry.value,
+                    indiceInicial: idxInicial,
                     ehAutor: false,
                     usuarioLogado: meuUsuario,
+                    gruposStories: gruposOrdenados,
+                    indiceGrupoInicial: i,
                   ),
                 );
               },

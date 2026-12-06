@@ -1,15 +1,29 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 
 abstract final class AcoesContaUsuario {
   static void mostrarErro(
     BuildContext context,
     AppTheme theme,
-    String mensagem,
-  ) {
+    String mensagem, {
+    String? detalhesTecnicos,
+  }) {
+    final temDetalhes =
+        detalhesTecnicos != null && detalhesTecnicos.trim().isNotEmpty;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         backgroundColor: theme.backgroundColor,
+        duration: Duration(seconds: temDetalhes ? 8 : 4),
+        action: temDetalhes
+            ? SnackBarAction(
+                label: 'Copiar detalhes',
+                textColor: theme.textColor,
+                onPressed: () {
+                  Clipboard.setData(ClipboardData(text: detalhesTecnicos));
+                },
+              )
+            : null,
         content: Text(
           mensagem,
           style: theme.getTextStyle(

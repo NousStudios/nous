@@ -174,7 +174,7 @@ void main() {
         diasSemana: [1, 2, 3, 4, 5, 6, 7],
         ativo: true,
         dataCriacao: agora.subtract(const Duration(days: 5)),
-        ultimaDataGerado: null,
+        ultimaDataGerado: agora,
       );
 
       // O atendente tirou manualmente um pedido de R$ 55,00 hoje cedo para o cliente

@@ -301,6 +301,21 @@ class _PedidoAceitoConteudo extends StatelessWidget {
                       _linhaComanda('Valor recebido', '-'),
                       _linhaComanda('Troco', '-', destaque: true),
                     ],
+                    if (pedido.comentario.trim().isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Divider(color: theme.borderColor.withValues(alpha: 0.6)),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2, bottom: 2),
+                        child: Text(
+                          'Obs Pedido: ${pedido.comentario.trim()}',
+                          style: theme.getTextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: theme.textColor,
+                          ),
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 14),
                     Center(
                       child: Text(

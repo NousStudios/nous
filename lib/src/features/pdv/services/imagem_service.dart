@@ -201,23 +201,102 @@ class ImagemService {
     return bytes;
   }
 
+  /// Detecta a extensão de imagem pelos bytes iniciais (magic bytes), ou null.
+  static String? detectarExtensaoPorBytes(List<int> bytes) {
+    if (bytes.length >= 3 &&
+        bytes[0] == 0xFF &&
+        bytes[1] == 0xD8 &&
+        bytes[2] == 0xFF) {
+      return 'jpg';
+    }
+    if (bytes.length >= 8 &&
+        bytes[0] == 0x89 &&
+        bytes[1] == 0x50 &&
+        bytes[2] == 0x4E &&
+        bytes[3] == 0x47) {
+      return 'png';
+    }
+    if (bytes.length >= 6 &&
+        bytes[0] == 0x47 &&
+        bytes[1] == 0x49 &&
+        bytes[2] == 0x46) {
+      return 'gif';
+    }
+    if (bytes.length >= 12 &&
+        bytes[0] == 0x52 &&
+        bytes[1] == 0x49 &&
+        bytes[2] == 0x46 &&
+        bytes[3] == 0x46 &&
+        bytes[8] == 0x57 &&
+        bytes[9] == 0x45 &&
+        bytes[10] == 0x42 &&
+        bytes[11] == 0x50) {
+      return 'webp';
+    }
+    if (bytes.length >= 2 && bytes[0] == 0x42 && bytes[1] == 0x4D) {
+      return 'bmp';
+    }
+    return null;
+  }
+
+  /// Converte bytes de imagem (incluindo HEIC/HEIF/AVIF suportados pelo codec nativo)
+  /// para PNG universal quando a extensão original não é padrão.
+  static Future<Uint8List?> _converterParaPngUniversal(Uint8List bytes) async {
+    try {
+      final codec = await ui.instantiateImageCodec(bytes);
+      final frame = await codec.getNextFrame();
+      final img = frame.image;
+      final byteData = await img.toByteData(format: ui.ImageByteFormat.png);
+      img.dispose();
+      return byteData?.buffer.asUint8List();
+    } catch (e) {
+      debugPrint('[ImagemService] Falha ao converter imagem para PNG: $e');
+      return null;
+    }
+  }
+
   static Future<String?> salvarImagemLocal(String caminhoOriginal) async {
     try {
       final arquivoOriginal = File(caminhoOriginal);
-      if (!await arquivoOriginal.exists()) return null;
+      if (!await arquivoOriginal.exists()) {
+        debugPrint('[ImagemService] Arquivo original não encontrado: $caminhoOriginal');
+        return null;
+      }
 
       final tamanho = await arquivoOriginal.length();
-      if (tamanho > limiteBytesMeioGiga) return null;
+      if (tamanho <= 0 || tamanho > limiteBytesMeioGiga) {
+        debugPrint('[ImagemService] Tamanho inválido ($tamanho bytes): $caminhoOriginal');
+        return null;
+      }
 
-      if (!extensaoImagemValida(caminhoOriginal)) return null;
-
-      final ext = caminhoOriginal.split('.').last.toLowerCase();
       final base = await obterDiretorioBase();
       final pasta = Directory('${base.path}/imagens');
       if (!await pasta.exists()) {
         await pasta.create(recursive: true);
       }
 
+      if (!extensaoImagemValida(caminhoOriginal)) {
+        final bytes = await arquivoOriginal.readAsBytes();
+        final extDetectada = detectarExtensaoPorBytes(bytes);
+        if (extDetectada != null) {
+          return await salvarBytesImagemLocal(
+            bytes,
+            extensaoOriginal: extDetectada,
+          );
+        }
+        // Formatos modernos (HEIC, HEIF, AVIF, etc.): decodifica via codec nativo e salva como PNG universal
+        final pngBytes = await _converterParaPngUniversal(bytes);
+        if (pngBytes != null && pngBytes.isNotEmpty) {
+          return await salvarBytesImagemLocal(
+            pngBytes,
+            extensaoOriginal: 'png',
+          );
+        }
+        debugPrint('[ImagemService] Extensão/formato de imagem não suportado: $caminhoOriginal');
+        return null;
+      }
+
+      final ext = caminhoOriginal.split('.').last.toLowerCase();
       final novoNome = 'img_${gerarIdUnico()}.$ext';
       final destino = File('${pasta.path}/$novoNome');
 
@@ -232,7 +311,8 @@ class ImagemService {
 
       await arquivoOriginal.copy(destino.path);
       return destino.path;
-    } catch (_) {
+    } catch (e) {
+      debugPrint('[ImagemService] Erro ao salvar imagem local ($caminhoOriginal): $e');
       return null;
     }
   }

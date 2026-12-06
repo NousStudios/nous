@@ -19,13 +19,17 @@ class ImagemCaminhosHelper {
 
   static Directory? _diretorioBaseCache;
   static final Map<String, String?> _cacheResolucaoCaminhos = {};
+  static final Map<String, DateTime> _cacheNegativoCaminhos = {};
 
   /// Limpa o cache em memória de resolução de caminhos (todo ou para uma chave).
   static void invalidarCache([String? caminho]) {
     if (caminho == null) {
       _cacheResolucaoCaminhos.clear();
+      _cacheNegativoCaminhos.clear();
     } else {
-      _cacheResolucaoCaminhos.remove(caminho.trim());
+      final limpo = caminho.trim();
+      _cacheResolucaoCaminhos.remove(limpo);
+      _cacheNegativoCaminhos.remove(limpo);
     }
   }
 
@@ -91,6 +95,7 @@ class ImagemCaminhosHelper {
     void adicionarComSubpastas(String base) {
       dirs.add(Directory('$base/imagens'));
       dirs.add(Directory('$base/audios'));
+      dirs.add(Directory('$base/anexos_chat'));
       dirs.add(Directory('$base/timeline_midias'));
       dirs.add(Directory('$base/anexos/timeline_midias'));
       dirs.add(Directory('$base/anexos/musicas'));
@@ -151,6 +156,12 @@ class ImagemCaminhosHelper {
       _cacheResolucaoCaminhos.remove(limpo);
     }
 
+    final negativoEm = _cacheNegativoCaminhos[limpo];
+    if (negativoEm != null &&
+        DateTime.now().difference(negativoEm).inSeconds < 5) {
+      return null;
+    }
+
     String? resolvido;
 
     try {
@@ -203,10 +214,16 @@ class ImagemCaminhosHelper {
     }
 
     if (resolvido != null) {
+      _cacheNegativoCaminhos.remove(limpo);
       if (_cacheResolucaoCaminhos.length > 500) {
         _cacheResolucaoCaminhos.clear();
       }
       _cacheResolucaoCaminhos[limpo] = resolvido;
+    } else {
+      if (_cacheNegativoCaminhos.length > 500) {
+        _cacheNegativoCaminhos.clear();
+      }
+      _cacheNegativoCaminhos[limpo] = DateTime.now();
     }
     return resolvido;
   }

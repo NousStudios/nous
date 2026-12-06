@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:nous/src/core/services/atualizacao_service.dart';
+import 'package:nous/src/core/services/rede/contrato_rede_e_outbox.dart';
 import 'package:nous/src/core/services/relogio_rede_service.dart';
 import 'package:nous/src/features/auth/models/usuario_nous.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
@@ -38,6 +39,20 @@ class ServidorRedeLocal {
 
   static const int portaUdpAnuncio = AnunciadorUdpServidor.portaUdpAnuncio;
   static const int portaPadraoHttp = 8080;
+
+  final List<RoteadorHttpRedeFn> _roteadoresExtras = [];
+
+  /// Permite que novos módulos (`banco`, `autogestao`, etc.) registrem rotas HTTP
+  /// sem acoplar o núcleo do servidor ao código da feature.
+  void registrarRoteador(RoteadorHttpRedeFn roteador) {
+    if (!_roteadoresExtras.contains(roteador)) {
+      _roteadoresExtras.add(roteador);
+    }
+  }
+
+  void removerRoteador(RoteadorHttpRedeFn roteador) {
+    _roteadoresExtras.remove(roteador);
+  }
 
   HttpServer? _servidorHttp;
   final AnunciadorUdpServidor _anunciadorUdp = AnunciadorUdpServidor();
@@ -396,29 +411,19 @@ class ServidorRedeLocal {
       return;
     }
 
-    // 4. Roteamento de Loja, Pedidos, Estoque e Mesas
-    if (await RoteadorLojaPedidos.atender(request, servidor: this)) {
-      return;
-    }
-
-    // 4b. Consultas sob demanda de histórico completo no SQLite do balcão
-    if (await RoteadorHistoricoRemoto.atender(request, servidor: this)) {
-      return;
-    }
-
-    // 4c. Roteamento de Entregas e Fretes (Delivery)
-    if (await RoteadorDeliveryRede.atender(request, servidor: this)) {
-      return;
-    }
-
-    // 5. Roteamento de Usuários, Identidades e Perfis
-    if (await RoteadorUsuarios.atender(request, servidor: this)) {
-      return;
-    }
-
-    // 6. Roteamento de Mensageria e Chat
-    if (await RoteadorChat.atender(request, servidor: this)) {
-      return;
+    // 4. Roteamento modular por domínio (padrão + módulos registrados dinamicamente)
+    final roteadores = <RoteadorHttpRedeFn>[
+      (req) => RoteadorLojaPedidos.atender(req, servidor: this),
+      (req) => RoteadorHistoricoRemoto.atender(req, servidor: this),
+      (req) => RoteadorDeliveryRede.atender(req, servidor: this),
+      (req) => RoteadorUsuarios.atender(req, servidor: this),
+      (req) => RoteadorChat.atender(req, servidor: this),
+      ..._roteadoresExtras,
+    ];
+    for (final atenderRota in roteadores) {
+      if (await atenderRota(request)) {
+        return;
+      }
     }
 
     // Rota não encontrada

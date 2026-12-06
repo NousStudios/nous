@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
@@ -46,6 +47,8 @@ class _AdicionarEmailConteudo extends StatefulWidget {
 
 class _AdicionarEmailConteudoState extends State<_AdicionarEmailConteudo> {
   String? _aviso;
+  String? _detalhesErro;
+  bool _detalhesCopiados = false;
   bool _salvando = false;
 
   AppTheme get theme => widget.theme;
@@ -54,6 +57,8 @@ class _AdicionarEmailConteudoState extends State<_AdicionarEmailConteudo> {
     setState(() {
       _salvando = true;
       _aviso = null;
+      _detalhesErro = null;
+      _detalhesCopiados = false;
     });
 
     final resultado = await GoogleOAuthService.autenticarComGoogle();
@@ -64,6 +69,7 @@ class _AdicionarEmailConteudoState extends State<_AdicionarEmailConteudo> {
       setState(() {
         _salvando = false;
         _aviso = resultado.erro ?? 'Falha ao autenticar com o Google.';
+        _detalhesErro = resultado.detalhesTecnicos;
       });
       return;
     }
@@ -157,6 +163,31 @@ class _AdicionarEmailConteudoState extends State<_AdicionarEmailConteudo> {
                 style: theme.getTextStyle(
                   fontSize: 12,
                   color: theme.dangerColor,
+                ),
+              ),
+            ),
+          if (_detalhesErro != null && _detalhesErro!.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: TextButton.icon(
+                onPressed: () async {
+                  await Clipboard.setData(ClipboardData(text: _detalhesErro!));
+                  if (!mounted) return;
+                  setState(() => _detalhesCopiados = true);
+                },
+                icon: Icon(
+                  _detalhesCopiados ? Icons.check_rounded : Icons.copy_rounded,
+                  size: 14,
+                  color: theme.secondaryTextColor,
+                ),
+                label: Text(
+                  _detalhesCopiados
+                      ? 'Detalhes copiados!'
+                      : 'Copiar detalhes do erro',
+                  style: theme.getTextStyle(
+                    fontSize: 11,
+                    color: theme.secondaryTextColor,
+                  ),
                 ),
               ),
             ),

@@ -238,7 +238,8 @@ class ChatE2eeService {
 
         await File(caminhoDestino).writeAsBytes(bytesClaros);
 
-        // Atualiza o caminho no SQLite caso tenha mudado
+        // Atualiza o caminho no SQLite caso tenha mudado (mantendo o .enc em disco
+        // para que outros nós da rede ainda possam baixá-lo se necessário).
         if (caminhoDestino != caminhoFisico) {
           final db = await ChatRepositorioSqlite.obterDb();
           await db.update(
@@ -247,9 +248,6 @@ class ChatE2eeService {
             where: 'id = ?',
             whereArgs: [mensagemId],
           );
-          try {
-            await arquivo.delete();
-          } catch (_) {}
         }
 
         return caminhoDestino;

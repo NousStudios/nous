@@ -7,6 +7,7 @@ class CamadaTextoStory {
   final String corTextoHex;
   final String corFundoHex;
   final String alinhamento; // 'center', 'left', 'right'
+  final double rotacao;
 
   const CamadaTextoStory({
     required this.texto,
@@ -17,6 +18,7 @@ class CamadaTextoStory {
     this.corTextoHex = 'FFFFFFFF',
     this.corFundoHex = '99000000',
     this.alinhamento = 'center',
+    this.rotacao = 0.0,
   });
 
   CamadaTextoStory copyWith({
@@ -28,6 +30,7 @@ class CamadaTextoStory {
     String? corTextoHex,
     String? corFundoHex,
     String? alinhamento,
+    double? rotacao,
   }) {
     return CamadaTextoStory(
       texto: texto ?? this.texto,
@@ -38,6 +41,7 @@ class CamadaTextoStory {
       corTextoHex: corTextoHex ?? this.corTextoHex,
       corFundoHex: corFundoHex ?? this.corFundoHex,
       alinhamento: alinhamento ?? this.alinhamento,
+      rotacao: rotacao ?? this.rotacao,
     );
   }
 
@@ -50,6 +54,7 @@ class CamadaTextoStory {
         'corTextoHex': corTextoHex,
         'corFundoHex': corFundoHex,
         'alinhamento': alinhamento,
+        'rotacao': rotacao,
       };
 
   factory CamadaTextoStory.fromJson(Map<String, dynamic> json) {
@@ -62,6 +67,7 @@ class CamadaTextoStory {
       corTextoHex: json['corTextoHex'] as String? ?? 'FFFFFFFF',
       corFundoHex: json['corFundoHex'] as String? ?? '99000000',
       alinhamento: json['alinhamento'] as String? ?? 'center',
+      rotacao: (json['rotacao'] as num?)?.toDouble() ?? 0.0,
     );
   }
 }
@@ -93,6 +99,10 @@ class StorySocial {
   final List<CamadaTextoStory> camadasTexto;
   final String storyOriginalId;
   final String autorOriginalNome;
+  final double escalaMidia;
+  final double offsetXMidia;
+  final double offsetYMidia;
+  final double rotacaoMidia;
 
   const StorySocial({
     required this.id,
@@ -121,6 +131,10 @@ class StorySocial {
     this.camadasTexto = const [],
     this.storyOriginalId = '',
     this.autorOriginalNome = '',
+    this.escalaMidia = 1.0,
+    this.offsetXMidia = 0.0,
+    this.offsetYMidia = 0.0,
+    this.rotacaoMidia = 0.0,
   });
 
   DateTime get atualizadoEfetivo => atualizadoEm ?? criadoEm;
@@ -158,6 +172,10 @@ class StorySocial {
     List<CamadaTextoStory>? camadasTexto,
     String? storyOriginalId,
     String? autorOriginalNome,
+    double? escalaMidia,
+    double? offsetXMidia,
+    double? offsetYMidia,
+    double? rotacaoMidia,
   }) {
     return StorySocial(
       id: id ?? this.id,
@@ -186,6 +204,10 @@ class StorySocial {
       camadasTexto: camadasTexto ?? this.camadasTexto,
       storyOriginalId: storyOriginalId ?? this.storyOriginalId,
       autorOriginalNome: autorOriginalNome ?? this.autorOriginalNome,
+      escalaMidia: escalaMidia ?? this.escalaMidia,
+      offsetXMidia: offsetXMidia ?? this.offsetXMidia,
+      offsetYMidia: offsetYMidia ?? this.offsetYMidia,
+      rotacaoMidia: rotacaoMidia ?? this.rotacaoMidia,
     );
   }
 
@@ -216,6 +238,10 @@ class StorySocial {
         'camadasTexto': camadasTexto.map((c) => c.toJson()).toList(),
         'storyOriginalId': storyOriginalId,
         'autorOriginalNome': autorOriginalNome,
+        'escalaMidia': escalaMidia,
+        'offsetXMidia': offsetXMidia,
+        'offsetYMidia': offsetYMidia,
+        'rotacaoMidia': rotacaoMidia,
       };
 
   factory StorySocial.fromJson(Map<String, dynamic> json) {
@@ -267,6 +293,10 @@ class StorySocial {
           .toList(),
       storyOriginalId: json['storyOriginalId'] as String? ?? '',
       autorOriginalNome: json['autorOriginalNome'] as String? ?? '',
+      escalaMidia: (json['escalaMidia'] as num?)?.toDouble() ?? 1.0,
+      offsetXMidia: (json['offsetXMidia'] as num?)?.toDouble() ?? 0.0,
+      offsetYMidia: (json['offsetYMidia'] as num?)?.toDouble() ?? 0.0,
+      rotacaoMidia: (json['rotacaoMidia'] as num?)?.toDouble() ?? 0.0,
     );
   }
 }

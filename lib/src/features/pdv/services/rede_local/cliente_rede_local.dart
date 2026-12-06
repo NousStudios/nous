@@ -229,6 +229,8 @@ class ClienteRedeLocal {
 
       if (!resultadoSnapshot.sucesso) {
         ultimoErro.value = resultadoSnapshot.erro;
+        _ipServidor = null;
+        _portaServidor = null;
         return false;
       }
 
@@ -273,6 +275,8 @@ class ClienteRedeLocal {
     } catch (e) {
       debugPrint('[ClienteRedeLocal] Erro ao conectar ao servidor: $e');
       estaConectado.value = false;
+      _ipServidor = null;
+      _portaServidor = null;
       if (ultimoErro.value == null) {
         ultimoErro.value = 'Não foi possível conectar ao balcão.';
       }

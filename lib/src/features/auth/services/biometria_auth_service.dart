@@ -6,10 +6,12 @@ import 'package:local_auth/local_auth.dart';
 import 'package:local_auth_android/local_auth_android.dart';
 import 'package:provider/provider.dart';
 import 'package:nous/src/core/services/preferencias_soberanas_service.dart';
+import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
 import 'package:nous/src/features/auth/views/contas_usuario_view.dart';
 import 'package:nous/src/features/notificacoes/providers/notificacoes_provider.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
+import 'package:nous/src/features/pdv/views/widgets/sincronizacao_rede_dialog.dart';
 
 /// Serviço de autenticação biométrica para celulares (Android/iOS).
 /// Associa a biometria utilizada no aparelho a um CPF no `PreferenciasSoberanasService`
@@ -163,6 +165,13 @@ class BiometriaAuthService {
       motivo: 'Use sua biometria para entrar no Nous',
     );
     if (!autenticado || !context.mounted) return false;
+
+    await SincronizacaoRedeDialog.mostrar(
+      context,
+      theme: ThemeController.currentTheme.value,
+      modoLogin: true,
+    );
+    if (!context.mounted) return false;
 
     final authProvider = context.read<AuthProvider>();
     final notificacoesProvider = context.read<NotificacoesProvider>();

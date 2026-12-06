@@ -3,15 +3,12 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:nous/src/features/delivery/models/configuracao_motorista.dart';
 import 'package:nous/src/features/auth/models/usuario_nous.dart';
-import 'package:nous/src/features/busca/controllers/helpers/busca_mapa_coordenadas_helper.dart';
-import 'package:nous/src/features/busca/services/mapa_geo_service.dart';
 import 'package:nous/src/features/pdv/models/agendamento_funcionamento.dart';
 import 'package:nous/src/features/pdv/models/cargo_loja.dart';
 import 'package:nous/src/features/pdv/models/categoria_loja.dart';
 import 'package:nous/src/features/pdv/models/cliente.dart';
 import 'package:nous/src/features/pdv/models/configuracoes_impressora.dart';
 import 'package:nous/src/features/pdv/models/fornecedor.dart';
-import 'package:nous/src/features/pdv/models/gasto_diario.dart';
 import 'package:nous/src/features/pdv/models/grupo_componentes_loja.dart';
 import 'package:nous/src/features/pdv/models/item_loja.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
@@ -22,7 +19,7 @@ import 'package:nous/src/features/pdv/models/pagamento_funcionario.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/models/pedido_programado.dart';
 import 'package:nous/src/features/pdv/models/registro_acao.dart';
-import 'package:nous/src/features/pdv/models/turno_caixa.dart';
+import 'package:nous/src/features/pdv/providers/helpers/pdv_consultas_historico_mixin.dart';
 import 'package:nous/src/features/pdv/providers/helpers/pdv_estoque_financeiro_helper.dart';
 import 'package:nous/src/features/pdv/providers/helpers/pdv_gestao_loja_helper.dart';
 import 'package:nous/src/features/pdv/providers/helpers/pdv_layout_impressora_helper.dart';
@@ -38,7 +35,8 @@ import 'package:nous/src/features/pdv/services/loja/lojas_excluidas_service.dart
 import 'package:nous/src/features/pdv/services/lojas_service.dart';
 import 'package:nous/src/features/pdv/services/rede_local/cliente_rede_local.dart';
 
-class PdvProvider extends ChangeNotifier with PdvOperacoesFinanceirasMixin {
+class PdvProvider extends ChangeNotifier
+    with PdvOperacoesFinanceirasMixin, PdvConsultasHistoricoMixin {
   final List<Loja> _lojas = [];
   String? _cpfAtual;
   bool _modoVisitante = false;
@@ -456,19 +454,7 @@ class PdvProvider extends ChangeNotifier with PdvOperacoesFinanceirasMixin {
   }
 
   Future<void> _geocodificarESalvarCoordenadasLoja(Loja loja) async {
-    if (loja.latitude != null && loja.longitude != null) return;
-    if (!BuscaMapaCoordenadasHelper.lojaAptaParaMapa(loja)) return;
-    final consulta = [
-      loja.endereco.trim(),
-      loja.numero.trim(),
-      loja.cidade.trim(),
-      loja.cep.trim(),
-    ].where((e) => e.isNotEmpty).join(', ');
-    final coord = await MapaGeoService.geocodificarEndereco(
-      consulta,
-      referencia: MapaGeoService.coordenadaPadraoBrasil,
-      cidadeFallback: loja.cidade.trim().isNotEmpty ? loja.cidade.trim() : null,
-    );
+    final coord = await PdvGestaoLojaHelper.geocodificarEnderecoLoja(loja);
     if (coord == null) return;
     final idx = _lojas.indexWhere((l) => l.id == loja.id);
     if (idx == -1) return;
@@ -567,54 +553,6 @@ class PdvProvider extends ChangeNotifier with PdvOperacoesFinanceirasMixin {
     await _enfileirarSalvamentoCofre(atualizada);
   }
 
-  /// Consulta pedidos da loja sob demanda de forma paginada para relatórios e análises sem sobrecarregar a memória
-  Future<List<PedidoLoja>> obterHistoricoPedidosPaginado({
-    required String lojaId, int? limite = 100, int offset = 0,
-    DateTime? dataInicio, DateTime? dataFim, StatusPedido? status,
-  }) =>
-      PdvOperacoesPedidosHelper.obterHistoricoPedidosPaginado(
-        lojaId: lojaId, limite: limite, offset: offset,
-        dataInicio: dataInicio, dataFim: dataFim, status: status,
-      );
-
-  /// Consulta pedidos antigos que tiveram recebimento de fiado no período.
-  Future<List<PedidoLoja>> obterPedidosComFiadoNoPeriodo({
-    required String lojaId,
-    DateTime? dataInicio,
-    DateTime? dataFim,
-  }) =>
-      PdvOperacoesPedidosHelper.obterPedidosComFiadoNoPeriodo(
-        lojaId: lojaId,
-        dataInicio: dataInicio,
-        dataFim: dataFim,
-      );
-
-  /// Consulta todo o histórico de pedidos de um cliente específico no SQLite.
-  Future<List<PedidoLoja>> obterHistoricoPedidosCliente({
-    required String lojaId,
-    required String clienteId,
-    String clienteNome = '',
-  }) =>
-      PdvOperacoesPedidosHelper.obterHistoricoPedidosCliente(
-        lojaId: lojaId,
-        clienteId: clienteId,
-        clienteNome: clienteNome,
-      );
-
-  /// Pesquisa pedidos por número, cliente ou texto livre diretamente no SQLite.
-  Future<List<PedidoLoja>> buscarPedidosPorTermo({
-    required String lojaId,
-    required String termo,
-    int limite = 120,
-    DateTime? dataInicio,
-  }) =>
-      PdvOperacoesPedidosHelper.buscarPedidosPorTermo(
-        lojaId: lojaId,
-        termo: termo,
-        limite: limite,
-        dataInicio: dataInicio,
-      );
-
   /// Exclui um pedido/serviço tanto da memória quanto do SQLite (inclusive registros
   /// antigos ou vinculados a corridas de Fretes e Viagens), registrando auditoria.
   Future<void> excluirPedidoHistorico(
@@ -637,99 +575,6 @@ class PdvProvider extends ChangeNotifier with PdvOperacoesFinanceirasMixin {
       await _salvarLojaNoCofreCorreto(atualizada);
     }
   }
-
-  /// Consulta movimentos de estoque paginados/por período diretamente no SQLite.
-  Future<List<MovimentoEstoque>> obterHistoricoMovimentosPaginado({
-    required String lojaId,
-    int? limite = 100,
-    int offset = 0,
-    DateTime? dataInicio,
-    DateTime? dataFim,
-    String? itemId,
-  }) =>
-      PdvOperacoesPedidosHelper.obterHistoricoMovimentosPaginado(
-        lojaId: lojaId,
-        limite: limite,
-        offset: offset,
-        dataInicio: dataInicio,
-        dataFim: dataFim,
-        itemId: itemId,
-      );
-
-  /// Consulta pagamentos de funcionários paginados/por período diretamente no SQLite.
-  Future<List<PagamentoFuncionario>> obterHistoricoPagamentosPaginado({
-    required String lojaId,
-    int? limite = 100,
-    int offset = 0,
-    DateTime? dataInicio,
-    DateTime? dataFim,
-    String? cpfFuncionario,
-  }) =>
-      PdvOperacoesPedidosHelper.obterHistoricoPagamentosPaginado(
-        lojaId: lojaId,
-        limite: limite,
-        offset: offset,
-        dataInicio: dataInicio,
-        dataFim: dataFim,
-        cpfFuncionario: cpfFuncionario,
-      );
-
-  /// Consulta gastos diários paginados/por período diretamente no SQLite.
-  Future<List<GastoDiario>> obterHistoricoGastosDiariosPaginado({
-    required String lojaId,
-    int? limite = 150,
-    int offset = 0,
-    DateTime? dataInicio,
-    DateTime? dataFim,
-  }) =>
-      PdvOperacoesPedidosHelper.obterHistoricoGastosDiariosPaginado(
-        lojaId: lojaId,
-        limite: limite,
-        offset: offset,
-        dataInicio: dataInicio,
-        dataFim: dataFim,
-      );
-
-  /// Consulta turnos de caixa paginados/por período diretamente no SQLite.
-  Future<List<TurnoCaixa>> obterHistoricoTurnosPaginado({
-    required String lojaId,
-    int? limite = 50,
-    int offset = 0,
-    DateTime? dataInicio,
-    DateTime? dataFim,
-  }) =>
-      PdvOperacoesPedidosHelper.obterHistoricoTurnosPaginado(
-        lojaId: lojaId,
-        limite: limite,
-        offset: offset,
-        dataInicio: dataInicio,
-        dataFim: dataFim,
-      );
-
-  /// Consulta registros de auditoria paginados/por período diretamente no SQLite.
-  Future<List<RegistroAcao>> obterHistoricoAcoesPaginado({
-    required String lojaId,
-    int? limite = 100,
-    int offset = 0,
-    DateTime? dataInicio,
-    DateTime? dataFim,
-  }) =>
-      PdvOperacoesPedidosHelper.obterHistoricoAcoesPaginado(
-        lojaId: lojaId,
-        limite: limite,
-        offset: offset,
-        dataInicio: dataInicio,
-        dataFim: dataFim,
-      );
-
-  /// Retorna a contagem total de pedidos da loja no SQLite
-  Future<int> obterTotalPedidos({
-    required String lojaId, DateTime? dataInicio,
-    DateTime? dataFim, StatusPedido? status,
-  }) =>
-      PdvOperacoesPedidosHelper.obterTotalPedidos(
-        lojaId: lojaId, dataInicio: dataInicio, dataFim: dataFim, status: status,
-      );
 
   Future<void> resetarTransacoesLoja(
     String lojaId, {

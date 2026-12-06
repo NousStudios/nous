@@ -35,7 +35,7 @@ class CardNotificacaoEstoque extends StatelessWidget {
             color: theme.backgroundColor.withValues(alpha: 0.4),
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
-              color: Colors.redAccent.withValues(alpha: 0.6),
+              color: theme.dangerColor.withValues(alpha: 0.6),
             ),
           ),
           child: Row(
@@ -44,14 +44,14 @@ class CardNotificacaoEstoque extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: Colors.redAccent.withValues(alpha: 0.15),
+                  color: theme.dangerColor.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Icon(
                   esgotado
                       ? Icons.remove_shopping_cart_outlined
                       : Icons.warning_amber_rounded,
-                  color: Colors.redAccent,
+                  color: theme.dangerColor,
                   size: 20,
                 ),
               ),
@@ -78,7 +78,7 @@ class CardNotificacaoEstoque extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 6, vertical: 2),
                           decoration: BoxDecoration(
-                            color: Colors.redAccent.withValues(alpha: 0.18),
+                            color: theme.dangerColor.withValues(alpha: 0.18),
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
@@ -86,7 +86,7 @@ class CardNotificacaoEstoque extends StatelessWidget {
                             style: theme.getTextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.bold,
-                              color: Colors.redAccent,
+                              color: theme.dangerColor,
                             ),
                           ),
                         ),

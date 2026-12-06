@@ -8,22 +8,18 @@ import 'package:nous/src/features/pdv/models/item_loja.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/models/pedido_programado.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
+import 'package:nous/src/features/pdv/services/helpers/item_comanda_montagem_helper.dart';
 import 'package:nous/src/features/pdv/views/widgets/programar_pedido/bloco_frequencia_horario_widget.dart';
 import 'package:nous/src/features/pdv/views/widgets/programar_pedido/bloco_selecao_item_programado_widget.dart';
 import 'package:nous/src/features/pdv/views/widgets/programar_pedido/bloco_comanda_programada_widget.dart';
 import 'package:nous/src/features/pdv/views/widgets/programar_pedido/bloco_servico_fretes_programado_widget.dart';
 import 'package:nous/src/features/pdv/views/widgets/programar_pedido/programar_pedido_helper.dart';
 
-double _precoComoNumero(String texto) {
-  var limpo = texto.replaceAll(RegExp(r'[^0-9,.]'), '');
-  if (limpo.contains(',')) {
-    limpo = limpo.replaceAll('.', '').replaceAll(',', '.');
-  }
-  return double.tryParse(limpo) ?? 0.0;
-}
+double _precoComoNumero(String texto) =>
+    ItemComandaMontagemHelper.parsePreco(texto);
 
 String _valorFormatado(double valor) =>
-    'R\$ ${valor.toStringAsFixed(2).replaceAll('.', ',')}';
+    ItemComandaMontagemHelper.formatarMoeda(valor);
 
 class ProgramarPedidoDialog extends StatefulWidget {
   final String lojaId;
@@ -250,35 +246,18 @@ class _ProgramarPedidoDialogState extends State<ProgramarPedidoDialog> {
     }
   }
 
-  double get _precoBaseItemAtual {
-    if (_itemSelecionado == null) return 0.0;
-    var precoItemStr = _itemSelecionado!.preco;
-    if (_varianteSelecionada != null && _varianteSelecionada!.preco.isNotEmpty) {
-      precoItemStr = _varianteSelecionada!.preco;
-    }
-    var base = _precoComoNumero(precoItemStr);
-    if (!_modoItemSolto && _categoriaSelecionada != null) {
-      base += _precoComoNumero(_categoriaSelecionada!.preco);
-    }
-    return base;
-  }
-
   double get _subtotalItemAtual {
     if (_itemSelecionado == null) return 0.0;
     final loja = context.read<PdvProvider>().buscarPorId(widget.lojaId);
-    final itensDisponiveis = loja?.itensLoja ?? [];
-
-    var unitario = _precoBaseItemAtual;
-    for (final entrada in _acompanhamentosQuantidades.entries) {
-      if (entrada.value > 0) {
-        final acompItem =
-            itensDisponiveis.where((i) => i.id == entrada.key).firstOrNull;
-        if (acompItem != null) {
-          unitario += _precoComoNumero(acompItem.preco) * entrada.value;
-        }
-      }
-    }
-    return unitario * _quantidadeItem;
+    return ItemComandaMontagemHelper.calcularSubtotalItem(
+      item: _itemSelecionado!,
+      variante: _varianteSelecionada,
+      modoItemSolto: _modoItemSolto,
+      categoria: _categoriaSelecionada,
+      acompanhamentosQuantidades: _acompanhamentosQuantidades,
+      itensDisponiveis: loja?.itensLoja ?? const [],
+      quantidade: _quantidadeItem,
+    );
   }
 
   double get _freteAtual => _precoComoNumero(_freteController.text);
@@ -294,54 +273,15 @@ class _ProgramarPedidoDialogState extends State<ProgramarPedidoDialog> {
   void _adicionarItemAoPedido() {
     if (_itemSelecionado == null) return;
     final loja = context.read<PdvProvider>().buscarPorId(widget.lojaId);
-    final itensDisponiveis = loja?.itensLoja ?? [];
-
-    final item = _itemSelecionado!;
-    final fotoPrincipal = item.imagens.isNotEmpty ? item.imagens.first : '';
-
-    final listaAcompanhamentos = <AcompanhamentoEscolhido>[];
-    for (final entrada in _acompanhamentosQuantidades.entries) {
-      if (entrada.value > 0) {
-        final acompItem =
-            itensDisponiveis.where((i) => i.id == entrada.key).firstOrNull;
-        if (acompItem != null) {
-          listaAcompanhamentos.add(
-            AcompanhamentoEscolhido(
-              itemId: acompItem.id,
-              nomeItem: acompItem.nome,
-              precoItem: _precoComoNumero(acompItem.preco),
-              quantidadePorUnidade: entrada.value,
-            ),
-          );
-        }
-      }
-    }
-
-    final precoItemNum = _precoComoNumero(
-      (_varianteSelecionada != null && _varianteSelecionada!.preco.isNotEmpty)
-          ? _varianteSelecionada!.preco
-          : item.preco,
-    );
-
-    final precoCategoriaNum = (!_modoItemSolto && _categoriaSelecionada != null)
-        ? _precoComoNumero(_categoriaSelecionada!.preco)
-        : 0.0;
-
-    final novoItemVendido = ItemVendido(
-      itemId: item.id,
-      nomeItem: item.nome,
-      foto: fotoPrincipal,
-      categoriaId:
-          (!_modoItemSolto && _categoriaSelecionada != null) ? _categoriaSelecionada!.id : null,
-      nomeCategoria: (!_modoItemSolto && _categoriaSelecionada != null)
-          ? _categoriaSelecionada!.nome
-          : null,
-      varianteNome: _varianteSelecionada?.nome ?? '',
-      precoItem: precoItemNum,
-      precoCategoria: precoCategoriaNum,
+    final novoItemVendido = ItemComandaMontagemHelper.montarItemVendido(
+      item: _itemSelecionado!,
+      variante: _varianteSelecionada,
+      modoItemSolto: _modoItemSolto,
+      categoria: _categoriaSelecionada,
+      acompanhamentosQuantidades: _acompanhamentosQuantidades,
+      itensDisponiveis: loja?.itensLoja ?? const [],
       quantidade: _quantidadeItem,
-      acompanhamentos: listaAcompanhamentos,
-      observacao: _obsItemController.text.trim(),
+      observacao: _obsItemController.text,
     );
 
     setState(() {

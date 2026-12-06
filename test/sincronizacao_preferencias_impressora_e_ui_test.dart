@@ -162,26 +162,28 @@ void main() {
         'checkboxes/rodapé de impressora propagam mesmo quando remetente não tem hardware cadastrado, preservando hardware local do receptor',
         () {
       final lojaPcComUsb = criarLoja(
-        impressora: const ConfiguracoesImpressora(
+        impressora: ConfiguracoesImpressora(
           tipoConexao: 'usb',
           nomeImpressora: 'ELGIN i9',
-          camposClienteComanda: ['nome'],
+          camposClienteComanda: const ['nome'],
           imprimirAutomaticoAoConcluir: false,
           rodape: 'Antigo',
+          atualizadaEm: DateTime(2026, 12, 2, 10, 0),
         ),
         dadosAtualizadosEm: DateTime(2026, 12, 2, 10, 0),
       );
 
       final lojaCelularSemHardware = criarLoja(
-        impressora: const ConfiguracoesImpressora(
+        impressora: ConfiguracoesImpressora(
           tipoConexao: 'usb',
           nomeImpressora: '',
           enderecoRede: '',
-          camposClienteComanda: ['nome', 'telefone', 'divida'],
+          camposClienteComanda: const ['nome', 'telefone', 'divida'],
           camposClientePersonalizados: true,
           imprimirAutomaticoAoConcluir: true,
           rodape: 'Obrigado pela preferência!',
           tamanhoFonte: 'grande',
+          atualizadaEm: DateTime(2026, 12, 2, 10, 5),
         ),
         dadosAtualizadosEm: DateTime(2026, 12, 2, 10, 5),
       );
@@ -205,7 +207,7 @@ void main() {
       expect(consolidada.configuracoesImpressora.tipoConexao, equals('usb'));
     });
 
-    test('layoutExpandido e tipoLayoutMaior sincronizam por LWW', () {
+    test('layoutExpandido e tipoLayoutMaior preservam preferência local do dispositivo', () {
       final lojaAntiga = criarLoja(
         impressora: const ConfiguracoesImpressora(),
         dadosAtualizadosEm: DateTime(2026, 12, 2, 10, 0),
@@ -220,8 +222,8 @@ void main() {
       );
 
       final consolidada = ConsolidadorLojaLocal.consolidar(lojaNova, lojaAntiga);
-      expect(consolidada.layoutExpandido, isTrue);
-      expect(consolidada.tipoLayoutMaior, equals('caixa_lateral'));
+      expect(consolidada.layoutExpandido, isFalse);
+      expect(consolidada.tipoLayoutMaior, equals('padrao'));
     });
 
     test('CategoriaLoja e GrupoComponentesLoja serializam ativo com fallback true', () {

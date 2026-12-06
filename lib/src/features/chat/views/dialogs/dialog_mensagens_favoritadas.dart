@@ -15,40 +15,10 @@ class DialogMensagensFavoritadas {
     required void Function(MensagemChat) onAbrirArquivo,
     required void Function(MensagemChat) onVerComanda,
   }) async {
-    final db = await ChatRepositorioSqlite.obterDb();
-    final rows = await db.query(
-      'mensagens_chat',
-      where: 'conversa_id = ? AND favorita = 1',
-      whereArgs: [conversa.id],
-      orderBy: 'data_hora DESC',
+    final mensagens = await ChatRepositorioSqlite.listarFavoritasDaConversa(
+      conversa.id,
+      conversa.identificador,
     );
-
-    final mensagens = rows.map((r) {
-      final rem = r['remetente_id'] as String? ?? '';
-      return MensagemChat(
-        id: r['id'] as String? ?? '',
-        conversaId: r['conversa_id'] as String? ?? '',
-        remetenteId: rem,
-        remetenteNome: r['remetente_nome'] as String? ?? '',
-        remetenteFoto: r['remetente_foto'] as String? ?? '',
-        destinatarioId: r['destinatario_id'] as String? ?? '',
-        texto: r['texto'] as String? ?? '',
-        dataHora: DateTime.tryParse(r['data_hora'] as String? ?? '')?.toLocal() ??
-            DateTime.now(),
-        enviadaPorMim: rem == conversa.identificador ? false : true,
-        lida: (r['lida'] as int? ?? 0) == 1,
-        tipo: r['tipo'] as String? ?? 'texto',
-        caminhoAnexo: r['caminho_anexo'] as String? ?? '',
-        nomeAnexo: r['nome_anexo'] as String? ?? '',
-        tamanhoAnexo: r['tamanho_anexo'] as int? ?? 0,
-        pedidoId: r['pedido_id'] as String? ?? '',
-        dadosPedidoJson: r['dados_pedido_json'] as String? ?? '',
-        editada: (r['editada'] as int? ?? 0) == 1,
-        statusEnvio: r['status_envio'] as String? ?? 'enviada',
-        entregue: (r['entregue'] as int? ?? 0) == 1,
-        favorita: true,
-      );
-    }).toList();
 
     if (!context.mounted) return;
 

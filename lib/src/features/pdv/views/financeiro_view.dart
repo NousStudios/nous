@@ -12,8 +12,7 @@ import 'package:nous/src/features/pdv/models/pagamento_funcionario.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/models/turno_caixa.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
-import 'package:nous/src/features/pdv/services/impressao_service.dart';
-import 'package:nous/src/features/pdv/services/rede_local/helpers/sincronizador_financeiro_rede.dart';
+import 'package:nous/src/features/pdv/views/widgets/financeiro/financeiro_acoes_helper.dart';
 import 'package:nous/src/features/pdv/views/widgets/financeiro/seletor_periodo_financeiro_widget.dart';
 import 'package:nous/src/features/pdv/views/widgets/financeiro/bloco_compras_financeiro_widget.dart';
 import 'package:nous/src/features/pdv/views/widgets/financeiro/bloco_funcionarios_financeiro_widget.dart';
@@ -106,155 +105,57 @@ class _FinanceiroViewState extends State<FinanceiroView> {
     final chaveAlvo = _chavePeriodo(desde, ate);
     _chavePeriodoCarregada = chaveAlvo;
     try {
-      final pdv = context.read<PdvProvider>();
-      final movimentosSqlite = await pdv.obterHistoricoMovimentosPaginado(
+      final local = await FinanceiroAcoesHelper.carregarDadosLocaisPeriodo(
+        context: context,
         lojaId: widget.lojaId,
-        limite: null,
-        dataInicio: desde,
-        dataFim: ate,
-      );
-      final pagamentosSqlite = await pdv.obterHistoricoPagamentosPaginado(
-        lojaId: widget.lojaId,
-        limite: null,
-        dataInicio: desde,
-        dataFim: ate,
-      );
-      final gastosSqlite = await pdv.obterHistoricoGastosDiariosPaginado(
-        lojaId: widget.lojaId,
-        limite: null,
-        dataInicio: desde,
-        dataFim: ate,
-      );
-
-      final pedidosAcumulados = <PedidoLoja>[];
-      if (desde != null || ate != null) {
-        final lote = await pdv.obterHistoricoPedidosPaginado(
-          lojaId: widget.lojaId,
-          limite: null,
-          dataInicio: desde,
-          dataFim: ate,
-        );
-        final fiadosNoPeriodo = await pdv.obterPedidosComFiadoNoPeriodo(
-          lojaId: widget.lojaId,
-          dataInicio: desde,
-          dataFim: ate,
-        );
-        final mapaPeriodo = <String, PedidoLoja>{
-          for (final p in lote) p.id: p,
-          for (final p in fiadosNoPeriodo) p.id: p,
-        };
-        pedidosAcumulados.addAll(mapaPeriodo.values);
-      } else {
-        const tamanhoLote = 500;
-        var offset = 0;
-        while (true) {
-          final lote = await pdv.obterHistoricoPedidosPaginado(
-            lojaId: widget.lojaId,
-            limite: tamanhoLote,
-            offset: offset,
-          );
-          if (!mounted || _chavePeriodoCarregada != chaveAlvo) return;
-          pedidosAcumulados.addAll(lote);
-          if (lote.length < tamanhoLote) break;
-          offset += tamanhoLote;
-          await Future.delayed(Duration.zero);
-        }
-      }
-
-      if (!mounted || _chavePeriodoCarregada != chaveAlvo) return;
-      setState(() {
-        _pedidosPeriodoBanco = pedidosAcumulados;
-        _movimentosPeriodoBanco = movimentosSqlite;
-        _pagamentosPeriodoBanco = pagamentosSqlite;
-        _gastosPeriodoBanco = gastosSqlite;
-      });
-
-      final cpfRemetente = context.read<AuthProvider>().contaAtual?.cpf ?? '';
-      final remoto =
-          await SincronizadorFinanceiroRede.buscarEMesclarPeriodoDoBalcao(
-        lojaId: widget.lojaId,
-        cpfRemetente: cpfRemetente,
         desde: desde,
         ate: ate,
+        deveContinuar: () => mounted && _chavePeriodoCarregada == chaveAlvo,
       );
-      if (remoto != null && mounted && _chavePeriodoCarregada == chaveAlvo) {
-        final mapaPed = <String, PedidoLoja>{
-          for (final p in pedidosAcumulados) p.id: p,
-          for (final p in remoto.pedidos) p.id: p,
-        };
-        final mapaMov = <String, MovimentoEstoque>{
-          for (final m in movimentosSqlite) m.id: m,
-          for (final m in remoto.movimentos) m.id: m,
-        };
-        final mapaPag = <String, PagamentoFuncionario>{
-          for (final p in pagamentosSqlite) p.id: p,
-          for (final p in remoto.pagamentos) p.id: p,
-        };
-        final mapaGas = <String, GastoDiario>{
-          for (final g in gastosSqlite) g.id: g,
-          for (final g in remoto.gastosDiarios) g.id: g,
-        };
+      if (local == null || !mounted || _chavePeriodoCarregada != chaveAlvo) {
+        return;
+      }
+      setState(() {
+        _pedidosPeriodoBanco = local.pedidos;
+        _movimentosPeriodoBanco = local.movimentos;
+        _pagamentosPeriodoBanco = local.pagamentos;
+        _gastosPeriodoBanco = local.gastos;
+      });
+
+      final mesclado = await FinanceiroAcoesHelper.buscarEMesclarRemoto(
+        context: context,
+        lojaId: widget.lojaId,
+        desde: desde,
+        ate: ate,
+        local: local,
+      );
+      if (mesclado != null && mounted && _chavePeriodoCarregada == chaveAlvo) {
         setState(() {
-          _pedidosPeriodoBanco = mapaPed.values.toList();
-          _movimentosPeriodoBanco = mapaMov.values.toList();
-          _pagamentosPeriodoBanco = mapaPag.values.toList();
-          _gastosPeriodoBanco = mapaGas.values.toList();
-          _turnosPeriodoBanco = remoto.turnosCaixa;
+          _pedidosPeriodoBanco = mesclado.pedidos;
+          _movimentosPeriodoBanco = mesclado.movimentos;
+          _pagamentosPeriodoBanco = mesclado.pagamentos;
+          _gastosPeriodoBanco = mesclado.gastos;
+          _turnosPeriodoBanco = mesclado.turnos;
         });
       }
     } catch (_) {}
   }
 
-  Loja? _lojaComDadosDoPeriodo(Loja? loja) {
-    if (loja == null) return null;
-    final mapaMov = <String, MovimentoEstoque>{
-      for (final m in _movimentosPeriodoBanco) m.id: m,
-      for (final m in loja.movimentosEstoque) m.id: m,
-    };
-    final mapaPag = <String, PagamentoFuncionario>{
-      for (final p in _pagamentosPeriodoBanco) p.id: p,
-      for (final p in loja.pagamentosFuncionarios) p.id: p,
-    };
-    final mapaGastos = <String, GastoDiario>{
-      for (final g in _gastosPeriodoBanco) g.id: g,
-      for (final g in loja.gastosDiarios) g.id: g,
-    };
-    final movs = mapaMov.values.toList()
-      ..sort((a, b) => b.dataHora.compareTo(a.dataHora));
-    final pags = mapaPag.values.toList()
-      ..sort((a, b) => b.dataHora.compareTo(a.dataHora));
-    final gastos = mapaGastos.values.toList()
-      ..sort((a, b) => b.dataHora.compareTo(a.dataHora));
-    final mapaTurnos = <String, TurnoCaixa>{
-      for (final t in _turnosPeriodoBanco) t.id: t,
-      for (final t in loja.turnosCaixa) t.id: t,
-    };
-    final turnos = mapaTurnos.values.toList()
-      ..sort((a, b) => b.dataAbertura.compareTo(a.dataAbertura));
-    return loja.copyWith(
-      movimentosEstoque: movs,
-      pagamentosFuncionarios: pags,
-      gastosDiarios: gastos,
-      turnosCaixa: turnos,
-    );
-  }
+  Loja? _lojaComDadosDoPeriodo(Loja? loja) =>
+      FinanceiroAcoesHelper.mesclarLojaComDadosDoPeriodo(
+        loja: loja,
+        movimentosPeriodoBanco: _movimentosPeriodoBanco,
+        pagamentosPeriodoBanco: _pagamentosPeriodoBanco,
+        gastosPeriodoBanco: _gastosPeriodoBanco,
+        turnosPeriodoBanco: _turnosPeriodoBanco,
+      );
 
-  List<PedidoLoja> _todosPedidosDisponiveis(Loja? loja) {
-    final memoria = loja?.pedidosLoja ?? widget.pedidos;
-    final mapa = <String, PedidoLoja>{
-      for (final p in _pedidosPeriodoBanco)
-        if (!p.excluido) p.id: p,
-    };
-    for (final p in memoria) {
-      if (p.excluido) {
-        mapa.remove(p.id);
-      } else {
-        mapa[p.id] = p;
-      }
-    }
-    return mapa.values.toList()
-      ..sort((a, b) => b.dataHora.compareTo(a.dataHora));
-  }
+  List<PedidoLoja> _todosPedidosDisponiveis(Loja? loja) =>
+      FinanceiroAcoesHelper.todosPedidosDisponiveis(
+        loja: loja,
+        fallbackPedidos: widget.pedidos,
+        pedidosPeriodoBanco: _pedidosPeriodoBanco,
+      );
 
   DateTime? get _inicioDoPeriodo =>
       FinanceiroOperacoesHelper.obterInicioDoPeriodo(
@@ -371,7 +272,7 @@ class _FinanceiroViewState extends State<FinanceiroView> {
             valor,
             style: theme.getTextStyle(
               fontSize: destaque ? 14 : 13,
-              color: negativo ? Colors.redAccent : theme.textColor,
+              color: negativo ? theme.dangerColor : theme.textColor,
               fontWeight: destaque ? FontWeight.bold : FontWeight.normal,
             ),
           ),
@@ -384,29 +285,15 @@ class _FinanceiroViewState extends State<FinanceiroView> {
     if (_imprimindo) return;
     setState(() => _imprimindo = true);
     try {
-      final desde = _inicioDoPeriodo;
-      final ate = _fimDoPeriodo;
-      final gastosDoPeriodo = loja.gastosDiarios.where((g) {
-        if (desde != null && g.dataHora.isBefore(desde)) return false;
-        if (ate != null && g.dataHora.isAfter(ate)) return false;
-        return true;
-      }).toList();
-      final todosPedidos = _todosPedidosDisponiveis(loja);
-      await ImpressaoService.imprimirFinanceiro(
-        config: loja.configuracoesImpressora,
+      await FinanceiroAcoesHelper.imprimir(
         loja: loja,
-        periodo: _rotuloPeriodoAtual,
-        vendas: _vendasConcluidas,
+        rotuloPeriodo: _rotuloPeriodoAtual,
+        vendasConcluidas: _vendasConcluidas,
         pedidosAceitos: _pedidosAceitos,
-        pedidosComFiado: _desconsiderarQuitacoesDividas
-            ? const <PedidoLoja>[]
-            : todosPedidos,
-        desde: desde,
-        ate: ate,
-        pagamentos: FinanceiroOperacoesHelper.obterPagamentosDoPeriodo(loja: loja, desde: desde, ate: ate),
-        movimentos: FinanceiroOperacoesHelper.obterMovimentosDoPeriodo(loja: loja, desde: desde, ate: ate),
-        gastos: gastosDoPeriodo,
-        saidaEstoque: FinanceiroOperacoesHelper.obterSaidaEstoquePagaDoPeriodo(loja: loja, desde: desde, ate: ate),
+        todosPedidos: _todosPedidosDisponiveis(loja),
+        desde: _inicioDoPeriodo,
+        ate: _fimDoPeriodo,
+        desconsiderarQuitacoesDividas: _desconsiderarQuitacoesDividas,
         contarEstoque: _contarEstoque,
       );
       if (!mounted) return;
@@ -423,31 +310,19 @@ class _FinanceiroViewState extends State<FinanceiroView> {
     if (_exportando) return;
     setState(() => _exportando = true);
     try {
-      final desde = _inicioDoPeriodo;
-      final ate = _fimDoPeriodo;
-      final gastosDoPeriodo = loja.gastosDiarios.where((g) {
-        if (desde != null && g.dataHora.isBefore(desde)) return false;
-        if (ate != null && g.dataHora.isAfter(ate)) return false;
-        return true;
-      }).toList();
-      final caminho = await ImpressaoService.exportarFinanceiroPDF(
+      final caminho = await FinanceiroAcoesHelper.exportarPdf(
         loja: loja,
-        periodo: _rotuloPeriodoAtual,
-        rodape: loja.configuracoesImpressora.rodape,
-        vendas: _vendasConcluidas,
+        rotuloPeriodo: _rotuloPeriodoAtual,
+        vendasConcluidas: _vendasConcluidas,
         pedidosAceitos: _pedidosAceitos,
-        pagamentos: FinanceiroOperacoesHelper.obterPagamentosDoPeriodo(loja: loja, desde: desde, ate: ate),
-        movimentos: FinanceiroOperacoesHelper.obterMovimentosDoPeriodo(loja: loja, desde: desde, ate: ate),
-        gastos: gastosDoPeriodo,
-        saidaEstoque: FinanceiroOperacoesHelper.obterSaidaEstoquePagaDoPeriodo(loja: loja, desde: desde, ate: ate),
+        desde: _inicioDoPeriodo,
+        ate: _fimDoPeriodo,
         contarEstoque: _contarEstoque,
       );
       if (!mounted) return;
-      if (caminho == null) {
-        _snack('Exportação cancelada.');
-      } else {
-        _snack('PDF salvo em: $caminho');
-      }
+      _snack(caminho == null
+          ? 'Exportação cancelada.'
+          : 'PDF salvo em: $caminho');
     } catch (e) {
       if (!mounted) return;
       _snack('Falha ao exportar: $e');
@@ -460,57 +335,19 @@ class _FinanceiroViewState extends State<FinanceiroView> {
     if (_exportando) return;
     setState(() => _exportando = true);
     try {
-      final desde = _inicioDoPeriodo;
-      final ate = _fimDoPeriodo;
-      final todosPedidos = _todosPedidosDisponiveis(loja);
-      final pedidosComFiadoEfetivos = _desconsiderarQuitacoesDividas
-          ? const <PedidoLoja>[]
-          : todosPedidos;
-      final receita = FinanceiroOperacoesHelper.calcularTotalEntradas(
-        _vendasConcluidas,
-        pedidosComFiado: pedidosComFiadoEfetivos,
-        desde: desde,
-        ate: ate,
-      );
-      final cmv = FinanceiroOperacoesHelper.obterSaidaEstoquePagaDoPeriodo(
-          loja: loja, desde: desde, ate: ate);
-      final lucroBruto = receita - cmv;
-      final margemBruta = receita > 0 ? (lucroBruto / receita * 100) : 0.0;
-      final pagamentos = FinanceiroOperacoesHelper.obterPagamentosDoPeriodo(
-          loja: loja, desde: desde, ate: ate);
-      final despesasPessoal =
-          FinanceiroOperacoesHelper.obterTotalPagamentosPagos(pagamentos);
-      final gastosDoPeriodo = loja.gastosDiarios.where((g) {
-        if (desde != null && g.dataHora.isBefore(desde)) return false;
-        if (ate != null && g.dataHora.isAfter(ate)) return false;
-        return true;
-      }).toList();
-      final gastosOperacionais =
-          FinanceiroOperacoesHelper.obterTotalGastosPagos(gastosDoPeriodo);
-      final resultadoLiquido =
-          lucroBruto - despesasPessoal - gastosOperacionais;
-      final margemLiquida =
-          receita > 0 ? (resultadoLiquido / receita * 100) : 0.0;
-
-      final caminho = await ImpressaoService.exportarDREPDF(
+      final caminho = await FinanceiroAcoesHelper.exportarDrePdf(
         loja: loja,
-        periodo: _rotuloPeriodoAtual,
-        receita: receita,
-        cmv: cmv,
-        lucroBruto: lucroBruto,
-        margemBruta: margemBruta,
-        despesasPessoal: despesasPessoal,
-        gastosOperacionais: gastosOperacionais,
-        resultadoLiquido: resultadoLiquido,
-        margemLiquida: margemLiquida,
-        rodape: loja.configuracoesImpressora.rodape,
+        rotuloPeriodo: _rotuloPeriodoAtual,
+        vendasConcluidas: _vendasConcluidas,
+        todosPedidos: _todosPedidosDisponiveis(loja),
+        desde: _inicioDoPeriodo,
+        ate: _fimDoPeriodo,
+        desconsiderarQuitacoesDividas: _desconsiderarQuitacoesDividas,
       );
       if (!mounted) return;
-      if (caminho == null) {
-        _snack('Exportação da DRE cancelada.');
-      } else {
-        _snack('PDF da DRE salvo em: $caminho');
-      }
+      _snack(caminho == null
+          ? 'Exportação da DRE cancelada.'
+          : 'PDF da DRE salvo em: $caminho');
     } catch (e) {
       if (!mounted) return;
       _snack('Falha ao exportar DRE: $e');
@@ -519,36 +356,14 @@ class _FinanceiroViewState extends State<FinanceiroView> {
     }
   }
 
-  List<PedidoLoja> _obterVendasFiltradas(Loja? loja) {
-    final todosPedidos = _todosPedidosDisponiveis(loja);
-    final desde = _inicioDoPeriodo;
-    final ate = _fimDoPeriodo;
-    final termo = _pesquisaVendasController.text.trim().toLowerCase().replaceAll('#', '');
-
-    return todosPedidos.where((p) {
-      if (p.status == StatusPedido.cancelado) return false;
-      if (desde != null && p.dataHora.isBefore(desde)) return false;
-      if (ate != null && p.dataHora.isAfter(ate)) return false;
-      if (_formaFiltroVendas != null &&
-          !p.todosPagamentos.any(
-            (pag) => PedidoLoja.mesmaFormaPagamento(
-                pag.forma, _formaFiltroVendas!),
-          )) {
-        return false;
-      }
-      if (termo.isEmpty) return true;
-      final numero = p.numero.toString().padLeft(4, '0');
-      final formas = p.todosPagamentos
-          .map((pag) => pag.forma.toLowerCase())
-          .join(' ');
-      return p.clienteNome.toLowerCase().contains(termo) ||
-          p.produtoNome.toLowerCase().contains(termo) ||
-          formas.contains(termo) ||
-          p.comanda.toLowerCase().contains(termo) ||
-          numero.contains(termo);
-    }).toList()
-      ..sort((a, b) => b.dataHora.compareTo(a.dataHora));
-  }
+  List<PedidoLoja> _obterVendasFiltradas(Loja? loja) =>
+      FinanceiroAcoesHelper.filtrarVendas(
+        todosPedidos: _todosPedidosDisponiveis(loja),
+        desde: _inicioDoPeriodo,
+        ate: _fimDoPeriodo,
+        formaFiltroVendas: _formaFiltroVendas,
+        termoBusca: _pesquisaVendasController.text,
+      );
 
   @override
   Widget build(BuildContext context) {

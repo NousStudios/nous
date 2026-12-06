@@ -156,7 +156,7 @@ class _FecharContaMesaDialogState extends State<FecharContaMesaDialog> {
           backgroundColor: widget.theme.cardBackgroundColor,
           content: Text(
             'O valor excede o saldo restante a pagar.',
-            style: widget.theme.getTextStyle(color: Colors.redAccent),
+            style: widget.theme.getTextStyle(color: widget.theme.dangerColor),
           ),
         ),
       );
@@ -222,7 +222,7 @@ class _FecharContaMesaDialogState extends State<FecharContaMesaDialog> {
               backgroundColor: widget.theme.cardBackgroundColor,
               content: Text(
                 'Venda à prazo cancelada: é necessário cadastrar o cliente.',
-                style: widget.theme.getTextStyle(color: Colors.redAccent),
+                style: widget.theme.getTextStyle(color: widget.theme.dangerColor),
               ),
             ),
           );
@@ -249,7 +249,7 @@ class _FecharContaMesaDialogState extends State<FecharContaMesaDialog> {
             backgroundColor: widget.theme.cardBackgroundColor,
             content: Text(
               'Ainda restam ${_valorFormatado(_restantePagar)} a serem quitados.',
-              style: widget.theme.getTextStyle(color: Colors.redAccent),
+              style: widget.theme.getTextStyle(color: widget.theme.dangerColor),
             ),
           ),
         );
@@ -262,7 +262,7 @@ class _FecharContaMesaDialogState extends State<FecharContaMesaDialog> {
             backgroundColor: widget.theme.cardBackgroundColor,
             content: Text(
               'A soma dos pagamentos (${_valorFormatado(_totalPagoDividido)}) excede o total da conta (${_valorFormatado(_totalFinal)}). Ajuste os valores adicionados.',
-              style: widget.theme.getTextStyle(color: Colors.redAccent),
+              style: widget.theme.getTextStyle(color: widget.theme.dangerColor),
             ),
           ),
         );

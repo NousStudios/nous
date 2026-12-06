@@ -32,6 +32,10 @@ class TimelineStoriesService {
     List<CamadaTextoStory> camadasTexto = const [],
     String storyOriginalId = '',
     String autorOriginalNome = '',
+    double escalaMidia = 1.0,
+    double offsetXMidia = 0.0,
+    double offsetYMidia = 0.0,
+    double rotacaoMidia = 0.0,
     VoidCallback? onNotificar,
   }) async {
     final agora = DateTime.now();
@@ -54,6 +58,10 @@ class TimelineStoriesService {
       camadasTexto: camadasTexto,
       storyOriginalId: storyOriginalId,
       autorOriginalNome: autorOriginalNome,
+      escalaMidia: escalaMidia,
+      offsetXMidia: offsetXMidia,
+      offsetYMidia: offsetYMidia,
+      rotacaoMidia: rotacaoMidia,
     );
     await TimelineRepositorioSqlite.salvarStory(story);
     onNotificar?.call();

@@ -27,12 +27,41 @@ import 'package:nous/src/features/pdv/views/widgets/comanda_pedido_dialog.dart';
 /// Delegado responsável por orquestrar ações de anexar arquivos, câmeras,
 /// comandas, backups e modais da Mensageria Nous.
 class MensageriaAcoesDelegate {
+  static Future<String?> _salvarXFileImagem(
+    XFile? xfile,
+    String caminhoFoto,
+  ) async {
+    final salvo = await ImagemService.salvarImagemLocal(caminhoFoto);
+    if (salvo != null) return salvo;
+    if (xfile == null) return null;
+    try {
+      final bytes = await xfile.readAsBytes();
+      if (bytes.isEmpty) return null;
+      final extDetectada = ImagemService.detectarExtensaoPorBytes(bytes);
+      if (extDetectada != null) {
+        return await ImagemService.salvarBytesImagemLocal(
+          bytes,
+          extensaoOriginal: extDetectada,
+        );
+      }
+      final extNome = p.extension(xfile.name.isNotEmpty ? xfile.name : caminhoFoto).replaceAll('.', '').toLowerCase();
+      return await ImagemService.salvarBytesImagemLocal(
+        bytes,
+        extensaoOriginal: ImagemService.extensoesImagem.contains(extNome) ? extNome : 'jpg',
+      );
+    } catch (e) {
+      debugPrint('[Mensageria] Fallback readAsBytes falhou: $e');
+      return null;
+    }
+  }
+
   static Future<void> capturarFotoCamera({
     required BuildContext context,
     required MensageriaController controller,
   }) async {
     final auth = context.read<AuthProvider>();
     try {
+      XFile? xfileSelecionado;
       String? caminhoFoto;
       bool falhaImagePicker = false;
       try {
@@ -44,6 +73,7 @@ class MensageriaAcoesDelegate {
           imageQuality: 70,
         );
         if (foto != null) {
+          xfileSelecionado = foto;
           caminhoFoto = foto.path;
         } else {
           // Usuário cancelou ou fechou a câmera: retorna imediatamente ao chat
@@ -66,12 +96,13 @@ class MensageriaAcoesDelegate {
         );
         final arquivo = await openFile(acceptedTypeGroups: const [grupo]);
         if (arquivo == null) return;
+        xfileSelecionado = arquivo;
         caminhoFoto = arquivo.path;
       }
 
       if (caminhoFoto == null) return;
 
-      final salvo = await ImagemService.salvarImagemLocal(caminhoFoto);
+      final salvo = await _salvarXFileImagem(xfileSelecionado, caminhoFoto);
       if (salvo == null) {
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -97,24 +128,33 @@ class MensageriaAcoesDelegate {
     }
   }
 
+  static bool _ehExtensaoVideo(String caminhoOuNome) {
+    final c = caminhoOuNome.toLowerCase();
+    return c.endsWith('.mp4') ||
+        c.endsWith('.mov') ||
+        c.endsWith('.mkv') ||
+        c.endsWith('.webm') ||
+        c.endsWith('.m4v') ||
+        c.endsWith('.3gp');
+  }
+
   static Future<void> anexarFoto({
     required BuildContext context,
     required MensageriaController controller,
   }) async {
     final auth = context.read<AuthProvider>();
     try {
-      String? caminhoFoto;
+      List<XFile> selecionados = [];
       bool falhaImagePicker = false;
       try {
         final picker = ImagePicker();
-        final foto = await picker.pickImage(
-          source: ImageSource.gallery,
+        final midias = await picker.pickMultipleMedia(
           maxWidth: 1080,
           maxHeight: 1080,
           imageQuality: 70,
         );
-        if (foto != null) {
-          caminhoFoto = foto.path;
+        if (midias.isNotEmpty) {
+          selecionados = midias;
         } else {
           // Usuário cancelou ou fechou a galeria: retorna imediatamente ao chat
           return;
@@ -124,44 +164,79 @@ class MensageriaAcoesDelegate {
         debugPrint('[Mensageria] Falha ao abrir galeria via ImagePicker: $e');
       }
 
-      // Fallback para openFile do file_selector SOMENTE no Windows/Linux/macOS se o ImagePicker falhou
-      if (caminhoFoto == null &&
+      // Fallback para openFiles do file_selector SOMENTE no Windows/Linux/macOS se o ImagePicker falhou
+      if (selecionados.isEmpty &&
           falhaImagePicker &&
           (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
         const grupo = XTypeGroup(
-          label: 'Imagens',
-          extensions: ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp'],
+          label: 'Imagens e Vídeos',
+          extensions: [
+            'jpg',
+            'jpeg',
+            'png',
+            'webp',
+            'gif',
+            'bmp',
+            'mp4',
+            'mov',
+            'webm',
+            'mkv',
+          ],
         );
-        final arquivo = await openFile(acceptedTypeGroups: const [grupo]);
-        if (arquivo == null) return;
-        caminhoFoto = arquivo.path;
+        final arquivos = await openFiles(acceptedTypeGroups: const [grupo]);
+        if (arquivos.isEmpty) return;
+        selecionados = arquivos;
       }
 
-      if (caminhoFoto == null) return;
+      if (selecionados.isEmpty) return;
 
-      final salvo = await ImagemService.salvarImagemLocal(caminhoFoto);
-      if (salvo == null) {
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Não foi possível anexar esta imagem.'),
-            ),
+      for (final xfile in selecionados) {
+        final caminhoOrigem = xfile.path;
+        final nomeArquivo =
+            xfile.name.isNotEmpty ? xfile.name : p.basename(caminhoOrigem);
+        final ehVideo = _ehExtensaoVideo(nomeArquivo) ||
+            _ehExtensaoVideo(caminhoOrigem);
+
+        if (ehVideo) {
+          final salvoVideo = await ImagemService.salvarAnexoLocal(
+            caminhoOrigem,
+            'anexos_chat',
+          );
+          if (salvoVideo == null) continue;
+          final tamanho = await File(salvoVideo).length();
+          await controller.enviarMensagem(
+            texto: '',
+            tipo: 'video',
+            caminhoAnexo: salvoVideo,
+            nomeAnexo: nomeArquivo,
+            tamanhoAnexo: tamanho,
+            auth: auth,
+          );
+        } else {
+          final salvo = await _salvarXFileImagem(xfile, caminhoOrigem);
+          if (salvo == null) {
+            if (context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Não foi possível anexar esta imagem.'),
+                ),
+              );
+            }
+            continue;
+          }
+          final tamanho = await File(salvo).length();
+          await controller.enviarMensagem(
+            texto: '',
+            tipo: 'imagem',
+            caminhoAnexo: salvo,
+            nomeAnexo: nomeArquivo,
+            tamanhoAnexo: tamanho,
+            auth: auth,
           );
         }
-        return;
       }
-
-      final tamanho = await File(salvo).length();
-      await controller.enviarMensagem(
-        texto: '',
-        tipo: 'imagem',
-        caminhoAnexo: salvo,
-        nomeAnexo: p.basename(caminhoFoto),
-        tamanhoAnexo: tamanho,
-        auth: auth,
-      );
     } catch (e) {
-      debugPrint('[Mensageria] Erro ao anexar foto: $e');
+      debugPrint('[Mensageria] Erro ao anexar foto/vídeo: $e');
     }
   }
 
@@ -460,8 +535,14 @@ class MensageriaAcoesDelegate {
     required BuildContext context,
     required AppTheme theme,
     required String caminho,
+    List<String>? galeriaCaminhos,
   }) {
-    VisualizadorImagemChatDialog.abrir(context, caminho: caminho, theme: theme);
+    VisualizadorImagemChatDialog.abrir(
+      context,
+      caminho: caminho,
+      galeriaCaminhos: galeriaCaminhos,
+      theme: theme,
+    );
   }
 
   static Future<void> exportarBackupConversa(

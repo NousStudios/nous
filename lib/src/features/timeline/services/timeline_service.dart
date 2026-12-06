@@ -226,6 +226,14 @@ class TimelineService {
         autorFoto: autorFoto, tipo: tipo, publicacaoId: publicacaoId, resumo: resumo,
       );
 
+  static Future<List<NotificacaoSocial>> listarNotificacoesSociaisDoUsuario(
+    String cpf,
+  ) =>
+      TimelineRepositorioSqlite.listarNotificacoesSociaisDoUsuario(cpf);
+
+  static Future<void> marcarNotificacaoSocialLida(String id) =>
+      TimelineRepositorioSqlite.marcarNotificacaoSocialLida(id);
+
   static Future<List<ComentarioSocial>> listarComentarios(String publicacaoId) =>
       TimelineInteracoesService.listarComentarios(publicacaoId);
 
@@ -294,6 +302,10 @@ class TimelineService {
     List<CamadaTextoStory> camadasTexto = const [],
     String storyOriginalId = '',
     String autorOriginalNome = '',
+    double escalaMidia = 1.0,
+    double offsetXMidia = 0.0,
+    double offsetYMidia = 0.0,
+    double rotacaoMidia = 0.0,
   }) => TimelineStoriesService.criarStory(
         autorCpf: autorCpf, autorNome: autorNome, autorFoto: autorFoto,
         tituloDestaque: tituloDestaque, caminhoMidia: caminhoMidia,
@@ -301,7 +313,9 @@ class TimelineService {
         ehDestaquePermanente: ehDestaquePermanente,
         perguntaEnquete: perguntaEnquete, opcoesEnquete: opcoesEnquete,
         camadasTexto: camadasTexto, storyOriginalId: storyOriginalId,
-        autorOriginalNome: autorOriginalNome, onNotificar: notificarAlteracao,
+        autorOriginalNome: autorOriginalNome, escalaMidia: escalaMidia,
+        offsetXMidia: offsetXMidia, offsetYMidia: offsetYMidia,
+        rotacaoMidia: rotacaoMidia, onNotificar: notificarAlteracao,
       );
 
   static Future<StorySocial> votarEnqueteStory(

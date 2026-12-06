@@ -298,6 +298,11 @@ class RoteadorUsuarios {
               await LojasService.salvarLojaIndividual(lojaConsolidada);
               if (servidor.pdvProvider != null) {
                 await servidor.pdvProvider!.adicionarOuAtualizarLoja(lojaConsolidada);
+                if (lojaConsolidada.pedidosProgramados.isNotEmpty) {
+                  servidor.pdvProvider!
+                      .verificarEGerarPedidosProgramados(lojaConsolidada.id)
+                      .ignore();
+                }
               }
               if (servidor.lojaAtiva?.id == lojaConsolidada.id) {
                 servidor.lojaAtiva = lojaConsolidada;

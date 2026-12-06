@@ -112,30 +112,36 @@ class TimelineStoriesBarWidget extends StatelessWidget {
                             ),
                           ),
                           clipBehavior: Clip.antiAlias,
-                          child: stories[idxStory].caminhoMidia.isNotEmpty
-                              ? FutureBuilder<String?>(
-                                  future: TimelineService.resolverCaminhoMidia(
-                                    stories[idxStory].caminhoMidia,
-                                  ),
-                                  builder: (_, snap) {
-                                    if (snap.data == null) {
-                                      return Icon(
-                                        Icons.auto_awesome,
-                                        size: 20,
-                                        color: theme.textColor,
-                                      );
-                                    }
-                                    return Image.file(
-                                      File(snap.data!),
-                                      fit: BoxFit.cover,
-                                    );
-                                  },
-                                )
-                              : Icon(
-                                  Icons.text_fields_rounded,
-                                  size: 20,
+                          child: stories[idxStory].tipoMidia == 'video'
+                              ? Icon(
+                                  Icons.videocam_rounded,
+                                  size: 22,
                                   color: theme.textColor,
-                                ),
+                                )
+                              : stories[idxStory].caminhoMidia.isNotEmpty
+                                  ? FutureBuilder<String?>(
+                                      future: TimelineService.resolverCaminhoMidia(
+                                        stories[idxStory].caminhoMidia,
+                                      ),
+                                      builder: (_, snap) {
+                                        if (snap.data == null) {
+                                          return Icon(
+                                            Icons.auto_awesome,
+                                            size: 20,
+                                            color: theme.textColor,
+                                          );
+                                        }
+                                        return Image.file(
+                                          File(snap.data!),
+                                          fit: BoxFit.cover,
+                                        );
+                                      },
+                                    )
+                                  : Icon(
+                                      Icons.text_fields_rounded,
+                                      size: 20,
+                                      color: theme.textColor,
+                                    ),
                         ),
                         const SizedBox(height: 3),
                         Text(

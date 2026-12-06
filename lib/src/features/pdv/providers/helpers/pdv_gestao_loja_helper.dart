@@ -1,4 +1,7 @@
 import 'package:nous/src/core/services/gerador_id.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:nous/src/features/busca/controllers/helpers/busca_mapa_coordenadas_helper.dart';
+import 'package:nous/src/features/busca/services/mapa_geo_service.dart';
 import 'package:nous/src/features/delivery/models/configuracao_motorista.dart';
 import 'package:nous/src/features/pdv/models/categoria_loja.dart';
 import 'package:nous/src/features/pdv/models/cliente.dart';
@@ -196,5 +199,21 @@ class PdvGestaoLojaHelper {
       lojas.add(lojaConsolidada);
     }
     return lojaConsolidada;
+  }
+
+  static Future<LatLng?> geocodificarEnderecoLoja(Loja loja) async {
+    if (loja.latitude != null && loja.longitude != null) return null;
+    if (!BuscaMapaCoordenadasHelper.lojaAptaParaMapa(loja)) return null;
+    final consulta = [
+      loja.endereco.trim(),
+      loja.numero.trim(),
+      loja.cidade.trim(),
+      loja.cep.trim(),
+    ].where((e) => e.isNotEmpty).join(', ');
+    return MapaGeoService.geocodificarEndereco(
+      consulta,
+      referencia: MapaGeoService.coordenadaPadraoBrasil,
+      cidadeFallback: loja.cidade.trim().isNotEmpty ? loja.cidade.trim() : null,
+    );
   }
 }

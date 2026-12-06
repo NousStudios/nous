@@ -309,7 +309,7 @@ class _CaixaConteudoState extends State<_CaixaConteudo> {
               backgroundColor: theme.cardBackgroundColor,
               content: Text(
                 'Movimento registrado, mas falhou ao imprimir comprovante: $e',
-                style: theme.getTextStyle(color: Colors.redAccent),
+                style: theme.getTextStyle(color: theme.dangerColor),
               ),
             ),
           );
@@ -360,7 +360,7 @@ class _CaixaConteudoState extends State<_CaixaConteudo> {
             backgroundColor: theme.cardBackgroundColor,
             content: Text(
               'Falha ao imprimir comprovante: $e',
-              style: theme.getTextStyle(color: Colors.redAccent),
+              style: theme.getTextStyle(color: theme.dangerColor),
             ),
           ),
         );
@@ -470,7 +470,7 @@ class _CaixaConteudoState extends State<_CaixaConteudo> {
             backgroundColor: theme.cardBackgroundColor,
             content: Text(
               'Falha ao imprimir comprovante: $e',
-              style: theme.getTextStyle(color: Colors.redAccent),
+              style: theme.getTextStyle(color: theme.dangerColor),
             ),
           ),
         );
@@ -657,7 +657,7 @@ class _CaixaConteudoState extends State<_CaixaConteudo> {
                                 _aviso!,
                                 style: theme.getTextStyle(
                                   fontSize: 12,
-                                  color: Colors.redAccent,
+                                  color: theme.dangerColor,
                                 ),
                               ),
                             ],
@@ -694,7 +694,7 @@ class _CaixaConteudoState extends State<_CaixaConteudo> {
                           _aviso!,
                           style: theme.getTextStyle(
                             fontSize: 12,
-                            color: Colors.redAccent,
+                            color: theme.dangerColor,
                           ),
                         ),
                       ],

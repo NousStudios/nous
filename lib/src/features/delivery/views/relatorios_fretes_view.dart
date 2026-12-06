@@ -4,7 +4,7 @@ import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/core/widgets/custom_app_bar.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
 import 'package:nous/src/features/delivery/models/corrida_frete.dart';
-import 'package:nous/src/features/delivery/services/corridas_repositorio.dart';
+import 'package:nous/src/features/delivery/services/delivery_service.dart';
 import 'package:nous/src/features/pdv/views/widgets/estado_vazio_container.dart';
 
 class RelatoriosFretesView extends StatefulWidget {
@@ -40,7 +40,7 @@ class _RelatoriosFretesViewState extends State<RelatoriosFretesView> {
   Future<void> _carregar() async {
     setState(() => _carregando = true);
     final cpf = context.read<AuthProvider>().cpf;
-    final lista = await CorridasRepositorio.listarPaginado(
+    final lista = await DeliveryService.listarCorridasPaginado(
       motoristaCpf: cpf,
       dataInicio: _dataInicial,
       limit: _tamanhoPagina,
@@ -58,7 +58,7 @@ class _RelatoriosFretesViewState extends State<RelatoriosFretesView> {
     if (_carregandoMais || !_temMais) return;
     setState(() => _carregandoMais = true);
     final cpf = context.read<AuthProvider>().cpf;
-    final proximas = await CorridasRepositorio.listarPaginado(
+    final proximas = await DeliveryService.listarCorridasPaginado(
       motoristaCpf: cpf,
       dataInicio: _dataInicial,
       limit: _tamanhoPagina,

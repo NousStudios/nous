@@ -390,12 +390,19 @@ class _MensageriaViewState extends State<MensageriaView>
       },
       onAbrirArquivo: (caminho) =>
           MensageriaAcoesDelegate.abrirArquivo(context, caminho),
-      onVisualizarFotoAmpliada: (caminho) =>
-          MensageriaAcoesDelegate.visualizarFotoAmpliada(
-        context: context,
-        theme: theme,
-        caminho: caminho,
-      ),
+      onVisualizarFotoAmpliada: (caminho) {
+        final galeria =
+            (_controller.conversaSelecionada?.mensagens ?? const [])
+                .where((m) => m.tipo == 'imagem' && m.caminhoAnexo.isNotEmpty)
+                .map((m) => m.caminhoAnexo)
+                .toList();
+        MensageriaAcoesDelegate.visualizarFotoAmpliada(
+          context: context,
+          theme: theme,
+          caminho: caminho,
+          galeriaCaminhos: galeria,
+        );
+      },
       onVerComanda: (msg) => MensageriaAcoesDelegate.abrirComandaDoChat(
         context: context,
         msg: msg,

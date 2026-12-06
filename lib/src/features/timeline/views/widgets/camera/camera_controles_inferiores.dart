@@ -93,37 +93,90 @@ class CameraControlesInferiores extends StatelessWidget {
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  children: DestinoCapturaCamera.values.map((d) {
-                    final ativo = destino == d;
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: ChoiceChip(
-                        label: Text(
-                          rotuloDestino(d),
-                          style: theme.getTextStyle(
-                            fontSize: 12,
-                            fontWeight:
-                                ativo ? FontWeight.bold : FontWeight.normal,
-                            color: ativo
-                                ? theme.backgroundColor
-                                : theme.textColor,
-                          ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        _buildModoChip(
+                          label: 'STORY',
+                          ativo: destino == DestinoCapturaCamera.story,
+                          onTap: () =>
+                              onSelecionarDestino(DestinoCapturaCamera.story),
                         ),
-                        selected: ativo,
-                        selectedColor: theme.textColor,
-                        backgroundColor: theme.textColor.withValues(alpha: 0.14),
-                        onSelected: (_) => onSelecionarDestino(d),
-                      ),
-                    );
-                  }).toList(),
+                        const SizedBox(width: 8),
+                        _buildModoChip(
+                          label: 'PUBLICAÇÃO',
+                          ativo: destino != DestinoCapturaCamera.story,
+                          onTap: () {
+                            if (destino == DestinoCapturaCamera.story) {
+                              onSelecionarDestino(DestinoCapturaCamera.fotos);
+                            }
+                          },
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
         ),
+        if (destino != DestinoCapturaCamera.story) ...[
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 36,
+            child: ListView(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              scrollDirection: Axis.horizontal,
+              children: DestinoCapturaCamera.values
+                  .where((d) => d != DestinoCapturaCamera.story)
+                  .map((d) {
+                final ativo = destino == d;
+                return Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ChoiceChip(
+                    label: Text(
+                      rotuloDestino(d),
+                      style: theme.getTextStyle(
+                        fontSize: 12,
+                        fontWeight: ativo ? FontWeight.bold : FontWeight.normal,
+                        color: ativo ? theme.backgroundColor : theme.textColor,
+                      ),
+                    ),
+                    selected: ativo,
+                    selectedColor: theme.textColor,
+                    backgroundColor: theme.textColor.withValues(alpha: 0.14),
+                    onSelected: (_) => onSelecionarDestino(d),
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+        ],
       ],
+    );
+  }
+
+  Widget _buildModoChip({
+    required String label,
+    required bool ativo,
+    required VoidCallback onTap,
+  }) {
+    return ChoiceChip(
+      label: Text(
+        label,
+        style: theme.getTextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.bold,
+          color: ativo ? theme.backgroundColor : theme.textColor,
+        ),
+      ),
+      selected: ativo,
+      selectedColor: theme.textColor,
+      backgroundColor: theme.textColor.withValues(alpha: 0.14),
+      onSelected: (_) => onTap(),
     );
   }
 }

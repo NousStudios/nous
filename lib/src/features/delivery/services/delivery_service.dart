@@ -711,6 +711,26 @@ class DeliveryService {
     }
   }
 
+  static Future<List<CorridaFrete>> listarCorridasAbertas({int limit = 20}) =>
+      CorridasRepositorio.listarAbertas(limit: limit);
+
+  static Future<List<CorridaFrete>> listarCorridasPaginado({
+    String? motoristaCpf,
+    String? solicitanteCpf,
+    List<StatusCorridaFrete>? statusIn,
+    DateTime? dataInicio,
+    int limit = 50,
+    int offset = 0,
+  }) =>
+      CorridasRepositorio.listarPaginado(
+        motoristaCpf: motoristaCpf,
+        solicitanteCpf: solicitanteCpf,
+        statusIn: statusIn,
+        dataInicio: dataInicio,
+        limit: limit,
+        offset: offset,
+      );
+
   static Future<void> _enviarMensagemChat({
     required CorridaFrete corrida,
     required String remetenteCpf,

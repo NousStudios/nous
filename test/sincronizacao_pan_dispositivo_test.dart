@@ -165,7 +165,11 @@ void main() {
         ],
       );
 
-      final consolidada = LojasService.consolidarLojaComImagensLocais(lojaRemota, lojaLocal);
+      final consolidada = LojasService.consolidarLojaComImagensLocais(
+        lojaRemota,
+        lojaLocal,
+        manterItensAusentes: true,
+      );
 
       // Nome e preço foram atualizados
       expect(consolidada.nome, equals('Loja Local Atualizada'));
@@ -231,7 +235,11 @@ void main() {
         ],
       );
 
-      final consolidada = LojasService.consolidarLojaComImagensLocais(lojaRemota, lojaLocal);
+      final consolidada = LojasService.consolidarLojaComImagensLocais(
+        lojaRemota,
+        lojaLocal,
+        manterItensAusentes: true,
+      );
 
       expect(consolidada.mesas.length, equals(2));
       expect(consolidada.mesas.map((m) => m.id), containsAll(['m1', 'm2']));

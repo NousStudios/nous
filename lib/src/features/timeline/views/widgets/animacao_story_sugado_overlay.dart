@@ -119,7 +119,8 @@ class _StorySugadoWidgetState extends State<_StorySugadoWidget>
                     ),
                     clipBehavior: Clip.antiAlias,
                     child: widget.caminhoMidiaLocal.isNotEmpty &&
-                            File(widget.caminhoMidiaLocal).existsSync()
+                            File(widget.caminhoMidiaLocal).existsSync() &&
+                            !_ehVideo(widget.caminhoMidiaLocal)
                         ? Image.file(
                             File(widget.caminhoMidiaLocal),
                             fit: BoxFit.cover,
@@ -149,5 +150,15 @@ class _StorySugadoWidgetState extends State<_StorySugadoWidget>
         },
       ),
     );
+  }
+
+  static bool _ehVideo(String caminho) {
+    final c = caminho.toLowerCase();
+    return c.endsWith('.mp4') ||
+        c.endsWith('.mov') ||
+        c.endsWith('.mkv') ||
+        c.endsWith('.webm') ||
+        c.endsWith('.m4v') ||
+        c.endsWith('.3gp');
   }
 }

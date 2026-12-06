@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
+import 'package:nous/src/core/utils/texto_utils.dart';
 import 'package:nous/src/core/widgets/themed_text_field.dart';
 import 'package:nous/src/features/pdv/models/categoria_loja.dart';
 import 'package:nous/src/features/pdv/models/item_loja.dart';
@@ -120,17 +121,23 @@ class _SeletorItensMesaWidgetState extends State<SeletorItensMesaWidget> {
   }
 
   Widget _seletorDeCategorias() {
-    final query = _pesquisaController.text.trim().toLowerCase();
+    final query = _pesquisaController.text.trim();
     final categoriasFiltradas = query.isEmpty
         ? widget.categoriasDisponiveis
         : widget.categoriasDisponiveis
-            .where((c) => c.nome.toLowerCase().contains(query))
+            .where((c) => TextoUtils.contemTodasPalavrasIgnorandoAcentos(
+                  c.nome,
+                  query,
+                ))
             .toList();
 
     final itensAvulsosFiltrados = query.isEmpty
         ? <ItemLoja>[]
         : widget.itensDisponiveis
-            .where((i) => i.nome.toLowerCase().contains(query))
+            .where((i) => TextoUtils.contemTodasPalavrasIgnorandoAcentos(
+                  i.nome,
+                  query,
+                ))
             .toList();
 
     return Column(
@@ -371,11 +378,14 @@ class _SeletorItensMesaWidgetState extends State<SeletorItensMesaWidget> {
         .where((i) => cat.itemIds.contains(i.id))
         .toList();
 
-    final query = _pesquisaController.text.trim().toLowerCase();
+    final query = _pesquisaController.text.trim();
     final itensFiltrados = query.isEmpty
         ? itensDaCategoria
         : itensDaCategoria
-            .where((i) => i.nome.toLowerCase().contains(query))
+            .where((i) => TextoUtils.contemTodasPalavrasIgnorandoAcentos(
+                  i.nome,
+                  query,
+                ))
             .toList();
 
     return Column(
@@ -532,11 +542,14 @@ class _SeletorItensMesaWidgetState extends State<SeletorItensMesaWidget> {
   }
 
   Widget _seletorDeItensAvulsos() {
-    final query = _pesquisaController.text.trim().toLowerCase();
+    final query = _pesquisaController.text.trim();
     final itens = query.isEmpty
         ? widget.itensDisponiveis
         : widget.itensDisponiveis
-            .where((i) => i.nome.toLowerCase().contains(query))
+            .where((i) => TextoUtils.contemTodasPalavrasIgnorandoAcentos(
+                  i.nome,
+                  query,
+                ))
             .toList();
 
     return Column(

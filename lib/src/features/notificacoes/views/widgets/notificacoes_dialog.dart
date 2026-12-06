@@ -17,7 +17,6 @@ import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:nous/src/features/pdv/views/widgets/estado_vazio_container.dart';
 import 'package:nous/src/features/pdv/views/widgets/movimento_estoque_dialog.dart';
 import 'package:nous/src/features/timeline/models/notificacao_social.dart';
-import 'package:nous/src/features/timeline/services/timeline_repositorio_sqlite.dart';
 import 'package:nous/src/features/timeline/services/timeline_service.dart';
 
 enum _AbaNotificacao { tudo, mensagens, convites, mencoes, atividade }
@@ -209,7 +208,7 @@ class _NotificacoesConteudoState extends State<_NotificacoesConteudo> {
               ? ChatService.obterMensagensNaoLidasDoUsuario(cpfUsuario)
               : Future.value(const <MensagemChat>[]));
       final sociaisFuture = (lojaId == null && cpfUsuario.isNotEmpty)
-          ? TimelineRepositorioSqlite.listarNotificacoesSociaisDoUsuario(
+          ? TimelineService.listarNotificacoesSociaisDoUsuario(
               cpfUsuario,
             )
           : Future.value(const <NotificacaoSocial>[]);
@@ -535,7 +534,7 @@ class _NotificacoesConteudoState extends State<_NotificacoesConteudo> {
                                     }
                                     for (final s in sociais) {
                                       ids.add('nsoc_${s.id}');
-                                      await TimelineRepositorioSqlite
+                                      await TimelineService
                                           .marcarNotificacaoSocialLida(s.id);
                                     }
                                     if (lojaId != null) {

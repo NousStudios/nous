@@ -13,6 +13,8 @@ import '../../services/chat_service.dart';
 
 class VisualizadorImagemChatDialog extends StatefulWidget {
   final String caminhoImagem;
+  final List<String> galeriaCaminhos;
+  final int indiceInicial;
   final AppTheme theme;
   final bool permitirDownload;
   final bool permitirEncaminhar;
@@ -20,6 +22,8 @@ class VisualizadorImagemChatDialog extends StatefulWidget {
   const VisualizadorImagemChatDialog({
     super.key,
     required this.caminhoImagem,
+    this.galeriaCaminhos = const [],
+    this.indiceInicial = 0,
     required this.theme,
     this.permitirDownload = true,
     this.permitirEncaminhar = true,
@@ -28,6 +32,7 @@ class VisualizadorImagemChatDialog extends StatefulWidget {
   static Future<void> abrir(
     BuildContext context, {
     required String caminho,
+    List<String>? galeriaCaminhos,
     required AppTheme theme,
     bool permitirDownload = true,
     bool permitirEncaminhar = true,
@@ -44,11 +49,28 @@ class VisualizadorImagemChatDialog extends StatefulWidget {
       return;
     }
 
+    final itensGaleria = <String>[];
+    if (galeriaCaminhos != null && galeriaCaminhos.isNotEmpty) {
+      for (final c in galeriaCaminhos) {
+        final res = ImagemService.resolverCaminhoExistente(c) ?? c;
+        if (File(res).existsSync() && !itensGaleria.contains(res)) {
+          itensGaleria.add(res);
+        }
+      }
+    }
+    if (!itensGaleria.contains(resolvido)) {
+      itensGaleria.add(resolvido);
+    }
+    final idxInicial =
+        itensGaleria.indexOf(resolvido).clamp(0, itensGaleria.length - 1);
+
     await showDialog(
       context: context,
       barrierColor: Colors.black.withValues(alpha: 0.85),
       builder: (_) => VisualizadorImagemChatDialog(
         caminhoImagem: resolvido,
+        galeriaCaminhos: itensGaleria,
+        indiceInicial: idxInicial,
         theme: theme,
         permitirDownload: permitirDownload,
         permitirEncaminhar: permitirEncaminhar,
@@ -64,13 +86,34 @@ class VisualizadorImagemChatDialog extends StatefulWidget {
 class _VisualizadorImagemChatDialogState
     extends State<VisualizadorImagemChatDialog> {
   bool _salvando = false;
+  late final PageController _pageCtrl;
+  late List<String> _itens;
+  late int _indiceAtual;
+
+  String get _caminhoAtual => _itens[_indiceAtual];
+
+  @override
+  void initState() {
+    super.initState();
+    _itens = widget.galeriaCaminhos.isNotEmpty
+        ? widget.galeriaCaminhos
+        : [widget.caminhoImagem];
+    _indiceAtual = widget.indiceInicial.clamp(0, _itens.length - 1);
+    _pageCtrl = PageController(initialPage: _indiceAtual);
+  }
+
+  @override
+  void dispose() {
+    _pageCtrl.dispose();
+    super.dispose();
+  }
 
   Future<void> _baixarImagem() async {
     if (_salvando) return;
     setState(() => _salvando = true);
 
     try {
-      final arquivoOriginal = File(widget.caminhoImagem);
+      final arquivoOriginal = File(_caminhoAtual);
       if (!await arquivoOriginal.exists()) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -80,7 +123,7 @@ class _VisualizadorImagemChatDialogState
         return;
       }
 
-      final ext = p.extension(widget.caminhoImagem).replaceAll('.', '');
+      final ext = p.extension(_caminhoAtual).replaceAll('.', '');
       final extFinal = ext.isNotEmpty ? ext : 'jpg';
       final nomeSugerido =
           'nous_img_${DateTime.now().millisecondsSinceEpoch}.$extFinal';
@@ -154,8 +197,46 @@ class _VisualizadorImagemChatDialogState
             maxHeight: MediaQuery.sizeOf(ctx).height * 0.85,
           ),
           child: _ModalEncaminharImagem(
-            caminhoImagem: widget.caminhoImagem,
+            caminhoImagem: _caminhoAtual,
             theme: widget.theme,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPaginaImagem(String caminho, AppTheme theme) {
+    final file = File(caminho);
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onTap: () => Navigator.of(context).pop(),
+      child: Center(
+        child: GestureDetector(
+          onTap: () {},
+          child: InteractiveViewer(
+            minScale: 0.5,
+            maxScale: 4.5,
+            child: Image.file(
+              file,
+              fit: BoxFit.contain,
+              errorBuilder: (_, _, _) => Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.broken_image_rounded,
+                    size: 64,
+                    color: theme.secondaryTextColor,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Não foi possível carregar a imagem',
+                    style: theme.getTextStyle(
+                      color: theme.secondaryTextColor,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
       ),
@@ -165,51 +246,27 @@ class _VisualizadorImagemChatDialogState
   @override
   Widget build(BuildContext context) {
     final theme = widget.theme;
-    final file = File(widget.caminhoImagem);
 
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: Stack(
         children: [
-          // Área principal com InteractiveViewer (Zoom / Pan) — tocar fora da foto fecha
+          // Área principal com PageView (carrossel entre fotos da conversa) + InteractiveViewer
           Positioned.fill(
-            child: GestureDetector(
-              behavior: HitTestBehavior.translucent,
-              onTap: () => Navigator.of(context).pop(),
-              child: Center(
-                child: GestureDetector(
-                  onTap: () {},
-                  child: InteractiveViewer(
-                    minScale: 0.5,
-                    maxScale: 4.5,
-                    child: Image.file(
-                      file,
-                      fit: BoxFit.contain,
-                      errorBuilder: (_, _, _) => Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.broken_image_rounded,
-                            size: 64,
-                            color: theme.secondaryTextColor,
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'Não foi possível carregar a imagem',
-                            style: theme.getTextStyle(
-                              color: theme.secondaryTextColor,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
+            child: _itens.length > 1
+                ? PageView.builder(
+                    controller: _pageCtrl,
+                    itemCount: _itens.length,
+                    onPageChanged: (idx) {
+                      setState(() => _indiceAtual = idx);
+                    },
+                    itemBuilder: (_, idx) =>
+                        _buildPaginaImagem(_itens[idx], theme),
+                  )
+                : _buildPaginaImagem(_caminhoAtual, theme),
           ),
 
-          // Barra Superior com Ações: Fechar, Baixar, Encaminhar
+          // Barra Superior com Ações: Fechar, Contador, Baixar, Encaminhar
           Positioned(
             top: MediaQuery.of(context).padding.top + 8,
             left: 12,
@@ -232,6 +289,18 @@ class _VisualizadorImagemChatDialogState
                     tooltip: 'Voltar',
                     onPressed: () => Navigator.pop(context),
                   ),
+                  if (_itens.length > 1)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 4),
+                      child: Text(
+                        '${_indiceAtual + 1} / ${_itens.length}',
+                        style: theme.getTextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
                   const Spacer(),
                   if (widget.permitirDownload)
                     IconButton(

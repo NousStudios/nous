@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
+import 'package:nous/src/core/utils/texto_utils.dart';
 import 'package:nous/src/features/pdv/models/categoria_loja.dart';
 import 'package:nous/src/features/pdv/models/item_loja.dart';
 
@@ -67,14 +68,18 @@ class _DialogSeletorItemCategoriaState
         .map((id) => widget.buscarItem(id))
         .whereType<ItemLoja>()
         .toList();
-    final t = _termo.trim().toLowerCase();
+    final t = _termo.trim();
+    final tLower = t.toLowerCase();
     final itens = t.isEmpty
         ? todosItens
         : todosItens
             .where(
               (item) =>
-                  item.nome.toLowerCase().contains(t) ||
-                  item.codigoBarras.toLowerCase().contains(t),
+                  TextoUtils.contemTodasPalavrasIgnorandoAcentos(
+                    item.nome,
+                    t,
+                  ) ||
+                  item.codigoBarras.toLowerCase().contains(tLower),
             )
             .toList();
 

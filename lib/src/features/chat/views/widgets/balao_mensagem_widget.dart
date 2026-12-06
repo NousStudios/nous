@@ -8,6 +8,7 @@ import 'package:nous/src/features/chat/views/widgets/cards/card_mensagem_arquivo
 import 'package:nous/src/features/chat/views/widgets/cards/card_mensagem_audio.dart';
 import 'package:nous/src/features/chat/views/widgets/cards/card_mensagem_comanda.dart';
 import 'package:nous/src/features/chat/views/widgets/cards/card_mensagem_imagem.dart';
+import 'package:nous/src/features/chat/views/widgets/cards/card_mensagem_video.dart';
 
 class BalaoMensagemWidget extends StatefulWidget {
   final MensagemChat msg;
@@ -332,6 +333,12 @@ class _BalaoMensagemWidgetState extends State<BalaoMensagemWidget> {
                     enviadaPorMim: enviadaPorMim,
                     theme: theme,
                     onVisualizarFoto: widget.onVisualizarFotoAmpliada,
+                  )
+                else if (msg.tipo == 'video')
+                  CardMensagemVideo(
+                    msg: msg,
+                    enviadaPorMim: enviadaPorMim,
+                    theme: theme,
                   )
                 else if (msg.tipo == 'arquivo')
                   CardMensagemArquivo(

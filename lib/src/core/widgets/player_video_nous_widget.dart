@@ -28,8 +28,10 @@ class PlayerVideoNousWidget extends StatefulWidget {
   final String caminhoCapa;
   final double aspectRatio;
   final bool autoPlay;
+  final bool pausado;
   final String titulo;
   final VoidCallback? onIniciarReproducao;
+  final ValueChanged<Duration>? onDuracaoDetectada;
 
   const PlayerVideoNousWidget({
     super.key,
@@ -38,8 +40,10 @@ class PlayerVideoNousWidget extends StatefulWidget {
     this.caminhoCapa = '',
     this.aspectRatio = 16 / 9,
     this.autoPlay = false,
+    this.pausado = false,
     this.titulo = '',
     this.onIniciarReproducao,
+    this.onDuracaoDetectada,
   });
 
   /// Pausa todas as instâncias ativas de vídeo (ex.: ao abrir seletores de arquivo).
@@ -184,6 +188,13 @@ class _PlayerVideoNousWidgetState extends State<PlayerVideoNousWidget> {
       }
       if (_playerAtivo) {
         _player?.open(Media(widget.caminhoVideo));
+      }
+    }
+    if (oldWidget.pausado != widget.pausado && _playerAtivo) {
+      if (widget.pausado) {
+        _player?.pause();
+      } else {
+        _player?.play();
       }
     }
   }
@@ -331,6 +342,9 @@ class _PlayerVideoNousWidgetState extends State<PlayerVideoNousWidget> {
       _subs.add(
         player.stream.duration.listen((v) {
           if (mounted) setState(() => _duracao = v);
+          if (v > Duration.zero) {
+            widget.onDuracaoDetectada?.call(v);
+          }
         }),
       );
       _subs.add(

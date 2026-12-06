@@ -1,13 +1,13 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:nous/src/features/pdv/services/lojas_service.dart';
 import 'package:nous/src/features/pdv/services/rede_local/cliente_rede_local.dart';
+import 'package:nous/src/features/pdv/services/rede_local/helpers/gerenciador_dispositivo_local.dart';
 import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.dart';
 import 'package:nous/src/features/pdv/views/widgets/sincronizacao_rede/identidade_ativa_card_widget.dart';
 import 'package:nous/src/features/pdv/views/widgets/sincronizacao_rede/servidor_balcao_widget.dart';
@@ -107,14 +107,12 @@ class _SincronizacaoRedeDialogState extends State<SincronizacaoRedeDialog> {
 
   Future<void> _carregarUltimoIpBalcao() async {
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final ultimoIp = prefs.getString('nous_ultimo_ip_balcao');
-      final ultimaPorta = prefs.getInt('nous_ultima_porta_balcao');
-      if (mounted && ultimoIp != null && ultimoIp.isNotEmpty) {
+      final ultimo = await GerenciadorDispositivoLocal.obterUltimoBalcao();
+      if (mounted && ultimo.ip != null && ultimo.ip!.isNotEmpty) {
         setState(() {
-          _ipManualController.text = ultimoIp;
-          if (ultimaPorta != null) {
-            _portaManualController.text = ultimaPorta.toString();
+          _ipManualController.text = ultimo.ip!;
+          if (ultimo.porta != null) {
+            _portaManualController.text = ultimo.porta.toString();
           }
         });
       }

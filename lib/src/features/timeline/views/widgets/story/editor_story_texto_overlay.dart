@@ -85,7 +85,6 @@ class EditorStoryTextoOverlay extends StatelessWidget {
                     textAlign: align,
                     style: CamadaTextoStoryWidget.resolverEstilo(rascunho),
                     onChanged: (_) => onTextoChanged(),
-                    onSubmitted: (_) => onConcluir(),
                     decoration: InputDecoration(
                       hintText: 'Digite seu texto...',
                       hintStyle: CamadaTextoStoryWidget.resolverEstilo(
@@ -113,21 +112,19 @@ class EditorStoryTextoOverlay extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       child: Row(
         children: [
+          IconButton(
+            tooltip: 'Cancelar',
+            icon: Icon(Icons.close, color: theme.textColor),
+            onPressed: onFechar,
+          ),
           if (editandoExistente)
-            TextButton(
-              onPressed: onRemover,
-              child: Text(
-                'Remover',
-                style: theme.getTextStyle(
-                  color: theme.dangerColor,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            )
-          else
             IconButton(
-              icon: Icon(Icons.close, color: theme.textColor),
-              onPressed: onFechar,
+              tooltip: 'Excluir texto',
+              icon: Icon(
+                Icons.delete_outline_rounded,
+                color: theme.dangerColor,
+              ),
+              onPressed: onRemover,
             ),
           const Spacer(),
           _botaoAlinhamento(

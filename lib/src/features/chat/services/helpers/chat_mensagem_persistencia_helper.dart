@@ -7,6 +7,7 @@ import 'package:nous/src/features/chat/models/mensagem_chat.dart';
 import 'package:nous/src/features/chat/services/chat_repositorio_sqlite.dart';
 import 'package:nous/src/features/chat/services/chat_sincronizacao_service.dart';
 import 'package:nous/src/features/chat/services/resolvedor_conversa_info_service.dart';
+import 'package:nous/src/features/pdv/services/imagem_service.dart';
 import 'package:nous/src/features/pdv/services/rede_local/cliente_rede_local.dart';
 import 'package:nous/src/features/pdv/services/rede_local/helpers/gerenciador_dispositivo_local.dart';
 import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.dart';
@@ -124,6 +125,16 @@ class ChatMensagemPersistenciaHelper {
             ? stEx
             : mensagem.statusEnvio;
 
+    // Preserva o caminho local já existente e acessível caso o caminho recebido
+    // do sync não exista neste dispositivo (ex.: caminho de outro SO ou .enc).
+    String? anexoPreservado;
+    if (anexoEx.isNotEmpty &&
+        anexoEx != mensagem.caminhoAnexo &&
+        ImagemService.resolverCaminhoExistente(anexoEx) != null &&
+        ImagemService.resolverCaminhoExistente(mensagem.caminhoAnexo) == null) {
+      anexoPreservado = anexoEx;
+    }
+
     return ResultadoDeduplicacaoMensagem(
       ignorar: false,
       jaExiste: true,
@@ -131,6 +142,7 @@ class ChatMensagemPersistenciaHelper {
         lida: lidaEx || mensagem.lida,
         entregue: entEx || mensagem.entregue,
         statusEnvio: statusFinal,
+        caminhoAnexo: anexoPreservado,
       ),
     );
   }

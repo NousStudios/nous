@@ -347,14 +347,6 @@ class GeradorBobinaComanda {
                     ),
                   ),
                 ),
-              if (pedido.comentario.trim().isNotEmpty)
-                pw.Padding(
-                  padding: const pw.EdgeInsets.only(top: 2, bottom: 2),
-                  child: pw.Text(
-                    'Obs Pedido: ${pedido.comentario.trim()}',
-                    style: estilo(negrito: true),
-                  ),
-                ),
               pw.Divider(height: 6, thickness: 0.5),
               pw.SizedBox(height: 4),
               pw.Center(
@@ -416,6 +408,17 @@ class GeradorBobinaComanda {
               if (pedido.troco > 0)
                 linhaDupla('Troco', ImpressaoUtils.valor(pedido.troco),
                     negrito: true),
+              if (pedido.comentario.trim().isNotEmpty) ...[
+                pw.SizedBox(height: 6),
+                pw.Divider(height: 6, thickness: 0.5),
+                pw.Padding(
+                  padding: const pw.EdgeInsets.only(top: 2, bottom: 2),
+                  child: pw.Text(
+                    'Obs Pedido: ${pedido.comentario.trim()}',
+                    style: estilo(negrito: true),
+                  ),
+                ),
+              ],
               if (config.rodape.isNotEmpty) ...[
                 pw.SizedBox(height: 12),
                 for (final l in config.rodape.split('\n'))

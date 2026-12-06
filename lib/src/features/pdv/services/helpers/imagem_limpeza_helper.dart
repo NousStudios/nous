@@ -117,16 +117,34 @@ class ImagemLimpezaHelper {
         if (limpo.isEmpty) return;
         final norm = limpo.replaceAll('\\', '/');
         final base = p.basename(norm);
-        if (base.isNotEmpty) nomesProtegidos.add(base);
+        if (base.isNotEmpty) {
+          nomesProtegidos.add(base);
+          if (base.toLowerCase().endsWith('.enc')) {
+            nomesProtegidos.add(base.substring(0, base.length - 4));
+          }
+        }
         final ext = p.extension(norm).replaceAll('.', '').toLowerCase();
+        final semEnc = norm.toLowerCase().endsWith('.enc')
+            ? norm.substring(0, norm.length - 4)
+            : norm;
+        final extBase = p.extension(semEnc).replaceAll('.', '').toLowerCase();
         final extFinal =
-            ImagemCaminhosHelper.extensoesImagem.contains(ext) ? ext : 'jpg';
+            ImagemCaminhosHelper.extensoesImagem.contains(ext)
+                ? ext
+                : (ImagemCaminhosHelper.extensoesImagem.contains(extBase)
+                    ? extBase
+                    : 'jpg');
         nomesProtegidos.add(
           ImagemCaminhosHelper.gerarNomeRemotoDeterministico(limpo, extFinal),
         );
         nomesProtegidos.add(
           ImagemCaminhosHelper.gerarNomeRemotoDeterministico(norm, extFinal),
         );
+        if (semEnc != norm) {
+          nomesProtegidos.add(
+            ImagemCaminhosHelper.gerarNomeRemotoDeterministico(semEnc, extFinal),
+          );
+        }
       }
 
       for (final tabela in const [
@@ -147,7 +165,7 @@ class ImagemLimpezaHelper {
               if (v is String &&
                   (v.contains('/') || v.contains('\\') || v.contains('.'))) {
                 for (final match in RegExp(
-                  r'[\w\-./\\]+\.(?:jpg|jpeg|png|webp|gif|mp4|mp3|pdf)',
+                  r'(?:[A-Za-z]:)?[^\s"<>|*?]+\.(?:jpg|jpeg|png|webp|gif|bmp|mp4|mov|mp3|pdf)(?:\.enc)?',
                   caseSensitive: false,
                 ).allMatches(v)) {
                   registrarCaminhoProtegido(match.group(0)!);

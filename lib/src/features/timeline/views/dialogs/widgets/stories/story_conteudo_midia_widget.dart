@@ -1,11 +1,9 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/features/timeline/models/story_social.dart';
 import 'package:nous/src/features/timeline/services/timeline_service.dart';
 import 'package:nous/src/features/timeline/views/widgets/editor_story_view.dart';
+import 'package:nous/src/features/timeline/views/widgets/story/story_midia_transformavel_widget.dart';
 
 /// Renderiza o conteúdo principal do Story (imagem, vídeo ou texto em tela cheia),
 /// camadas de texto personalizadas, legenda sobreposta e setas laterais de navegação.
@@ -14,11 +12,13 @@ class StoryConteudoMidiaWidget extends StatelessWidget {
   final StorySocial story;
   final bool ocultarChrome;
   final bool temRodapeResposta;
+  final bool pausado;
   final bool podeVoltar;
   final bool podeAvancar;
   final VoidCallback onVoltar;
   final VoidCallback onAvancar;
   final Future<void> Function(String handle) onTapMencao;
+  final ValueChanged<Duration>? onDuracaoVideoDetectada;
 
   const StoryConteudoMidiaWidget({
     super.key,
@@ -26,11 +26,13 @@ class StoryConteudoMidiaWidget extends StatelessWidget {
     required this.story,
     required this.ocultarChrome,
     required this.temRodapeResposta,
+    this.pausado = false,
     required this.podeVoltar,
     required this.podeAvancar,
     required this.onVoltar,
     required this.onAvancar,
     required this.onTapMencao,
+    this.onDuracaoVideoDetectada,
   });
 
   @override
@@ -61,42 +63,20 @@ class StoryConteudoMidiaWidget extends StatelessWidget {
                   ),
                 );
               }
-              if (story.tipoMidia == 'video') {
-                return Center(
-                  child: ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: theme.buttonColor,
-                      foregroundColor: theme.buttonTextColor,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 20,
-                        vertical: 14,
-                      ),
-                    ),
-                    icon: const Icon(
-                      Icons.play_circle_fill_rounded,
-                      size: 28,
-                    ),
-                    label: const Text('Reproduzir vídeo'),
-                    onPressed: () async {
-                      try {
-                        await launchUrl(
-                          Uri.file(path),
-                          mode: LaunchMode.externalApplication,
-                        );
-                      } catch (_) {}
-                    },
-                  ),
-                );
-              }
-              return Image.file(
-                File(path),
-                fit: BoxFit.contain,
-                cacheWidth: 1080,
-                errorBuilder: (_, _, _) => Center(
-                  child: Icon(
-                    Icons.broken_image_outlined,
-                    color: theme.secondaryTextColor.withValues(alpha: 0.6),
-                    size: 48,
+              return Center(
+                child: AspectRatio(
+                  aspectRatio: 9 / 16,
+                  child: StoryMidiaTransformavelWidget(
+                    theme: theme,
+                    caminhoArquivo: path,
+                    ehVideo: story.tipoMidia == 'video',
+                    escala: story.escalaMidia,
+                    offsetX: story.offsetXMidia,
+                    offsetY: story.offsetYMidia,
+                    rotacao: story.rotacaoMidia,
+                    editavel: false,
+                    pausado: pausado,
+                    onDuracaoDetectada: onDuracaoVideoDetectada,
                   ),
                 ),
               );
@@ -146,9 +126,12 @@ class StoryConteudoMidiaWidget extends StatelessWidget {
                         .clamp(8.0, box.maxWidth - 120),
                     top: (camada.y * box.maxHeight - 24)
                         .clamp(56.0, box.maxHeight - 120),
-                    child: CamadaTextoStoryWidget(
-                      camada: camada,
-                      onTapMencao: onTapMencao,
+                    child: Transform.rotate(
+                      angle: camada.rotacao,
+                      child: CamadaTextoStoryWidget(
+                        camada: camada,
+                        onTapMencao: onTapMencao,
+                      ),
                     ),
                   ),
               ],
@@ -185,8 +168,8 @@ class StoryConteudoMidiaWidget extends StatelessWidget {
             ),
           ),
 
-        // 4. Setas laterais discretas para navegar entre Stories
-        if (podeVoltar)
+        // 4. Setas laterais discretas para navegar entre Stories (apenas no desktop)
+        if (podeVoltar && MediaQuery.sizeOf(context).width >= 720)
           Positioned(
             left: 8,
             top: 0,
@@ -215,7 +198,7 @@ class StoryConteudoMidiaWidget extends StatelessWidget {
               ),
             ),
           ),
-        if (podeAvancar)
+        if (podeAvancar && MediaQuery.sizeOf(context).width >= 720)
           Positioned(
             right: 8,
             top: 0,

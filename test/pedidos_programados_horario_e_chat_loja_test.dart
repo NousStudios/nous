@@ -93,7 +93,7 @@ void main() {
   });
 
   group('PdvProvider normalização e busca de loja', () {
-    test('buscarPorId encontra loja com ou sem prefixo loja_', () {
+    test('buscarPorId encontra loja com ou sem prefixo loja_', () async {
       final pdv = PdvProvider();
       final loja = Loja(
         id: 'loja_restaurante_central',
@@ -107,7 +107,7 @@ void main() {
         tags: 'lanches',
         cpfDonoOriginal: '11122233344',
       );
-      pdv.adicionarOuAtualizarLoja(loja);
+      await pdv.adicionarOuAtualizarLoja(loja);
 
       expect(pdv.buscarPorId('loja_restaurante_central')?.nome, 'Restaurante Central');
       expect(pdv.buscarPorId('restaurante_central')?.nome, 'Restaurante Central');

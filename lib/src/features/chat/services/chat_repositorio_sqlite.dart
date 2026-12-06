@@ -427,6 +427,51 @@ class ChatRepositorioSqlite {
     }
   }
 
+  /// Lista todas as mensagens favoritadas de uma conversa em ordem decrescente.
+  static Future<List<MensagemChat>> listarFavoritasDaConversa(
+    String conversaId,
+    String identificadorConversa,
+  ) async {
+    try {
+      final db = await obterDb();
+      final rows = await db.query(
+        'mensagens_chat',
+        where: 'conversa_id = ? AND favorita = 1',
+        whereArgs: [conversaId],
+        orderBy: 'data_hora DESC',
+      );
+      return rows.map((r) {
+        final rem = r['remetente_id'] as String? ?? '';
+        return MensagemChat(
+          id: r['id'] as String? ?? '',
+          conversaId: r['conversa_id'] as String? ?? '',
+          remetenteId: rem,
+          remetenteNome: r['remetente_nome'] as String? ?? '',
+          remetenteFoto: r['remetente_foto'] as String? ?? '',
+          destinatarioId: r['destinatario_id'] as String? ?? '',
+          texto: r['texto'] as String? ?? '',
+          dataHora:
+              DateTime.tryParse(r['data_hora'] as String? ?? '')?.toLocal() ??
+                  DateTime.now(),
+          enviadaPorMim: rem != identificadorConversa,
+          lida: (r['lida'] as int? ?? 0) == 1,
+          tipo: r['tipo'] as String? ?? 'texto',
+          caminhoAnexo: r['caminho_anexo'] as String? ?? '',
+          nomeAnexo: r['nome_anexo'] as String? ?? '',
+          tamanhoAnexo: r['tamanho_anexo'] as int? ?? 0,
+          pedidoId: r['pedido_id'] as String? ?? '',
+          dadosPedidoJson: r['dados_pedido_json'] as String? ?? '',
+          editada: (r['editada'] as int? ?? 0) == 1,
+          statusEnvio: r['status_envio'] as String? ?? 'enviada',
+          entregue: (r['entregue'] as int? ?? 0) == 1,
+          favorita: true,
+        );
+      }).toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
   /// Autocura de integridade temporal: normaliza mensagens que ficaram com horários
   /// no futuro devido a divergências de timezone (ex: UTC não convertido).
   static Future<void> curarTimestampsAnomalosDoPassado() =>

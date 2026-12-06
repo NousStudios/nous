@@ -12,6 +12,7 @@ import 'package:nous/src/features/timeline/services/timeline_service.dart';
 import 'package:nous/src/features/timeline/views/widgets/story/camada_texto_story_widget.dart';
 import 'package:nous/src/features/timeline/views/widgets/story/editor_story_barras.dart';
 import 'package:nous/src/features/timeline/views/widgets/story/editor_story_texto_overlay.dart';
+import 'package:nous/src/features/timeline/views/widgets/story/story_midia_transformavel_widget.dart';
 
 export 'package:nous/src/features/timeline/views/widgets/story/camada_texto_story_widget.dart';
 
@@ -69,6 +70,12 @@ class _EditorStoryViewState extends State<EditorStoryView> {
   String _corFundoStoryHex = 'FF18181B';
   int _indiceCorFundo = 0;
   double _escalaBaseGesto = 1.0;
+  double _rotacaoBaseGesto = 0.0;
+  int? _indiceArrastandoTexto;
+  double _escalaMidia = 1.0;
+  double _offsetXMidia = 0.0;
+  double _offsetYMidia = 0.0;
+  double _rotacaoMidia = 0.0;
   bool _destaquePermanente = false;
   String _tituloDestaque = '';
   bool _publicando = false;
@@ -147,6 +154,10 @@ class _EditorStoryViewState extends State<EditorStoryView> {
           setState(() {
             _caminhoAtual = midia.path;
             _ehVideoAtual = ehVid;
+            _escalaMidia = 1.0;
+            _offsetXMidia = 0.0;
+            _offsetYMidia = 0.0;
+            _rotacaoMidia = 0.0;
           });
           return;
         }
@@ -170,6 +181,10 @@ class _EditorStoryViewState extends State<EditorStoryView> {
     setState(() {
       _caminhoAtual = arq.path;
       _ehVideoAtual = ehVid;
+      _escalaMidia = 1.0;
+      _offsetXMidia = 0.0;
+      _offsetYMidia = 0.0;
+      _rotacaoMidia = 0.0;
     });
   }
 
@@ -294,8 +309,13 @@ class _EditorStoryViewState extends State<EditorStoryView> {
           tituloDestaque: _tituloDestaque,
           caminhoMidia: midia?.caminhoRelativo ?? _caminhoAtual,
           tipoMidia: _ehVideoAtual ? 'video' : 'imagem',
+          corFundoHex: _corFundoStoryHex,
           ehDestaquePermanente: _destaquePermanente,
           camadasTexto: _camadas,
+          escalaMidia: _escalaMidia,
+          offsetXMidia: _offsetXMidia,
+          offsetYMidia: _offsetYMidia,
+          rotacaoMidia: _rotacaoMidia,
         );
       } else {
         if (_camadas.isEmpty) {
@@ -395,12 +415,45 @@ class _EditorStoryViewState extends State<EditorStoryView> {
                     left: 12,
                     child: EditorStoryBarraLateral(
                       theme: widget.theme,
-                      mostrarBotaoCorFundo: _caminhoAtual.isEmpty,
+                      mostrarBotaoCorFundo: true,
                       onAdicionarTexto: () => _abrirEditorTexto(),
                       onTirarFoto: _tirarFotoComCamera,
                       onSelecionarMidia: _selecionarFotoDaPasta,
                       onAlternarCorFundo: _alternarCorFundo,
                       onRecursoEmBreve: _mostrarAvisoEmBreve,
+                    ),
+                  ),
+                if (!_editandoTexto && _indiceArrastandoTexto != null)
+                  Positioned(
+                    bottom: 84,
+                    left: 0,
+                    right: 0,
+                    child: Center(
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 140),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: _camadas[_indiceArrastandoTexto!].y > 0.78
+                              ? widget.theme.dangerColor
+                              : widget.theme.backgroundColor
+                                  .withValues(alpha: 0.75),
+                          border: Border.all(
+                            color: _camadas[_indiceArrastandoTexto!].y > 0.78
+                                ? widget.theme.dangerColor
+                                : widget.theme.textColor
+                                    .withValues(alpha: 0.6),
+                            width: 1.5,
+                          ),
+                        ),
+                        child: Icon(
+                          Icons.delete_outline_rounded,
+                          color: widget.theme.textColor,
+                          size: _camadas[_indiceArrastandoTexto!].y > 0.78
+                              ? 28
+                              : 24,
+                        ),
+                      ),
                     ),
                   ),
                 if (!_editandoTexto)
@@ -425,19 +478,32 @@ class _EditorStoryViewState extends State<EditorStoryView> {
   }
 
   Widget _buildConteudoFundo(String caminhoResolvido, Color corFundoStory) {
-    if (_ehVideoAtual) {
-      return Center(
-        child: Icon(
-          Icons.videocam_rounded,
-          size: 68,
-          color: widget.theme.secondaryTextColor.withValues(alpha: 0.7),
-        ),
-      );
-    }
     if (caminhoResolvido.isNotEmpty && File(caminhoResolvido).existsSync()) {
-      return Image.file(
-        File(caminhoResolvido),
-        fit: BoxFit.contain,
+      return Center(
+        child: AspectRatio(
+          aspectRatio: 9 / 16,
+          child: Container(
+            color: corFundoStory,
+            child: StoryMidiaTransformavelWidget(
+              theme: widget.theme,
+              caminhoArquivo: caminhoResolvido,
+              ehVideo: _ehVideoAtual,
+              escala: _escalaMidia,
+              offsetX: _offsetXMidia,
+              offsetY: _offsetYMidia,
+              rotacao: _rotacaoMidia,
+              editavel: true,
+              onTransformChanged: (escala, ox, oy, rot) {
+                setState(() {
+                  _escalaMidia = escala;
+                  _offsetXMidia = ox;
+                  _offsetYMidia = oy;
+                  _rotacaoMidia = rot;
+                });
+              },
+            ),
+          ),
+        ),
       );
     }
     if (_caminhoAtual.isEmpty) {
@@ -445,7 +511,7 @@ class _EditorStoryViewState extends State<EditorStoryView> {
     }
     return Center(
       child: Icon(
-        Icons.image_outlined,
+        _ehVideoAtual ? Icons.videocam_rounded : Icons.image_outlined,
         size: 56,
         color: widget.theme.secondaryTextColor.withValues(alpha: 0.54),
       ),
@@ -468,24 +534,44 @@ class _EditorStoryViewState extends State<EditorStoryView> {
         },
         child: GestureDetector(
           onTap: () => _abrirEditorTexto(indiceEdicao: i),
-          onScaleStart: (_) => _escalaBaseGesto = _camadas[i].escala,
+          onScaleStart: (_) {
+            _escalaBaseGesto = _camadas[i].escala;
+            _rotacaoBaseGesto = _camadas[i].rotacao;
+            setState(() => _indiceArrastandoTexto = i);
+          },
           onScaleUpdate: (d) {
             setState(() {
               final nx =
-                  (_camadas[i].x + d.focalPointDelta.dx / w).clamp(0.12, 0.88);
+                  (_camadas[i].x + d.focalPointDelta.dx / w).clamp(0.10, 0.90);
               final ny =
-                  (_camadas[i].y + d.focalPointDelta.dy / h).clamp(0.10, 0.85);
+                  (_camadas[i].y + d.focalPointDelta.dy / h).clamp(0.08, 0.90);
               final novaEscala = d.scale != 1.0
                   ? (_escalaBaseGesto * d.scale).clamp(0.7, 2.2)
                   : _camadas[i].escala;
+              final novaRotacao = d.pointerCount >= 2
+                  ? _rotacaoBaseGesto + d.rotation
+                  : _camadas[i].rotacao;
               _camadas[i] = _camadas[i].copyWith(
                 x: nx,
                 y: ny,
                 escala: novaEscala,
+                rotacao: novaRotacao,
               );
             });
           },
-          child: CamadaTextoStoryWidget(camada: _camadas[i]),
+          onScaleEnd: (_) {
+            final idx = _indiceArrastandoTexto;
+            setState(() {
+              _indiceArrastandoTexto = null;
+              if (idx != null && idx < _camadas.length && _camadas[idx].y > 0.78) {
+                _camadas.removeAt(idx);
+              }
+            });
+          },
+          child: Transform.rotate(
+            angle: _camadas[i].rotacao,
+            child: CamadaTextoStoryWidget(camada: _camadas[i]),
+          ),
         ),
       ),
     );

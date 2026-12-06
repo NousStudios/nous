@@ -103,7 +103,6 @@ class PedidosProgramadosFilaHelper {
   Future<void> verificarAvisosIniciais() async {
     if (!estaMontado()) return;
     if (_avisosMostradosNaSessao.contains(lojaId)) return;
-    _avisosMostradosNaSessao.add(lojaId);
 
     final ctx = obterContext();
     if (!ctx.mounted) return;
@@ -131,6 +130,7 @@ class PedidosProgramadosFilaHelper {
       aoSincronizarComPdv();
     }
     if (!estaMontado() || !ctx.mounted) return;
+    _avisosMostradosNaSessao.add(lojaId);
 
     final notificacoes = ctx.read<NotificacoesProvider>();
     await notificacoes.carregarDispensadasLoja(lojaId);

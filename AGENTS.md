@@ -46,7 +46,7 @@ Compilar os instaladores (`scripts/gerar_instalador.ps1`) **SOMENTE quando o usu
 
 SuperApp brasileiro, livre e de código aberto, de **Autogestão Comercial e Social**, baseado no Plataformismo Brasileiro. Hoje o núcleo reúne **PDV completo** (lojas, vendas, estoque, caixa, financeiro, impressão térmica), **Mensageria Soberana com Autoatendimento (`chat`)**, **Perfil Social e Busca Regional (`busca`)**, identidade por CPF, notificações deliberativas e sincronização local por Wi-Fi. Módulos futuros (pastas reservadas): `timeline`, `delivery`, `banco`, `autogestao`.
 
-- Stack: Flutter/Dart, `Provider` (ChangeNotifier), SQLite local (`sqflite_common_ffi`), versão atual no `pubspec.yaml` (hoje v1.1.0+102).
+- Stack: Flutter/Dart, `Provider` (ChangeNotifier), SQLite local (`sqflite_common_ffi`), versão atual no `pubspec.yaml`.
 - Plataformas: Windows (foco principal), Android; também Web, Linux, iOS.
 - Política e filosofia completas: `docs/filosofia.md`.
 

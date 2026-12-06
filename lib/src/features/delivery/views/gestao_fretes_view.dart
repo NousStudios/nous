@@ -7,7 +7,6 @@ import 'package:nous/src/features/busca/views/busca_mapa_view.dart';
 import 'package:nous/src/features/delivery/models/configuracao_motorista.dart';
 import 'package:nous/src/features/delivery/models/corrida_frete.dart';
 import 'package:nous/src/features/delivery/models/veiculo_motorista.dart';
-import 'package:nous/src/features/delivery/services/corridas_repositorio.dart';
 import 'package:nous/src/features/delivery/services/delivery_service.dart';
 import 'package:nous/src/features/delivery/views/dialogs/dialog_nova_rota_motorista.dart';
 import 'package:nous/src/features/delivery/views/dialogs/dialog_registrar_rota.dart';
@@ -117,8 +116,8 @@ class _GestaoFretesViewState extends State<GestaoFretesView> {
   Future<void> _carregarCorridas() async {
     setState(() => _carregandoCorridas = true);
     DeliveryService.solicitarSincronizacaoCorridasRede();
-    final abertas = await CorridasRepositorio.listarAbertas(limit: 20);
-    final ativas = await CorridasRepositorio.listarPaginado(
+    final abertas = await DeliveryService.listarCorridasAbertas(limit: 20);
+    final ativas = await DeliveryService.listarCorridasPaginado(
       statusIn: const [
         StatusCorridaFrete.aceita,
         StatusCorridaFrete.coletando,

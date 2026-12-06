@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/features/auth/models/usuario_nous.dart';
+import 'package:nous/src/features/auth/services/contas_nous_service.dart';
+import 'package:nous/src/features/auth/views/perfil_social_view.dart';
 import 'package:nous/src/features/pdv/services/imagem_service.dart';
 import 'package:nous/src/features/timeline/models/story_social.dart';
 import 'package:nous/src/features/timeline/services/timeline_repositorio_sqlite.dart';
@@ -25,6 +27,8 @@ class DialogVisualizarStory extends StatefulWidget {
   final int indiceInicial;
   final bool ehAutor;
   final UsuarioNous? usuarioLogado;
+  final List<List<StorySocial>>? gruposStories;
+  final int indiceGrupoInicial;
 
   const DialogVisualizarStory({
     super.key,
@@ -33,6 +37,8 @@ class DialogVisualizarStory extends StatefulWidget {
     this.indiceInicial = 0,
     this.ehAutor = false,
     this.usuarioLogado,
+    this.gruposStories,
+    this.indiceGrupoInicial = 0,
   });
 
   static Future<void> mostrar(
@@ -43,6 +49,8 @@ class DialogVisualizarStory extends StatefulWidget {
     int indiceInicial = 0,
     bool ehAutor = false,
     UsuarioNous? usuarioLogado,
+    List<List<StorySocial>>? gruposStories,
+    int indiceGrupoInicial = 0,
   }) {
     final lista = (stories != null && stories.isNotEmpty) ? stories : [story];
     final idx = indiceInicial.clamp(0, lista.length - 1);
@@ -60,6 +68,8 @@ class DialogVisualizarStory extends StatefulWidget {
           indiceInicial: idx,
           ehAutor: ehAutor,
           usuarioLogado: usuarioLogado,
+          gruposStories: gruposStories,
+          indiceGrupoInicial: indiceGrupoInicial,
         ),
         transitionsBuilder: (context, animation, secondaryAnimation, child) {
           final curva = CurvedAnimation(
@@ -103,19 +113,34 @@ class _DialogVisualizarStoryState extends State<DialogVisualizarStory>
   final TextEditingController _respostaCtrl = TextEditingController();
   final FocusNode _respostaFocus = FocusNode();
 
+  late List<List<StorySocial>> _grupos;
+  late int _indiceGrupoAtual;
   late List<StorySocial> _stories;
   late int _indiceAtual;
   bool _ocultarChrome = false;
   double _arrastoVerticalY = 0.0;
   bool _fechando = false;
   bool _pausadoManual = false;
+  final Set<String> _curtidosNaSessao = {};
 
   StorySocial get _storyAtual => _stories[_indiceAtual];
+  bool get _ehAutorAtual {
+    final meuCpf = (widget.usuarioLogado?.cpf ?? '').replaceAll(RegExp(r'\D'), '');
+    final autorCpf = _storyAtual.autorCpf.replaceAll(RegExp(r'\D'), '');
+    if (meuCpf.isNotEmpty && autorCpf.isNotEmpty) {
+      return meuCpf == autorCpf;
+    }
+    return widget.ehAutor;
+  }
 
   @override
   void initState() {
     super.initState();
-    _stories = List<StorySocial>.from(widget.stories);
+    _grupos = (widget.gruposStories != null && widget.gruposStories!.isNotEmpty)
+        ? widget.gruposStories!.map((g) => List<StorySocial>.from(g)).toList()
+        : [List<StorySocial>.from(widget.stories)];
+    _indiceGrupoAtual = widget.indiceGrupoInicial.clamp(0, _grupos.length - 1);
+    _stories = _grupos[_indiceGrupoAtual];
     _indiceAtual = widget.indiceInicial.clamp(0, _stories.length - 1);
 
     _timerCtrl = AnimationController(vsync: this, duration: _duracaoStory)
@@ -147,11 +172,12 @@ class _DialogVisualizarStoryState extends State<DialogVisualizarStory>
   void _iniciarStoryAtual() {
     _pausadoManual = false;
     _timerCtrl.stop();
+    _timerCtrl.duration = _duracaoStory;
     _timerCtrl.value = 0.0;
     _timerCtrl.forward();
 
     final viewerCpf = widget.usuarioLogado?.cpf ?? '';
-    if (viewerCpf.isNotEmpty && !widget.ehAutor) {
+    if (viewerCpf.isNotEmpty && !_ehAutorAtual) {
       TimelineService.registrarVisualizacaoStory(_storyAtual, viewerCpf);
     }
   }
@@ -163,10 +189,28 @@ class _DialogVisualizarStoryState extends State<DialogVisualizarStory>
     Navigator.of(context).pop();
   }
 
+  int _primeiroNaoVistoDoGrupo(List<StorySocial> grupo) {
+    final meuCpf = (widget.usuarioLogado?.cpf ?? '').replaceAll(RegExp(r'\D'), '');
+    if (meuCpf.isEmpty) return 0;
+    final idx = grupo.indexWhere(
+      (s) => !s.visualizadoPorCpfs
+          .map((c) => c.replaceAll(RegExp(r'\D'), ''))
+          .contains(meuCpf),
+    );
+    return idx >= 0 ? idx : 0;
+  }
+
   void _avancarStory() {
     if (!mounted || _fechando) return;
     if (_indiceAtual < _stories.length - 1) {
       setState(() => _indiceAtual++);
+      _iniciarStoryAtual();
+    } else if (_indiceGrupoAtual < _grupos.length - 1) {
+      setState(() {
+        _indiceGrupoAtual++;
+        _stories = _grupos[_indiceGrupoAtual];
+        _indiceAtual = _primeiroNaoVistoDoGrupo(_stories);
+      });
       _iniciarStoryAtual();
     } else {
       _fecharSeguro();
@@ -178,8 +222,57 @@ class _DialogVisualizarStoryState extends State<DialogVisualizarStory>
     if (_indiceAtual > 0) {
       setState(() => _indiceAtual--);
       _iniciarStoryAtual();
+    } else if (_indiceGrupoAtual > 0) {
+      setState(() {
+        _indiceGrupoAtual--;
+        _stories = _grupos[_indiceGrupoAtual];
+        _indiceAtual = _stories.length - 1;
+      });
+      _iniciarStoryAtual();
     } else {
       _iniciarStoryAtual();
+    }
+  }
+
+  Future<void> _abrirPerfilAutor() async {
+    _timerCtrl.stop();
+    try {
+      final conta = await ContasNousService.buscarPorCpf(_storyAtual.autorCpf);
+      if (conta == null || !mounted) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => PerfilSocialView(
+            usuarioAlvo: conta,
+            mostrarBotaoVoltar: true,
+          ),
+        ),
+      );
+    } finally {
+      if (mounted && !_pausadoManual && !_fechando) {
+        _timerCtrl.forward();
+      }
+    }
+  }
+
+  Future<void> _curtirStory() async {
+    final u = widget.usuarioLogado;
+    if (u == null) return;
+    final jaCurtiu = _curtidosNaSessao.contains(_storyAtual.id);
+    setState(() {
+      if (jaCurtiu) {
+        _curtidosNaSessao.remove(_storyAtual.id);
+      } else {
+        _curtidosNaSessao.add(_storyAtual.id);
+      }
+    });
+    if (!jaCurtiu) {
+      await TimelineService.enviarRespostaStoryNoChat(
+        story: _storyAtual,
+        meuCpf: u.cpf,
+        meuNome: u.nomeExibicao,
+        minhaFoto: u.fotoExibicao,
+        respostaTexto: '❤️',
+      );
     }
   }
 
@@ -351,125 +444,194 @@ class _DialogVisualizarStoryState extends State<DialogVisualizarStory>
     final story = _storyAtual;
     final escalaArrasto = (1.0 - (_arrastoVerticalY / 600.0)).clamp(0.76, 1.0);
     final providerAutor = ImagemService.obterImageProvider(story.autorFoto);
-    final temRodapeResposta = !widget.ehAutor && widget.usuarioLogado != null;
+    final temRodapeResposta = !_ehAutorAtual && widget.usuarioLogado != null;
+    final pausadoEfetivo =
+        _ocultarChrome || _pausadoManual || _respostaFocus.hasFocus;
 
     return Scaffold(
       backgroundColor: Colors.transparent,
-      body: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onVerticalDragUpdate: (d) {
-          if (d.delta.dy > 0 || _arrastoVerticalY > 0) {
-            _timerCtrl.stop();
-            setState(() {
-              _arrastoVerticalY =
-                  (_arrastoVerticalY + d.delta.dy).clamp(0.0, 260.0);
-            });
-          }
-        },
-        onVerticalDragEnd: (_) {
-          if (_arrastoVerticalY > 85) {
-            _fecharSeguro();
-          } else {
-            setState(() => _arrastoVerticalY = 0.0);
-            if (!_pausadoManual) _timerCtrl.forward();
-          }
-        },
-        onLongPressStart: (_) {
-          _timerCtrl.stop();
-          setState(() => _ocultarChrome = true);
-        },
-        onLongPressEnd: (_) {
-          setState(() => _ocultarChrome = false);
-          _timerCtrl.forward();
-        },
-        onTapUp: (details) {
-          if (_respostaFocus.hasFocus) {
-            _respostaFocus.unfocus();
-            return;
-          }
-          final largura = MediaQuery.sizeOf(context).width;
-          if (details.globalPosition.dx < largura * 0.32) {
-            _voltarStory();
-          } else {
-            _avancarStory();
-          }
-        },
-        child: Transform.translate(
-          offset: Offset(0, _arrastoVerticalY),
-          child: Transform.scale(
-            scale: escalaArrasto,
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 520),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: theme.backgroundColor,
-                    borderRadius: BorderRadius.circular(
-                      _arrastoVerticalY > 4 ? 24 : 0,
-                    ),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: SafeArea(
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        StoryConteudoMidiaWidget(
-                          theme: theme,
-                          story: story,
-                          ocultarChrome: _ocultarChrome,
-                          temRodapeResposta: temRodapeResposta,
-                          podeVoltar: _indiceAtual > 0,
-                          podeAvancar: _stories.length > 1,
-                          onVoltar: _voltarStory,
-                          onAvancar: _avancarStory,
-                          onTapMencao: _abrirMencao,
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: LayoutBuilder(
+            builder: (context, cardConstraints) {
+              final larguraCard = cardConstraints.maxWidth;
+              return GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onVerticalDragUpdate: (d) {
+                  if (d.delta.dy > 0 || _arrastoVerticalY > 0) {
+                    _timerCtrl.stop();
+                    setState(() {
+                      _arrastoVerticalY =
+                          (_arrastoVerticalY + d.delta.dy).clamp(0.0, 260.0);
+                    });
+                  }
+                },
+                onVerticalDragEnd: (d) {
+                  final velocidade = d.primaryVelocity ?? 0.0;
+                  if (_arrastoVerticalY > 85 || velocidade > 650) {
+                    _fecharSeguro();
+                  } else {
+                    setState(() => _arrastoVerticalY = 0.0);
+                    if (!_pausadoManual && !_ocultarChrome) {
+                      _timerCtrl.forward();
+                    }
+                  }
+                },
+                onHorizontalDragEnd: (d) {
+                  if (_grupos.length <= 1) return;
+                  final vel = d.primaryVelocity ?? 0.0;
+                  if (vel < -350 && _indiceGrupoAtual < _grupos.length - 1) {
+                    setState(() {
+                      _indiceGrupoAtual++;
+                      _stories = _grupos[_indiceGrupoAtual];
+                      _indiceAtual = _primeiroNaoVistoDoGrupo(_stories);
+                    });
+                    _iniciarStoryAtual();
+                  } else if (vel > 350 && _indiceGrupoAtual > 0) {
+                    setState(() {
+                      _indiceGrupoAtual--;
+                      _stories = _grupos[_indiceGrupoAtual];
+                      _indiceAtual = _stories.length - 1;
+                    });
+                    _iniciarStoryAtual();
+                  }
+                },
+                onTapDown: (_) {
+                  // Pausa imediatamente ao encostar o dedo (estilo Instagram)
+                  _timerCtrl.stop();
+                  if (!_pausadoManual) {
+                    setState(() => _ocultarChrome = true);
+                  }
+                },
+                onTapCancel: () {
+                  if (_ocultarChrome) {
+                    setState(() => _ocultarChrome = false);
+                    if (!_pausadoManual && !_respostaFocus.hasFocus) {
+                      _timerCtrl.forward();
+                    }
+                  }
+                },
+                onLongPressStart: (_) {
+                  _timerCtrl.stop();
+                  setState(() => _ocultarChrome = true);
+                },
+                onLongPressEnd: (_) {
+                  setState(() => _ocultarChrome = false);
+                  if (!_pausadoManual && !_respostaFocus.hasFocus) {
+                    _timerCtrl.forward();
+                  }
+                },
+                onTapUp: (details) {
+                  if (_ocultarChrome) {
+                    setState(() => _ocultarChrome = false);
+                  }
+                  if (_respostaFocus.hasFocus) {
+                    _respostaFocus.unfocus();
+                    return;
+                  }
+                  if (details.localPosition.dx < larguraCard * 0.32) {
+                    _voltarStory();
+                  } else {
+                    _avancarStory();
+                  }
+                },
+                child: Transform.translate(
+                  offset: Offset(0, _arrastoVerticalY),
+                  child: Transform.scale(
+                    scale: escalaArrasto,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: theme.backgroundColor,
+                        borderRadius: BorderRadius.circular(
+                          _arrastoVerticalY > 4 ? 24 : 0,
                         ),
-                        StoryTopoWidget(
-                          theme: theme,
-                          story: story,
-                          totalStories: _stories.length,
-                          indiceAtual: _indiceAtual,
-                          timerCtrl: _timerCtrl,
-                          providerAutor: providerAutor,
-                          ocultarChrome: _ocultarChrome,
-                          pausadoManual: _pausadoManual,
-                          onAlternarPausa: () {
-                            setState(() => _pausadoManual = !_pausadoManual);
-                            if (_pausadoManual) {
-                              _timerCtrl.stop();
-                            } else {
-                              _timerCtrl.forward();
-                            }
-                          },
-                          onFechar: _fecharSeguro,
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: SafeArea(
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            StoryConteudoMidiaWidget(
+                              theme: theme,
+                              story: story,
+                              ocultarChrome: _ocultarChrome,
+                              temRodapeResposta: temRodapeResposta,
+                              pausado: pausadoEfetivo,
+                              podeVoltar: _indiceAtual > 0 || _indiceGrupoAtual > 0,
+                              podeAvancar: _stories.length > 1 ||
+                                  _indiceGrupoAtual < _grupos.length - 1,
+                              onVoltar: _voltarStory,
+                              onAvancar: _avancarStory,
+                              onTapMencao: _abrirMencao,
+                              onDuracaoVideoDetectada: (dur) {
+                                if (!mounted || story.tipoMidia != 'video') {
+                                  return;
+                                }
+                                final segs = dur.inSeconds.clamp(5, 60);
+                                final novaDur = Duration(seconds: segs);
+                                if (_timerCtrl.duration != novaDur) {
+                                  final progresso = _timerCtrl.value;
+                                  _timerCtrl.duration = novaDur;
+                                  if (!pausadoEfetivo) {
+                                    _timerCtrl.forward(from: progresso);
+                                  }
+                                }
+                              },
+                            ),
+                            StoryTopoWidget(
+                              theme: theme,
+                              story: story,
+                              totalStories: _stories.length,
+                              indiceAtual: _indiceAtual,
+                              timerCtrl: _timerCtrl,
+                              providerAutor: providerAutor,
+                              ocultarChrome: _ocultarChrome,
+                              pausadoManual: _pausadoManual,
+                              onTapAutor: _abrirPerfilAutor,
+                              onAlternarPausa: () {
+                                setState(
+                                  () => _pausadoManual = !_pausadoManual,
+                                );
+                                if (_pausadoManual) {
+                                  _timerCtrl.stop();
+                                } else {
+                                  _timerCtrl.forward();
+                                }
+                              },
+                              onFechar: _fecharSeguro,
+                            ),
+                            if (_ehAutorAtual)
+                              StoryRodapeAutorWidget(
+                                theme: theme,
+                                story: story,
+                                ocultarChrome: _ocultarChrome,
+                                onMostrarVisualizadores: _mostrarVisualizadores,
+                                onEncaminhar: () => _encaminharNoChat(story),
+                                onAlternarDestaque: _alternarDestaque,
+                                onArquivar: _arquivarStory,
+                                onExcluir: _confirmarExclusao,
+                              ),
+                            if (temRodapeResposta)
+                              StoryRodapeRespostaWidget(
+                                theme: theme,
+                                respostaCtrl: _respostaCtrl,
+                                respostaFocus: _respostaFocus,
+                                ocultarChrome: _ocultarChrome,
+                                curtiu: _curtidosNaSessao.contains(story.id),
+                                onEnviarResposta: _enviarResposta,
+                                onCurtir: _curtirStory,
+                                onEncaminhar: () => _encaminharNoChat(story),
+                                onRepostar: () => _repostarNoMeuStory(story),
+                              ),
+                          ],
                         ),
-                        if (widget.ehAutor)
-                          StoryRodapeAutorWidget(
-                            theme: theme,
-                            story: story,
-                            ocultarChrome: _ocultarChrome,
-                            onMostrarVisualizadores: _mostrarVisualizadores,
-                            onEncaminhar: () => _encaminharNoChat(story),
-                            onAlternarDestaque: _alternarDestaque,
-                            onArquivar: _arquivarStory,
-                            onExcluir: _confirmarExclusao,
-                          ),
-                        if (temRodapeResposta)
-                          StoryRodapeRespostaWidget(
-                            theme: theme,
-                            respostaCtrl: _respostaCtrl,
-                            respostaFocus: _respostaFocus,
-                            ocultarChrome: _ocultarChrome,
-                            onEnviarResposta: _enviarResposta,
-                            onEncaminhar: () => _encaminharNoChat(story),
-                            onRepostar: () => _repostarNoMeuStory(story),
-                          ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ),
+              );
+            },
           ),
         ),
       ),

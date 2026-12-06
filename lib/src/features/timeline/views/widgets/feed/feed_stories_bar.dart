@@ -23,6 +23,25 @@ class FeedStoriesBar extends StatelessWidget {
     required this.buscarContaPorCpf,
   });
 
+  bool _temNaoVisto(List<StorySocial> stories, String meuCpfLimpo) {
+    if (meuCpfLimpo.isEmpty) return true;
+    return stories.any(
+      (s) => !s.visualizadoPorCpfs
+          .map((c) => c.replaceAll(RegExp(r'\D'), ''))
+          .contains(meuCpfLimpo),
+    );
+  }
+
+  int _primeiroNaoVisto(List<StorySocial> stories, String meuCpfLimpo) {
+    if (meuCpfLimpo.isEmpty) return 0;
+    final idx = stories.indexWhere(
+      (s) => !s.visualizadoPorCpfs
+          .map((c) => c.replaceAll(RegExp(r'\D'), ''))
+          .contains(meuCpfLimpo),
+    );
+    return idx >= 0 ? idx : 0;
+  }
+
   @override
   Widget build(BuildContext context) {
     if (storiesPorAutor.isEmpty && contaAtual == null) {
@@ -30,6 +49,36 @@ class FeedStoriesBar extends StatelessWidget {
     }
 
     final meuCpfLimpo = meuCpf.replaceAll(RegExp(r'\D'), '');
+    final meusStories = meuCpfLimpo.isNotEmpty
+        ? (storiesPorAutor[meuCpfLimpo] ?? const <StorySocial>[])
+        : const <StorySocial>[];
+
+    final naoVistos = <MapEntry<String, List<StorySocial>>>[];
+    final jaVistos = <MapEntry<String, List<StorySocial>>>[];
+    for (final entry in storiesPorAutor.entries) {
+      if (entry.key == meuCpfLimpo) continue;
+      if (_temNaoVisto(entry.value, meuCpfLimpo)) {
+        naoVistos.add(entry);
+      } else {
+        jaVistos.add(entry);
+      }
+    }
+    final ordenados = [...naoVistos, ...jaVistos];
+    final gruposOrdenados = ordenados.map((e) => e.value).toList();
+
+    void abrirCamera() {
+      if (contaAtual == null) return;
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (ctx) => CameraCriacaoView(
+            theme: theme,
+            autor: contaAtual!,
+            ativa: true,
+            onVoltarPerfil: () => Navigator.of(ctx).pop(),
+          ),
+        ),
+      );
+    }
 
     return SizedBox(
       height: 76,
@@ -41,53 +90,96 @@ class FeedStoriesBar extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(right: 10),
               child: GestureDetector(
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (ctx) => CameraCriacaoView(
+                onTap: () {
+                  if (meusStories.isEmpty) {
+                    abrirCamera();
+                  } else {
+                    DialogVisualizarStory.mostrar(
+                      context,
                       theme: theme,
-                      autor: contaAtual!,
-                      ativa: true,
-                      onVoltarPerfil: () => Navigator.of(ctx).pop(),
-                    ),
-                  ),
-                ),
-                child: Column(
-                  children: [
-                    Container(
-                      width: 52,
-                      height: 52,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: theme.cardBackgroundColor,
-                        border: Border.all(
-                          color: theme.borderColor.withValues(alpha: 0.7),
-                          width: 1.4,
+                      story: meusStories.first,
+                      stories: meusStories,
+                      ehAutor: true,
+                      usuarioLogado: contaAtual,
+                    );
+                  }
+                },
+                onLongPress: abrirCamera,
+                child: SizedBox(
+                  width: 58,
+                  child: Column(
+                    children: [
+                      Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(2),
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: meusStories.isNotEmpty
+                                    ? theme.buttonColor
+                                    : theme.borderColor.withValues(alpha: 0.45),
+                                width: meusStories.isNotEmpty ? 2.2 : 1.4,
+                              ),
+                            ),
+                            child: _AvatarAutorStory(
+                              theme: theme,
+                              fotoAutor: contaAtual!.fotoExibicao,
+                              rotuloAutor: contaAtual!.nomeExibicao,
+                              raio: 22,
+                            ),
+                          ),
+                          Positioned(
+                            right: -2,
+                            bottom: -2,
+                            child: GestureDetector(
+                              onTap: abrirCamera,
+                              child: Container(
+                                width: 20,
+                                height: 20,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: theme.buttonColor,
+                                  border: Border.all(
+                                    color: theme.backgroundColor,
+                                    width: 2,
+                                  ),
+                                ),
+                                child: Icon(
+                                  Icons.add,
+                                  size: 13,
+                                  color: theme.buttonTextColor,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        'Seu story',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.getTextStyle(
+                          fontSize: 10,
+                          color: theme.secondaryTextColor,
                         ),
                       ),
-                      child: Icon(
-                        Icons.add,
-                        size: 22,
-                        color: theme.textColor,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      '+ Story',
-                      style: theme.getTextStyle(
-                        fontSize: 10,
-                        color: theme.secondaryTextColor,
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
-          for (final entry in storiesPorAutor.entries)
+          for (var i = 0; i < ordenados.length; i++)
             Builder(
               builder: (_) {
+                final entry = ordenados[i];
                 final cpfAutor = entry.key;
                 final storiesAutor = entry.value;
-                final primeiro = storiesAutor.first;
+                final naoVisto = _temNaoVisto(storiesAutor, meuCpfLimpo);
+                final idxInicial = _primeiroNaoVisto(storiesAutor, meuCpfLimpo);
+                final primeiro = storiesAutor[idxInicial];
                 final conta = buscarContaPorCpf(cpfAutor);
                 final foto = (conta?.fotoExibicao.isNotEmpty ?? false)
                     ? conta!.fotoExibicao
@@ -97,7 +189,6 @@ class FeedStoriesBar extends StatelessWidget {
                     : (primeiro.autorNome.isNotEmpty
                         ? primeiro.autorNome
                         : 'Story');
-                final ehEu = meuCpfLimpo.isNotEmpty && meuCpfLimpo == cpfAutor;
 
                 return Padding(
                   padding: const EdgeInsets.only(right: 10),
@@ -105,10 +196,13 @@ class FeedStoriesBar extends StatelessWidget {
                     onTap: () => DialogVisualizarStory.mostrar(
                       context,
                       theme: theme,
-                      story: storiesAutor.first,
+                      story: primeiro,
                       stories: storiesAutor,
-                      ehAutor: ehEu,
+                      indiceInicial: idxInicial,
+                      ehAutor: false,
                       usuarioLogado: contaAtual,
+                      gruposStories: gruposOrdenados,
+                      indiceGrupoInicial: i,
                     ),
                     child: SizedBox(
                       width: 58,
@@ -119,8 +213,10 @@ class FeedStoriesBar extends StatelessWidget {
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
                               border: Border.all(
-                                color: theme.borderColor,
-                                width: 2.2,
+                                color: naoVisto
+                                    ? theme.buttonColor
+                                    : theme.borderColor.withValues(alpha: 0.45),
+                                width: naoVisto ? 2.2 : 1.5,
                               ),
                             ),
                             child: _AvatarAutorStory(
@@ -137,7 +233,9 @@ class FeedStoriesBar extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: theme.getTextStyle(
                               fontSize: 10,
-                              color: theme.textColor,
+                              color: naoVisto
+                                  ? theme.textColor
+                                  : theme.secondaryTextColor,
                             ),
                           ),
                         ],

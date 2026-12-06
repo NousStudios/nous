@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -119,5 +120,85 @@ void main() {
     expect(restaurado.emailEstaVerificado('a@gmail.com'), isTrue);
     expect(restaurado.emailEstaVerificado('A@GMAIL.COM'), isTrue);
     expect(restaurado.emailEstaVerificado('legado@teste.com'), isFalse);
+  });
+
+  test('formatarErroAutenticacao explica falha de DNS/bloqueio em portugues',
+      () {
+    const erroDns = SocketException(
+      "Failed host lookup: 'oauth2.googleapis.com'",
+      osError: OSError('No address associated with hostname', 7),
+    );
+    final mensagemDns = GoogleOAuthService.formatarErroAutenticacao(erroDns);
+    expect(mensagemDns, contains('falha de DNS/rede bloqueada'));
+    expect(mensagemDns, contains('segundo plano'));
+    expect(mensagemDns, contains('VPN'));
+
+    const erroRedeGenerico = SocketException('Connection refused');
+    final mensagemGenerica =
+        GoogleOAuthService.formatarErroAutenticacao(erroRedeGenerico);
+    expect(mensagemGenerica, contains('permissão para usar a internet'));
+
+    final mensagemTimeout = GoogleOAuthService.formatarErroAutenticacao(
+      TimeoutException('timeout'),
+    );
+    expect(mensagemTimeout, contains('Tempo esgotado'));
+
+    const erroTls = HandshakeException('cert error');
+    final mensagemTls = GoogleOAuthService.formatarErroAutenticacao(erroTls);
+    expect(mensagemTls, contains('data e a hora'));
+
+    final msgSemInternet = GoogleOAuthService.formatarErroAutenticacao(
+      erroDns,
+      etapa: 'troca_token',
+      diagnosticoRede: 'sem_internet_geral',
+    );
+    expect(msgSemInternet, contains('sem acesso à internet'));
+
+    final msgOAuthBloqueado = GoogleOAuthService.formatarErroAutenticacao(
+      erroDns,
+      etapa: 'troca_token',
+      diagnosticoRede: 'apenas_oauth_bloqueado',
+    );
+    expect(msgOAuthBloqueado, contains('oauth2.googleapis.com'));
+
+    expect(
+      GoogleOAuthService.extrairCodigoDiagnostico(
+        erroDns,
+        etapa: 'troca_token',
+      ),
+      'OAUTH_DNS_TROCA_TOKEN_ERRNO_7',
+    );
+  });
+
+  test('executarComRetryRede recupera falha transitoria e respeita limite',
+      () async {
+    var tentativas = 0;
+    final resultado = await GoogleOAuthService.executarComRetryRede<String>(
+      () async {
+        tentativas++;
+        if (tentativas < 3) {
+          throw const SocketException('Failed host lookup');
+        }
+        return 'ok';
+      },
+      maxTentativas: 3,
+      esperaInicial: Duration.zero,
+    );
+    expect(resultado, 'ok');
+    expect(tentativas, 3);
+
+    var tentativasFalha = 0;
+    await expectLater(
+      () => GoogleOAuthService.executarComRetryRede<String>(
+        () async {
+          tentativasFalha++;
+          throw const SocketException('Sem rede');
+        },
+        maxTentativas: 2,
+        esperaInicial: Duration.zero,
+      ),
+      throwsA(isA<SocketException>()),
+    );
+    expect(tentativasFalha, 2);
   });
 }

@@ -317,15 +317,46 @@ class _CameraCriacaoViewState extends State<CameraCriacaoView> {
 
     setState(() => _processando = true);
     try {
-      final files = await openFiles();
-      if (files.isNotEmpty) {
-        final f = files.first;
-        final ext = f.name.toLowerCase();
+      String? caminho;
+      String? nome;
+
+      if (_destino == DestinoCapturaCamera.story &&
+          !kIsWeb &&
+          (Platform.isAndroid || Platform.isIOS)) {
+        try {
+          final midia = await ImagePicker().pickMedia();
+          if (midia != null) {
+            caminho = midia.path;
+            nome = midia.name.isNotEmpty ? midia.name : p.basename(midia.path);
+          } else {
+            return;
+          }
+        } catch (_) {
+          // Fallback para file_selector abaixo se pickMedia falhar
+        }
+      }
+
+      if (caminho == null) {
+        final files = await openFiles();
+        if (files.isNotEmpty) {
+          caminho = files.first.path;
+          nome = files.first.name;
+        }
+      }
+
+      if (caminho != null) {
+        final ext = (nome ?? caminho).toLowerCase();
         final ehVideo = ext.endsWith('.mp4') ||
             ext.endsWith('.mov') ||
             ext.endsWith('.mkv') ||
-            ext.endsWith('.webm');
-        await _publicarArquivoCapturado(f.path, f.name, ehVideo: ehVideo);
+            ext.endsWith('.webm') ||
+            ext.endsWith('.m4v') ||
+            ext.endsWith('.3gp');
+        await _publicarArquivoCapturado(
+          caminho,
+          nome ?? p.basename(caminho),
+          ehVideo: ehVideo,
+        );
       }
     } finally {
       if (mounted) setState(() => _processando = false);

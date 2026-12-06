@@ -103,6 +103,7 @@ class _ContasUsuarioViewState extends State<ContasUsuarioView> {
           ThemeController.currentTheme.value,
           resultado.erro ??
               'Autenticação Google necessária para validar este e-mail.',
+          detalhesTecnicos: resultado.detalhesTecnicos,
         );
         return;
       }
@@ -123,9 +124,12 @@ class _ContasUsuarioViewState extends State<ContasUsuarioView> {
     auth.definirEmailAtivo(emailFinal);
     unawaited(ClienteRedeLocal().verificarAtualizacaoLocal());
     final cpf = auth.cpf;
-    await context.read<PdvProvider>().entrarComCpf(cpf);
-    if (context.mounted) {
-      await context.read<NotificacoesProvider>().carregarParaCpf(cpf);
+    final pdv = context.read<PdvProvider>();
+    if (pdv.cpfAtual != cpf || pdv.modoVisitante) {
+      await pdv.entrarComCpf(cpf);
+      if (context.mounted) {
+        await context.read<NotificacoesProvider>().carregarParaCpf(cpf);
+      }
     }
 
     final telaInicial = await FloatingBottomNavBar.obterTelaInicialPorCpf(cpf);
@@ -166,6 +170,7 @@ class _ContasUsuarioViewState extends State<ContasUsuarioView> {
         context,
         ThemeController.currentTheme.value,
         resultado.erro ?? 'Falha ao autenticar com o Google.',
+        detalhesTecnicos: resultado.detalhesTecnicos,
       );
       return;
     }

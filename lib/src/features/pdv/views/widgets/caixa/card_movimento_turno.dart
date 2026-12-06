@@ -59,12 +59,12 @@ class _CardMovimentoTurnoState extends State<CardMovimentoTurno> {
               padding: const EdgeInsets.all(6),
               decoration: BoxDecoration(
                 color: widget.ehSangria
-                    ? Colors.redAccent.withValues(alpha: 0.15)
+                    ? theme.dangerColor.withValues(alpha: 0.15)
                     : theme.borderColor.withValues(alpha: 0.2),
                 shape: BoxShape.circle,
                 border: Border.all(
                   color: widget.ehSangria
-                      ? Colors.redAccent
+                      ? theme.dangerColor
                       : theme.borderColor.withValues(alpha: 0.5),
                   width: 1.0,
                 ),
@@ -72,7 +72,7 @@ class _CardMovimentoTurnoState extends State<CardMovimentoTurno> {
               child: Icon(
                 widget.ehSangria ? Icons.arrow_downward : Icons.arrow_upward,
                 size: 14,
-                color: widget.ehSangria ? Colors.redAccent : theme.textColor,
+                color: widget.ehSangria ? theme.dangerColor : theme.textColor,
               ),
             ),
             const SizedBox(width: 10),
@@ -90,7 +90,7 @@ class _CardMovimentoTurnoState extends State<CardMovimentoTurno> {
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
                           color: widget.ehSangria
-                              ? Colors.redAccent
+                              ? theme.dangerColor
                               : theme.textColor,
                         ),
                       ),
@@ -101,7 +101,7 @@ class _CardMovimentoTurnoState extends State<CardMovimentoTurno> {
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
                           color: widget.ehSangria
-                              ? Colors.redAccent
+                              ? theme.dangerColor
                               : theme.textColor,
                         ),
                       ),

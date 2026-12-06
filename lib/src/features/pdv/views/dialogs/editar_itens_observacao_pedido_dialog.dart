@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
+import 'package:nous/src/core/utils/texto_utils.dart';
 import 'package:nous/src/features/pdv/models/categoria_loja.dart';
 import 'package:nous/src/features/pdv/models/item_loja.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
+import 'package:nous/src/features/pdv/services/helpers/item_comanda_montagem_helper.dart';
 import 'package:nous/src/features/pdv/views/widgets/programar_pedido/bloco_selecao_item_programado_widget.dart';
 
 /// Diálogo modular para editar itens e observação de um pedido em aberto
@@ -77,16 +79,10 @@ class _EditarItensObservacaoPedidoDialogState
     super.dispose();
   }
 
-  double _parsePreco(String texto) {
-    final limpo = texto.replaceAll(RegExp(r'[^0-9,.]'), '');
-    if (limpo.isEmpty) return 0.0;
-    final normalizado = limpo.contains(',')
-        ? limpo.replaceAll('.', '').replaceAll(',', '.')
-        : limpo;
-    return double.tryParse(normalizado) ?? 0.0;
-  }
+  double _parsePreco(String texto) =>
+      ItemComandaMontagemHelper.parsePreco(texto);
 
-  String _moeda(double v) => 'R\$ ${v.toStringAsFixed(2).replaceAll('.', ',')}';
+  String _moeda(double v) => ItemComandaMontagemHelper.formatarMoeda(v);
 
   double get _subtotalItens =>
       _itens.fold<double>(0.0, (s, item) => s + item.subtotal);
@@ -99,106 +95,49 @@ class _EditarItensObservacaoPedidoDialogState
     return bruto < 0 ? 0.0 : bruto;
   }
 
-  double get _precoBaseItemSelecionado {
-    if (_itemSelecionado == null) return 0.0;
-    var precoItemStr = _itemSelecionado!.preco;
-    if (_varianteSelecionada != null &&
-        _varianteSelecionada!.preco.trim().isNotEmpty) {
-      precoItemStr = _varianteSelecionada!.preco;
-    }
-    var base = _parsePreco(precoItemStr);
-    if (!_modoItemSolto && _categoriaSelecionada != null) {
-      base += _parsePreco(_categoriaSelecionada!.preco);
-    }
-    return base;
-  }
-
   double get _subtotalItemSelecionado {
     if (_itemSelecionado == null) return 0.0;
-    final itensDisponiveis = widget.loja.itensLoja;
-    var unitario = _precoBaseItemSelecionado;
-    for (final entrada in _acompanhamentosQuantidades.entries) {
-      if (entrada.value > 0) {
-        final acompItem =
-            itensDisponiveis.where((i) => i.id == entrada.key).firstOrNull;
-        if (acompItem != null) {
-          unitario += _parsePreco(acompItem.preco) * entrada.value;
-        }
-      }
-    }
-    return unitario * _quantidadeItem;
+    return ItemComandaMontagemHelper.calcularSubtotalItem(
+      item: _itemSelecionado!,
+      variante: _varianteSelecionada,
+      modoItemSolto: _modoItemSolto,
+      categoria: _categoriaSelecionada,
+      acompanhamentosQuantidades: _acompanhamentosQuantidades,
+      itensDisponiveis: widget.loja.itensLoja,
+      quantidade: _quantidadeItem,
+    );
   }
 
   void _adicionarItemSelecionadoPorCategoria() {
     final item = _itemSelecionado;
     if (item == null) return;
-    final itensDisponiveis = widget.loja.itensLoja;
-    final listaAcompanhamentos = <AcompanhamentoEscolhido>[];
-    for (final entrada in _acompanhamentosQuantidades.entries) {
-      if (entrada.value > 0) {
-        final acompItem =
-            itensDisponiveis.where((i) => i.id == entrada.key).firstOrNull;
-        if (acompItem != null) {
-          listaAcompanhamentos.add(
-            AcompanhamentoEscolhido(
-              itemId: acompItem.id,
-              nomeItem: acompItem.nome,
-              precoItem: _parsePreco(acompItem.preco),
-              quantidadePorUnidade: entrada.value,
-            ),
-          );
-        }
-      }
-    }
-
-    final precoItemNum = _parsePreco(
-      (_varianteSelecionada != null &&
-              _varianteSelecionada!.preco.trim().isNotEmpty)
-          ? _varianteSelecionada!.preco
-          : item.preco,
+    final novoItem = ItemComandaMontagemHelper.montarItemVendido(
+      item: item,
+      variante: _varianteSelecionada,
+      modoItemSolto: _modoItemSolto,
+      categoria: _categoriaSelecionada,
+      acompanhamentosQuantidades: _acompanhamentosQuantidades,
+      itensDisponiveis: widget.loja.itensLoja,
+      quantidade: _quantidadeItem,
+      observacao: _obsItemController.text,
     );
-    final precoCategoriaNum = (!_modoItemSolto && _categoriaSelecionada != null)
-        ? _parsePreco(_categoriaSelecionada!.preco)
-        : 0.0;
-    final categoriaId = (!_modoItemSolto && _categoriaSelecionada != null)
-        ? _categoriaSelecionada!.id
-        : null;
-    final nomeCategoria = (!_modoItemSolto && _categoriaSelecionada != null)
-        ? _categoriaSelecionada!.nome
-        : null;
-    final varNome = _varianteSelecionada?.nome ?? '';
-    final obsItem = _obsItemController.text.trim();
 
     setState(() {
       final idxExistente = _itens.indexWhere(
         (i) =>
-            i.itemId == item.id &&
-            i.categoriaId == categoriaId &&
-            i.varianteNome == varNome &&
+            i.itemId == novoItem.itemId &&
+            i.categoriaId == novoItem.categoriaId &&
+            i.varianteNome == novoItem.varianteNome &&
             i.acompanhamentos.isEmpty &&
-            listaAcompanhamentos.isEmpty &&
-            i.observacao == obsItem,
+            novoItem.acompanhamentos.isEmpty &&
+            i.observacao == novoItem.observacao,
       );
       if (idxExistente >= 0) {
         final atual = _itens[idxExistente];
         _itens[idxExistente] =
             atual.copyWith(quantidade: atual.quantidade + _quantidadeItem);
       } else {
-        _itens.add(
-          ItemVendido(
-            itemId: item.id,
-            nomeItem: item.nome,
-            foto: item.imagens.isNotEmpty ? item.imagens.first : '',
-            categoriaId: categoriaId,
-            nomeCategoria: nomeCategoria,
-            varianteNome: varNome,
-            precoItem: precoItemNum,
-            precoCategoria: precoCategoriaNum,
-            quantidade: _quantidadeItem,
-            acompanhamentos: listaAcompanhamentos,
-            observacao: obsItem,
-          ),
-        );
+        _itens.add(novoItem);
       }
       _itemSelecionado = null;
       _varianteSelecionada = null;
@@ -345,8 +284,11 @@ class _EditarItensObservacaoPedidoDialogState
   Widget build(BuildContext context) {
     final catalogoDisponivel = widget.loja.itensLoja.where((i) {
       if (!i.ativo) return false;
-      if (_termoBusca.isEmpty) return false;
-      return i.nome.toLowerCase().contains(_termoBusca.toLowerCase());
+      if (_termoBusca.trim().isEmpty) return false;
+      return TextoUtils.contemTodasPalavrasIgnorandoAcentos(
+        i.nome,
+        _termoBusca,
+      );
     }).take(6).toList();
 
     return Dialog(
