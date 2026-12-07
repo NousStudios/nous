@@ -202,10 +202,7 @@ class PedidosRepositorioLoja {
       final pedido =
           PedidoLoja.fromJson(jsonDecode(row['dados_json'] as String));
       if (pedido.excluido) continue;
-      final bateId = idLimpo.isNotEmpty && pedido.clienteId == idLimpo;
-      final bateNome = nomeAlvo.isNotEmpty &&
-          pedido.clienteNome.trim().toLowerCase() == nomeAlvo;
-      if (bateId || bateNome) {
+      if (pedido.pertenceAoCliente(idLimpo, clienteNomeAlvo: nomeAlvo)) {
         pedidos.add(pedido);
       }
     }

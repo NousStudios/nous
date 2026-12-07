@@ -12,6 +12,7 @@ class SecaoEmailsUsuario extends StatelessWidget {
   final VoidCallback aoAdicionarEmail;
   final ValueChanged<String> aoEntrarComEmail;
   final ValueChanged<String> aoExcluirEmail;
+  final VoidCallback? aoEntrarOffline;
 
   const SecaoEmailsUsuario({
     super.key,
@@ -22,18 +23,21 @@ class SecaoEmailsUsuario extends StatelessWidget {
     required this.aoAdicionarEmail,
     required this.aoEntrarComEmail,
     required this.aoExcluirEmail,
+    this.aoEntrarOffline,
   });
 
   @override
   Widget build(BuildContext context) {
     final c = conta;
+    final possuiEmailVerificado =
+        c != null && c.emails.any(c.emailEstaVerificado);
     if (c == null || c.emails.isEmpty) {
       return Column(
         children: [
           EstadoVazioContainer(
             theme: theme,
             mensagem:
-                'Nenhum e-mail associado ainda.\nÉ obrigatório vincular um e-mail para acessar a Conta Nous.',
+                'Nenhum e-mail autenticado ainda.\nConecte sua conta Google ou entre sem internet para usar o PDV offline.',
           ),
           const SizedBox(height: 16),
           _BotaoConectarGoogle(
@@ -42,6 +46,14 @@ class SecaoEmailsUsuario extends StatelessWidget {
             fontSize: 14,
             aoPressionar: aoConectarGoogle,
           ),
+          if (aoEntrarOffline != null) ...[
+            const SizedBox(height: 10),
+            _BotaoEntrarOffline(
+              theme: theme,
+              autenticando: autenticandoGoogle,
+              aoPressionar: aoEntrarOffline!,
+            ),
+          ],
           const SizedBox(height: 10),
           OutlinedButton.icon(
             icon: const Icon(Icons.mail_outline, size: 18),
@@ -98,6 +110,14 @@ class SecaoEmailsUsuario extends StatelessWidget {
           fontSize: 13,
           aoPressionar: aoConectarGoogle,
         ),
+        if (!possuiEmailVerificado && aoEntrarOffline != null) ...[
+          const SizedBox(height: 10),
+          _BotaoEntrarOffline(
+            theme: theme,
+            autenticando: autenticandoGoogle,
+            aoPressionar: aoEntrarOffline!,
+          ),
+        ],
         const SizedBox(height: 10),
         OutlinedButton(
           style: OutlinedButton.styleFrom(
@@ -166,6 +186,46 @@ class _BotaoConectarGoogle extends StatelessWidget {
           fontSize: fontSize,
           fontWeight: FontWeight.bold,
           color: theme.buttonTextColor,
+        ),
+      ),
+    );
+  }
+}
+
+class _BotaoEntrarOffline extends StatelessWidget {
+  final AppTheme theme;
+  final bool autenticando;
+  final VoidCallback aoPressionar;
+
+  const _BotaoEntrarOffline({
+    required this.theme,
+    required this.autenticando,
+    required this.aoPressionar,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return OutlinedButton.icon(
+      icon: const Icon(Icons.wifi_off_rounded, size: 18),
+      style: OutlinedButton.styleFrom(
+        foregroundColor: theme.textColor,
+        side: BorderSide(color: theme.borderColor),
+        padding: const EdgeInsets.symmetric(
+          horizontal: 20,
+          vertical: 14,
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+        ),
+      ),
+      onPressed: autenticando ? null : aoPressionar,
+      label: Text(
+        'Entrar sem internet (autenticar e-mail depois)',
+        textAlign: TextAlign.center,
+        style: theme.getTextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+          color: theme.textColor,
         ),
       ),
     );

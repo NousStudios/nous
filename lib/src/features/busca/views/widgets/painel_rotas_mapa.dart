@@ -36,7 +36,12 @@ class _PainelRotasMapaState extends State<PainelRotasMapa> {
     super.didUpdateWidget(oldWidget);
     if (widget.controller.destinoRotaLabel.isNotEmpty &&
         _destinoCtrl.text != widget.controller.destinoRotaLabel) {
-      _destinoCtrl.text = widget.controller.destinoRotaLabel;
+      final destino = widget.controller.destinoRotaLabel;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _destinoCtrl.text != destino) {
+          _destinoCtrl.text = destino;
+        }
+      });
     }
   }
 

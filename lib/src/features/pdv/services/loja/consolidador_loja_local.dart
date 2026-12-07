@@ -188,6 +188,15 @@ class ConsolidadorLojaLocal {
   static PedidoLoja mesclarDoisPedidos(PedidoLoja a, PedidoLoja b) =>
       ConsolidadorPedidosETurnos.mesclarDoisPedidos(a, b);
 
+  static List<PedidoLoja> protegerPedidosNaoMesclados({
+    required List<PedidoLoja> novos,
+    required List<PedidoLoja> locais,
+  }) =>
+      ConsolidadorPedidosETurnos.protegerPedidosNaoMesclados(
+        novos: novos,
+        locais: locais,
+      );
+
   static TurnoCaixa mesclarDoisTurnosCaixa(TurnoCaixa a, TurnoCaixa b) =>
       ConsolidadorPedidosETurnos.mesclarDoisTurnosCaixa(a, b);
 

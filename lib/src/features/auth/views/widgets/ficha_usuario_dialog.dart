@@ -9,11 +9,13 @@ import 'package:nous/src/features/auth/providers/auth_provider.dart';
 import 'package:nous/src/features/auth/services/cpf_validator.dart';
 import 'package:nous/src/features/auth/views/widgets/ficha/cabecalho_ficha_usuario.dart';
 import 'package:nous/src/features/auth/views/widgets/ficha/solicitar_acesso_dado_dialog.dart';
+import 'package:nous/src/features/auth/views/widgets/ficha_usuario/bloco_biometrias_usuario.dart';
 import 'package:nous/src/features/auth/views/widgets/ficha_usuario/bloco_dados_pessoais_usuario.dart';
 import 'package:nous/src/features/auth/views/widgets/ficha_usuario/bloco_documentos_posses_usuario.dart';
 import 'package:nous/src/features/auth/views/widgets/ficha_usuario/bloco_emails_usuario.dart';
 import 'package:nous/src/features/auth/views/widgets/ficha_usuario/bloco_lojas_usuario.dart';
 import 'package:nous/src/features/auth/views/widgets/ficha_usuario/bloco_registro_conta_usuario.dart';
+import 'package:nous/src/features/auth/views/widgets/ficha_usuario/bloco_registros_identidade_usuario.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:nous/src/features/pdv/services/imagem_service.dart';
 import 'package:nous/src/features/pdv/views/widgets/opcoes_imagem_dialog.dart';
@@ -429,6 +431,27 @@ class _FichaUsuarioConteudoState extends State<_FichaUsuarioConteudo> {
             usuario: contaAtualizada,
             decoracao: _decoracaoDoBloco,
           ),
+
+          const SizedBox(height: 12),
+
+          // Bloco Registros da Identidade (Saúde, Patrimônio, Jurídico, Documentos)
+          BlocoRegistrosIdentidadeUsuario(
+            theme: theme,
+            usuario: contaAtualizada,
+            ehProprioUsuario: ehProprioUsuario,
+            cpfVisualizador: auth.contaAtual?.cpf,
+            decoracao: _decoracaoDoBloco,
+          ),
+
+          if (ehProprioUsuario) ...[
+            const SizedBox(height: 12),
+            BlocoBiometriasUsuario(
+              theme: theme,
+              cpfUsuario: contaAtualizada.cpf,
+              ehProprioUsuario: ehProprioUsuario,
+              decoracao: _decoracaoDoBloco,
+            ),
+          ],
 
           const SizedBox(height: 20),
 

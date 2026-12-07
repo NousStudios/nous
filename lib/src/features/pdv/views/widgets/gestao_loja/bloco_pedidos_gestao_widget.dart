@@ -498,7 +498,7 @@ class _BlocoPedidosGestaoWidgetState extends State<BlocoPedidosGestaoWidget> {
         a.year == b.year && a.month == b.month && a.day == b.day;
 
     final pedidosDaAba = _todosPedidosCombinados().where((pedido) {
-      if (pedido.status != statusDaAba) return false;
+      if (pedido.excluido || pedido.status != statusDaAba) return false;
       if (statusDaAba == StatusPedido.novo) {
         return mesmoDia(pedido.dataHora, agora);
       }

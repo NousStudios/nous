@@ -43,8 +43,9 @@ class PdvOperacoesPedidosHelper {
     List<PedidoLoja> remotos,
   ) async {
     if (remotos.isEmpty) return locais;
+    Map<String, PedidoLoja> existentesBanco = const {};
     try {
-      final existentesBanco = await PedidosRepositorioLoja.buscarPorIds(
+      existentesBanco = await PedidosRepositorioLoja.buscarPorIds(
         lojaId,
         remotos.map((p) => p.id),
       );
@@ -60,7 +61,11 @@ class PdvOperacoesPedidosHelper {
         (txn) => PedidosRepositorioLoja.salvarLote(txn, lojaId, paraSalvar),
       );
     } catch (_) {}
-    return _mesclarLocaisERemotos(locais, remotos);
+    final remotosFiltrados = remotos.where((r) {
+      final b = existentesBanco[r.id];
+      return !r.excluido && (b == null || !b.excluido);
+    }).toList();
+    return _mesclarLocaisERemotos(locais, remotosFiltrados);
   }
 
   static Future<List<PedidoLoja>> obterHistoricoPedidosPaginado({
@@ -455,15 +460,14 @@ class PdvOperacoesPedidosHelper {
     if (pedido.corridaFreteId.trim().isNotEmpty) {
       await DeliveryService.excluirCorridaLogicamente(pedido.corridaFreteId);
     }
-    if (ClienteRedeLocal().conectado) {
-      ClienteRedeLocal().enviarPedido(tombstone);
-    }
     if (ServidorRedeLocal().ativo) {
       ServidorRedeLocal().notificarTodos({
         'tipo': 'pedido_atualizado',
         'lojaId': lojaId,
         'pedido': tombstone.toJson(),
       });
+    } else {
+      ClienteRedeLocal().enviarPedido(tombstone);
     }
 
     if (loja == null) return null;

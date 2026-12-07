@@ -71,12 +71,15 @@ class CabecalhoFichaUsuario extends StatelessWidget {
               ),
               onPressed: onAlternarOcultarDados,
             ),
-            Text(
-              'Identidade do Usuário',
-              style: theme.getTextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-                color: theme.textColor,
+            Expanded(
+              child: Text(
+                'Identidade do Usuário',
+                textAlign: TextAlign.center,
+                style: theme.getTextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: theme.textColor,
+                ),
               ),
             ),
             IconButton(
@@ -171,15 +174,18 @@ class CabecalhoFichaUsuario extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text(
-              usuario.usernameExibicao.isNotEmpty
-                  ? usuario.usernameExibicao
-                  : '@usuario',
-              textAlign: TextAlign.center,
-              style: theme.getTextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: theme.secondaryTextColor,
+            Flexible(
+              child: Text(
+                usuario.usernameExibicao.isNotEmpty
+                    ? usuario.usernameExibicao
+                    : '@usuario',
+                textAlign: TextAlign.center,
+                overflow: TextOverflow.ellipsis,
+                style: theme.getTextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: theme.secondaryTextColor,
+                ),
               ),
             ),
             if (usuario.verificado || usuario.validadoPorCpf.isNotEmpty) ...[
@@ -298,13 +304,16 @@ class CabecalhoFichaUsuario extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Text(
-          nomeTexto,
-          textAlign: TextAlign.center,
-          style: theme.getTextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.bold,
-            color: theme.textColor,
+        Flexible(
+          child: Text(
+            nomeTexto,
+            textAlign: TextAlign.center,
+            overflow: TextOverflow.ellipsis,
+            style: theme.getTextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+              color: theme.textColor,
+            ),
           ),
         ),
         if (estaPrivado && !autorizado) ...[

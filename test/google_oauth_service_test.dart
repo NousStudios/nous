@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nous/src/core/services/banco_dados_service.dart';
 import 'package:nous/src/core/services/preferencias_soberanas_service.dart';
@@ -200,5 +201,29 @@ void main() {
       throwsA(isA<SocketException>()),
     );
     expect(tentativasFalha, 2);
+  });
+
+  test('aguardarRetornoPrimeiroPlano aguarda AppLifecycleState.resumed quando pausado',
+      () async {
+    final binding = TestWidgetsFlutterBinding.instance;
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    expect(await GoogleOAuthService.aguardarRetornoPrimeiroPlano(), isTrue);
+
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    var concluiu = false;
+    final futuro = GoogleOAuthService.aguardarRetornoPrimeiroPlano(
+      timeout: const Duration(seconds: 2),
+      atrasoEstabilizacao: Duration.zero,
+    ).then((valor) {
+      concluiu = true;
+      return valor;
+    });
+
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(concluiu, isFalse);
+
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    expect(await futuro, isTrue);
+    expect(concluiu, isTrue);
   });
 }

@@ -219,7 +219,7 @@ class _DetalhesPubBarraInputComentarioWidgetState
     super.didUpdateWidget(oldWidget);
     if (oldWidget.publicacaoId != widget.publicacaoId &&
         _termoMencaoAtivo != null) {
-      setState(() => _termoMencaoAtivo = null);
+      _termoMencaoAtivo = null;
     }
   }
 

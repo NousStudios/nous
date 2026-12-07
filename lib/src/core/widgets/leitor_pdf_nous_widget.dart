@@ -50,7 +50,7 @@ class _LeitorPdfNousWidgetState extends State<LeitorPdfNousWidget> {
   @override
   void initState() {
     super.initState();
-    _carregarPdf();
+    _carregarPdf(notificarInicio: false);
   }
 
   @override
@@ -58,7 +58,7 @@ class _LeitorPdfNousWidgetState extends State<LeitorPdfNousWidget> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.caminhoArquivo != widget.caminhoArquivo ||
         oldWidget.modoFeedPreview != widget.modoFeedPreview) {
-      _carregarPdf();
+      _carregarPdf(notificarInicio: false);
     }
   }
 
@@ -68,39 +68,50 @@ class _LeitorPdfNousWidgetState extends State<LeitorPdfNousWidget> {
     super.dispose();
   }
 
-  Future<void> _carregarPdf() async {
+  Future<void> _carregarPdf({bool notificarInicio = true}) async {
     final path = widget.caminhoArquivo;
     if (widget.modoFeedPreview) {
       final cache = _cacheCapa[path];
       if (cache != null) {
-        if (mounted) {
+        if (notificarInicio && mounted) {
           setState(() {
             _capa = cache;
             _carregando = false;
             _erro = false;
           });
+        } else {
+          _capa = cache;
+          _carregando = false;
+          _erro = false;
         }
         return;
       }
     } else {
       final cacheTodas = _cachePaginas[path];
       if (cacheTodas != null && cacheTodas.isNotEmpty) {
-        if (mounted) {
+        if (notificarInicio && mounted) {
           setState(() {
             _paginas = cacheTodas;
             _carregando = false;
             _erro = false;
           });
+        } else {
+          _paginas = cacheTodas;
+          _carregando = false;
+          _erro = false;
         }
         return;
       }
     }
 
-    if (mounted) {
+    if (notificarInicio && mounted) {
       setState(() {
         _carregando = true;
         _erro = false;
       });
+    } else {
+      _carregando = true;
+      _erro = false;
     }
 
     try {

@@ -52,11 +52,11 @@ class _CabecalhoAutorColaboradoresWidgetState
         oldWidget.coautoresResolvidos != widget.coautoresResolvidos ||
         oldWidget.publicacao.coautoresCpfs.length !=
             widget.publicacao.coautoresCpfs.length) {
-      _sincronizarCoautores();
+      _sincronizarCoautores(notificarSync: false);
     }
   }
 
-  Future<void> _sincronizarCoautores() async {
+  Future<void> _sincronizarCoautores({bool notificarSync = true}) async {
     if (widget.coautoresResolvidos.isNotEmpty) {
       _coautores = widget.coautoresResolvidos;
       return;
@@ -80,7 +80,11 @@ class _CabecalhoAutorColaboradoresWidgetState
     }
 
     if (faltantes.isEmpty) {
-      if (mounted) setState(() => _coautores = resolvidos);
+      if (notificarSync) {
+        if (mounted) setState(() => _coautores = resolvidos);
+      } else {
+        _coautores = resolvidos;
+      }
       return;
     }
 

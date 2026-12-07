@@ -121,7 +121,20 @@ class _ContasUsuarioViewState extends State<ContasUsuarioView> {
       if (!context.mounted) return;
     }
 
-    auth.definirEmailAtivo(emailFinal);
+    await _finalizarEntradaSessao(context, emailAtivo: emailFinal);
+  }
+
+  Future<void> _entrarOfflineSemEmail(BuildContext context) async {
+    if (_autenticandoGoogle) return;
+    await _finalizarEntradaSessao(context, emailAtivo: null);
+  }
+
+  Future<void> _finalizarEntradaSessao(
+    BuildContext context, {
+    required String? emailAtivo,
+  }) async {
+    final auth = context.read<AuthProvider>();
+    auth.definirEmailAtivo(emailAtivo);
     unawaited(ClienteRedeLocal().verificarAtualizacaoLocal());
     final cpf = auth.cpf;
     final pdv = context.read<PdvProvider>();
@@ -275,6 +288,7 @@ class _ContasUsuarioViewState extends State<ContasUsuarioView> {
                             _entrarComEmail(context, email),
                         aoExcluirEmail: (email) =>
                             _removerEmail(context, email),
+                        aoEntrarOffline: () => _entrarOfflineSemEmail(context),
                       ),
                       const SizedBox(height: 12),
                       TextButton(

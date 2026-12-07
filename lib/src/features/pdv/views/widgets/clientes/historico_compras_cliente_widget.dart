@@ -119,7 +119,7 @@ class _HistoricoComprasClienteWidgetState
     for (final p in widget.historico) {
       mapa[p.id] = p;
     }
-    final lista = mapa.values.toList()
+    final lista = mapa.values.where((p) => !p.excluido).toList()
       ..sort((a, b) => b.dataHora.compareTo(a.dataHora));
     return lista;
   }

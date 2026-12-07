@@ -4,7 +4,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:cryptography/cryptography.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:nous/src/core/services/preferencias_soberanas_service.dart';
 
@@ -243,6 +243,12 @@ class GoogleOAuthService {
       await server.close(force: true);
       server = null;
 
+      if (Platform.isAndroid) {
+        try {
+          await closeInAppWebView();
+        } catch (_) {}
+      }
+
       if (erroOAuth != null || code == null) {
         final cancelado = erroOAuth == 'access_denied';
         final codigo = cancelado ? 'OAUTH_CANCELADO' : 'OAUTH_RETORNO_INVALIDO';
@@ -261,6 +267,8 @@ class GoogleOAuthService {
                 ),
         );
       }
+
+      await aguardarRetornoPrimeiroPlano();
 
       etapa = 'troca_token';
       final accessToken = await _trocarCodePorToken(
@@ -476,13 +484,49 @@ class GoogleOAuthService {
     return 'Erro ao autenticar com o Google ($etapa): $erro';
   }
 
+  /// Aguarda o app voltar ao primeiro plano (`AppLifecycleState.resumed`) após
+  /// fechar a aba do navegador no Android, evitando falhas de DNS/socket em
+  /// segundo plano.
+  @visibleForTesting
+  static Future<bool> aguardarRetornoPrimeiroPlano({
+    Duration timeout = const Duration(seconds: 12),
+    Duration atrasoEstabilizacao = const Duration(milliseconds: 350),
+  }) async {
+    final binding = WidgetsBinding.instance;
+    final estadoAtual = binding.lifecycleState;
+    if (estadoAtual == null || estadoAtual == AppLifecycleState.resumed) {
+      return true;
+    }
+
+    final completer = Completer<bool>();
+    final observador = _ObservadorPrimeiroPlano(() {
+      if (!completer.isCompleted) {
+        completer.complete(true);
+      }
+    });
+
+    binding.addObserver(observador);
+    try {
+      final voltou = await completer.future.timeout(
+        timeout,
+        onTimeout: () => false,
+      );
+      if (voltou && atrasoEstabilizacao > Duration.zero) {
+        await Future<void>.delayed(atrasoEstabilizacao);
+      }
+      return voltou;
+    } finally {
+      binding.removeObserver(observador);
+    }
+  }
+
   /// Executa chamadas HTTP pós-navegador com novas tentativas curtas para
   /// absorver o atraso de reativação de rede do Android ao voltar do Custom Tab.
   @visibleForTesting
   static Future<T> executarComRetryRede<T>(
     Future<T> Function() operacao, {
-    int maxTentativas = 3,
-    Duration esperaInicial = const Duration(milliseconds: 450),
+    int maxTentativas = 4,
+    Duration esperaInicial = const Duration(milliseconds: 500),
   }) async {
     Object? ultimoErro;
     for (var tentativa = 1; tentativa <= maxTentativas; tentativa++) {
@@ -594,5 +638,18 @@ class GoogleOAuthService {
 </body>
 </html>
 ''';
+  }
+}
+
+class _ObservadorPrimeiroPlano with WidgetsBindingObserver {
+  _ObservadorPrimeiroPlano(this._aoRetomar);
+
+  final VoidCallback _aoRetomar;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _aoRetomar();
+    }
   }
 }

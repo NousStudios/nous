@@ -76,7 +76,8 @@ class _TimelinePerfilSectionState extends State<TimelinePerfilSection> {
     super.initState();
     TimelineService.alteracoesTimelineNotifier.addListener(_aoAtualizarRede);
     widget.scrollController?.addListener(_aoRolarPerfil);
-    _carregarTudo();
+    _carregando = true;
+    _carregarTudo(notificarInicio: false);
   }
 
   @override
@@ -93,7 +94,8 @@ class _TimelinePerfilSectionState extends State<TimelinePerfilSection> {
           oldWidget.contaPerfil.timelinesVisiveis,
           widget.contaPerfil.timelinesVisiveis,
         )) {
-      _carregarTudo();
+      _carregando = true;
+      _carregarTudo(notificarInicio: false);
     }
   }
 
@@ -152,9 +154,9 @@ class _TimelinePerfilSectionState extends State<TimelinePerfilSection> {
     if (mounted) _carregarTudo();
   }
 
-  Future<void> _carregarTudo() async {
+  Future<void> _carregarTudo({bool notificarInicio = true}) async {
     if (!mounted) return;
-    setState(() => _carregando = true);
+    if (notificarInicio) setState(() => _carregando = true);
 
     final cpf = widget.contaPerfil.cpf;
     List<TipoFeedSocial> visiveis;

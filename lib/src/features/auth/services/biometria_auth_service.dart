@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import 'package:nous/src/core/services/preferencias_soberanas_service.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
+import 'package:nous/src/features/auth/services/biometrias_dispositivo_service.dart';
 import 'package:nous/src/features/auth/views/contas_usuario_view.dart';
 import 'package:nous/src/features/notificacoes/providers/notificacoes_provider.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
@@ -133,6 +134,7 @@ class BiometriaAuthService {
     if (cpfAtual == cpfLimpo) {
       final tipo = await _detectarTipoBiometriaPrincipal();
       await PreferenciasSoberanasService.salvarTexto(_chaveTipoBiometria, tipo);
+      await _registrarNoBancoBiometrias(cpfLimpo, tipo);
       return true;
     }
 
@@ -150,7 +152,26 @@ class BiometriaAuthService {
       _chaveVinculadaEm,
       DateTime.now().toIso8601String(),
     );
+    await _registrarNoBancoBiometrias(cpfLimpo, tipo);
     return true;
+  }
+
+  static Future<void> _registrarNoBancoBiometrias(
+    String cpfLimpo,
+    String tipo,
+  ) async {
+    try {
+      final host = Platform.localHostname.trim();
+      final idDispositivo = '${Platform.operatingSystem}_${host.isEmpty ? "local" : host}';
+      await BiometriasDispositivoService.registrarOuAtualizarDispositivo(
+        cpf: cpfLimpo,
+        idDispositivo: idDispositivo,
+        modeloAparelho: host.isEmpty
+            ? Platform.operatingSystem
+            : '$host (${Platform.operatingSystem})',
+        tipoBiometria: tipo,
+      );
+    } catch (_) {}
   }
 
   /// Tenta autenticar via biometria no celular e entrar automaticamente na conta

@@ -34,31 +34,52 @@ class ConsolidadorPedidosETurnos {
     return novos.map((pNovo) {
       final pLocal = mapaLocalPedidos[pNovo.id];
       if (pLocal == null || pNovo.excluido) return pNovo;
-      if (pLocal.excluido) {
-        final lww = ConsolidadorLwwEMidias.bVencePorLwwOuTombstone(
-          atualizadaEmA: pLocal.atualizadaEm,
-          excluidoA: true,
-          atualizadaEmB: pNovo.atualizadaEm,
-          excluidoB: false,
-        );
-        if (lww != true) return pLocal;
-      }
+      // Tombstone monotônico: pedido excluído localmente nunca ressuscita.
+      if (pLocal.excluido) return pLocal;
       final pg = mesclarPagamentoMonotonico(pLocal, pNovo);
       final statusFinal =
           _pesoStatus(pLocal.status) > _pesoStatus(pNovo.status)
               ? pLocal.status
               : pNovo.status;
+      final atualizadaEmFinal = (pLocal.atualizadaEm != null &&
+              (pNovo.atualizadaEm == null ||
+                  pLocal.atualizadaEm!.isAfter(pNovo.atualizadaEm!)))
+          ? pLocal.atualizadaEm
+          : pNovo.atualizadaEm;
       if (pg.quitado == pNovo.quitado &&
           (pg.valorPago - pNovo.valorPago).abs() < 0.0001 &&
           pg.pagamentosFiado.length == pNovo.pagamentosFiado.length &&
-          statusFinal == pNovo.status) {
+          statusFinal == pNovo.status &&
+          atualizadaEmFinal == pNovo.atualizadaEm) {
         return pNovo;
       }
+      final preservouCancelamentoLocal =
+          pLocal.status == StatusPedido.cancelado &&
+              pNovo.status != StatusPedido.cancelado;
       return pNovo.copyWith(
         status: statusFinal,
         quitado: pg.quitado,
         valorPago: pg.valorPago,
         pagamentosFiado: pg.pagamentosFiado,
+        atualizadaEm: atualizadaEmFinal,
+        motivoCancelamento: preservouCancelamentoLocal &&
+                pLocal.motivoCancelamento.isNotEmpty
+            ? pLocal.motivoCancelamento
+            : pNovo.motivoCancelamento,
+        dataHoraCancelamento: preservouCancelamentoLocal
+            ? (pLocal.dataHoraCancelamento ?? pNovo.dataHoraCancelamento)
+            : pNovo.dataHoraCancelamento,
+        canceladoPorCpf: preservouCancelamentoLocal &&
+                pLocal.canceladoPorCpf.isNotEmpty
+            ? pLocal.canceladoPorCpf
+            : pNovo.canceladoPorCpf,
+        canceladoPorNome: preservouCancelamentoLocal &&
+                pLocal.canceladoPorNome.isNotEmpty
+            ? pLocal.canceladoPorNome
+            : pNovo.canceladoPorNome,
+        estoqueEstornado: preservouCancelamentoLocal
+            ? (pLocal.estoqueEstornado || pNovo.estoqueEstornado)
+            : pNovo.estoqueEstornado,
       );
     }).toList();
   }
@@ -107,16 +128,24 @@ class ConsolidadorPedidosETurnos {
   /// Mescla soberana de dois pedidos com o mesmo ID respeitando tombstones,
   /// LWW para metadados, máquina de estados, quitações monotônicas e comentários.
   static PedidoLoja mesclarDoisPedidos(PedidoLoja a, PedidoLoja b) {
+    // Tombstone monotônico: uma vez excluído, nunca ressuscita.
+    if (a.excluido && b.excluido) {
+      final lww = ConsolidadorLwwEMidias.bVencePorLwwOuTombstone(
+        atualizadaEmA: a.atualizadaEm,
+        excluidoA: true,
+        atualizadaEmB: b.atualizadaEm,
+        excluidoB: true,
+      );
+      return (lww == true) ? b : a;
+    }
+    if (a.excluido) return a;
+    if (b.excluido) return b;
     final lww = ConsolidadorLwwEMidias.bVencePorLwwOuTombstone(
       atualizadaEmA: a.atualizadaEm,
-      excluidoA: a.excluido,
+      excluidoA: false,
       atualizadaEmB: b.atualizadaEm,
-      excluidoB: b.excluido,
+      excluidoB: false,
     );
-    if ((a.excluido || b.excluido) && lww != null) {
-      return lww ? b : a;
-    }
-    if (a.excluido && b.excluido) return b;
 
     final pesoA = _pesoStatus(a.status);
     final pesoB = _pesoStatus(b.status);
@@ -170,6 +199,24 @@ class ConsolidadorPedidosETurnos {
     return pedidoBase.copyWith(
       status: statusFinal,
       motivoCancelamento: motivoCancelamentoFinal,
+      dataHoraCancelamento: statusFinal == StatusPedido.cancelado
+          ? (a.status == StatusPedido.cancelado
+              ? (a.dataHoraCancelamento ?? b.dataHoraCancelamento)
+              : b.dataHoraCancelamento)
+          : pedidoBase.dataHoraCancelamento,
+      canceladoPorCpf: statusFinal == StatusPedido.cancelado
+          ? (a.canceladoPorCpf.isNotEmpty
+              ? a.canceladoPorCpf
+              : b.canceladoPorCpf)
+          : pedidoBase.canceladoPorCpf,
+      canceladoPorNome: statusFinal == StatusPedido.cancelado
+          ? (a.canceladoPorNome.isNotEmpty
+              ? a.canceladoPorNome
+              : b.canceladoPorNome)
+          : pedidoBase.canceladoPorNome,
+      estoqueEstornado: statusFinal == StatusPedido.cancelado
+          ? (a.estoqueEstornado || b.estoqueEstornado)
+          : pedidoBase.estoqueEstornado,
       quitado: pg.quitado,
       valorPago: pg.valorPago,
       pagamentosFiado: pg.pagamentosFiado,

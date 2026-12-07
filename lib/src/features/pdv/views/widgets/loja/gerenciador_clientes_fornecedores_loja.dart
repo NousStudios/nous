@@ -84,7 +84,6 @@ class GerenciadorClientesFornecedoresLoja {
     String comentario = '',
   }) async {
     final clientes = obterClientes();
-    final pedidos = obterPedidos();
     final indiceCliente = clientes.indexWhere((c) => c.id == clienteId);
     final nomeCliente =
         indiceCliente == -1 ? '' : clientes[indiceCliente].nome;
@@ -95,6 +94,7 @@ class GerenciadorClientesFornecedoresLoja {
       clienteId: clienteId,
       clienteNome: nomeCliente,
     );
+    final pedidos = obterPedidos();
     final idsMemoria = pedidos.map((p) => p.id).toSet();
     for (final pBanco in doBancoCliente) {
       if (pBanco.aPrazoEmAberto && idsMemoria.add(pBanco.id)) {

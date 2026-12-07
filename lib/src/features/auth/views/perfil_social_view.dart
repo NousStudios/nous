@@ -115,14 +115,14 @@ class _PerfilSocialViewState extends State<PerfilSocialView> {
     if (cpfAntigo != cpfNovo || oldWidget.usuarioAlvo != widget.usuarioAlvo) {
       _contaAlvoAtualizada = widget.usuarioAlvo;
       _fotoLocalResolvida = null;
-      _inicializarEAutocurarPerfil();
+      _inicializarEAutocurarPerfil(notificarSync: false);
       if (cpfAntigo != cpfNovo) {
         _recarregarResumoSocial();
       }
     }
   }
 
-  Future<void> _inicializarEAutocurarPerfil() async {
+  Future<void> _inicializarEAutocurarPerfil({bool notificarSync = true}) async {
     final alvo = _contaAlvoAtualizada;
     if (alvo == null) return;
 
@@ -150,7 +150,7 @@ class _PerfilSocialViewState extends State<PerfilSocialView> {
       }
     }
 
-    if (mounted) setState(() {});
+    if (notificarSync && mounted) setState(() {});
 
     // 3. Autocura assíncrona: harmoniza com o SQLite local e balcão na rede local
     if (cpfLimpo.length == 11) {

@@ -497,7 +497,7 @@ void main() {
           clienteInicialId: 'cli_1',
           onSalvar: (_) {},
           onExcluir: (_) {},
-          onPagar: (cliId, valor, forma, {comentario = ''}) {
+          onPagar: (cliId, valor, forma, {comentario = ''}) async {
             final atualizados = aplicarPagamentoAPrazo(
               pdv.buscarPorId(lojaId)!.pedidosLoja,
               cliId,

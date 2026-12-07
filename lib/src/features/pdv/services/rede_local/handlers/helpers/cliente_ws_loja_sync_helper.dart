@@ -107,6 +107,7 @@ class ClienteWsLojaSyncHelper {
           final pedidosAtivosAusentesNoSnapshot = lojaLocalExistente.pedidosLoja
               .where(
                 (pLoc) =>
+                    !pLoc.excluido &&
                     pLoc.status != StatusPedido.concluido &&
                     pLoc.status != StatusPedido.cancelado &&
                     !lojaBruta.pedidosLoja.any((pRem) => pRem.id == pLoc.id),
@@ -133,17 +134,19 @@ class ClienteWsLojaSyncHelper {
               for (final p in lojaAtualizada.pedidosLoja) {
                 final rec = mapaReconciliados[p.id];
                 if (rec != null) {
-                  if (rec.excluido) {
-                    unawaited(LojasService.gravarTombstonePedido(
-                        lojaAtualizada.id, rec));
+                  final mesclado =
+                      ConsolidadorLojaLocal.mesclarDoisPedidos(p, rec);
+                  if (mesclado.excluido) {
+                    await LojasService.gravarTombstonePedido(
+                        lojaAtualizada.id, mesclado);
                     continue;
                   }
-                  novaLista.add(rec);
+                  novaLista.add(mesclado);
                 } else {
                   novaLista.add(p);
                 }
               }
-              ctx.pdvProvider!.atualizarListasLoja(
+              await ctx.pdvProvider!.atualizarListasLoja(
                 lojaAtualizada.id,
                 pedidos: novaLista,
               );
@@ -356,13 +359,13 @@ class ClienteWsLojaSyncHelper {
         try {
           if (pedido.excluido) {
             pedidos.removeWhere((p) => p.id == pedido.id);
-            LojasService.gravarTombstonePedido(lojaAtual.id, pedido);
+            await LojasService.gravarTombstonePedido(lojaAtual.id, pedido);
           } else if (idx != -1) {
             final mesclado =
                 ConsolidadorLojaLocal.mesclarDoisPedidos(pedidos[idx], pedido);
             if (mesclado.excluido) {
               pedidos.removeAt(idx);
-              LojasService.gravarTombstonePedido(lojaAtual.id, mesclado);
+              await LojasService.gravarTombstonePedido(lojaAtual.id, mesclado);
             } else {
               pedidos[idx] = mesclado;
             }
@@ -370,14 +373,17 @@ class ClienteWsLojaSyncHelper {
             final mesclado =
                 ConsolidadorLojaLocal.mesclarDoisPedidos(pedidoBanco, pedido);
             if (mesclado.excluido) {
-              LojasService.gravarTombstonePedido(lojaAtual.id, mesclado);
+              await LojasService.gravarTombstonePedido(lojaAtual.id, mesclado);
             } else {
               pedidos.insert(0, mesclado);
             }
           } else {
             pedidos.insert(0, pedido);
           }
-          ctx.pdvProvider!.atualizarListasLoja(lojaAtual.id, pedidos: pedidos);
+          await ctx.pdvProvider!.atualizarListasLoja(
+            lojaAtual.id,
+            pedidos: pedidos,
+          );
         } finally {
           ctx.definirAplicandoAtualizacaoRemota(false);
         }

@@ -56,17 +56,21 @@ class _ReprodutorAudioWidgetState extends State<ReprodutorAudioWidget> {
   void didUpdateWidget(covariant ReprodutorAudioWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.caminho != widget.caminho) {
-      _carregarMetadados();
+      _carregarMetadados(notificar: false);
     }
   }
 
-  void _carregarMetadados() {
+  void _carregarMetadados({bool notificar = true}) {
     final resolvido =
         ImagemService.resolverCaminhoExistente(widget.caminho) ?? widget.caminho;
     final meta = MetadadosAudioService.extrair(resolvido);
-    setState(() {
+    if (notificar) {
+      setState(() {
+        _metadados = meta;
+      });
+    } else {
       _metadados = meta;
-    });
+    }
   }
 
   String _formatarTempo(Duration duration) {

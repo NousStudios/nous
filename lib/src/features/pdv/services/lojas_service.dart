@@ -586,7 +586,20 @@ class LojasService {
       );
       final db = await BancoDadosService.db;
       await db.transaction((txn) async {
-        await _persistirLojaBaseEColecoes(txn, lojaConsolidada, dono);
+        final existentesBanco = await PedidosRepositorioLoja.buscarPorIds(
+          loja.id,
+          lojaConsolidada.pedidosLoja.map((p) => p.id),
+          executor: txn,
+        );
+        final lojaProtegida = existentesBanco.isEmpty
+            ? lojaConsolidada
+            : lojaConsolidada.copyWith(
+                pedidosLoja: ConsolidadorLojaLocal.protegerPedidosNaoMesclados(
+                  novos: lojaConsolidada.pedidosLoja,
+                  locais: existentesBanco.values.toList(),
+                ),
+              );
+        await _persistirLojaBaseEColecoes(txn, lojaProtegida, dono);
       });
     });
   }

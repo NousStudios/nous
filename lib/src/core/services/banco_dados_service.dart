@@ -327,6 +327,32 @@ class BancoDadosService {
       );
     ''');
 
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS biometrias_dispositivo (
+        id TEXT PRIMARY KEY,
+        cpf TEXT NOT NULL,
+        id_dispositivo TEXT NOT NULL,
+        atualizada_em TEXT NOT NULL,
+        excluido INTEGER NOT NULL DEFAULT 0,
+        dados_json TEXT NOT NULL
+      );
+    ''');
+    await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_biometrias_cpf ON biometrias_dispositivo (cpf, excluido);');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS registros_identidade (
+        id TEXT PRIMARY KEY,
+        cpf TEXT NOT NULL,
+        categoria TEXT NOT NULL,
+        atualizada_em TEXT NOT NULL,
+        excluido INTEGER NOT NULL DEFAULT 0,
+        dados_json TEXT NOT NULL
+      );
+    ''');
+    await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_registros_identidade_cpf ON registros_identidade (cpf, categoria, excluido);');
+
     await _migrarAcoesEmbutidasSeNecessario(db);
     await _migrarGastosDiariosEmbutidosSeNecessario(db);
   }

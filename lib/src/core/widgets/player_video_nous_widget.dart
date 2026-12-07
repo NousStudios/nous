@@ -170,7 +170,7 @@ class _PlayerVideoNousWidgetState extends State<PlayerVideoNousWidget> {
   void didUpdateWidget(covariant PlayerVideoNousWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.caminhoCapa != widget.caminhoCapa) {
-      _resolverCapa();
+      _resolverCapa(notificarSync: false);
     }
     if (oldWidget.caminhoVideo != widget.caminhoVideo) {
       final antigaChave = oldWidget.caminhoVideo.trim();
@@ -184,7 +184,7 @@ class _PlayerVideoNousWidgetState extends State<PlayerVideoNousWidget> {
           .pilhaInstancias
           .add(this);
       if (oldWidget.caminhoCapa == widget.caminhoCapa) {
-        _resolverCapa();
+        _resolverCapa(notificarSync: false);
       }
       if (_playerAtivo) {
         _player?.open(Media(widget.caminhoVideo));
@@ -199,15 +199,23 @@ class _PlayerVideoNousWidgetState extends State<PlayerVideoNousWidget> {
     }
   }
 
-  Future<void> _resolverCapa() async {
+  Future<void> _resolverCapa({bool notificarSync = true}) async {
     if (widget.caminhoCapa.isEmpty) {
-      if (mounted) setState(() => _capaResolvida = null);
+      if (notificarSync) {
+        if (mounted) setState(() => _capaResolvida = null);
+      } else {
+        _capaResolvida = null;
+      }
       unawaited(_garantirCapaFallback());
       return;
     }
     final sync = TimelineService.resolverCaminhoMidiaSync(widget.caminhoCapa);
     if (sync != null) {
-      if (mounted) setState(() => _capaResolvida = sync);
+      if (notificarSync) {
+        if (mounted) setState(() => _capaResolvida = sync);
+      } else {
+        _capaResolvida = sync;
+      }
       return;
     }
     final asyncPath =

@@ -362,12 +362,14 @@ class _DialogOnboardingIdentidadeNousState
                         children: [
                           Icon(Icons.shield_outlined, size: 16, color: theme.textColor),
                           const SizedBox(width: 6),
-                          Text(
-                            'Regras de Transparência da Conta',
-                            style: theme.getTextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
-                              color: theme.textColor,
+                          Expanded(
+                            child: Text(
+                              'Regras de Transparência da Conta',
+                              style: theme.getTextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.bold,
+                                color: theme.textColor,
+                              ),
                             ),
                           ),
                         ],

@@ -57,7 +57,10 @@ class RelatoriosDialog {
                   side: BorderSide(color: theme.borderColor),
                 ),
                 child: ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: maxWidth),
+                  constraints: BoxConstraints(
+                    maxWidth: maxWidth,
+                    maxHeight: MediaQuery.sizeOf(ctx).height * 0.90,
+                  ),
                   child: _RelatoriosConteudo(
                     theme: theme,
                     lojaId: lojaId,
@@ -115,7 +118,7 @@ class _RelatoriosConteudoState extends State<_RelatoriosConteudo> {
   final _dataController = TextEditingController();
   final _filtrosScrollController = ScrollController();
 
-  late final List<PedidoLoja> _pedidos;
+  final List<PedidoLoja> _pedidos = [];
   List<PedidoLoja> _pedidosBanco = const [];
   List<PedidoLoja> _pedidosBusca = const [];
   List<RegistroAcao> _acoesBanco = const [];
@@ -130,18 +133,8 @@ class _RelatoriosConteudoState extends State<_RelatoriosConteudo> {
   @override
   void initState() {
     super.initState();
-    _pedidos = List.of(widget.pedidos);
+    _pedidos.addAll(widget.pedidos);
     _carregarPaginaInicialBanco();
-  }
-
-  @override
-  void didUpdateWidget(covariant _RelatoriosConteudo oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.pedidos != oldWidget.pedidos) {
-      setState(() {
-        _pedidos = List.of(widget.pedidos);
-      });
-    }
   }
 
   Future<void> _carregarPaginaInicialBanco({DateTime? dataInicio}) async {
@@ -502,6 +495,7 @@ class _RelatoriosConteudoState extends State<_RelatoriosConteudo> {
       for (final p in _pedidosBusca) p.id: p,
     };
     for (final p in (loja?.pedidosLoja ?? widget.pedidos)) {
+      if (p.excluido) continue;
       if (inicioFiltro != null && p.dataHora.isBefore(inicioFiltro)) continue;
       mapaPedidos[p.id] = p;
     }

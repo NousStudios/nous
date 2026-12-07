@@ -50,7 +50,7 @@ class _BotaoNotificacoesAppBarState extends State<BotaoNotificacoesAppBar> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.lojaId != widget.lojaId ||
         oldWidget.cpfUsuario != widget.cpfUsuario) {
-      _recarregar();
+      _recarregar(notificarSync: false);
     }
   }
 
@@ -69,9 +69,10 @@ class _BotaoNotificacoesAppBarState extends State<BotaoNotificacoesAppBar> {
     });
   }
 
-  Future<void> _recarregar() async {
+  Future<void> _recarregar({bool notificarSync = true}) async {
     if (_carregando) return;
     _carregando = true;
+    final tinhaAwait = widget.lojaId != null || widget.cpfUsuario.isNotEmpty;
     try {
       final List<MensagemChat> resultado;
       if (widget.lojaId != null) {
@@ -102,10 +103,15 @@ class _BotaoNotificacoesAppBarState extends State<BotaoNotificacoesAppBar> {
               _sociaisNaoLidas.isNotEmpty &&
               sociais.first.id != _sociaisNaoLidas.first.id);
       if (mudouMsgs || mudouSociais) {
-        setState(() {
+        if (notificarSync || tinhaAwait) {
+          setState(() {
+            _msgsNaoLidas = resultado;
+            _sociaisNaoLidas = sociais;
+          });
+        } else {
           _msgsNaoLidas = resultado;
           _sociaisNaoLidas = sociais;
-        });
+        }
       }
     } catch (_) {
     } finally {

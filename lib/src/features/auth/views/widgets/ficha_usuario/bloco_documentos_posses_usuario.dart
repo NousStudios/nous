@@ -139,12 +139,14 @@ class BlocoDocumentosPossesUsuario extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Documentos',
-                style: theme.getTextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: theme.secondaryTextColor,
+              Expanded(
+                child: Text(
+                  'Documentos',
+                  style: theme.getTextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: theme.secondaryTextColor,
+                  ),
                 ),
               ),
               if (ehProprioUsuario && onAtualizarUsuario != null)
@@ -243,12 +245,14 @@ class BlocoDocumentosPossesUsuario extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Posses e Veículos (${veiculos.length + usuario.possesExtras.length})',
-                style: theme.getTextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: theme.secondaryTextColor,
+              Expanded(
+                child: Text(
+                  'Posses e Veículos (${veiculos.length + usuario.possesExtras.length})',
+                  style: theme.getTextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: theme.secondaryTextColor,
+                  ),
                 ),
               ),
               if (ehProprioUsuario && onAtualizarUsuario != null)

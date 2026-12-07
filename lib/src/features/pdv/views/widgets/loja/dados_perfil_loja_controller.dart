@@ -184,7 +184,7 @@ class DadosPerfilLojaController {
   void salvarCliente(Cliente c) =>
       gerenciadorClientesFornecedores.salvarCliente(c);
 
-  void pagarCliente(
+  Future<void> pagarCliente(
     String cId,
     double v,
     String fp, {

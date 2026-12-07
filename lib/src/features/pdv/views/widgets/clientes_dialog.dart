@@ -26,7 +26,7 @@ class ClientesDialog {
     required List<Cliente> clientes,
     required List<PedidoLoja> pedidos,
     required ValueChanged<Cliente> onSalvar,
-    required void Function(
+    required Future<void> Function(
       String clienteId,
       double valor,
       String formaPagamento, {
@@ -93,7 +93,7 @@ class _ClientesConteudo extends StatefulWidget {
   final List<Cliente> clientes;
   final List<PedidoLoja> pedidos;
   final ValueChanged<Cliente> onSalvar;
-  final void Function(
+  final Future<void> Function(
     String clienteId,
     double valor,
     String formaPagamento, {
@@ -171,7 +171,7 @@ class _ClientesConteudoState extends State<_ClientesConteudo> {
 
   String _assinaturaPedidos(List<PedidoLoja> lista) => lista
       .map((p) =>
-          '${p.id}:${p.status.name}:${p.quitado}:${p.valorPago.toStringAsFixed(2)}:${p.pagamentosFiado.length}')
+          '${p.id}:${p.excluido}:${p.status.name}:${p.quitado}:${p.valorPago.toStringAsFixed(2)}:${p.pagamentosFiado.length}')
       .join('|');
 
   @override
@@ -346,30 +346,39 @@ class _ClientesConteudoState extends State<_ClientesConteudo> {
     });
   }
 
-  void _aplicarPagamento(
+  bool _pagando = false;
+
+  Future<void> _aplicarPagamento(
     String clienteId,
     double valor,
     String formaPagamento, {
     String comentario = '',
-  }) {
-    widget.onPagar(
-      clienteId,
-      valor,
-      formaPagamento,
-      comentario: comentario,
-    );
-    setState(() {
-      _pedidos = aplicarPagamentoAPrazo(
-        _pedidos,
+  }) async {
+    if (_pagando) return;
+    _pagando = true;
+    try {
+      await widget.onPagar(
         clienteId,
         valor,
-        clienteNome: _editando?.nome,
-        formaPagamento: formaPagamento,
+        formaPagamento,
         comentario: comentario,
       );
-      _pagamentoController.clear();
-      _avisoPagamento = null;
-    });
+      if (!mounted) return;
+      setState(() {
+        _pedidos = aplicarPagamentoAPrazo(
+          _pedidos,
+          clienteId,
+          valor,
+          clienteNome: _editando?.nome,
+          formaPagamento: formaPagamento,
+          comentario: comentario,
+        );
+        _pagamentoController.clear();
+        _avisoPagamento = null;
+      });
+    } finally {
+      _pagando = false;
+    }
   }
 
   Future<void> _quitarTudo() async {
@@ -521,7 +530,9 @@ class _ClientesConteudoState extends State<_ClientesConteudo> {
 
   List<PedidoLoja> _historico(String clienteId, {String? nome}) {
     final lista = _pedidos
-        .where((p) => p.pertenceAoCliente(clienteId, clienteNomeAlvo: nome))
+        .where((p) =>
+            !p.excluido &&
+            p.pertenceAoCliente(clienteId, clienteNomeAlvo: nome))
         .toList();
     lista.sort((a, b) => b.dataHora.compareTo(a.dataHora));
     return lista;

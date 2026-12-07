@@ -123,10 +123,8 @@ class _FornecedoresConteudoState extends State<_FornecedoresConteudo> {
     super.didUpdateWidget(oldWidget);
     if (widget.fornecedores != oldWidget.fornecedores ||
         widget.clientes != oldWidget.clientes) {
-      setState(() {
-        _fornecedores = List.of(widget.fornecedores);
-        _clientes = List.of(widget.clientes);
-      });
+      _fornecedores = List.of(widget.fornecedores);
+      _clientes = List.of(widget.clientes);
     }
   }
 

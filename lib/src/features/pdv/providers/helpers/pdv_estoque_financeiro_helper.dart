@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:nous/src/core/services/relogio_rede_service.dart';
 import 'package:nous/src/features/pdv/models/item_loja.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/movimento_estoque.dart';
@@ -83,6 +84,7 @@ class PdvEstoqueFinanceiroHelper {
     final pedido = idxPed != -1 ? pedidos[idxPed] : pedidoFallback!;
     final valorQuitado = pedido.valorRestante;
     final agora = DateTime.now();
+    final atualizadaEmUtc = RelogioRedeService.agora().toUtc();
 
     final novosPagamentosFiado = List<PagamentoFiado>.from(pedido.pagamentosFiado);
     if (valorQuitado > 0.005) {
@@ -103,7 +105,7 @@ class PdvEstoqueFinanceiroHelper {
       quitado: true,
       valorPago: pedido.valor,
       pagamentosFiado: novosPagamentosFiado,
-      atualizadaEm: agora,
+      atualizadaEm: atualizadaEmUtc,
     );
     if (idxPed != -1) {
       pedidos[idxPed] = pedidoAtualizado;

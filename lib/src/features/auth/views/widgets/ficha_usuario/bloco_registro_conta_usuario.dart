@@ -143,14 +143,19 @@ class BlocoRegistroContaUsuario extends StatelessWidget {
       children: [
         Icon(icone, size: 14, color: theme.secondaryTextColor),
         const SizedBox(width: 6),
-        Text(
-          '$rotulo: ',
-          style: theme.getTextStyle(
-            fontSize: 12,
-            color: theme.secondaryTextColor,
+        Flexible(
+          flex: 2,
+          child: Text(
+            '$rotulo: ',
+            overflow: TextOverflow.ellipsis,
+            style: theme.getTextStyle(
+              fontSize: 12,
+              color: theme.secondaryTextColor,
+            ),
           ),
         ),
         Expanded(
+          flex: 3,
           child: TextoRolante(
             texto: valor,
             style: theme.getTextStyle(

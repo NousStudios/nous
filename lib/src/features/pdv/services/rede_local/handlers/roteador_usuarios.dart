@@ -10,7 +10,9 @@ import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/referencia_loja.dart';
 import 'package:nous/src/features/pdv/services/dados_locais_service.dart';
 import 'package:nous/src/features/pdv/services/imagem_service.dart';
+import 'package:nous/src/features/pdv/services/loja/consolidador_loja_local.dart';
 import 'package:nous/src/features/pdv/services/loja/lojas_excluidas_service.dart';
+import 'package:nous/src/features/pdv/services/loja/pedidos_repositorio_loja.dart';
 import 'package:nous/src/features/pdv/services/lojas_service.dart';
 import 'package:nous/src/features/pdv/services/rede_local/helpers/sincronizador_usuarios_mesclagem_helper.dart';
 import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.dart';
@@ -289,12 +291,25 @@ class RoteadorUsuarios {
               }
               final lojaExistente =
                   await LojasService.carregarLojaPorId(loja.id);
-              final lojaConsolidada =
+              final lojaMesclada =
                   LojasService.consolidarLojaComImagensLocais(
                 loja,
                 lojaExistente,
                 manterItensAusentes: true,
               );
+              final existentesBanco = await PedidosRepositorioLoja.buscarPorIds(
+                loja.id,
+                lojaMesclada.pedidosLoja.map((p) => p.id),
+              );
+              final lojaConsolidada = existentesBanco.isEmpty
+                  ? lojaMesclada
+                  : lojaMesclada.copyWith(
+                      pedidosLoja:
+                          ConsolidadorLojaLocal.protegerPedidosNaoMesclados(
+                        novos: lojaMesclada.pedidosLoja,
+                        locais: existentesBanco.values.toList(),
+                      ),
+                    );
               await LojasService.salvarLojaIndividual(lojaConsolidada);
               if (servidor.pdvProvider != null) {
                 await servidor.pdvProvider!.adicionarOuAtualizarLoja(lojaConsolidada);

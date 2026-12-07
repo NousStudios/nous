@@ -1,3 +1,4 @@
+import 'package:nous/src/core/services/relogio_rede_service.dart';
 import 'package:nous/src/core/utils/texto_utils.dart';
 
 enum StatusPedido { novo, aceito, concluido, cancelado }
@@ -720,6 +721,7 @@ List<PedidoLoja> aplicarPagamentoAPrazo(
 
   var restante = valor;
   final agora = dataPagamento ?? DateTime.now();
+  final atualizadaEmUtc = RelogioRedeService.agora().toUtc();
   final atualizados = <String, PedidoLoja>{};
 
   for (var i = 0; i < abertos.length; i++) {
@@ -731,7 +733,7 @@ List<PedidoLoja> aplicarPagamentoAPrazo(
         atualizados[pedido.id] = pedido.copyWith(
           quitado: true,
           valorPago: pedido.valor,
-          atualizadaEm: agora,
+          atualizadaEm: atualizadaEmUtc,
         );
       }
       continue;
@@ -754,14 +756,14 @@ List<PedidoLoja> aplicarPagamentoAPrazo(
         quitado: true,
         valorPago: pedido.valor,
         pagamentosFiado: novosPagamentosFiado,
-        atualizadaEm: agora,
+        atualizadaEm: atualizadaEmUtc,
       );
       restante -= falta;
     } else {
       atualizados[pedido.id] = pedido.copyWith(
         valorPago: pedido.valorPago + restante,
         pagamentosFiado: novosPagamentosFiado,
-        atualizadaEm: agora,
+        atualizadaEm: atualizadaEmUtc,
       );
       restante = 0;
     }

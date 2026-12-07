@@ -161,24 +161,27 @@ class _ImpressoraConteudoState extends State<_ImpressoraConteudo> {
         nova.camposClientePersonalizados !=
             antiga.camposClientePersonalizados ||
         !listEquals(nova.camposClienteComanda, antiga.camposClienteComanda)) {
-      setState(() {
-        if (_rodapeController.text != nova.rodape) {
-          _rodapeController.text = nova.rodape;
-        }
-        _tamanhoFonte = nova.tamanhoFonte;
-        _modeloFonte = nova.modeloFonte;
-        _larguraPapelMm = nova.larguraPapelMm;
-        _margemEsquerdaMm = nova.margemEsquerdaMm;
-        _margemDireitaMm = nova.margemDireitaMm;
-        _imprimirAutomaticoAoConcluir = nova.imprimirAutomaticoAoConcluir;
-        final camposConfig = nova.camposClienteComanda;
-        final ehPadraoAntigoCompleto = !nova.camposClientePersonalizados &&
-            camposConfig.length == kCamposClienteComanda.length &&
-            kCamposClienteComanda.every((ch) => camposConfig.contains(ch));
-        _camposClienteComanda = ehPadraoAntigoCompleto
-            ? List.of(kCamposClienteComandaPadrao)
-            : List.of(camposConfig);
-      });
+      if (_rodapeController.text != nova.rodape) {
+        final rodapeNovo = nova.rodape;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _rodapeController.text != rodapeNovo) {
+            _rodapeController.text = rodapeNovo;
+          }
+        });
+      }
+      _tamanhoFonte = nova.tamanhoFonte;
+      _modeloFonte = nova.modeloFonte;
+      _larguraPapelMm = nova.larguraPapelMm;
+      _margemEsquerdaMm = nova.margemEsquerdaMm;
+      _margemDireitaMm = nova.margemDireitaMm;
+      _imprimirAutomaticoAoConcluir = nova.imprimirAutomaticoAoConcluir;
+      final camposConfig = nova.camposClienteComanda;
+      final ehPadraoAntigoCompleto = !nova.camposClientePersonalizados &&
+          camposConfig.length == kCamposClienteComanda.length &&
+          kCamposClienteComanda.every((ch) => camposConfig.contains(ch));
+      _camposClienteComanda = ehPadraoAntigoCompleto
+          ? List.of(kCamposClienteComandaPadrao)
+          : List.of(camposConfig);
     }
   }
 

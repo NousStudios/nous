@@ -63,25 +63,21 @@ class CpfInputWidget extends StatefulWidget {
 }
 
 class _CpfInputWidgetState extends State<CpfInputWidget> {
-  late final TextEditingController _internalController;
-  bool _createdInternalController = false;
+  TextEditingController? _internalController;
 
   late final FocusNode _focusNode;
   bool _isFocused = false;
   bool _oculto = true;
   bool _temTexto = false;
 
-  TextEditingController get _controller {
-    return widget.controller ?? _internalController;
-  }
+  TextEditingController get _controller =>
+      widget.controller ??
+      (_internalController ??= CpfTextEditingController(oculto: _oculto));
 
   @override
   void initState() {
     super.initState();
-    if (widget.controller == null) {
-      _internalController = CpfTextEditingController(oculto: _oculto);
-      _createdInternalController = true;
-    }
+    _controller;
 
     _focusNode = FocusNode();
     _focusNode.addListener(() {
@@ -123,11 +119,18 @@ class _CpfInputWidgetState extends State<CpfInputWidget> {
   }
 
   @override
+  void didUpdateWidget(covariant CpfInputWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      (oldWidget.controller ?? _internalController)?.removeListener(_aoMudarTexto);
+      _controller.addListener(_aoMudarTexto);
+    }
+  }
+
+  @override
   void dispose() {
     _controller.removeListener(_aoMudarTexto);
-    if (_createdInternalController) {
-      _internalController.dispose();
-    }
+    _internalController?.dispose();
     _focusNode.dispose();
     super.dispose();
   }

@@ -359,7 +359,32 @@ class PedidosAcoesHelper {
 
     final indice = pedidos.indexWhere((p) => p.id == id);
     if (indice == -1) {
-      await LojasService.excluirPedidoIndividual(lojaId, id);
+      final pedidoBanco = await LojasService.buscarPedidoPorId(lojaId, id);
+      if (pedidoBanco != null) {
+        final tombstone = pedidoBanco.copyWith(
+          lojaId: pedidoBanco.lojaId.isNotEmpty ? pedidoBanco.lojaId : lojaId,
+          excluido: true,
+          atualizadaEm: RelogioRedeService.agora().toUtc(),
+        );
+        await LojasService.gravarTombstonePedido(lojaId, tombstone);
+        if (pedidoBanco.corridaFreteId.trim().isNotEmpty) {
+          await CorridasRepositorio.excluirLogicamente(
+            pedidoBanco.corridaFreteId,
+          );
+          DeliveryService.notificarMudanca();
+        }
+        if (ServidorRedeLocal().ativo) {
+          ServidorRedeLocal().notificarTodos({
+            'tipo': 'pedido_atualizado',
+            'lojaId': lojaId,
+            'pedido': tombstone.toJson(),
+          });
+        } else {
+          ClienteRedeLocal().enviarPedido(tombstone);
+        }
+      } else {
+        await LojasService.excluirPedidoIndividual(lojaId, id);
+      }
       aoPersistir();
       registrarAcao(
         TipoAcao.pedidoExcluido,
@@ -409,15 +434,14 @@ class PedidosAcoesHelper {
       await CorridasRepositorio.excluirLogicamente(pedido.corridaFreteId);
       DeliveryService.notificarMudanca();
     }
-    if (ClienteRedeLocal().conectado) {
-      ClienteRedeLocal().enviarPedido(tombstone);
-    }
     if (ServidorRedeLocal().ativo) {
       ServidorRedeLocal().notificarTodos({
         'tipo': 'pedido_atualizado',
         'lojaId': lojaId,
         'pedido': tombstone.toJson(),
       });
+    } else {
+      ClienteRedeLocal().enviarPedido(tombstone);
     }
     aoPersistir();
 

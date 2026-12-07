@@ -36,19 +36,21 @@ class _ResumoFretesRelatorioWidgetState
   @override
   void initState() {
     super.initState();
-    _carregar();
+    _carregando = true;
+    _carregar(notificarInicio: false);
   }
 
   @override
   void didUpdateWidget(covariant ResumoFretesRelatorioWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.dataInicial != widget.dataInicial) {
-      _carregar();
+      _carregando = true;
+      _carregar(notificarInicio: false);
     }
   }
 
-  Future<void> _carregar() async {
-    setState(() => _carregando = true);
+  Future<void> _carregar({bool notificarInicio = true}) async {
+    if (notificarInicio) setState(() => _carregando = true);
     try {
       final cpf = context.read<AuthProvider>().cpf;
       final lista = await CorridasRepositorio.listarPaginado(
