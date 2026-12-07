@@ -27,8 +27,11 @@ class ClientesDialog {
     required List<PedidoLoja> pedidos,
     required ValueChanged<Cliente> onSalvar,
     required void Function(
-            String clienteId, double valor, String formaPagamento)
-        onPagar,
+      String clienteId,
+      double valor,
+      String formaPagamento, {
+      String comentario,
+    }) onPagar,
     required ValueChanged<String> onExcluir,
     String? clienteInicialId,
   }) {
@@ -91,7 +94,11 @@ class _ClientesConteudo extends StatefulWidget {
   final List<PedidoLoja> pedidos;
   final ValueChanged<Cliente> onSalvar;
   final void Function(
-      String clienteId, double valor, String formaPagamento) onPagar;
+    String clienteId,
+    double valor,
+    String formaPagamento, {
+    String comentario,
+  }) onPagar;
   final ValueChanged<String> onExcluir;
   final String? clienteInicialId;
 
@@ -130,6 +137,7 @@ class _ClientesConteudoState extends State<_ClientesConteudo> {
   String? _aviso;
   String? _avisoPagamento;
   String _ultimoDocConsultado = '';
+  double? _freteDigitado;
 
   AppTheme get theme => widget.theme;
 
@@ -262,11 +270,13 @@ class _ClientesConteudoState extends State<_ClientesConteudo> {
     _descricaoController.clear();
     _pagamentoController.clear();
     _avisoPagamento = null;
+    _freteDigitado = null;
   }
 
   void _abrirEdicao(Cliente cliente) {
     setState(() {
       _editando = cliente;
+      _freteDigitado = null;
       _foto = cliente.foto;
       _aviso = null;
       _avisoPagamento = null;
@@ -318,6 +328,7 @@ class _ClientesConteudoState extends State<_ClientesConteudo> {
       redesSociais: _redesSociaisController.text.trim(),
       descricao: _descricaoController.text.trim(),
       foto: _foto,
+      fretePadrao: _freteDigitado ?? (_editando?.fretePadrao ?? 0.0),
     );
 
     widget.onSalvar(cliente);
@@ -336,8 +347,17 @@ class _ClientesConteudoState extends State<_ClientesConteudo> {
   }
 
   void _aplicarPagamento(
-      String clienteId, double valor, String formaPagamento) {
-    widget.onPagar(clienteId, valor, formaPagamento);
+    String clienteId,
+    double valor,
+    String formaPagamento, {
+    String comentario = '',
+  }) {
+    widget.onPagar(
+      clienteId,
+      valor,
+      formaPagamento,
+      comentario: comentario,
+    );
     setState(() {
       _pedidos = aplicarPagamentoAPrazo(
         _pedidos,
@@ -345,6 +365,7 @@ class _ClientesConteudoState extends State<_ClientesConteudo> {
         valor,
         clienteNome: _editando?.nome,
         formaPagamento: formaPagamento,
+        comentario: comentario,
       );
       _pagamentoController.clear();
       _avisoPagamento = null;
@@ -357,16 +378,21 @@ class _ClientesConteudoState extends State<_ClientesConteudo> {
     final devido = _devido(cliente.id, nome: cliente.nome);
     if (devido <= 0) return;
 
-    final forma = await DividaClienteWidget.confirmarAbateDivida(
+    final resultado = await DividaClienteWidget.confirmarAbateDivida(
       context: context,
       theme: theme,
       cliente: cliente,
       valorAbate: devido,
       devido: devido,
     );
-    if (forma == null) return;
+    if (resultado == null) return;
 
-    _aplicarPagamento(cliente.id, devido, forma);
+    _aplicarPagamento(
+      cliente.id,
+      devido,
+      resultado.forma,
+      comentario: resultado.comentario,
+    );
   }
 
   Future<void> _quitarValor() async {
@@ -386,16 +412,21 @@ class _ClientesConteudoState extends State<_ClientesConteudo> {
       return;
     }
 
-    final forma = await DividaClienteWidget.confirmarAbateDivida(
+    final resultado = await DividaClienteWidget.confirmarAbateDivida(
       context: context,
       theme: theme,
       cliente: cliente,
       valorAbate: valor,
       devido: devido,
     );
-    if (forma == null) return;
+    if (resultado == null) return;
 
-    _aplicarPagamento(cliente.id, valor, forma);
+    _aplicarPagamento(
+      cliente.id,
+      valor,
+      resultado.forma,
+      comentario: resultado.comentario,
+    );
   }
 
   Future<void> _confirmarExclusao(Cliente cliente) async {
@@ -580,8 +611,11 @@ class _ClientesConteudoState extends State<_ClientesConteudo> {
                                   FreteClienteWidget(
                                     theme: theme,
                                     cliente: editando,
-                                    onSalvarFrete: (valor) =>
-                                        _salvarFreteCliente(editando, valor),
+                                    onFreteAlterado: (v) => _freteDigitado = v,
+                                    onSalvarFrete: (valor) {
+                                      _freteDigitado = null;
+                                      _salvarFreteCliente(editando, valor);
+                                    },
                                   ),
                                 ],
                                 const SizedBox(height: 12),
@@ -652,8 +686,11 @@ class _ClientesConteudoState extends State<_ClientesConteudo> {
                           FreteClienteWidget(
                             theme: theme,
                             cliente: editando,
-                            onSalvarFrete: (valor) =>
-                                _salvarFreteCliente(editando, valor),
+                            onFreteAlterado: (v) => _freteDigitado = v,
+                            onSalvarFrete: (valor) {
+                              _freteDigitado = null;
+                              _salvarFreteCliente(editando, valor);
+                            },
                           ),
                         ],
                         const SizedBox(height: 12),

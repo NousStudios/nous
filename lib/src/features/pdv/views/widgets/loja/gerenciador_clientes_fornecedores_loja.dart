@@ -78,7 +78,11 @@ class GerenciadorClientesFornecedoresLoja {
   }
 
   Future<void> pagarCliente(
-      String clienteId, double valor, String formaPagamento) async {
+    String clienteId,
+    double valor,
+    String formaPagamento, {
+    String comentario = '',
+  }) async {
     final clientes = obterClientes();
     final pedidos = obterPedidos();
     final indiceCliente = clientes.indexWhere((c) => c.id == clienteId);
@@ -110,6 +114,7 @@ class GerenciadorClientesFornecedoresLoja {
       formaPagamento: formaPagamento,
       autorCpf: obterCpfLogado(),
       autorNome: obterNomeLogado(),
+      comentario: comentario,
     );
     setState(() {
       pedidos
@@ -163,10 +168,13 @@ class GerenciadorClientesFornecedoresLoja {
       }
     }
 
+    final obsAcao = comentario.trim().isNotEmpty
+        ? ' • Obs: "${comentario.trim()}"'
+        : '';
     registrarAcao(
       TipoAcao.pagamentoPrazoRecebido,
       'Pagamento à prazo recebido ($formaPagamento) de "$nomeCliente" '
-          '(${formatarValor(valor)})',
+          '(${formatarValor(valor)})$obsAcao',
     );
   }
 

@@ -26,232 +26,21 @@ class DividaClienteWidget extends StatelessWidget {
   static String formatarMoeda(double v) =>
       'R\$ ${v.toStringAsFixed(2).replaceAll('.', ',')}';
 
-  static Future<String?> confirmarAbateDivida({
+  static Future<({String forma, String comentario})?> confirmarAbateDivida({
     required BuildContext context,
     required AppTheme theme,
     required Cliente cliente,
     required double valorAbate,
     required double devido,
   }) async {
-    final restante = (devido - valorAbate).clamp(0.0, double.infinity);
-    String formaEscolhida = 'Dinheiro';
-    const formas = [
-      'Dinheiro',
-      'Pix',
-      'Cartão de Débito',
-      'Cartão de Crédito',
-      'Outro',
-    ];
-
-    return showDialog<String>(
+    return showDialog<({String forma, String comentario})>(
       context: context,
-      builder: (dialogContext) {
-        return StatefulBuilder(
-          builder: (context, setModalState) {
-            return AlertDialog(
-              backgroundColor: theme.cardBackgroundColor,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-                side: BorderSide(color: theme.borderColor),
-              ),
-              title: Text(
-                'Confirmar Quitação',
-                textAlign: TextAlign.center,
-                style: theme.getTextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: theme.textColor,
-                ),
-              ),
-              content: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 420),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      'Deseja abater o valor abaixo da dívida de ${cliente.nome}?',
-                      textAlign: TextAlign.center,
-                      style: theme.getTextStyle(
-                        fontSize: 14,
-                        color: theme.textColor,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: theme.backgroundColor.withValues(alpha: 0.4),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: theme.borderColor.withValues(alpha: 0.6),
-                        ),
-                      ),
-                      child: Column(
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                'Valor a abater:',
-                                style: theme.getTextStyle(
-                                  fontSize: 13,
-                                  color: theme.secondaryTextColor,
-                                ),
-                              ),
-                              Text(
-                                formatarMoeda(valorAbate),
-                                style: theme.getTextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.bold,
-                                  color: theme.textColor,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                'Dívida atual:',
-                                style: theme.getTextStyle(
-                                  fontSize: 13,
-                                  color: theme.secondaryTextColor,
-                                ),
-                              ),
-                              Text(
-                                formatarMoeda(devido),
-                                style: theme.getTextStyle(
-                                  fontSize: 13,
-                                  color: Colors.redAccent,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 4),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                'Saldo restante:',
-                                style: theme.getTextStyle(
-                                  fontSize: 13,
-                                  color: theme.secondaryTextColor,
-                                ),
-                              ),
-                              Text(
-                                formatarMoeda(restante),
-                                style: theme.getTextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: restante <= 0
-                                      ? theme.textColor
-                                      : Colors.redAccent,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                          Divider(
-                            color: theme.borderColor.withValues(alpha: 0.4),
-                          ),
-                          const SizedBox(height: 8),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                'Forma recebida:',
-                                style: theme.getTextStyle(
-                                  fontSize: 13,
-                                  color: theme.secondaryTextColor,
-                                ),
-                              ),
-                              DropdownButtonHideUnderline(
-                                child: DropdownButton<String>(
-                                  value: formaEscolhida,
-                                  dropdownColor: theme.cardBackgroundColor,
-                                  items: formas.map((f) {
-                                    return DropdownMenuItem(
-                                      value: f,
-                                      child: Text(
-                                        f,
-                                        style: theme.getTextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                    );
-                                  }).toList(),
-                                  onChanged: (novo) {
-                                    if (novo != null) {
-                                      setModalState(
-                                          () => formaEscolhida = novo);
-                                    }
-                                  },
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              actionsAlignment: MainAxisAlignment.center,
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(null),
-                  child: Text(
-                    'Cancelar',
-                    style: theme.getTextStyle(color: theme.secondaryTextColor),
-                  ),
-                ),
-                OutlinedButton(
-                  style: ButtonStyle(
-                    backgroundColor: WidgetStateProperty.resolveWith((states) {
-                      if (states.contains(WidgetState.hovered)) {
-                        return theme.borderColor.withValues(alpha: 0.18);
-                      }
-                      return theme.buttonColor != Colors.transparent
-                          ? theme.buttonColor
-                          : Colors.transparent;
-                    }),
-                    foregroundColor: WidgetStateProperty.resolveWith((states) {
-                      return theme.buttonColor != Colors.transparent
-                          ? theme.buttonTextColor
-                          : theme.textColor;
-                    }),
-                    side: WidgetStateProperty.resolveWith((states) {
-                      if (states.contains(WidgetState.hovered)) {
-                        return BorderSide(color: theme.textColor, width: 1.4);
-                      }
-                      return BorderSide(color: theme.borderColor, width: 1.0);
-                    }),
-                    shape: const WidgetStatePropertyAll(
-                      RoundedRectangleBorder(
-                        borderRadius: BorderRadius.all(Radius.circular(10)),
-                      ),
-                    ),
-                  ),
-                  onPressed: () =>
-                      Navigator.of(dialogContext).pop(formaEscolhida),
-                  child: Text(
-                    'Confirmar Abate',
-                    style: theme.getTextStyle(
-                      color: theme.buttonColor != Colors.transparent
-                          ? theme.buttonTextColor
-                          : theme.textColor,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ],
-            );
-          },
-        );
-      },
+      builder: (dialogContext) => _ConfirmarAbateDialog(
+        theme: theme,
+        cliente: cliente,
+        valorAbate: valorAbate,
+        devido: devido,
+      ),
     );
   }
 
@@ -421,6 +210,291 @@ class DividaClienteWidget extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _ConfirmarAbateDialog extends StatefulWidget {
+  final AppTheme theme;
+  final Cliente cliente;
+  final double valorAbate;
+  final double devido;
+
+  const _ConfirmarAbateDialog({
+    required this.theme,
+    required this.cliente,
+    required this.valorAbate,
+    required this.devido,
+  });
+
+  @override
+  State<_ConfirmarAbateDialog> createState() => _ConfirmarAbateDialogState();
+}
+
+class _ConfirmarAbateDialogState extends State<_ConfirmarAbateDialog> {
+  static const _formas = [
+    'Dinheiro',
+    'Pix',
+    'Cartão de Débito',
+    'Cartão de Crédito',
+    'Outro',
+  ];
+
+  String _formaEscolhida = 'Dinheiro';
+  final _comentarioController = TextEditingController();
+
+  AppTheme get theme => widget.theme;
+
+  @override
+  void dispose() {
+    _comentarioController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final restante =
+        (widget.devido - widget.valorAbate).clamp(0.0, double.infinity);
+
+    return AlertDialog(
+      backgroundColor: theme.cardBackgroundColor,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: theme.borderColor),
+      ),
+      title: Text(
+        'Confirmar Quitação',
+        textAlign: TextAlign.center,
+        style: theme.getTextStyle(
+          fontSize: 18,
+          fontWeight: FontWeight.bold,
+          color: theme.textColor,
+        ),
+      ),
+      content: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: 420,
+          maxHeight: MediaQuery.sizeOf(context).height * 0.70,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Deseja abater o valor abaixo da dívida de ${widget.cliente.nome}?',
+                textAlign: TextAlign.center,
+                style: theme.getTextStyle(
+                  fontSize: 14,
+                  color: theme.textColor,
+                ),
+              ),
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: theme.backgroundColor.withValues(alpha: 0.4),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: theme.borderColor.withValues(alpha: 0.6),
+                  ),
+                ),
+                child: Column(
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Valor a abater:',
+                          style: theme.getTextStyle(
+                            fontSize: 13,
+                            color: theme.secondaryTextColor,
+                          ),
+                        ),
+                        Text(
+                          DividaClienteWidget.formatarMoeda(widget.valorAbate),
+                          style: theme.getTextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.bold,
+                            color: theme.textColor,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Dívida atual:',
+                          style: theme.getTextStyle(
+                            fontSize: 13,
+                            color: theme.secondaryTextColor,
+                          ),
+                        ),
+                        Text(
+                          DividaClienteWidget.formatarMoeda(widget.devido),
+                          style: theme.getTextStyle(
+                            fontSize: 13,
+                            color: theme.dangerColor,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Saldo restante:',
+                          style: theme.getTextStyle(
+                            fontSize: 13,
+                            color: theme.secondaryTextColor,
+                          ),
+                        ),
+                        Text(
+                          DividaClienteWidget.formatarMoeda(restante),
+                          style: theme.getTextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: restante <= 0
+                                ? theme.textColor
+                                : theme.dangerColor,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Divider(
+                      color: theme.borderColor.withValues(alpha: 0.4),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Forma recebida:',
+                          style: theme.getTextStyle(
+                            fontSize: 13,
+                            color: theme.secondaryTextColor,
+                          ),
+                        ),
+                        DropdownButtonHideUnderline(
+                          child: DropdownButton<String>(
+                            value: _formaEscolhida,
+                            dropdownColor: theme.cardBackgroundColor,
+                            items: _formas.map((f) {
+                              return DropdownMenuItem(
+                                value: f,
+                                child: Text(
+                                  f,
+                                  style: theme.getTextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              );
+                            }).toList(),
+                            onChanged: (novo) {
+                              if (novo != null) {
+                                setState(() => _formaEscolhida = novo);
+                              }
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _comentarioController,
+                maxLines: 2,
+                maxLength: 200,
+                cursorColor: theme.textColor,
+                style: theme.getTextStyle(fontSize: 12),
+                decoration: InputDecoration(
+                  labelText: 'Comentário (opcional)',
+                  labelStyle: theme.getTextStyle(
+                    fontSize: 12,
+                    color: theme.secondaryTextColor,
+                  ),
+                  hintText: 'Ex.: Pago via Pix de terceiro, comprovante...',
+                  hintStyle: theme.getTextStyle(
+                    fontSize: 11,
+                    color: theme.secondaryTextColor,
+                  ),
+                  isDense: true,
+                  counterStyle: theme.getTextStyle(
+                    fontSize: 10,
+                    color: theme.secondaryTextColor,
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide(color: theme.borderColor),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide(color: theme.textColor),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      actionsAlignment: MainAxisAlignment.center,
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(null),
+          child: Text(
+            'Cancelar',
+            style: theme.getTextStyle(color: theme.secondaryTextColor),
+          ),
+        ),
+        OutlinedButton(
+          style: ButtonStyle(
+            backgroundColor: WidgetStateProperty.resolveWith((states) {
+              if (states.contains(WidgetState.hovered)) {
+                return theme.borderColor.withValues(alpha: 0.18);
+              }
+              return theme.buttonColor != Colors.transparent
+                  ? theme.buttonColor
+                  : Colors.transparent;
+            }),
+            foregroundColor: WidgetStateProperty.resolveWith((states) {
+              return theme.buttonColor != Colors.transparent
+                  ? theme.buttonTextColor
+                  : theme.textColor;
+            }),
+            side: WidgetStateProperty.resolveWith((states) {
+              if (states.contains(WidgetState.hovered)) {
+                return BorderSide(color: theme.textColor, width: 1.4);
+              }
+              return BorderSide(color: theme.borderColor, width: 1.0);
+            }),
+            shape: const WidgetStatePropertyAll(
+              RoundedRectangleBorder(
+                borderRadius: BorderRadius.all(Radius.circular(10)),
+              ),
+            ),
+          ),
+          onPressed: () => Navigator.of(context).pop((
+            forma: _formaEscolhida,
+            comentario: _comentarioController.text.trim(),
+          )),
+          child: Text(
+            'Confirmar Abate',
+            style: theme.getTextStyle(
+              color: theme.buttonColor != Colors.transparent
+                  ? theme.buttonTextColor
+                  : theme.textColor,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

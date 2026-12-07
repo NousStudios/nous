@@ -102,7 +102,9 @@ class BlocoResumoVendaWidget extends StatelessWidget {
       'Outro',
     ];
 
-    final resultado = await showDialog<String>(
+    final comentarioController = TextEditingController();
+
+    final resultado = await showDialog<({String forma, String comentario})>(
       context: context,
       builder: (dialogContext) {
         return StatefulBuilder(
@@ -123,87 +125,126 @@ class BlocoResumoVendaWidget extends StatelessWidget {
                 ),
               ),
               content: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 400),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      'Confirmar o recebimento do saldo restante deste pedido?',
-                      textAlign: TextAlign.center,
-                      style: theme.getTextStyle(fontSize: 13),
-                    ),
-                    const SizedBox(height: 12),
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: theme.backgroundColor.withValues(alpha: 0.4),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: theme.borderColor.withValues(alpha: 0.6),
+                constraints: BoxConstraints(
+                  maxWidth: 400,
+                  maxHeight: MediaQuery.sizeOf(dialogContext).height * 0.70,
+                ),
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'Confirmar o recebimento do saldo restante deste pedido?',
+                        textAlign: TextAlign.center,
+                        style: theme.getTextStyle(fontSize: 13),
+                      ),
+                      const SizedBox(height: 12),
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: theme.backgroundColor.withValues(alpha: 0.4),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: theme.borderColor.withValues(alpha: 0.6),
+                          ),
+                        ),
+                        child: Column(
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  'Valor a quitar:',
+                                  style: theme.getTextStyle(
+                                    fontSize: 12,
+                                    color: theme.secondaryTextColor,
+                                  ),
+                                ),
+                                Text(
+                                  _valor(restante),
+                                  style: theme.getTextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.bold,
+                                    color: theme.textColor,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  'Forma recebida:',
+                                  style: theme.getTextStyle(
+                                    fontSize: 12,
+                                    color: theme.secondaryTextColor,
+                                  ),
+                                ),
+                                DropdownButtonHideUnderline(
+                                  child: DropdownButton<String>(
+                                    value: formaEscolhida,
+                                    dropdownColor: theme.cardBackgroundColor,
+                                    items: formas.map((f) {
+                                      return DropdownMenuItem(
+                                        value: f,
+                                        child: Text(
+                                          f,
+                                          style: theme.getTextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      );
+                                    }).toList(),
+                                    onChanged: (novo) {
+                                      if (novo != null) {
+                                        setModalState(
+                                            () => formaEscolhida = novo);
+                                      }
+                                    },
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
                         ),
                       ),
-                      child: Column(
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                'Valor a quitar:',
-                                style: theme.getTextStyle(
-                                  fontSize: 12,
-                                  color: theme.secondaryTextColor,
-                                ),
-                              ),
-                              Text(
-                                _valor(restante),
-                                style: theme.getTextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.bold,
-                                  color: theme.textColor,
-                                ),
-                              ),
-                            ],
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: comentarioController,
+                        maxLines: 2,
+                        maxLength: 200,
+                        cursorColor: theme.textColor,
+                        style: theme.getTextStyle(fontSize: 12),
+                        decoration: InputDecoration(
+                          labelText: 'Comentário (opcional)',
+                          labelStyle: theme.getTextStyle(
+                            fontSize: 12,
+                            color: theme.secondaryTextColor,
                           ),
-                          const SizedBox(height: 8),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                'Forma recebida:',
-                                style: theme.getTextStyle(
-                                  fontSize: 12,
-                                  color: theme.secondaryTextColor,
-                                ),
-                              ),
-                              DropdownButtonHideUnderline(
-                                child: DropdownButton<String>(
-                                  value: formaEscolhida,
-                                  dropdownColor: theme.cardBackgroundColor,
-                                  items: formas.map((f) {
-                                    return DropdownMenuItem(
-                                      value: f,
-                                      child: Text(
-                                        f,
-                                        style: theme.getTextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                    );
-                                  }).toList(),
-                                  onChanged: (novo) {
-                                    if (novo != null) {
-                                      setModalState(() => formaEscolhida = novo);
-                                    }
-                                  },
-                                ),
-                              ),
-                            ],
+                          hintText: 'Ex.: Pago via Pix de terceiro, comprovante...',
+                          hintStyle: theme.getTextStyle(
+                            fontSize: 11,
+                            color: theme.secondaryTextColor,
                           ),
-                        ],
+                          isDense: true,
+                          counterStyle: theme.getTextStyle(
+                            fontSize: 10,
+                            color: theme.secondaryTextColor,
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                            borderSide: BorderSide(color: theme.borderColor),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                            borderSide: BorderSide(color: theme.textColor),
+                          ),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
               actionsAlignment: MainAxisAlignment.center,
@@ -223,7 +264,10 @@ class BlocoResumoVendaWidget extends StatelessWidget {
                       borderRadius: BorderRadius.circular(10),
                     ),
                   ),
-                  onPressed: () => Navigator.of(dialogContext).pop(formaEscolhida),
+                  onPressed: () => Navigator.of(dialogContext).pop((
+                    forma: formaEscolhida,
+                    comentario: comentarioController.text.trim(),
+                  )),
                   child: Text(
                     'Confirmar Quitação',
                     style: theme.getTextStyle(
@@ -239,15 +283,17 @@ class BlocoResumoVendaWidget extends StatelessWidget {
       },
     );
 
+    comentarioController.dispose();
     if (resultado == null || !context.mounted) return;
 
     final ok = await context.read<PdvProvider>().quitarPedidoLoja(
           lojaId,
           pedido.id,
-          formaRecebimento: resultado,
+          formaRecebimento: resultado.forma,
           autorCpf: autorCpf,
           autorNome: autorNome,
           autorEmail: autorEmail,
+          comentario: resultado.comentario,
           pedidoFallback: pedido,
         );
 
@@ -333,6 +379,97 @@ class BlocoResumoVendaWidget extends StatelessWidget {
                   pedido.quitado ? 'Quitado' : 'Em aberto'),
               _linha('Já pago', _valor(pago)),
               _linha('Restante', _valor(restante)),
+              if (pedido.pagamentosFiado.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Divider(
+                  color: theme.borderColor.withValues(alpha: 0.4),
+                  indent: 16,
+                  endIndent: 16,
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'Abatimentos registrados (${pedido.pagamentosFiado.length})',
+                      style: theme.getTextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: theme.textColor,
+                      ),
+                    ),
+                  ),
+                ),
+                for (final pg in pedido.pagamentosFiado)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 3, 16, 3),
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: theme.backgroundColor.withValues(alpha: 0.4),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: theme.borderColor.withValues(alpha: 0.5),
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  '${_dataHora(pg.dataHora)} • ${pg.formaPagamento}',
+                                  style: theme.getTextStyle(
+                                    fontSize: 11,
+                                    color: theme.secondaryTextColor,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                _valor(pg.valor),
+                                style: theme.getTextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                  color: theme.textColor,
+                                ),
+                              ),
+                            ],
+                          ),
+                          if (pg.autorNome.trim().isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 2),
+                              child: Text(
+                                'Recebido por: ${pg.autorNome.trim()}',
+                                style: theme.getTextStyle(
+                                  fontSize: 10,
+                                  color: theme.secondaryTextColor,
+                                ),
+                              ),
+                            ),
+                          if (pg.comentario.trim().isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 2),
+                              child: Text(
+                                'Obs.: ${pg.comentario.trim()}',
+                                style: theme.getTextStyle(
+                                  fontSize: 10,
+                                  color: theme.textColor,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
               if (pedido.aPrazoEmAberto) ...[
                 const SizedBox(height: 10),
                 Padding(

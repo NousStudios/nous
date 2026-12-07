@@ -497,13 +497,14 @@ void main() {
           clienteInicialId: 'cli_1',
           onSalvar: (_) {},
           onExcluir: (_) {},
-          onPagar: (cliId, valor, forma) {
+          onPagar: (cliId, valor, forma, {comentario = ''}) {
             final atualizados = aplicarPagamentoAPrazo(
               pdv.buscarPorId(lojaId)!.pedidosLoja,
               cliId,
               valor,
               clienteNome: 'Maria Silva',
               formaPagamento: forma,
+              comentario: comentario,
             );
             pdv.atualizarListasLoja(lojaId, pedidos: atualizados);
           },

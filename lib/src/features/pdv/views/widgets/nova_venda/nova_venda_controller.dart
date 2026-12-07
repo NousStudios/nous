@@ -446,6 +446,7 @@ class NovaVendaController extends ChangeNotifier {
     clienteSelecionado = NovaVendaBuscaHelper.aoDigitarCliente(
       texto: texto,
       clienteSelecionado: clienteSelecionado,
+      freteController: freteController,
       temAPrazo: temAPrazo,
       onRemoverForma: removerForma,
       formaAPrazo: formaAPrazo,
@@ -472,6 +473,7 @@ class NovaVendaController extends ChangeNotifier {
       aoAbrirClientes: aoAbrirClientes,
       buscarCliente: buscarCliente,
       clienteController: clienteController,
+      freteController: freteController,
       temAPrazo: temAPrazo,
       onRemoverForma: removerForma,
       formaAPrazo: formaAPrazo,

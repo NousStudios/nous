@@ -47,7 +47,12 @@ class GerenciadorDialogsLoja {
   final Map<String, String> Function() obterAtalhosTeclado;
 
   final void Function(Cliente) salvarCliente;
-  final void Function(String clienteId, double valor, String formaPagamento) pagarCliente;
+  final void Function(
+    String clienteId,
+    double valor,
+    String formaPagamento, {
+    String comentario,
+  }) pagarCliente;
   final void Function(String clienteId) excluirCliente;
   final void Function(Fornecedor) salvarFornecedor;
   final void Function(String fornecedorId) excluirFornecedor;

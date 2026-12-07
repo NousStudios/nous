@@ -7,12 +7,14 @@ class FreteClienteWidget extends StatefulWidget {
   final AppTheme theme;
   final Cliente cliente;
   final ValueChanged<double> onSalvarFrete;
+  final ValueChanged<double>? onFreteAlterado;
 
   const FreteClienteWidget({
     super.key,
     required this.theme,
     required this.cliente,
     required this.onSalvarFrete,
+    this.onFreteAlterado,
   });
 
   @override
@@ -115,7 +117,10 @@ class _FreteClienteWidgetState extends State<FreteClienteWidget> {
                   cursorColor: theme.textColor,
                   style: theme.getTextStyle(fontSize: 13),
                   onSubmitted: (_) => _aplicar(),
-                  onChanged: (_) {
+                  onChanged: (txt) {
+                    final parsed =
+                        double.tryParse(txt.trim().replaceAll(',', '.')) ?? 0.0;
+                    widget.onFreteAlterado?.call(parsed < 0 ? 0.0 : parsed);
                     if (_salvo) setState(() => _salvo = false);
                   },
                   decoration: InputDecoration(

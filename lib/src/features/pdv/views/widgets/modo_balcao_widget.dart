@@ -485,6 +485,8 @@ class _ModoBalcaoWidgetState extends State<ModoBalcaoWidget> {
                               _freteController.text = c.fretePadrao
                                   .toStringAsFixed(2)
                                   .replaceAll('.', ',');
+                            } else {
+                              _freteController.clear();
                             }
                           });
                         },
@@ -492,6 +494,7 @@ class _ModoBalcaoWidgetState extends State<ModoBalcaoWidget> {
                           setState(() {
                             _clienteSelecionado = null;
                             _clienteController.clear();
+                            _freteController.clear();
                             _mostrarSugestoesCliente = false;
                             if (_formaPagamentoSelecionada
                                 .toLowerCase()

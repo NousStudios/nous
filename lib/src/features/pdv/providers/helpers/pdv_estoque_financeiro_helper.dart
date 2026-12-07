@@ -74,6 +74,7 @@ class PdvEstoqueFinanceiroHelper {
     String formaRecebimento = 'Dinheiro',
     String autorCpf = '',
     String autorNome = '',
+    String comentario = '',
     PedidoLoja? pedidoFallback,
   }) {
     final pedidos = List<PedidoLoja>.from(loja.pedidosLoja);
@@ -93,6 +94,7 @@ class PdvEstoqueFinanceiroHelper {
           formaPagamento: formaRecebimento,
           autorCpf: autorCpf,
           autorNome: autorNome,
+          comentario: comentario,
         ),
       );
     }
@@ -191,6 +193,7 @@ class PdvEstoqueFinanceiroHelper {
     required String autorCpf,
     required String autorNome,
     required String autorEmail,
+    String comentario = '',
     PedidoLoja? pedidoFallback,
     required FutureOr<void> Function(Loja) salvarEAtualizar,
     required void Function(double valor, String motivo) registrarSuprimentoCaixa,
@@ -202,6 +205,7 @@ class PdvEstoqueFinanceiroHelper {
       formaRecebimento: formaRecebimento,
       autorCpf: autorCpf,
       autorNome: autorNome,
+      comentario: comentario,
       pedidoFallback: pedidoFallback,
     );
     if (res == null) return false;
@@ -228,13 +232,16 @@ class PdvEstoqueFinanceiroHelper {
         }
       }
 
+      final obsAcao = comentario.trim().isNotEmpty
+          ? ' • Obs: "${comentario.trim()}"'
+          : '';
       registrarAcao(
         RegistroAcao(
           id: DateTime.now().millisecondsSinceEpoch.toString(),
           dataHora: DateTime.now(),
           tipo: TipoAcao.pagamentoPrazoRecebido,
           descricao:
-              'Pedido #${res.pedidoQuitado?.numero} quitado ($formaRecebimento) - R\$ ${res.valorQuitado.toStringAsFixed(2).replaceAll('.', ',')}',
+              'Pedido #${res.pedidoQuitado?.numero} quitado ($formaRecebimento) - R\$ ${res.valorQuitado.toStringAsFixed(2).replaceAll('.', ',')}$obsAcao',
           cpfAutor: autorCpf,
           nomeAutor: autorNome,
           emailAutor: autorEmail,

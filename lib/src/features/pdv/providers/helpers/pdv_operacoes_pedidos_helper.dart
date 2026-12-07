@@ -325,6 +325,7 @@ class PdvOperacoesPedidosHelper {
     required String autorCpf,
     required String autorNome,
     required String autorEmail,
+    String comentario = '',
     PedidoLoja? pedidoFallback,
     required Future<void> Function(Loja) salvarEAtualizar,
     required Future<void> Function(
@@ -345,6 +346,7 @@ class PdvOperacoesPedidosHelper {
       autorCpf: autorCpf,
       autorNome: autorNome,
       autorEmail: autorEmail,
+      comentario: comentario,
       pedidoFallback: pedidoFallback,
       salvarEAtualizar: salvarEAtualizar,
       registrarSuprimentoCaixa: (valor, motivo) => registrarMovimentoCaixa(

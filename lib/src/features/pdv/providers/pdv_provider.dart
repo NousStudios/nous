@@ -592,12 +592,14 @@ class PdvProvider extends ChangeNotifier
     String lojaId, String pedidoId, {
     String formaRecebimento = 'Dinheiro', String autorCpf = '',
     String autorNome = '', String autorEmail = '',
+    String comentario = '',
     PedidoLoja? pedidoFallback,
   }) =>
       PdvOperacoesPedidosHelper.executarQuitarPedido(
         loja: buscarPorId(lojaId), pedidoId: pedidoId,
         formaRecebimento: formaRecebimento, autorCpf: autorCpf,
         autorNome: autorNome, autorEmail: autorEmail,
+        comentario: comentario,
         pedidoFallback: pedidoFallback,
         salvarEAtualizar: _salvarEAtualizar,
         registrarMovimentoCaixa: registrarMovimentoCaixa,

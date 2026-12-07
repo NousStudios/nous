@@ -754,41 +754,62 @@ class _HistoricoComprasClienteWidgetState
                   final d = pg.dataHora;
                   final dataStr =
                       '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year} ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
-                  return Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: theme.cardBackgroundColor.withValues(alpha: 0.6),
+                  return Material(
+                    color: Colors.transparent,
+                    child: InkWell(
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: theme.borderColor.withValues(alpha: 0.4),
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Expanded(
-                          child: Text(
-                            '#${item.numeroPedido.toString().padLeft(4, '0')} • $dataStr • ${pg.formaPagamento}',
-                            style: theme.getTextStyle(
-                              fontSize: 11,
+                      onTap: () => _mostrarDetalhesAbate(context, item),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: theme.cardBackgroundColor.withValues(alpha: 0.6),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: theme.borderColor.withValues(alpha: 0.4),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                '#${item.numeroPedido.toString().padLeft(4, '0')} • $dataStr • ${pg.formaPagamento}',
+                                style: theme.getTextStyle(
+                                  fontSize: 11,
+                                  color: theme.secondaryTextColor,
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            if (pg.comentario.trim().isNotEmpty) ...[
+                              Icon(
+                                Icons.comment_outlined,
+                                size: 13,
+                                color: theme.secondaryTextColor,
+                              ),
+                              const SizedBox(width: 6),
+                            ],
+                            Text(
+                              _valor(pg.valor),
+                              style: theme.getTextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                color: theme.textColor,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            Icon(
+                              Icons.chevron_right,
+                              size: 14,
                               color: theme.secondaryTextColor,
                             ),
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                          ],
                         ),
-                        const SizedBox(width: 8),
-                        Text(
-                          _valor(pg.valor),
-                          style: theme.getTextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
-                            color: theme.textColor,
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                   );
                 },
@@ -797,6 +818,176 @@ class _HistoricoComprasClienteWidgetState
           ],
         ],
       ),
+    );
+  }
+
+  void _mostrarDetalhesAbate(
+    BuildContext context,
+    ({int numeroPedido, PagamentoFiado pg}) item,
+  ) {
+    final pg = item.pg;
+    final d = pg.dataHora;
+    final dataStr =
+        '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year} às ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+    final recebedor = pg.autorNome.trim().isNotEmpty
+        ? pg.autorNome.trim()
+        : 'Não registrado';
+    final comentario = pg.comentario.trim();
+
+    showDialog<void>(
+      context: context,
+      builder: (dialogCtx) => Dialog(
+        backgroundColor: theme.cardBackgroundColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: theme.borderColor),
+        ),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: 440,
+            maxHeight: MediaQuery.sizeOf(dialogCtx).height * 0.90,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Detalhes do Abatimento',
+                          style: theme.getTextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: theme.textColor,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        icon: Icon(Icons.close, color: theme.textColor),
+                        onPressed: () => Navigator.of(dialogCtx).pop(),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: theme.backgroundColor.withValues(alpha: 0.4),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: theme.borderColor.withValues(alpha: 0.6),
+                      ),
+                    ),
+                    child: Column(
+                      children: [
+                        _linhaDetalheAbate(
+                          'Pedido',
+                          '#${item.numeroPedido.toString().padLeft(4, '0')}',
+                        ),
+                        const SizedBox(height: 6),
+                        _linhaDetalheAbate('Data e hora', dataStr),
+                        const SizedBox(height: 6),
+                        _linhaDetalheAbate('Valor abatido', _valor(pg.valor),
+                            destaque: true),
+                        const SizedBox(height: 6),
+                        _linhaDetalheAbate('Forma recebida', pg.formaPagamento),
+                        const SizedBox(height: 6),
+                        _linhaDetalheAbate('Recebido por', recebedor),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: theme.backgroundColor.withValues(alpha: 0.4),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: theme.borderColor.withValues(alpha: 0.6),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Comentário',
+                          style: theme.getTextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: theme.secondaryTextColor,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          comentario.isNotEmpty
+                              ? comentario
+                              : 'Sem comentário registrado.',
+                          style: theme.getTextStyle(
+                            fontSize: 13,
+                            color: comentario.isNotEmpty
+                                ? theme.textColor
+                                : theme.secondaryTextColor,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: () => Navigator.of(dialogCtx).pop(),
+                      child: Text(
+                        'Fechar',
+                        style: theme.getTextStyle(
+                          color: theme.textColor,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _linhaDetalheAbate(
+    String rotulo,
+    String valor, {
+    bool destaque = false,
+  }) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          rotulo,
+          style: theme.getTextStyle(
+            fontSize: 12,
+            color: theme.secondaryTextColor,
+          ),
+        ),
+        const SizedBox(width: 12),
+        Flexible(
+          child: Text(
+            valor,
+            textAlign: TextAlign.end,
+            style: theme.getTextStyle(
+              fontSize: destaque ? 14 : 12,
+              fontWeight: destaque ? FontWeight.bold : FontWeight.w600,
+              color: theme.textColor,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

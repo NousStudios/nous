@@ -109,12 +109,16 @@ class NovaVendaBuscaHelper {
   static Cliente? aoDigitarCliente({
     required String texto,
     required Cliente? clienteSelecionado,
+    required TextEditingController freteController,
     required bool temAPrazo,
     required void Function(String forma) onRemoverForma,
     required String formaAPrazo,
   }) {
     if (clienteSelecionado != null && clienteSelecionado.nome != texto) {
       if (temAPrazo) onRemoverForma(formaAPrazo);
+      if (clienteSelecionado.fretePadrao > 0) {
+        freteController.clear();
+      }
       return null;
     }
     return clienteSelecionado;
@@ -130,6 +134,8 @@ class NovaVendaBuscaHelper {
     if (cliente.fretePadrao > 0) {
       freteController.text =
           cliente.fretePadrao.toStringAsFixed(2).replaceAll('.', ',');
+    } else {
+      freteController.clear();
     }
   }
 
@@ -139,6 +145,7 @@ class NovaVendaBuscaHelper {
     required Future<void> Function() aoAbrirClientes,
     required Cliente? Function(String id) buscarCliente,
     required TextEditingController clienteController,
+    required TextEditingController freteController,
     required bool temAPrazo,
     required void Function(String forma) onRemoverForma,
     required String formaAPrazo,
@@ -149,8 +156,17 @@ class NovaVendaBuscaHelper {
     final atualizado = buscarCliente(id);
     if (atualizado != null) {
       clienteController.text = atualizado.nome;
-    } else if (temAPrazo) {
-      onRemoverForma(formaAPrazo);
+      if (atualizado.fretePadrao > 0) {
+        freteController.text =
+            atualizado.fretePadrao.toStringAsFixed(2).replaceAll('.', ',');
+      } else if ((clienteSelecionado?.fretePadrao ?? 0) > 0) {
+        freteController.clear();
+      }
+    } else {
+      if (temAPrazo) onRemoverForma(formaAPrazo);
+      if ((clienteSelecionado?.fretePadrao ?? 0) > 0) {
+        freteController.clear();
+      }
     }
     return atualizado;
   }

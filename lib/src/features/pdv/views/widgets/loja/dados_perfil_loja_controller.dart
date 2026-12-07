@@ -184,8 +184,18 @@ class DadosPerfilLojaController {
   void salvarCliente(Cliente c) =>
       gerenciadorClientesFornecedores.salvarCliente(c);
 
-  void pagarCliente(String cId, double v, String fp) =>
-      gerenciadorClientesFornecedores.pagarCliente(cId, v, fp);
+  void pagarCliente(
+    String cId,
+    double v,
+    String fp, {
+    String comentario = '',
+  }) =>
+      gerenciadorClientesFornecedores.pagarCliente(
+        cId,
+        v,
+        fp,
+        comentario: comentario,
+      );
 
   void excluirCliente(String cId) =>
       gerenciadorClientesFornecedores.excluirCliente(cId);

@@ -277,7 +277,14 @@ class ExportadorPdfExtratoCliente {
             blocos.add(pw.SizedBox(height: 6));
             blocos.add(
               pw.TableHelper.fromTextArray(
-                headers: ['Data/Hora', 'Pedido', 'Forma', 'Valor', 'Operador'],
+                headers: [
+                  'Data/Hora',
+                  'Pedido',
+                  'Forma',
+                  'Valor',
+                  'Operador',
+                  'Comentário',
+                ],
                 headerStyle: pw.TextStyle(
                   fontSize: 8.5,
                   fontWeight: pw.FontWeight.bold,
@@ -295,12 +302,14 @@ class ExportadorPdfExtratoCliente {
                   width: 0.5,
                 ),
                 data: todosAbates.map((item) {
+                  final comentario = item.pg.comentario.trim();
                   return [
                     PdfFormatacaoUtil.dataHora(item.pg.dataHora),
                     PdfFormatacaoUtil.numero(item.numeroPedido),
                     item.pg.formaPagamento,
                     PdfFormatacaoUtil.valor(item.pg.valor),
                     item.pg.autorNome.isNotEmpty ? item.pg.autorNome : '-',
+                    comentario.isNotEmpty ? comentario : '-',
                   ];
                 }).toList(),
               ),

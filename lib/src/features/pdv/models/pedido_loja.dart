@@ -58,6 +58,7 @@ class PagamentoFiado {
   final String formaPagamento;
   final String autorCpf;
   final String autorNome;
+  final String comentario;
 
   const PagamentoFiado({
     required this.id,
@@ -66,6 +67,7 @@ class PagamentoFiado {
     required this.formaPagamento,
     this.autorCpf = '',
     this.autorNome = '',
+    this.comentario = '',
   });
 
   PagamentoFiado copyWith({
@@ -75,6 +77,7 @@ class PagamentoFiado {
     String? formaPagamento,
     String? autorCpf,
     String? autorNome,
+    String? comentario,
   }) {
     return PagamentoFiado(
       id: id ?? this.id,
@@ -83,6 +86,7 @@ class PagamentoFiado {
       formaPagamento: formaPagamento ?? this.formaPagamento,
       autorCpf: autorCpf ?? this.autorCpf,
       autorNome: autorNome ?? this.autorNome,
+      comentario: comentario ?? this.comentario,
     );
   }
 
@@ -94,6 +98,7 @@ class PagamentoFiado {
       'formaPagamento': formaPagamento,
       'autorCpf': autorCpf,
       'autorNome': autorNome,
+      'comentario': comentario,
     };
   }
 
@@ -106,6 +111,7 @@ class PagamentoFiado {
       formaPagamento: json['formaPagamento'] as String? ?? 'Dinheiro',
       autorCpf: json['autorCpf'] as String? ?? '',
       autorNome: json['autorNome'] as String? ?? '',
+      comentario: json['comentario'] as String? ?? '',
     );
   }
 }
@@ -700,6 +706,7 @@ List<PedidoLoja> aplicarPagamentoAPrazo(
   String formaPagamento = 'Dinheiro',
   String autorCpf = '',
   String autorNome = '',
+  String comentario = '',
   DateTime? dataPagamento,
 }) {
   final abertos = pedidos
@@ -738,6 +745,7 @@ List<PedidoLoja> aplicarPagamentoAPrazo(
       formaPagamento: formaPagamento,
       autorCpf: autorCpf,
       autorNome: autorNome,
+      comentario: comentario,
     );
     final novosPagamentosFiado = [...pedido.pagamentosFiado, novoRegistro];
 

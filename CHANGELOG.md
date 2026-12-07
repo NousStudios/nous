@@ -2,6 +2,13 @@
 
 Uma linha por mudança, da mais recente para a mais antiga. O agente deve acrescentar aqui o que fez em cada ciclo (versão do `pubspec.yaml` + o que mudou). Este arquivo guarda **histórico**; a descrição atual do app fica em `MAPA_DO_APP.md`.
 
+## v1.1.82 (build 184) — 07/12/2026
+
+- **Transparência em Abatimentos de Fiado e Correção de Frete do Cliente (`pdv`):**
+  - Adicionado campo `comentario` em `PagamentoFiado` ([pedido_loja.dart](file:///d:/Nous/nous/lib/src/features/pdv/models/pedido_loja.dart)), campo opcional de comentário na confirmação de quitação ([divida_cliente_widget.dart](file:///d:/Nous/nous/lib/src/features/pdv/views/widgets/clientes/divida_cliente_widget.dart), [bloco_resumo_venda_widget.dart](file:///d:/Nous/nous/lib/src/features/pdv/views/widgets/venda_registrada/bloco_resumo_venda_widget.dart)), registro do comentário na auditoria (`RegistroAcao`) e barras clicáveis em **Abatimentos Registrados** abrindo a janela **Detalhes do Abatimento** com recebedor e comentário ([historico_compras_cliente_widget.dart](file:///d:/Nous/nous/lib/src/features/pdv/views/widgets/clientes/historico_compras_cliente_widget.dart)).
+  - Exibidos os abatimentos registrados (com recebedor e comentário) dentro do resumo da venda ([bloco_resumo_venda_widget.dart](file:///d:/Nous/nous/lib/src/features/pdv/views/widgets/venda_registrada/bloco_resumo_venda_widget.dart)) e adicionada a coluna **Comentário** na tabela de abatimentos do Extrato PDF do cliente ([exportador_pdf_extrato_cliente.dart](file:///d:/Nous/nous/lib/src/features/pdv/services/relatorios/exportador_pdf_extrato_cliente.dart)).
+  - Corrigida a perda de `fretePadrao` ao salvar o formulário do cliente e integrado o frete digitado ao botão **Salvar** principal ([clientes_dialog.dart](file:///d:/Nous/nous/lib/src/features/pdv/views/widgets/clientes_dialog.dart), [frete_cliente_widget.dart](file:///d:/Nous/nous/lib/src/features/pdv/views/widgets/clientes/frete_cliente_widget.dart)), além da limpeza/atualização automática do campo de frete ao trocar ou remover cliente na Nova Venda e no Balcão ([nova_venda_busca_helper.dart](file:///d:/Nous/nous/lib/src/features/pdv/views/widgets/nova_venda/helpers/nova_venda_busca_helper.dart), [modo_balcao_widget.dart](file:///d:/Nous/nous/lib/src/features/pdv/views/widgets/modo_balcao_widget.dart)).
+
 ## v1.1.81 (build 183) — 06/12/2026
 
 - **Usabilidade estilo Instagram em Stories e Mídias no Chat (`timeline`, `chat`, `core`):**
