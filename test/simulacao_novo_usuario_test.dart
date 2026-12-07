@@ -6,14 +6,18 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nous/src/core/services/banco_dados_service.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
+import 'package:nous/src/core/widgets/custom_app_bar.dart';
 import 'package:nous/src/features/auth/models/usuario_nous.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
+import 'package:nous/src/features/auth/services/contas_nous_service.dart';
 import 'package:nous/src/features/auth/services/cpf_validator.dart';
 import 'package:nous/src/features/auth/services/google_oauth_service.dart';
 import 'package:nous/src/features/auth/views/dialogs/dialog_onboarding_identidade_nous.dart';
 import 'package:nous/src/features/auth/views/widgets/adicionar_email_dialog.dart';
 import 'package:nous/src/features/auth/views/widgets/cadastrar_nome_usuario_dialog.dart';
 import 'package:nous/src/features/auth/views/widgets/contas/secao_emails_usuario.dart';
+import 'package:nous/src/features/notificacoes/providers/notificacoes_provider.dart';
+import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -142,6 +146,14 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(resultado, 'dansilva_01');
+
+      // Novo usuário pode voltar/cancelar se errou o CPF
+      resultado = 'nao_alterado';
+      await tester.tap(find.text('Abrir'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Voltar / Cancelar'));
+      await tester.pumpAndSettle();
+      expect(resultado, isNull);
     });
 
     testWidgets(
@@ -227,6 +239,8 @@ void main() {
     test('4. Persistência da nova conta, vínculo de e-mail e exclusão',
         () async {
       final auth = AuthProvider();
+      final notif = NotificacoesProvider();
+      final pdv = PdvProvider();
       auth.updateCpf(cpfNovoUsuario);
 
       await auth.registrarNovaContaCompleta(
@@ -415,6 +429,117 @@ void main() {
         find.text('Entrar sem internet (autenticar e-mail depois)'),
         findsNothing,
       );
+    });
+
+    test(
+        '8. Cenário César: e-mail autenticado via Google não é perdido após atualização/sobrescrita',
+        () async {
+      final auth = AuthProvider();
+      final notif = NotificacoesProvider();
+      final pdv = PdvProvider();
+      auth.updateCpf(cpfNovoUsuario);
+      await auth.registrarNovaContaCompleta(
+        nome: 'César Augusto',
+        apelido: 'César',
+        nomeDeUsuario: 'cesar.augusto',
+        foto: '',
+        biografia: '',
+        dadosPrivados: UsuarioNous.dadosPrivadosPadrao,
+        termosAceitosVersao: '1.0',
+        termosAceitosEm: '2026-12-07T17:00:00',
+      );
+
+      // César autentica o e-mail pelo Google OAuth2
+      await auth.adicionarEmail('cesar@gmail.com', verificadoGoogle: true);
+      expect(auth.contaAtual!.emailEstaVerificado('cesar@gmail.com'), isTrue);
+
+      // 1) Simula salvamento vindo de snapshot antigo/parcial sem emailsVerificados
+      final snapshotSemVerificados = auth.contaAtual!.copyWith(
+        emailsVerificados: const [],
+      );
+      await ContasNousService.salvar(snapshotSemVerificados);
+      final aposSalvar = await ContasNousService.buscarPorCpf(cpfNovoUsuario);
+      expect(aposSalvar!.emailEstaVerificado('cesar@gmail.com'), isTrue);
+
+      // 2) Mesmo se a linha de contas_usuarios perder emailsVerificados por completo,
+      // PreferenciasSoberanasService reconcilia automaticamente ao buscar a conta
+      await ContasNousService.salvar(
+        snapshotSemVerificados,
+        permitirRemoverEmailsVerificados: true,
+      );
+      final authReaberto = AuthProvider();
+      authReaberto.updateCpf(cpfNovoUsuario);
+      expect(await authReaberto.buscarConta(), isTrue);
+      expect(
+        authReaberto.contaAtual!.emailEstaVerificado('cesar@gmail.com'),
+        isTrue,
+      );
+
+      // 3) Remoção explícita apaga de ambos os locais
+      await authReaberto.removerEmail('cesar@gmail.com');
+      expect(
+        authReaberto.contaAtual!.emailEstaVerificado('cesar@gmail.com'),
+        isFalse,
+      );
+    });
+
+    testWidgets(
+        '9. CustomAppBar exibe ícone de e-mail pendente no modo offline e oculta ao autenticar',
+        (tester) async {
+      final auth = AuthProvider();
+      final notif = NotificacoesProvider();
+      final pdv = PdvProvider();
+      auth.updateCpf(cpfNovoUsuario);
+      const contaOffline = UsuarioNous(
+        cpf: cpfNovoUsuario,
+        nome: 'Danilo Silva',
+        apelido: 'Dan',
+        nomeDeUsuario: 'dan.offline',
+        dataNascimento: '',
+      );
+      auth.atualizarContaNoCache(contaOffline);
+      // Define contaAtual via fluxo síncrono em memória sem bloquear FakeAsync no SQLite
+      await tester.runAsync(() async {
+        await auth.registrarNovaContaCompleta(
+          nome: 'Danilo Silva',
+          apelido: 'Dan',
+          nomeDeUsuario: 'dan.offline',
+          foto: '',
+          biografia: '',
+          dadosPrivados: UsuarioNous.dadosPrivadosPadrao,
+          termosAceitosVersao: '1.0',
+          termosAceitosEm: '2026-12-07T18:00:00',
+        );
+      });
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<AuthProvider>.value(value: auth),
+            ChangeNotifierProvider<NotificacoesProvider>.value(value: notif),
+            ChangeNotifierProvider<PdvProvider>.value(value: pdv),
+          ],
+          child: const MaterialApp(
+            home: Scaffold(
+              appBar: CustomAppBar(title: 'Teste', showBackButton: false),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.byIcon(Icons.mark_email_unread_outlined), findsOneWidget);
+
+      await tester.runAsync(() async {
+        await auth.adicionarEmail('dan@gmail.com', verificadoGoogle: true);
+      });
+      await tester.pump();
+      expect(find.byIcon(Icons.mark_email_unread_outlined), findsNothing);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      pdv.dispose();
+      notif.dispose();
+      auth.dispose();
+      await tester.pump(const Duration(seconds: 2));
     });
   });
 }

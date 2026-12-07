@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
 import android.provider.Settings
 import android.speech.RecognizerIntent
 import androidx.core.content.FileProvider
@@ -175,6 +176,37 @@ class MainActivity : FlutterFragmentActivity() {
                         result.success(mapOf("versao" to versao, "build" to build))
                     } catch (e: Exception) {
                         result.error("ERRO_VERSAO", e.message, null)
+                    }
+                }
+                "estaIgnorandoOtimizacaoBateria" -> {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                        val pm = getSystemService(POWER_SERVICE) as PowerManager
+                        result.success(pm.isIgnoringBatteryOptimizations(packageName))
+                    } else {
+                        result.success(true)
+                    }
+                }
+                "solicitarIgnorarOtimizacaoBateria" -> {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                        try {
+                            val pm = getSystemService(POWER_SERVICE) as PowerManager
+                            if (!pm.isIgnoringBatteryOptimizations(packageName)) {
+                                val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                                    data = Uri.parse("package:$packageName")
+                                }
+                                startActivity(intent)
+                            }
+                            result.success(true)
+                        } catch (e: Exception) {
+                            try {
+                                startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                                result.success(true)
+                            } catch (e2: Exception) {
+                                result.error("ERRO_BATERIA", e2.message, null)
+                            }
+                        }
+                    } else {
+                        result.success(true)
                     }
                 }
                 else -> result.notImplemented()

@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:nous/src/core/services/criptografia_service.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/features/auth/models/usuario_nous.dart';
+import 'package:nous/src/features/auth/providers/helpers/auth_emails_helper.dart';
 import 'package:nous/src/features/auth/services/contas_excluidas_service.dart';
 import 'package:nous/src/features/auth/services/contas_nous_service.dart';
 import 'package:nous/src/features/pdv/services/dados_locais_service.dart';
@@ -21,7 +22,9 @@ class AuthContaSincronizacaoHelper {
     if (conta == null) return null;
 
     final contaSegura = await sanitizarFotoLogoLoja(conta, cpf);
-    return garantirChavesCriptografia(contaSegura, salvarSeAlterar: true);
+    final contaComEmails =
+        await AuthEmailsHelper.reconciliarEmailsVerificados(contaSegura);
+    return garantirChavesCriptografia(contaComEmails, salvarSeAlterar: true);
   }
 
   static Future<UsuarioNous?> consolidarContaLocalSeExistir(String cpf) async {

@@ -231,7 +231,12 @@ class GoogleOAuthService {
         final ok = erroOAuth == null && code != null && stateRecebido == state;
         request.response.statusCode = HttpStatus.ok;
         request.response.headers.contentType = ContentType.html;
-        request.response.write(_paginaRetornoHtml(sucesso: ok));
+        request.response.write(
+          _paginaRetornoHtml(
+            sucesso: ok,
+            incluirRetornoAndroid: Platform.isAndroid,
+          ),
+        );
         await request.response.close();
 
         if (!ok && erroOAuth == null) {
@@ -489,7 +494,7 @@ class GoogleOAuthService {
   /// segundo plano.
   @visibleForTesting
   static Future<bool> aguardarRetornoPrimeiroPlano({
-    Duration timeout = const Duration(seconds: 12),
+    Duration timeout = const Duration(seconds: 30),
     Duration atrasoEstabilizacao = const Duration(milliseconds: 350),
   }) async {
     final binding = WidgetsBinding.instance;
@@ -612,28 +617,38 @@ class GoogleOAuthService {
     });
   }
 
-  static String _paginaRetornoHtml({required bool sucesso}) {
+  static String _paginaRetornoHtml({
+    required bool sucesso,
+    bool incluirRetornoAndroid = false,
+  }) {
     final titulo = sucesso ? 'Autenticação concluída!' : 'Falha na autenticação';
     final msg = sucesso
-        ? 'Sua conta Google foi verificada com sucesso. Você já pode fechar esta aba e voltar para o Nous.'
+        ? 'Sua conta Google foi verificada com sucesso. Toque abaixo para voltar para o Nous ou feche esta aba.'
         : 'Não foi possível concluir o login. Volte ao Nous e tente novamente.';
+    final botaoRetorno = incluirRetornoAndroid
+        ? '<a class="btn" href="nous://oauth/retorno">Voltar para o Nous</a>'
+            '<script>setTimeout(function(){ window.location.href = "nous://oauth/retorno"; }, 150);</script>'
+        : '';
     return '''
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Nous - $titulo</title>
   <style>
-    body { font-family: sans-serif; background: #121212; color: #f5f5f5; display: flex; align-items: center; justify-content: center; height: 100vh; margin: 0; }
-    .card { background: #1e1e1e; border: 1px solid #333; border-radius: 16px; padding: 32px; max-width: 420px; text-align: center; }
+    body { font-family: sans-serif; background: #121212; color: #f5f5f5; display: flex; align-items: center; justify-content: center; height: 100vh; margin: 0; padding: 16px; box-sizing: border-box; }
+    .card { background: #1e1e1e; border: 1px solid #333; border-radius: 16px; padding: 28px 24px; max-width: 420px; width: 100%; text-align: center; }
     h2 { margin-top: 0; }
-    p { color: #ccc; line-height: 1.5; }
+    p { color: #ccc; line-height: 1.5; margin-bottom: 20px; }
+    .btn { display: inline-block; background: #f5f5f5; color: #121212; text-decoration: none; font-weight: 700; padding: 12px 22px; border-radius: 10px; }
   </style>
 </head>
 <body>
   <div class="card">
     <h2>$titulo</h2>
     <p>$msg</p>
+    $botaoRetorno
   </div>
 </body>
 </html>

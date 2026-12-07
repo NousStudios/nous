@@ -1,10 +1,69 @@
+import 'package:nous/src/core/services/preferencias_soberanas_service.dart';
 import 'package:nous/src/core/services/relogio_rede_service.dart';
 import 'package:nous/src/features/auth/models/usuario_nous.dart';
 import 'package:nous/src/features/auth/services/contas_nous_service.dart';
+import 'package:nous/src/features/auth/services/cpf_validator.dart';
 
 /// Helper responsável pela gestão de e-mails vinculados à conta Nous.
 class AuthEmailsHelper {
   AuthEmailsHelper._();
+
+  static String _chaveEmailsVerificados(String cpf) =>
+      'emails_verificados_${CpfValidator.onlyDigits(cpf)}';
+
+  static Future<void> _persistirEmailsVerificadosSoberanos(
+    String cpf,
+    List<String> emailsVerificados,
+  ) async {
+    final cpfLimpo = CpfValidator.onlyDigits(cpf);
+    if (cpfLimpo.isEmpty) return;
+    final norm = emailsVerificados
+        .map((e) => e.trim().toLowerCase())
+        .where((e) => e.isNotEmpty)
+        .toSet()
+        .toList();
+    await PreferenciasSoberanasService.salvarLista(
+      _chaveEmailsVerificados(cpfLimpo),
+      norm,
+    );
+  }
+
+  /// Reconcilia `emailsVerificados` da conta com o registro soberano salvo por CPF,
+  /// evitando perda de verificação após atualizações ou sincronizações antigas.
+  static Future<UsuarioNous> reconciliarEmailsVerificados(
+    UsuarioNous conta,
+  ) async {
+    final cpfLimpo = CpfValidator.onlyDigits(conta.cpf);
+    if (cpfLimpo.isEmpty) return conta;
+    final salvos = await PreferenciasSoberanasService.obterLista(
+      _chaveEmailsVerificados(cpfLimpo),
+    );
+    if (salvos.isEmpty) {
+      if (conta.emailsVerificados.isNotEmpty) {
+        await _persistirEmailsVerificadosSoberanos(
+          cpfLimpo,
+          conta.emailsVerificados,
+        );
+      }
+      return conta;
+    }
+    final emailsConta =
+        conta.emails.map((e) => e.trim().toLowerCase()).toSet();
+    final atuais =
+        conta.emailsVerificados.map((e) => e.trim().toLowerCase()).toSet();
+    final mesclados = <String>{
+      ...atuais,
+      for (final s in salvos)
+        if (emailsConta.contains(s.trim().toLowerCase()))
+          s.trim().toLowerCase(),
+    };
+    if (mesclados.length == atuais.length && mesclados.containsAll(atuais)) {
+      return conta;
+    }
+    final atualizado = conta.copyWith(emailsVerificados: mesclados.toList());
+    await ContasNousService.salvar(atualizado);
+    return atualizado;
+  }
 
   static Future<({String? erro, UsuarioNous? contaAtualizada})> adicionarEmail({
     required UsuarioNous conta,
@@ -49,6 +108,12 @@ class AuthEmailsHelper {
       atualizadoEm: RelogioRedeService.agora().toIso8601String(),
     );
     await ContasNousService.salvar(atualizado);
+    if (verificadoGoogle) {
+      await _persistirEmailsVerificadosSoberanos(
+        conta.cpf,
+        atualizado.emailsVerificados,
+      );
+    }
     propagarUsuarioAtualizado(atualizado);
     return (erro: null, contaAtualizada: atualizado);
   }
@@ -73,6 +138,10 @@ class AuthEmailsHelper {
       atualizadoEm: RelogioRedeService.agora().toIso8601String(),
     );
     await ContasNousService.salvar(atualizado);
+    await _persistirEmailsVerificadosSoberanos(
+      conta.cpf,
+      atualizado.emailsVerificados,
+    );
     propagarUsuarioAtualizado(atualizado);
     return atualizado;
   }
@@ -96,7 +165,14 @@ class AuthEmailsHelper {
       emailsVerificados: novosVerificados,
       atualizadoEm: RelogioRedeService.agora().toIso8601String(),
     );
-    await ContasNousService.salvar(atualizado);
+    await ContasNousService.salvar(
+      atualizado,
+      permitirRemoverEmailsVerificados: true,
+    );
+    await _persistirEmailsVerificadosSoberanos(
+      conta.cpf,
+      atualizado.emailsVerificados,
+    );
 
     final proximoAtivo = emailAtivoAtual?.trim().toLowerCase() == emailLimpo
         ? (novosEmails.isEmpty ? null : novosEmails.first)

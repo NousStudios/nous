@@ -7,6 +7,7 @@ import 'package:nous/src/core/widgets/botao_notificacoes_app_bar.dart';
 import 'package:nous/src/core/widgets/texto_rolante.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
 import 'package:nous/src/features/auth/views/login_view.dart';
+import 'package:nous/src/features/auth/views/widgets/adicionar_email_dialog.dart';
 import 'package:nous/src/features/notificacoes/providers/notificacoes_provider.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:nous/src/features/pdv/services/rede_local/cliente_rede_local.dart';
@@ -42,6 +43,29 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   Widget _botaoAtualizacoes(BuildContext context, AppTheme theme) {
     return BotaoAtualizacaoDisponivel(theme: theme);
+  }
+
+  Widget _botaoEmailPendente(BuildContext context, AppTheme theme) {
+    final auth = context.watch<AuthProvider>();
+    final conta = auth.contaAtual;
+    if (conta == null || auth.modoVisitante) {
+      return const SizedBox.shrink();
+    }
+    final possuiEmailVerificado = conta.emails.any(conta.emailEstaVerificado);
+    if (possuiEmailVerificado) {
+      return const SizedBox.shrink();
+    }
+    return IconButton(
+      tooltip: 'E-mail pendente de autenticação Google',
+      icon: Icon(
+        Icons.mark_email_unread_outlined,
+        color: theme.dangerColor,
+        size: 22,
+      ),
+      onPressed: () {
+        AdicionarEmailDialog.mostrar(context, theme: theme);
+      },
+    );
   }
 
   @override
@@ -80,6 +104,7 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
               : null,
           actions: [
             ...?actions,
+            _botaoEmailPendente(context, theme),
             _botaoNotificacoes(context, theme),
             _botaoAtualizacoes(context, theme),
             IconButton(

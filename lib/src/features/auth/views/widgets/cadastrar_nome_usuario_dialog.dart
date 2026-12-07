@@ -115,7 +115,7 @@ class _CadastrarNomeUsuarioDialogState
     final cpfFormatado = CpfValidator.applyMask(widget.cpf);
 
     return PopScope(
-      canPop: false,
+      canPop: true,
       child: Dialog(
         backgroundColor: theme.cardBackgroundColor,
         insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
@@ -239,6 +239,17 @@ class _CadastrarNomeUsuarioDialogState
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
                       color: theme.buttonTextColor,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(null),
+                  child: Text(
+                    'Voltar / Cancelar',
+                    style: theme.getTextStyle(
+                      fontSize: 13,
+                      color: theme.secondaryTextColor,
                     ),
                   ),
                 ),

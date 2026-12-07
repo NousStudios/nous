@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nous/src/core/services/banco_dados_service.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
+import 'package:nous/src/core/widgets/floating_bottom_nav_bar.dart';
 import 'package:nous/src/features/auth/models/biometria_dispositivo.dart';
 import 'package:nous/src/features/auth/models/registro_identidade.dart';
 import 'package:nous/src/features/auth/models/usuario_nous.dart';
@@ -366,5 +367,31 @@ void main() {
         await tester.pump(const Duration(seconds: 11));
       });
     }
+
+    testWidgets(
+        'FloatingBottomNavBar respeita padding inferior do sistema Android',
+        (tester) async {
+      await tester.pumpWidget(
+        const MediaQuery(
+          data: MediaQueryData(
+            size: Size(360, 800),
+            padding: EdgeInsets.only(bottom: 48),
+          ),
+          child: MaterialApp(
+            home: Scaffold(
+              bottomNavigationBar: FloatingBottomNavBar(maxWidth: 420),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      final paddings = tester.widgetList<Padding>(find.byType(Padding));
+      final achou = paddings.any((p) {
+        final edge = p.padding;
+        return edge is EdgeInsets && edge.bottom == 64.0;
+      });
+      expect(achou, isTrue);
+    });
   });
 }

@@ -2,6 +2,20 @@
 
 Uma linha por mudança, da mais recente para a mais antiga. O agente deve acrescentar aqui o que fez em cada ciclo (versão do `pubspec.yaml` + o que mudou). Este arquivo guarda **histórico**; a descrição atual do app fica em `MAPA_DO_APP.md`.
 
+## v1.1.84 (build 186) — 07/12/2026
+
+- **Melhorias de Usabilidade para Novos Usuários e Rede Android (`auth`, `core`, `pdv`):**
+  - Adicionado botão **Voltar / Cancelar** em [cadastrar_nome_usuario_dialog.dart](file:///d:/Nous/nous/lib/src/features/auth/views/widgets/cadastrar_nome_usuario_dialog.dart) para destravar quem digitou o CPF errado antes do onboarding.
+  - Adicionado ícone discreto de e-mail pendente (`Icons.mark_email_unread_outlined`) na [custom_app_bar.dart](file:///d:/Nous/nous/lib/src/core/widgets/custom_app_bar.dart) para quem entrou offline, abrindo direto o vínculo Google ao tocar.
+  - Adicionada permissão e solicitação de isenção de economia de bateria no Android ([AndroidManifest.xml](file:///d:/Nous/nous/android/app/src/main/AndroidManifest.xml), [MainActivity.kt](file:///d:/Nous/nous/android/app/src/main/kotlin/com/example/nous/MainActivity.kt), [bateria_android_service.dart](file:///d:/Nous/nous/lib/src/core/services/bateria_android_service.dart) e [aba_ajustes_loja_widget.dart](file:///d:/Nous/nous/lib/src/features/pdv/views/widgets/abas_loja/aba_ajustes_loja_widget.dart)) para manter a rede local Wi-Fi ativa em segundo plano; validado em [simulacao_novo_usuario_test.dart](file:///d:/Nous/nous/test/simulacao_novo_usuario_test.dart).
+
+- **Retorno OAuth2 via Deep Link e Proteção da Barra Inferior no Android (`auth`, `core`):**
+  - Adicionado *deep link* `nous://oauth/retorno` em [AndroidManifest.xml](file:///d:/Nous/nous/android/app/src/main/AndroidManifest.xml) e redirecionamento automático + botão **"Voltar para o Nous"** na página HTML de retorno em [google_oauth_service.dart](file:///d:/Nous/nous/lib/src/features/auth/services/google_oauth_service.dart) (com timeout de 30s aguardando primeiro plano).
+  - Somado `MediaQuery.paddingOf(context).bottom` ao espaçamento inferior da [floating_bottom_nav_bar.dart](file:///d:/Nous/nous/lib/src/core/widgets/floating_bottom_nav_bar.dart) para evitar sobreposição pela barra de navegação do Android; validado em [identidade_soberana_e_dimensoes_test.dart](file:///d:/Nous/nous/test/identidade_soberana_e_dimensoes_test.dart).
+
+- **Blindagem Monotônica de E-mails Verificados Pós-Atualização (`auth`):**
+  - Tornado monotônico o campo `emailsVerificados` em `ContasNousService.salvar` ([contas_nous_service.dart](file:///d:/Nous/nous/lib/src/features/auth/services/contas_nous_service.dart)) e espelhada a lista por CPF em `PreferenciasSoberanasService` (`emails_verificados_<cpf>`) via [auth_emails_helper.dart](file:///d:/Nous/nous/lib/src/features/auth/providers/helpers/auth_emails_helper.dart) com reconciliação automática ao abrir a conta em [auth_conta_sincronizacao_helper.dart](file:///d:/Nous/nous/lib/src/features/auth/providers/helpers/auth_conta_sincronizacao_helper.dart); validado pelo teste 8 em [simulacao_novo_usuario_test.dart](file:///d:/Nous/nous/test/simulacao_novo_usuario_test.dart).
+
 ## v1.1.83 (build 185) — 07/12/2026
 
 - **Banco de Dados Soberano da Identidade do Usuário e Blindagem Multi-Resolução (`auth`, `core`):**

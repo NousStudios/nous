@@ -317,6 +317,7 @@ class _FloatingBottomNavBarState extends State<FloatingBottomNavBar> {
       return const SizedBox.shrink();
     }
     final larguraDaTela = MediaQuery.sizeOf(context).width;
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
     final sobra = larguraDaTela - widget.maxWidth;
     final margemLateral = (sobra / 2).clamp(0.0, larguraDaTela / 2);
 
@@ -328,7 +329,7 @@ class _FloatingBottomNavBarState extends State<FloatingBottomNavBar> {
             margemLateral + 20,
             0,
             margemLateral + 20,
-            16,
+            16 + bottomInset,
           ),
           child: Container(
             height: 58,

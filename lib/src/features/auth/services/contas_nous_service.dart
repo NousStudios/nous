@@ -105,6 +105,7 @@ class ContasNousService {
   static Future<void> salvar(
     UsuarioNous conta, {
     bool permitirReativacao = false,
+    bool permitirRemoverEmailsVerificados = false,
   }) async {
     final cpfLimpo = CpfValidator.onlyDigits(conta.cpf);
     if (cpfLimpo.isEmpty) return;
@@ -116,7 +117,29 @@ class ContasNousService {
       return;
     }
 
-    final contaComSelo = FundadoresNous.aplicarSeloFundadorSeAplicavel(conta);
+    var contaSegura = conta;
+    if (!permitirRemoverEmailsVerificados) {
+      final existente = await buscarPorCpf(cpfLimpo);
+      if (existente != null && existente.emailsVerificados.isNotEmpty) {
+        final emailsNorm =
+            contaSegura.emails.map((e) => e.trim().toLowerCase()).toSet();
+        final verificadosPreservados = <String>{
+          ...contaSegura.emailsVerificados.map((e) => e.trim().toLowerCase()),
+          for (final v in existente.emailsVerificados)
+            if (emailsNorm.contains(v.trim().toLowerCase()))
+              v.trim().toLowerCase(),
+        }.where((e) => e.isNotEmpty).toList();
+        if (verificadosPreservados.length !=
+            contaSegura.emailsVerificados.length) {
+          contaSegura = contaSegura.copyWith(
+            emailsVerificados: verificadosPreservados,
+          );
+        }
+      }
+    }
+
+    final contaComSelo =
+        FundadoresNous.aplicarSeloFundadorSeAplicavel(contaSegura);
     final db = await BancoDadosService.db;
     await db.insert(
       'contas_usuarios',

@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:nous/src/core/services/bateria_android_service.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
@@ -334,6 +335,48 @@ class AbaAjustesLojaWidget extends StatelessWidget {
               );
             },
           ),
+          if (Platform.isAndroid) ...[
+            const SizedBox(height: 10),
+            FutureBuilder<bool>(
+              future: BateriaAndroidService.estaIgnorandoOtimizacao(),
+              builder: (context, snap) {
+                final semRestricao = snap.data == true;
+                return OutlinedButton.icon(
+                  icon: Icon(
+                    semRestricao
+                        ? Icons.battery_saver_rounded
+                        : Icons.battery_alert_rounded,
+                    size: 16,
+                    color: semRestricao ? theme.textColor : theme.dangerColor,
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: theme.textColor,
+                    side: BorderSide(color: theme.borderColor),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  onPressed: semRestricao
+                      ? null
+                      : () async {
+                          await BateriaAndroidService.solicitarIgnorarOtimizacao();
+                        },
+                  label: Text(
+                    semRestricao
+                        ? 'Rede ativa em segundo plano (bateria sem restrição)'
+                        : 'Manter Wi-Fi ativo em segundo plano (liberar bateria)',
+                    textAlign: TextAlign.center,
+                    style: theme.getTextStyle(
+                      fontSize: 11.5,
+                      color: semRestricao
+                          ? theme.secondaryTextColor
+                          : theme.textColor,
+                    ),
+                  ),
+                );
+              },
+            ),
+          ],
           const SizedBox(height: 14),
           Center(
             child: OutlinedButton.icon(
