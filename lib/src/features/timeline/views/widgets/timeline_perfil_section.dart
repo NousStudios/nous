@@ -71,6 +71,7 @@ class _TimelinePerfilSectionState extends State<TimelinePerfilSection> {
   static const int _tamanhoPagina = 18;
   bool _carregandoMais = false;
   bool _temMaisPublicacoes = true;
+  final ValueNotifier<double> _progressoArrasteTimeline = ValueNotifier<double>(0.0);
 
   @override
   void initState() {
@@ -102,6 +103,7 @@ class _TimelinePerfilSectionState extends State<TimelinePerfilSection> {
 
   @override
   void dispose() {
+    _progressoArrasteTimeline.dispose();
     widget.scrollController?.removeListener(_aoRolarPerfil);
     TimelineService.alteracoesTimelineNotifier.removeListener(_aoAtualizarRede);
     super.dispose();
@@ -500,12 +502,114 @@ class _TimelinePerfilSectionState extends State<TimelinePerfilSection> {
         ),
 
         // 2. Barra Rolante Horizontal Centralizada (apenas ícones) + '+' só no próprio perfil
-        SizedBox(
-          height: 48,
-          child: Center(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
+        _construirBarraAbasComIndicador(theme),
+
+        if (widget.ehProprioUsuario) ...[
+          const SizedBox(height: 10),
+          Center(
+            child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: theme.textColor,
+                side: BorderSide(color: theme.borderColor),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+              ),
+              onPressed: _abrirCriarPublicacao,
+              icon: const Icon(Icons.add_photo_alternate_outlined, size: 16),
+              label: const Text('Nova Publicação'),
+            ),
+          ),
+        ],
+
+        const SizedBox(height: 10),
+
+        if (_carregando)
+          const Padding(
+            padding: EdgeInsets.all(24),
+            child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+          )
+        else
+          _construirConteudoComTransicao(theme),
+      ],
+    );
+  }
+
+  Widget _construirConteudoComTransicao(AppTheme theme) {
+    final chavesAbas = <String>[
+      for (final t in _timelinesVisiveis) 'tipo_${t.name}',
+      for (final e in _feedsExtras) 'extra_${e.id}',
+    ];
+    final chaveAtual = _feedExtraSelecionado != null
+        ? 'extra_${_feedExtraSelecionado!.id}'
+        : (_tipoSelecionado != null ? 'tipo_${_tipoSelecionado!.name}' : '');
+
+    return TransicaoAbaDeslizante<String>(
+      abas: chavesAbas,
+      abaAtual: chaveAtual,
+      habilitarArraste: chavesAbas.length > 1,
+      onProgressoArraste: (progresso) =>
+          _progressoArrasteTimeline.value = progresso,
+      onTrocarAba: (novaChave) {
+        if (novaChave.startsWith('tipo_')) {
+          final nome = novaChave.substring(5);
+          final tipo = _timelinesVisiveis
+              .where((t) => t.name == nome)
+              .firstOrNull;
+          if (tipo == null) return;
+          setState(() {
+            _feedExtraSelecionado = null;
+            _tipoSelecionado = tipo;
+          });
+          _carregarTudo(notificarInicio: false);
+        } else if (novaChave.startsWith('extra_')) {
+          final id = novaChave.substring(6);
+          final extra = _feedsExtras.where((e) => e.id == id).firstOrNull;
+          if (extra == null) return;
+          setState(() => _feedExtraSelecionado = extra);
+          _carregarTudo(notificarInicio: false);
+        }
+      },
+      child: TimelineFeedConteudoWidget(
+        theme: theme,
+        feedExtraSelecionado: _feedExtraSelecionado,
+        tipoSelecionado: _tipoSelecionado,
+        estaEmGaleria:
+            _tipoSelecionado != null && _estaEmGaleria(_tipoSelecionado!),
+        publicacoes: _publicacoes,
+        interacoes: _interacoes,
+        denuncias: _denuncias,
+        contaPerfil: widget.contaPerfil,
+        usuarioLogado: widget.usuarioLogado,
+        ehProprioUsuario: widget.ehProprioUsuario,
+        modoGaleria3Colunas: _modoGaleria3Colunas,
+        onRecarregar: _carregarTudo,
+      ),
+    );
+  }
+
+  Widget _construirBarraAbasComIndicador(AppTheme theme) {
+    final totalAbas = _timelinesVisiveis.length + _feedsExtras.length;
+    var indiceAtual = 0;
+    if (_feedExtraSelecionado != null) {
+      final idxExtra = _feedsExtras.indexWhere(
+        (e) => e.id == _feedExtraSelecionado!.id,
+      );
+      if (idxExtra >= 0) {
+        indiceAtual = _timelinesVisiveis.length + idxExtra;
+      }
+    } else if (_tipoSelecionado != null) {
+      final idxTipo = _timelinesVisiveis.indexOf(_tipoSelecionado!);
+      if (idxTipo >= 0) indiceAtual = idxTipo;
+    }
+
+    return SizedBox(
+      height: 48,
+      child: Center(
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Stack(
+            children: [
+              Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   for (final tipo in _timelinesVisiveis)
@@ -578,87 +682,35 @@ class _TimelinePerfilSectionState extends State<TimelinePerfilSection> {
                     ),
                 ],
               ),
-            ),
+              if (totalAbas > 0)
+                ValueListenableBuilder<double>(
+                  valueListenable: _progressoArrasteTimeline,
+                  builder: (context, progresso, _) {
+                    final maxLeft = ((totalAbas - 1) * 68.0).clamp(0.0, 99999.0);
+                    final posAlvo =
+                        ((indiceAtual + progresso) * 68.0).clamp(0.0, maxLeft);
+                    final arrastando = progresso.abs() > 0.001;
+                    return AnimatedPositioned(
+                      duration: arrastando
+                          ? Duration.zero
+                          : const Duration(milliseconds: 240),
+                      curve: Curves.easeOutCubic,
+                      left: posAlvo,
+                      bottom: 0,
+                      width: 68,
+                      height: 2.0,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: theme.textColor,
+                          borderRadius: BorderRadius.circular(1),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+            ],
           ),
         ),
-
-        if (widget.ehProprioUsuario) ...[
-          const SizedBox(height: 10),
-          Center(
-            child: OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                foregroundColor: theme.textColor,
-                side: BorderSide(color: theme.borderColor),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-              ),
-              onPressed: _abrirCriarPublicacao,
-              icon: const Icon(Icons.add_photo_alternate_outlined, size: 16),
-              label: const Text('Nova Publicação'),
-            ),
-          ),
-        ],
-
-        const SizedBox(height: 10),
-
-        if (_carregando)
-          const Padding(
-            padding: EdgeInsets.all(24),
-            child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-          )
-        else
-          _construirConteudoComTransicao(theme),
-      ],
-    );
-  }
-
-  Widget _construirConteudoComTransicao(AppTheme theme) {
-    final chavesAbas = <String>[
-      for (final t in _timelinesVisiveis) 'tipo_${t.name}',
-      for (final e in _feedsExtras) 'extra_${e.id}',
-    ];
-    final chaveAtual = _feedExtraSelecionado != null
-        ? 'extra_${_feedExtraSelecionado!.id}'
-        : (_tipoSelecionado != null ? 'tipo_${_tipoSelecionado!.name}' : '');
-
-    return TransicaoAbaDeslizante<String>(
-      abas: chavesAbas,
-      abaAtual: chaveAtual,
-      habilitarArraste: chavesAbas.length > 1,
-      onTrocarAba: (novaChave) {
-        if (novaChave.startsWith('tipo_')) {
-          final nome = novaChave.substring(5);
-          final tipo = _timelinesVisiveis
-              .where((t) => t.name == nome)
-              .firstOrNull;
-          if (tipo == null) return;
-          setState(() {
-            _feedExtraSelecionado = null;
-            _tipoSelecionado = tipo;
-          });
-          _carregarTudo(notificarInicio: false);
-        } else if (novaChave.startsWith('extra_')) {
-          final id = novaChave.substring(6);
-          final extra = _feedsExtras.where((e) => e.id == id).firstOrNull;
-          if (extra == null) return;
-          setState(() => _feedExtraSelecionado = extra);
-          _carregarTudo(notificarInicio: false);
-        }
-      },
-      child: TimelineFeedConteudoWidget(
-        theme: theme,
-        feedExtraSelecionado: _feedExtraSelecionado,
-        tipoSelecionado: _tipoSelecionado,
-        estaEmGaleria:
-            _tipoSelecionado != null && _estaEmGaleria(_tipoSelecionado!),
-        publicacoes: _publicacoes,
-        interacoes: _interacoes,
-        denuncias: _denuncias,
-        contaPerfil: widget.contaPerfil,
-        usuarioLogado: widget.usuarioLogado,
-        ehProprioUsuario: widget.ehProprioUsuario,
-        modoGaleria3Colunas: _modoGaleria3Colunas,
-        onRecarregar: _carregarTudo,
       ),
     );
   }
@@ -679,14 +731,6 @@ class _TimelinePerfilSectionState extends State<TimelinePerfilSection> {
         child: Container(
           width: 68,
           padding: const EdgeInsets.symmetric(vertical: 10),
-          decoration: BoxDecoration(
-            border: Border(
-              bottom: BorderSide(
-                color: selecionada ? theme.textColor : Colors.transparent,
-                width: 2.0,
-              ),
-            ),
-          ),
           child: Center(
             child: Icon(
               icone,

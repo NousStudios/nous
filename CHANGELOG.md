@@ -2,6 +2,13 @@
 
 Uma linha por mudança, da mais recente para a mais antiga. O agente deve acrescentar aqui o que fez em cada ciclo (versão do `pubspec.yaml` + o que mudou). Este arquivo guarda **histórico**; a descrição atual do app fica em `MAPA_DO_APP.md`.
 
+## v1.1.88 (build 190) — 08/12/2026
+
+- **Arraste Interativo 1:1, Indicador Deslizante e Giro 3D na Barra Universal (`core`, `timeline`, `pdv`):**
+  - Evoluído [transicao_aba_deslizante.dart](file:///d:/Nous/nous/lib/src/core/widgets/transicao_aba_deslizante.dart) para acompanhar o dedo em tempo real (1:1 com retorno elástico ao soltar antes do limiar) e usar `RawGestureDetector` com `HorizontalDragGestureRecognizer` dedicado, evitando que o `PageView` da câmera roube o gesto quando o arraste inicia dentro do container da timeline.
+  - Adicionada barra indicadora deslizante abaixo dos ícones das timelines em [timeline_perfil_section.dart](file:///d:/Nous/nous/lib/src/features/timeline/views/widgets/timeline_perfil_section.dart) sincronizada ao vivo com o progresso do arraste.
+  - Atualizada [floating_bottom_nav_bar.dart](file:///d:/Nous/nous/lib/src/core/widgets/floating_bottom_nav_bar.dart) com giro 3D vertical em tambor (`rotateX` na direção do arraste/rolagem) contínuo entre barras e transição de entrada da nova tela vinda claramente da direção em que o botão foi girado.
+
 ## v1.1.87 (build 189) — 08/12/2026
 
 - **Navegação por Arraste Horizontal com Transição Suave (`core`, `timeline`, `pdv`):**

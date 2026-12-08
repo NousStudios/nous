@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -133,6 +134,9 @@ class FloatingBottomNavBar extends StatefulWidget {
 class _FloatingBottomNavBarState extends State<FloatingBottomNavBar> {
   // Estado compartilhado entre instâncias para lembrar a rolagem de cada botão
   static final List<int> _memoriaSubIndices = [0, 0, 0, 0, 0];
+  static final List<bool> _ultimaDirecaoParaCima = [true, true, true, true, true];
+  static int? _slotRecemGirado;
+  static int? _subAnteriorRecemGirado;
 
   static const List<_ItemSlotDuplo> _slots = [
     // Slot 0: Compras (Carrinho) / Perfis (Lojinha)
@@ -174,6 +178,8 @@ class _FloatingBottomNavBarState extends State<FloatingBottomNavBar> {
 
   late int _slotAtivo;
   final GlobalKey _chaveSlotCompras = GlobalKey();
+  int? _subVisualOverrideSlot;
+  int? _subVisualOverrideValor;
 
   @override
   void initState() {
@@ -182,6 +188,19 @@ class _FloatingBottomNavBarState extends State<FloatingBottomNavBar> {
     // Sincroniza a memória com a tela atual caso ela declare um sub-índice explícito
     if (_slotAtivo >= 0 && _slotAtivo < _memoriaSubIndices.length) {
       _memoriaSubIndices[_slotAtivo] = widget.subIndiceSelecionado;
+    }
+    if (_slotRecemGirado != null && _subAnteriorRecemGirado != null) {
+      _subVisualOverrideSlot = _slotRecemGirado;
+      _subVisualOverrideValor = _subAnteriorRecemGirado;
+      _slotRecemGirado = null;
+      _subAnteriorRecemGirado = null;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        setState(() {
+          _subVisualOverrideSlot = null;
+          _subVisualOverrideValor = null;
+        });
+      });
     }
     EfeitoPacoteCarrinhoHelper.chaveSlotCompras = _chaveSlotCompras;
     CarrinhoComprasService.ultimoItemAdicionado
@@ -230,15 +249,14 @@ class _FloatingBottomNavBarState extends State<FloatingBottomNavBar> {
   void _rolarSlot(int slot, bool paraCima) {
     final subAtual = _memoriaSubIndices[slot];
     final novoSub = paraCima ? 0 : 1;
-    if (subAtual == novoSub) {
-      // Se já estava no limite, alterna para o outro
-      final alternado = subAtual == 0 ? 1 : 0;
-      _memoriaSubIndices[slot] = alternado;
-      _navegarPara(slot, alternado, paraCima: paraCima);
-    } else {
-      _memoriaSubIndices[slot] = novoSub;
-      _navegarPara(slot, novoSub, paraCima: paraCima);
-    }
+    final destinoSub = subAtual == novoSub ? (subAtual == 0 ? 1 : 0) : novoSub;
+    _ultimaDirecaoParaCima[slot] = paraCima;
+    _slotRecemGirado = slot;
+    _subAnteriorRecemGirado = subAtual;
+    setState(() {
+      _memoriaSubIndices[slot] = destinoSub;
+    });
+    _navegarPara(slot, destinoSub, paraCima: paraCima);
   }
 
   void _aoTocarSlot(int slot) {
@@ -275,22 +293,37 @@ class _FloatingBottomNavBarState extends State<FloatingBottomNavBar> {
     }
     final pagina = FloatingBottomNavBar.construirPaginaPorSlot(slot, subIndice);
 
-    // Transição suave vertical simulando o arrasto de descida/subida da tela
-    final offsetInicio = paraCima == null
-        ? const Offset(0.0, 0.05)
-        : (paraCima ? const Offset(0.0, -0.06) : const Offset(0.0, 0.06));
+    // Transição direcional vinda do movimento do usuário na barra universal:
+    // arrastou/rolou para cima -> nova tela sobe de baixo para cima;
+    // arrastou/rolou para baixo -> nova tela desce de cima para baixo;
+    // toque direto -> surge suavemente na direção do slot tocado.
+    final Offset offsetInicio;
+    if (paraCima == null) {
+      final dxSlot = ((slot - 2) * 0.14).clamp(-0.30, 0.30);
+      offsetInicio = Offset(dxSlot, 0.18);
+    } else {
+      offsetInicio = paraCima
+          ? const Offset(0.0, 0.85)
+          : const Offset(0.0, -0.85);
+    }
 
     final rota = PageRouteBuilder<void>(
       pageBuilder: (context, anim, secAnim) => pagina,
-      transitionDuration: const Duration(milliseconds: 230),
-      reverseTransitionDuration: const Duration(milliseconds: 200),
+      transitionDuration: const Duration(milliseconds: 340),
+      reverseTransitionDuration: const Duration(milliseconds: 260),
       transitionsBuilder: (context, animation, secondaryAnimation, child) {
         final curvo = CurvedAnimation(
           parent: animation,
           curve: Curves.easeOutCubic,
         );
+        final opacidade = Tween<double>(begin: 0.35, end: 1.0).animate(
+          CurvedAnimation(
+            parent: animation,
+            curve: const Interval(0.0, 0.65, curve: Curves.easeOut),
+          ),
+        );
         return FadeTransition(
-          opacity: curvo,
+          opacity: opacidade,
           child: SlideTransition(
             position: Tween<Offset>(
               begin: offsetInicio,
@@ -352,7 +385,10 @@ class _FloatingBottomNavBarState extends State<FloatingBottomNavBar> {
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               children: List.generate(_slots.length, (slot) {
                 final item = _slots[slot];
-                final subIndice = _memoriaSubIndices[slot];
+                final subIndice = (_subVisualOverrideSlot == slot &&
+                        _subVisualOverrideValor != null)
+                    ? _subVisualOverrideValor!
+                    : _memoriaSubIndices[slot];
                 final selecionado = slot == _slotAtivo &&
                     subIndice == widget.subIndiceSelecionado;
 
@@ -406,42 +442,63 @@ class _FloatingBottomNavBarState extends State<FloatingBottomNavBar> {
                               clipBehavior: Clip.none,
                               alignment: Alignment.center,
                               children: [
-                                AnimatedSwitcher(
-                                  duration: const Duration(milliseconds: 340),
-                                  transitionBuilder: (child, animation) {
-                                    final giro = Tween<double>(
-                                      begin: 0.5,
-                                      end: 1.0,
-                                    ).animate(
-                                      CurvedAnimation(
-                                        parent: animation,
-                                        curve: Curves.easeOutBack,
-                                      ),
-                                    );
-                                    final escala = Tween<double>(
-                                      begin: 0.72,
-                                      end: 1.0,
-                                    ).animate(
-                                      CurvedAnimation(
-                                        parent: animation,
-                                        curve: Curves.easeOutCubic,
-                                      ),
-                                    );
-                                    return RotationTransition(
-                                      turns: giro,
-                                      child: ScaleTransition(
-                                        scale: escala,
+                                ClipRect(
+                                  child: AnimatedSwitcher(
+                                    duration: const Duration(milliseconds: 340),
+                                    switchInCurve: Curves.easeOutCubic,
+                                    switchOutCurve: Curves.easeInCubic,
+                                    transitionBuilder: (child, animation) {
+                                      final chaveAlvo =
+                                          ValueKey('$slot-$subIndice');
+                                      final ehEntrada = child.key == chaveAlvo;
+                                      final dirParaCima =
+                                          _ultimaDirecaoParaCima[slot];
+                                      final sinal = dirParaCima ? 1.0 : -1.0;
+
+                                      return AnimatedBuilder(
+                                        animation: animation,
+                                        builder: (context, innerChild) {
+                                          final t = animation.value;
+                                          final progresso = 1.0 - t;
+                                          final dy = ehEntrada
+                                              ? sinal * 14.0 * progresso
+                                              : -sinal * 14.0 * progresso;
+                                          final rotX = ehEntrada
+                                              ? -sinal *
+                                                  (math.pi / 2) *
+                                                  progresso
+                                              : sinal *
+                                                  (math.pi / 2) *
+                                                  progresso;
+                                          final matriz = Matrix4.identity()
+                                            ..setEntry(3, 2, 0.003)
+                                            ..translateByDouble(
+                                              0.0,
+                                              dy,
+                                              0.0,
+                                              1.0,
+                                            )
+                                            ..rotateX(rotX);
+                                          return Opacity(
+                                            opacity: t.clamp(0.0, 1.0),
+                                            child: Transform(
+                                              alignment: Alignment.center,
+                                              transform: matriz,
+                                              child: innerChild,
+                                            ),
+                                          );
+                                        },
                                         child: child,
-                                      ),
-                                    );
-                                  },
-                                  child: Icon(
-                                    iconeAtual,
-                                    key: ValueKey('$slot-$subIndice'),
-                                    size: 24,
-                                    color: selecionado
-                                        ? theme.textColor
-                                        : theme.secondaryTextColor,
+                                      );
+                                    },
+                                    child: Icon(
+                                      iconeAtual,
+                                      key: ValueKey('$slot-$subIndice'),
+                                      size: 24,
+                                      color: selecionado
+                                          ? theme.textColor
+                                          : theme.secondaryTextColor,
+                                    ),
                                   ),
                                 ),
                                 if (slot == 0 && subIndice == 0)
