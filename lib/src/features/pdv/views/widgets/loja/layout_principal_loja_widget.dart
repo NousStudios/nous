@@ -43,6 +43,7 @@ class LayoutPrincipalLojaWidget extends StatelessWidget {
   final VoidCallback onLogout;
   final Widget Function(AppTheme theme, double maxWidth) construtorBarraAcoes;
   final Widget Function(AppTheme theme) construtorConteudoAba;
+  final Widget Function(AppTheme theme, AbaLoja aba)? construtorConteudoPorAba;
 
   const LayoutPrincipalLojaWidget({
     super.key,
@@ -70,6 +71,7 @@ class LayoutPrincipalLojaWidget extends StatelessWidget {
     required this.onLogout,
     required this.construtorBarraAcoes,
     required this.construtorConteudoAba,
+    this.construtorConteudoPorAba,
   });
 
   @override
@@ -180,9 +182,12 @@ class LayoutPrincipalLojaWidget extends StatelessWidget {
                                 abas: abasDisponiveis,
                                 abaAtual: abaSelecionada,
                                 onTrocarAba: onTrocarAba,
-                                child: SingleChildScrollView(
+                                itemBuilder: (context, aba) =>
+                                    SingleChildScrollView(
                                   padding: const EdgeInsets.all(20),
-                                  child: construtorConteudoAba(theme),
+                                  child: construtorConteudoPorAba != null
+                                      ? construtorConteudoPorAba!(theme, aba)
+                                      : construtorConteudoAba(theme),
                                 ),
                               ),
                             ),
@@ -207,12 +212,14 @@ class LayoutPrincipalLojaWidget extends StatelessWidget {
                   abas: abasDisponiveis,
                   abaAtual: abaSelecionada,
                   onTrocarAba: onTrocarAba,
-                  child: Center(
+                  itemBuilder: (context, aba) => Center(
                     child: ConstrainedBox(
                       constraints: BoxConstraints(maxWidth: larguraDinamica),
                       child: SingleChildScrollView(
                         padding: const EdgeInsets.all(16),
-                        child: construtorConteudoAba(theme),
+                        child: construtorConteudoPorAba != null
+                            ? construtorConteudoPorAba!(theme, aba)
+                            : construtorConteudoAba(theme),
                       ),
                     ),
                   ),

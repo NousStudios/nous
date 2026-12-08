@@ -487,8 +487,9 @@ class _BlocoPedidosGestaoWidgetState extends State<BlocoPedidosGestaoWidget> {
     );
   }
 
-  Widget _listaDePedidos(BuildContext context) {
-    final statusDaAba = switch (widget.abaPedidos) {
+  Widget _listaDePedidos(BuildContext context, {AbaPedidos? abaAlvo}) {
+    final abaEfetiva = abaAlvo ?? widget.abaPedidos;
+    final statusDaAba = switch (abaEfetiva) {
       AbaPedidos.novos => StatusPedido.novo,
       AbaPedidos.aceitos => StatusPedido.aceito,
       AbaPedidos.concluidos => StatusPedido.concluido,
@@ -545,7 +546,7 @@ class _BlocoPedidosGestaoWidgetState extends State<BlocoPedidosGestaoWidget> {
           mensagem: 'Nenhum pedido encontrado para "$termo".',
         );
       }
-      final mensagem = switch (widget.abaPedidos) {
+      final mensagem = switch (abaEfetiva) {
         AbaPedidos.novos => 'Nenhum pedido novo.',
         AbaPedidos.aceitos => 'Nenhum pedido aceito.',
         AbaPedidos.concluidos => 'Nenhum pedido concluído.',
@@ -555,9 +556,8 @@ class _BlocoPedidosGestaoWidgetState extends State<BlocoPedidosGestaoWidget> {
     }
 
     final podeCarregarMais = !aplicarBusca &&
-        ((widget.abaPedidos == AbaPedidos.concluidos && _temMaisConcluidos) ||
-            (widget.abaPedidos == AbaPedidos.cancelados &&
-                _temMaisCancelados));
+        ((abaEfetiva == AbaPedidos.concluidos && _temMaisConcluidos) ||
+            (abaEfetiva == AbaPedidos.cancelados && _temMaisCancelados));
 
     return SizedBox(
       height: _alturaListaPedidos,
@@ -677,7 +677,7 @@ class _BlocoPedidosGestaoWidgetState extends State<BlocoPedidosGestaoWidget> {
             abas: AbaPedidos.values,
             abaAtual: widget.abaPedidos,
             onTrocarAba: widget.aoTrocarAbaPedidos,
-            child: _listaDePedidos(context),
+            itemBuilder: (context, aba) => _listaDePedidos(context, abaAlvo: aba),
           ),
         ],
       ),

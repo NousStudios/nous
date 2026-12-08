@@ -72,6 +72,8 @@ class _TimelinePerfilSectionState extends State<TimelinePerfilSection> {
   bool _carregandoMais = false;
   bool _temMaisPublicacoes = true;
   final ValueNotifier<double> _progressoArrasteTimeline = ValueNotifier<double>(0.0);
+  final Map<String, _DadosCacheAbaTimeline> _cachePorAba = {};
+  final Set<String> _abasEmCarregamento = {};
 
   @override
   void initState() {
@@ -96,6 +98,8 @@ class _TimelinePerfilSectionState extends State<TimelinePerfilSection> {
           oldWidget.contaPerfil.timelinesVisiveis,
           widget.contaPerfil.timelinesVisiveis,
         )) {
+      _cachePorAba.clear();
+      _abasEmCarregamento.clear();
       _carregando = true;
       _carregarTudo(notificarInicio: false);
     }
@@ -200,55 +204,19 @@ class _TimelinePerfilSectionState extends State<TimelinePerfilSection> {
       _tipoSelecionado = visiveis.isNotEmpty ? visiveis.first : null;
     }
 
-    List<PublicacaoSocial> pubs = [];
-    List<RegistroInteracaoUsuario> interacoes = [];
-    List<DenunciaSocial> denuncias = [];
-
+    var dadosAba = const _DadosCacheAbaTimeline();
     if (_feedExtraSelecionado == null && _tipoSelecionado != null) {
-      switch (_tipoSelecionado!) {
-        case TipoFeedSocial.interacoes:
-          interacoes = await TimelineService.listarInteracoesDoUsuario(cpf);
-          denuncias = await TimelineService.listarDenunciasDoUsuario(cpf);
-          break;
-        case TipoFeedSocial.salvos:
-          pubs = await TimelineService.listarPublicacoesSalvas(
-            donoPerfilCpf: cpf,
-            visualizadorCpf: widget.usuarioLogado?.cpf ?? '',
-          );
-          break;
-        case TipoFeedSocial.likes:
-          pubs = await TimelineService.listarPublicacoesPorReacao(
-            cpf: cpf,
-            tipo: TipoReacaoSocial.like,
-          );
-          break;
-        case TipoFeedSocial.deslikes:
-          pubs = await TimelineService.listarPublicacoesPorReacao(
-            cpf: cpf,
-            tipo: TipoReacaoSocial.deslike,
-          );
-          break;
-        case TipoFeedSocial.denuncias:
-          denuncias = await TimelineService.listarDenunciasDoUsuario(cpf);
-          break;
-        case TipoFeedSocial.fotos:
-        case TipoFeedSocial.videos:
-        case TipoFeedSocial.documentos:
-        case TipoFeedSocial.livros:
-        case TipoFeedSocial.musicas:
-        case TipoFeedSocial.escritos:
-        case TipoFeedSocial.republicacoes:
-          pubs = await TimelineService.listarFeedDoUsuario(
-            cpf: cpf,
-            tipo: _tipoSelecionado!,
-            limit: _tamanhoPagina,
-            offset: 0,
-          );
-          break;
-      }
+      dadosAba = await _buscarDadosAbaTipo(cpf, _tipoSelecionado!);
     }
+    final pubs = dadosAba.publicacoes;
+    final interacoes = dadosAba.interacoes;
+    final denuncias = dadosAba.denuncias;
 
     if (!mounted) return;
+    final chaveAtual = _chaveParaAba(
+      tipo: _tipoSelecionado,
+      extra: _feedExtraSelecionado,
+    );
     setState(() {
       _timelinesVisiveis = visiveis;
       _stories = destaques;
@@ -256,11 +224,100 @@ class _TimelinePerfilSectionState extends State<TimelinePerfilSection> {
       _publicacoes = pubs;
       _interacoes = interacoes;
       _denuncias = denuncias;
+      if (chaveAtual.isNotEmpty) {
+        _cachePorAba[chaveAtual] = dadosAba;
+      }
       _temMaisPublicacoes =
           _ehFeedPaginavel(_tipoSelecionado) && pubs.length >= _tamanhoPagina;
       _carregandoMais = false;
       _carregando = false;
     });
+  }
+
+  String _chaveParaAba({TipoFeedSocial? tipo, FeedPersonalizado? extra}) {
+    if (extra != null) return 'extra_${extra.id}';
+    if (tipo != null) return 'tipo_${tipo.name}';
+    return '';
+  }
+
+  Future<_DadosCacheAbaTimeline> _buscarDadosAbaTipo(
+    String cpf,
+    TipoFeedSocial tipo,
+  ) async {
+    List<PublicacaoSocial> pubs = [];
+    List<RegistroInteracaoUsuario> interacoes = [];
+    List<DenunciaSocial> denuncias = [];
+
+    switch (tipo) {
+      case TipoFeedSocial.interacoes:
+        interacoes = await TimelineService.listarInteracoesDoUsuario(cpf);
+        denuncias = await TimelineService.listarDenunciasDoUsuario(cpf);
+        break;
+      case TipoFeedSocial.salvos:
+        pubs = await TimelineService.listarPublicacoesSalvas(
+          donoPerfilCpf: cpf,
+          visualizadorCpf: widget.usuarioLogado?.cpf ?? '',
+        );
+        break;
+      case TipoFeedSocial.likes:
+        pubs = await TimelineService.listarPublicacoesPorReacao(
+          cpf: cpf,
+          tipo: TipoReacaoSocial.like,
+        );
+        break;
+      case TipoFeedSocial.deslikes:
+        pubs = await TimelineService.listarPublicacoesPorReacao(
+          cpf: cpf,
+          tipo: TipoReacaoSocial.deslike,
+        );
+        break;
+      case TipoFeedSocial.denuncias:
+        denuncias = await TimelineService.listarDenunciasDoUsuario(cpf);
+        break;
+      case TipoFeedSocial.fotos:
+      case TipoFeedSocial.videos:
+      case TipoFeedSocial.documentos:
+      case TipoFeedSocial.livros:
+      case TipoFeedSocial.musicas:
+      case TipoFeedSocial.escritos:
+      case TipoFeedSocial.republicacoes:
+        pubs = await TimelineService.listarFeedDoUsuario(
+          cpf: cpf,
+          tipo: tipo,
+          limit: _tamanhoPagina,
+          offset: 0,
+        );
+        break;
+    }
+
+    return _DadosCacheAbaTimeline(
+      publicacoes: pubs,
+      interacoes: interacoes,
+      denuncias: denuncias,
+    );
+  }
+
+  Future<void> _prepararCacheAba(String chaveAba) async {
+    if (!chaveAba.startsWith('tipo_')) return;
+    if (_cachePorAba.containsKey(chaveAba) ||
+        _abasEmCarregamento.contains(chaveAba)) {
+      return;
+    }
+    final nome = chaveAba.substring(5);
+    final tipo = _timelinesVisiveis.where((t) => t.name == nome).firstOrNull;
+    if (tipo == null) return;
+
+    _abasEmCarregamento.add(chaveAba);
+    try {
+      final dados = await _buscarDadosAbaTipo(widget.contaPerfil.cpf, tipo);
+      if (!mounted) return;
+      setState(() {
+        _cachePorAba[chaveAba] = dados;
+        _abasEmCarregamento.remove(chaveAba);
+      });
+    } catch (_) {
+      _abasEmCarregamento.remove(chaveAba);
+    }
   }
 
   Future<void> _abrirOpcoesAbaTimeline(TipoFeedSocial tipo) async {
@@ -549,6 +606,7 @@ class _TimelinePerfilSectionState extends State<TimelinePerfilSection> {
       habilitarArraste: chavesAbas.length > 1,
       onProgressoArraste: (progresso) =>
           _progressoArrasteTimeline.value = progresso,
+      onPrepararAba: _prepararCacheAba,
       onTrocarAba: (novaChave) {
         if (novaChave.startsWith('tipo_')) {
           final nome = novaChave.substring(5);
@@ -556,9 +614,15 @@ class _TimelinePerfilSectionState extends State<TimelinePerfilSection> {
               .where((t) => t.name == nome)
               .firstOrNull;
           if (tipo == null) return;
+          final cache = _cachePorAba[novaChave];
           setState(() {
             _feedExtraSelecionado = null;
             _tipoSelecionado = tipo;
+            if (cache != null) {
+              _publicacoes = cache.publicacoes;
+              _interacoes = cache.interacoes;
+              _denuncias = cache.denuncias;
+            }
           });
           _carregarTudo(notificarInicio: false);
         } else if (novaChave.startsWith('extra_')) {
@@ -569,21 +633,50 @@ class _TimelinePerfilSectionState extends State<TimelinePerfilSection> {
           _carregarTudo(notificarInicio: false);
         }
       },
-      child: TimelineFeedConteudoWidget(
-        theme: theme,
-        feedExtraSelecionado: _feedExtraSelecionado,
-        tipoSelecionado: _tipoSelecionado,
-        estaEmGaleria:
-            _tipoSelecionado != null && _estaEmGaleria(_tipoSelecionado!),
-        publicacoes: _publicacoes,
-        interacoes: _interacoes,
-        denuncias: _denuncias,
-        contaPerfil: widget.contaPerfil,
-        usuarioLogado: widget.usuarioLogado,
-        ehProprioUsuario: widget.ehProprioUsuario,
-        modoGaleria3Colunas: _modoGaleria3Colunas,
-        onRecarregar: _carregarTudo,
-      ),
+      itemBuilder: (context, chaveItem) {
+        final ehAtual = chaveItem == chaveAtual;
+        TipoFeedSocial? tipoItem;
+        FeedPersonalizado? extraItem;
+        if (chaveItem.startsWith('tipo_')) {
+          final nome = chaveItem.substring(5);
+          tipoItem = _timelinesVisiveis.where((t) => t.name == nome).firstOrNull;
+        } else if (chaveItem.startsWith('extra_')) {
+          final id = chaveItem.substring(6);
+          extraItem = _feedsExtras.where((e) => e.id == id).firstOrNull;
+        }
+
+        final cache = _cachePorAba[chaveItem];
+        if (!ehAtual &&
+            cache == null &&
+            _abasEmCarregamento.contains(chaveItem)) {
+          return const SizedBox(
+            height: 360,
+            child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+          );
+        }
+
+        final pubs = ehAtual ? _publicacoes : (cache?.publicacoes ?? const []);
+        final inter = ehAtual ? _interacoes : (cache?.interacoes ?? const []);
+        final den = ehAtual ? _denuncias : (cache?.denuncias ?? const []);
+
+        return ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 360),
+          child: TimelineFeedConteudoWidget(
+            theme: theme,
+            feedExtraSelecionado: extraItem,
+            tipoSelecionado: tipoItem,
+            estaEmGaleria: tipoItem != null && _estaEmGaleria(tipoItem),
+            publicacoes: pubs,
+            interacoes: inter,
+            denuncias: den,
+            contaPerfil: widget.contaPerfil,
+            usuarioLogado: widget.usuarioLogado,
+            ehProprioUsuario: widget.ehProprioUsuario,
+            modoGaleria3Colunas: _modoGaleria3Colunas,
+            onRecarregar: _carregarTudo,
+          ),
+        );
+      },
     );
   }
 
@@ -742,4 +835,16 @@ class _TimelinePerfilSectionState extends State<TimelinePerfilSection> {
       ),
     );
   }
+}
+
+class _DadosCacheAbaTimeline {
+  final List<PublicacaoSocial> publicacoes;
+  final List<RegistroInteracaoUsuario> interacoes;
+  final List<DenunciaSocial> denuncias;
+
+  const _DadosCacheAbaTimeline({
+    this.publicacoes = const [],
+    this.interacoes = const [],
+    this.denuncias = const [],
+  });
 }

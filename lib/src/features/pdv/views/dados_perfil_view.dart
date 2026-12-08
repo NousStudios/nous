@@ -213,10 +213,10 @@ class _DadosPerfilViewState extends State<DadosPerfilView> {
     }
   }
 
-  Widget _conteudoDaAba(AppTheme theme) {
+  Widget _conteudoDaAba(AppTheme theme, {AbaLoja? aba}) {
     return SeletorConteudoAbasLojaWidget(
       lojaId: widget.lojaId,
-      abaSelecionada: _abaSelecionada,
+      abaSelecionada: aba ?? _abaSelecionada,
       onTrocarAba: (aba) => setState(() => _abaSelecionada = aba),
       theme: theme,
       decoracaoBloco: _decoracaoDoBloco(theme),
@@ -448,6 +448,7 @@ class _DadosPerfilViewState extends State<DadosPerfilView> {
       onLogout: () => _handleLogout(context),
       construtorBarraAcoes: _barraDeAcoesLoja,
       construtorConteudoAba: _conteudoDaAba,
+      construtorConteudoPorAba: (theme, aba) => _conteudoDaAba(theme, aba: aba),
     );
   }
 }

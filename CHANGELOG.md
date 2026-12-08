@@ -2,6 +2,13 @@
 
 Uma linha por mudança, da mais recente para a mais antiga. O agente deve acrescentar aqui o que fez em cada ciclo (versão do `pubspec.yaml` + o que mudou). Este arquivo guarda **histórico**; a descrição atual do app fica em `MAPA_DO_APP.md`.
 
+## v1.1.89 (build 191) — 08/12/2026
+
+- **Carrossel Lado a Lado sem Vazio e Correção do Arraste nas Timelines (`core`, `timeline`, `pdv`):**
+  - Atualizado [transicao_aba_deslizante.dart](file:///d:/Nous/nous/lib/src/core/widgets/transicao_aba_deslizante.dart) para usar `GestureDetector` padrão (corrigindo a perda de resposta ao arrastar nas timelines do perfil público) e renderizar a aba atual e a aba vizinha lado a lado via `itemBuilder`, eliminando o vazio durante o movimento tanto ao arrastar quanto ao clicar.
+  - Adicionados cache em memória por aba, pré-carregamento da aba vizinha durante o arraste (`onPrepararAba`) e altura mínima na área de conteúdo em [timeline_perfil_section.dart](file:///d:/Nous/nous/lib/src/features/timeline/views/widgets/timeline_perfil_section.dart).
+  - Conectado `itemBuilder` lado a lado nos pedidos da Gestão em [bloco_pedidos_gestao_widget.dart](file:///d:/Nous/nous/lib/src/features/pdv/views/widgets/gestao_loja/bloco_pedidos_gestao_widget.dart) e nas abas do perfil profissional em [layout_principal_loja_widget.dart](file:///d:/Nous/nous/lib/src/features/pdv/views/widgets/loja/layout_principal_loja_widget.dart) e [dados_perfil_view.dart](file:///d:/Nous/nous/lib/src/features/pdv/views/dados_perfil_view.dart).
+
 ## v1.1.88 (build 190) — 08/12/2026
 
 - **Arraste Interativo 1:1, Indicador Deslizante e Giro 3D na Barra Universal (`core`, `timeline`, `pdv`):**
