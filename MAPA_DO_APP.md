@@ -582,8 +582,9 @@ Todas abrem centralizadas, aceitam **F11** e, no desktop expandido, ficam em **d
 - **Persistência Estruturada e Retenção em Memória no SQLite**:
   - 📄 `pdv/services/loja/movimentos_repositorio_loja.dart`: Repositório dedicado de movimentações de estoque, gravando em lotes atômicos e mantendo apenas a janela recente em RAM com consultas paginadas sob demanda.
   - 📄 `pdv/services/loja/pagamentos_repositorio_loja.dart`: Repositório dedicado de pagamentos e salários de funcionários, garantindo integridade de balanço plurianual.
-- **Refatoração com Paginação Progressiva**:
-  - 📄 `pdv/views/widgets/relatorios/auditoria_relatorio_widget.dart`: Reduzido para 285 linhas, com renderização de lotes progressivos (50 itens por página) via rolagem infinita. Detalhes desacoplados em `detalhes_acao_dialog.dart` e `barra_acao_widget.dart`.
+- **Refatoração com Paginação Progressiva e Cadeia de Auditoria SHA-256**:
+  - 📄 `pdv/views/widgets/relatorios/auditoria_relatorio_widget.dart`: Renderização em lotes progressivos (50 itens por página) com rolagem infinita, selo visual de integridade da cadeia SHA-256 (`RegistroAcao.verificarIntegridadeCadeia`), detalhes em `detalhes_acao_dialog.dart` e barra em `barra_acao_widget.dart`.
+  - 📄 `pdv/services/rede_local/helpers/validador_integridade_pdv.dart`, `core/services/assinatura_rede_service.dart` e `pdv/services/backup_service.dart`: Validação de integridade de pedidos no balcão (incluindo checagem no SQLite), proteção anti-replay (`nonce`) e assinaturas Ed25519, lacre `integridadeSha256` + assinatura Ed25519 nos backups e bloqueio de `.json`/backups nas rotas de mídia (`seguranca_servidor_relay.dart`).
   - 📄 `pdv/views/widgets/estoque_container.dart`: Reduzido para 357 linhas. Cálculo de saldos otimizado de $O(I \times M)$ para $O(M)$ por pré-computação em mapa hash. Subcomponentes `ficha_kardex_dialog.dart` e `linha_movimento_widget.dart` extraídos para `views/widgets/estoque/`.
 
 ### 7.17 Concorrência Aditiva em Mesas, Manutenção de Banco e Desacoplamento do PdvProvider (v1.0.68)
