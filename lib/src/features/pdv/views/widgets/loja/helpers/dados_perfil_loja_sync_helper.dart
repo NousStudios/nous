@@ -42,6 +42,8 @@ class DadosPerfilLojaSyncHelper {
     c.membros = List.of(loja?.membros ?? []);
     c.lojaOnline = loja?.aberta ?? false;
     c.tempoConclusaoMinutos = loja?.tempoConclusaoMinutos ?? 0;
+    c.perguntarBaixaEstoqueAoVender =
+        loja?.perguntarBaixaEstoqueAoVender ?? true;
     c.sonsAlertas.addAll(loja?.sonsAlertas ?? {});
     c.atalhosTeclado.addAll(loja?.atalhosTeclado ?? {});
     c.gerenciadorPedidos.iniciarTimerVerificacaoPedidos();
@@ -79,6 +81,7 @@ class DadosPerfilLojaSyncHelper {
       logoAtual: c.logo,
       lojaOnlineAtual: c.lojaOnline,
       tempoConclusaoMinutosAtual: c.tempoConclusaoMinutos,
+      perguntarBaixaEstoqueAtual: c.perguntarBaixaEstoqueAoVender,
       aplicarMudancas: ({
         required onlineMudou,
         required logoMudou,
@@ -89,6 +92,7 @@ class DadosPerfilLojaSyncHelper {
         required arquivosMudaram,
         required descricoesMudaram,
         required tempoConclusaoMudou,
+        required perguntarBaixaEstoqueMudou,
         required movsMudaram,
         required pedidosMudaram,
         required membrosMudaram,
@@ -134,6 +138,10 @@ class DadosPerfilLojaSyncHelper {
           }
           if (tempoConclusaoMudou) {
             c.tempoConclusaoMinutos = lojaAtual.tempoConclusaoMinutos;
+          }
+          if (perguntarBaixaEstoqueMudou) {
+            c.perguntarBaixaEstoqueAoVender =
+                lojaAtual.perguntarBaixaEstoqueAoVender;
           }
           if (movsMudaram) {
             c.movimentosEstoque

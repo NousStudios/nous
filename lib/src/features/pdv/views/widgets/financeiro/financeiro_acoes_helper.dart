@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:nous/src/core/utils/texto_utils.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
 import 'package:nous/src/features/pdv/models/gasto_diario.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
@@ -9,6 +10,7 @@ import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/models/turno_caixa.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:nous/src/features/pdv/services/impressao_service.dart';
+import 'package:nous/src/features/pdv/services/loja/consolidador/consolidador_pedidos_e_turnos.dart';
 import 'package:nous/src/features/pdv/services/rede_local/helpers/sincronizador_financeiro_rede.dart';
 import 'package:nous/src/features/pdv/views/widgets/financeiro/financeiro_operacoes_helper.dart';
 
@@ -53,11 +55,21 @@ class FinanceiroAcoesHelper {
     );
 
     final pedidosAcumulados = <PedidoLoja>[];
-    if (desde != null || ate != null) {
+    final lojaAtual = pdv.buscarPorId(lojaId);
+    final turnoAberto = lojaAtual?.turnosCaixa
+        .where((t) => t.aberto && !t.excluido)
+        .firstOrNull;
+    final DateTime? dataInicioPedidos = (desde != null &&
+            turnoAberto != null &&
+            turnoAberto.dataAbertura.isBefore(desde))
+        ? turnoAberto.dataAbertura
+        : desde;
+
+    if (dataInicioPedidos != null || ate != null) {
       final lote = await pdv.obterHistoricoPedidosPaginado(
         lojaId: lojaId,
         limite: null,
-        dataInicio: desde,
+        dataInicio: dataInicioPedidos,
         dataFim: ate,
       );
       final fiadosNoPeriodo = await pdv.obterPedidosComFiadoNoPeriodo(
@@ -67,8 +79,13 @@ class FinanceiroAcoesHelper {
       );
       final mapaPeriodo = <String, PedidoLoja>{
         for (final p in lote) p.id: p,
-        for (final p in fiadosNoPeriodo) p.id: p,
       };
+      for (final p in fiadosNoPeriodo) {
+        final existente = mapaPeriodo[p.id];
+        mapaPeriodo[p.id] = existente == null
+            ? p
+            : ConsolidadorPedidosETurnos.mesclarDoisPedidos(existente, p);
+      }
       pedidosAcumulados.addAll(mapaPeriodo.values);
     } else {
       const tamanhoLote = 500;
@@ -148,20 +165,67 @@ class FinanceiroAcoesHelper {
     if (loja == null) return null;
     final mapaMov = <String, MovimentoEstoque>{
       for (final m in movimentosPeriodoBanco) m.id: m,
-      for (final m in loja.movimentosEstoque) m.id: m,
     };
+    for (final m in loja.movimentosEstoque) {
+      final ant = mapaMov[m.id];
+      if (ant == null) {
+        mapaMov[m.id] = m;
+      } else {
+        final tsM = m.atualizadaEm ?? m.dataHora.toUtc();
+        final tsA = ant.atualizadaEm ?? ant.dataHora.toUtc();
+        if (m.excluido || tsM.compareTo(tsA) >= 0) {
+          mapaMov[m.id] = m.copyWith(
+            pago: ant.pago || m.pago,
+            excluido: ant.excluido || m.excluido,
+          );
+        }
+      }
+    }
     final mapaPag = <String, PagamentoFuncionario>{
       for (final p in pagamentosPeriodoBanco) p.id: p,
-      for (final p in loja.pagamentosFuncionarios) p.id: p,
     };
+    for (final p in loja.pagamentosFuncionarios) {
+      final ant = mapaPag[p.id];
+      if (ant == null) {
+        mapaPag[p.id] = p;
+      } else {
+        final tsP = p.atualizadaEm ?? p.dataHora.toUtc();
+        final tsA = ant.atualizadaEm ?? ant.dataHora.toUtc();
+        if (p.excluido || tsP.compareTo(tsA) >= 0) {
+          mapaPag[p.id] = p.copyWith(
+            pago: ant.pago || p.pago,
+            excluido: ant.excluido || p.excluido,
+          );
+        }
+      }
+    }
     final mapaGastos = <String, GastoDiario>{
       for (final g in gastosPeriodoBanco) g.id: g,
-      for (final g in loja.gastosDiarios) g.id: g,
     };
+    for (final g in loja.gastosDiarios) {
+      final ant = mapaGastos[g.id];
+      if (ant == null) {
+        mapaGastos[g.id] = g;
+      } else {
+        final tsG = g.atualizadaEm ?? g.dataHora.toUtc();
+        final tsA = ant.atualizadaEm ?? ant.dataHora.toUtc();
+        if (g.excluido || tsG.compareTo(tsA) >= 0) {
+          mapaGastos[g.id] = g.copyWith(
+            pago: ant.pago || g.pago,
+            excluido: ant.excluido || g.excluido,
+          );
+        }
+      }
+    }
     final mapaTurnos = <String, TurnoCaixa>{
       for (final t in turnosPeriodoBanco) t.id: t,
-      for (final t in loja.turnosCaixa) t.id: t,
     };
+    for (final t in loja.turnosCaixa) {
+      final ant = mapaTurnos[t.id];
+      mapaTurnos[t.id] = ant == null
+          ? t
+          : ConsolidadorPedidosETurnos.mesclarDoisTurnosCaixa(ant, t);
+    }
     return loja.copyWith(
       movimentosEstoque: mapaMov.values.toList()
         ..sort((a, b) => b.dataHora.compareTo(a.dataHora)),
@@ -188,7 +252,10 @@ class FinanceiroAcoesHelper {
       if (p.excluido) {
         mapa.remove(p.id);
       } else {
-        mapa[p.id] = p;
+        final existente = mapa[p.id];
+        mapa[p.id] = existente == null
+            ? p
+            : ConsolidadorPedidosETurnos.mesclarDoisPedidos(existente, p);
       }
     }
     return mapa.values.toList()..sort((a, b) => b.dataHora.compareTo(a.dataHora));
@@ -203,24 +270,37 @@ class FinanceiroAcoesHelper {
   }) {
     final termo = termoBusca.trim().toLowerCase().replaceAll('#', '');
     return todosPedidos.where((p) {
-      if (p.status == StatusPedido.cancelado) return false;
+      if (p.excluido ||
+          p.status == StatusPedido.cancelado ||
+          p.status == StatusPedido.novo) {
+        return false;
+      }
       if (desde != null && p.dataHora.isBefore(desde)) return false;
       if (ate != null && p.dataHora.isAfter(ate)) return false;
-      if (formaFiltroVendas != null &&
-          !p.todosPagamentos.any(
-            (pag) => PedidoLoja.mesmaFormaPagamento(pag.forma, formaFiltroVendas),
-          )) {
-        return false;
+      if (formaFiltroVendas != null) {
+        final bateNaVenda = p.todosPagamentos.any(
+          (pag) => PedidoLoja.mesmaFormaPagamento(pag.forma, formaFiltroVendas),
+        );
+        final bateNoFiado = p.pagamentosFiado.any(
+          (pg) => PedidoLoja.mesmaFormaPagamento(
+            pg.formaPagamento,
+            formaFiltroVendas,
+          ),
+        );
+        if (!bateNaVenda && !bateNoFiado) return false;
       }
       if (termo.isEmpty) return true;
       final numero = p.numero.toString().padLeft(4, '0');
-      final formas =
-          p.todosPagamentos.map((pag) => pag.forma.toLowerCase()).join(' ');
-      return p.clienteNome.toLowerCase().contains(termo) ||
-          p.produtoNome.toLowerCase().contains(termo) ||
-          formas.contains(termo) ||
-          p.comanda.toLowerCase().contains(termo) ||
-          numero.contains(termo);
+      final formas = [
+        ...p.todosPagamentos.map((pag) => pag.forma),
+        ...p.pagamentosFiado.map((pg) => pg.formaPagamento),
+      ].join(' ');
+      return TextoUtils.contemIgnorandoAcentos(p.clienteNome, termo) ||
+          TextoUtils.contemIgnorandoAcentos(p.produtoNome, termo) ||
+          TextoUtils.contemIgnorandoAcentos(formas, termo) ||
+          TextoUtils.contemIgnorandoAcentos(p.comanda, termo) ||
+          numero.contains(termo) ||
+          p.numero.toString().contains(termo);
     }).toList()
       ..sort((a, b) => b.dataHora.compareTo(a.dataHora));
   }
@@ -281,8 +361,10 @@ class FinanceiroAcoesHelper {
     required String rotuloPeriodo,
     required List<PedidoLoja> vendasConcluidas,
     required List<PedidoLoja> pedidosAceitos,
+    required List<PedidoLoja> todosPedidos,
     required DateTime? desde,
     required DateTime? ate,
+    required bool desconsiderarQuitacoesDividas,
     required bool contarEstoque,
   }) =>
       ImpressaoService.exportarFinanceiroPDF(
@@ -291,6 +373,10 @@ class FinanceiroAcoesHelper {
         rodape: loja.configuracoesImpressora.rodape,
         vendas: vendasConcluidas,
         pedidosAceitos: pedidosAceitos,
+        pedidosComFiado:
+            desconsiderarQuitacoesDividas ? const <PedidoLoja>[] : todosPedidos,
+        desde: desde,
+        ate: ate,
         pagamentos: FinanceiroOperacoesHelper.obterPagamentosDoPeriodo(
           loja: loja,
           desde: desde,

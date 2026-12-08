@@ -1,4 +1,5 @@
 import 'package:nous/src/core/services/gerador_id.dart';
+import 'package:nous/src/core/services/relogio_rede_service.dart';
 
 class RegistroPontoMembro {
   final String id;
@@ -7,6 +8,8 @@ class RegistroPontoMembro {
   final DateTime? dataHoraSaida;
   final String observacao;
   final String cpfAutor;
+  final DateTime? atualizadaEm;
+  final bool excluido;
 
   const RegistroPontoMembro({
     required this.id,
@@ -15,6 +18,8 @@ class RegistroPontoMembro {
     this.dataHoraSaida,
     this.observacao = '',
     this.cpfAutor = '',
+    this.atualizadaEm,
+    this.excluido = false,
   });
 
   factory RegistroPontoMembro.novo({
@@ -31,6 +36,8 @@ class RegistroPontoMembro {
       dataHoraSaida: dataHoraSaida,
       observacao: observacao,
       cpfAutor: cpfAutor,
+      atualizadaEm: RelogioRedeService.agora().toUtc(),
+      excluido: false,
     );
   }
 
@@ -42,6 +49,8 @@ class RegistroPontoMembro {
     bool limparSaida = false,
     String? observacao,
     String? cpfAutor,
+    DateTime? atualizadaEm,
+    bool? excluido,
   }) {
     return RegistroPontoMembro(
       id: id ?? this.id,
@@ -50,6 +59,8 @@ class RegistroPontoMembro {
       dataHoraSaida: limparSaida ? null : (dataHoraSaida ?? this.dataHoraSaida),
       observacao: observacao ?? this.observacao,
       cpfAutor: cpfAutor ?? this.cpfAutor,
+      atualizadaEm: atualizadaEm ?? this.atualizadaEm,
+      excluido: excluido ?? this.excluido,
     );
   }
 
@@ -68,6 +79,8 @@ class RegistroPontoMembro {
       if (dataHoraSaida != null) 'dataHoraSaida': dataHoraSaida!.toIso8601String(),
       'observacao': observacao,
       'cpfAutor': cpfAutor,
+      if (atualizadaEm != null) 'atualizadaEm': atualizadaEm!.toIso8601String(),
+      'excluido': excluido,
     };
   }
 
@@ -83,6 +96,10 @@ class RegistroPontoMembro {
           : null,
       observacao: json['observacao'] as String? ?? '',
       cpfAutor: json['cpfAutor'] as String? ?? '',
+      atualizadaEm: json['atualizadaEm'] != null
+          ? DateTime.tryParse(json['atualizadaEm'] as String)
+          : null,
+      excluido: json['excluido'] as bool? ?? false,
     );
   }
 }

@@ -501,6 +501,7 @@ class BackupMergeHelper {
       sonsAlertas: sonsFinal,
       atalhosTeclado: atalhosFinais,
       tempoConclusaoMinutos: tempoFinal,
+      perguntarBaixaEstoqueAoVender: existente.perguntarBaixaEstoqueAoVender,
       layoutExpandido: existente.layoutExpandido,
       tipoLayoutMaior: existente.tipoLayoutMaior.isNotEmpty
           ? existente.tipoLayoutMaior

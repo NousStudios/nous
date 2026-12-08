@@ -185,9 +185,12 @@ class NotificacoesProvider extends ChangeNotifier {
   }
 
   Future<void> carregarParaCpf(String cpf) async {
+    final trocouCpf = _cpfAtual != null && _cpfAtual != cpf;
     _cpfAtual = cpf;
     _notificacoesDispensadasSessao.clear();
-    _notificacoesDispensadasPorLoja.clear();
+    if (trocouCpf) {
+      _notificacoesDispensadasPorLoja.clear();
+    }
     final cpfLimpo = cpf.replaceAll(RegExp(r'\D'), '');
     if (cpfLimpo.isNotEmpty) {
       try {
@@ -196,6 +199,20 @@ class NotificacoesProvider extends ChangeNotifier {
         );
         _notificacoesDispensadasSessao.addAll(salvas);
       } catch (_) {}
+    }
+    // Recarrega dispensas das lojas já abertas em memória sem apagá-las
+    if (!trocouCpf && _notificacoesDispensadasPorLoja.isNotEmpty) {
+      for (final lojaId in _notificacoesDispensadasPorLoja.keys.toList()) {
+        try {
+          final salvasLoja = await PreferenciasSoberanasService.obterLista(
+            'nous_notificacoes_dispensadas_loja_$lojaId',
+          );
+          _notificacoesDispensadasPorLoja[lojaId] = {
+            ...(_notificacoesDispensadasPorLoja[lojaId] ?? const {}),
+            ...salvasLoja,
+          };
+        } catch (_) {}
+      }
     }
     _convites = await ConvitesService.carregar(cpf);
     notifyListeners();

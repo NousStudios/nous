@@ -64,6 +64,7 @@ class DadosPerfilLojaController {
   bool lojaOnline = false;
   AbaPedidos abaPedidos = AbaPedidos.novos;
   int tempoConclusaoMinutos = 0;
+  bool perguntarBaixaEstoqueAoVender = true;
   final Map<String, String> sonsAlertas = {};
   final Map<String, String> atalhosTeclado = {};
 

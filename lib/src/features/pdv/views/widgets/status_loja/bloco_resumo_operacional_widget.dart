@@ -5,6 +5,7 @@ import 'package:nous/src/features/auth/providers/auth_provider.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/models/turno_caixa.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
+import 'package:nous/src/features/pdv/services/loja/consolidador/consolidador_pedidos_e_turnos.dart';
 import 'package:nous/src/features/pdv/services/loja/pedidos_repositorio_loja.dart';
 import 'package:nous/src/features/pdv/services/rede_local/helpers/sincronizador_financeiro_rede.dart';
 import 'package:nous/src/features/pdv/views/widgets/financeiro/financeiro_operacoes_helper.dart';
@@ -55,10 +56,19 @@ class _BlocoResumoOperacionalWidgetState
     try {
       final pdv = context.read<PdvProvider>();
       final cpf = context.read<AuthProvider>().contaAtual?.cpf ?? '';
+      final lojaAtual = pdv.buscarPorId(lojaId);
+      final turnoAberto = lojaAtual?.turnosCaixa
+          .where((t) => t.aberto && !t.excluido)
+          .firstOrNull;
+      final dataInicioPedidos = (turnoAberto != null &&
+              turnoAberto.dataAbertura.isBefore(hoje))
+          ? turnoAberto.dataAbertura
+          : hoje;
+
       final doDia = await pdv.obterHistoricoPedidosPaginado(
         lojaId: lojaId,
         limite: null,
-        dataInicio: hoje,
+        dataInicio: dataInicioPedidos,
       );
       final fiados = await PedidosRepositorioLoja.carregarComPagamentosFiado(
         lojaId: lojaId,
@@ -66,8 +76,13 @@ class _BlocoResumoOperacionalWidgetState
       );
       final mapa = <String, PedidoLoja>{
         for (final p in doDia) p.id: p,
-        for (final p in fiados) p.id: p,
       };
+      for (final p in fiados) {
+        final ant = mapa[p.id];
+        mapa[p.id] = ant == null
+            ? p
+            : ConsolidadorPedidosETurnos.mesclarDoisPedidos(ant, p);
+      }
       if (mounted) {
         setState(() => _pedidosHojeBanco = mapa.values.toList());
       }
@@ -75,11 +90,14 @@ class _BlocoResumoOperacionalWidgetState
           await SincronizadorFinanceiroRede.buscarEMesclarPeriodoDoBalcao(
         lojaId: lojaId,
         cpfRemetente: cpf,
-        desde: hoje,
+        desde: dataInicioPedidos,
       );
       if (remoto != null && mounted) {
         for (final p in remoto.pedidos) {
-          mapa[p.id] = p;
+          final ant = mapa[p.id];
+          mapa[p.id] = ant == null
+              ? p
+              : ConsolidadorPedidosETurnos.mesclarDoisPedidos(ant, p);
         }
         setState(() {
           _pedidosHojeBanco = mapa.values.toList();
@@ -168,7 +186,10 @@ class _BlocoResumoOperacionalWidgetState
       if (p.excluido) {
         mapaPedidos.remove(p.id);
       } else {
-        mapaPedidos[p.id] = p;
+        final ant = mapaPedidos[p.id];
+        mapaPedidos[p.id] = ant == null
+            ? p
+            : ConsolidadorPedidosETurnos.mesclarDoisPedidos(ant, p);
       }
     }
     final pedidosAtivos = mapaPedidos.values.toList();
@@ -194,6 +215,10 @@ class _BlocoResumoOperacionalWidgetState
     }).toList();
 
     final totalVendasHoje = pedidosHojeConcluidos.length;
+    final valorVendasHoje = pedidosHojeConcluidos.fold<double>(
+      0.0,
+      (soma, p) => soma + p.valor,
+    );
     final faturamentoHoje = FinanceiroOperacoesHelper.calcularTotalEntradas(
       pedidosHojeConcluidos,
       pedidosComFiado: pedidosAtivos,
@@ -204,15 +229,23 @@ class _BlocoResumoOperacionalWidgetState
       (soma, p) => soma + p.valorRestante,
     );
     final ticketMedio =
-        totalVendasHoje == 0 ? 0.0 : faturamentoHoje / totalVendasHoje;
+        totalVendasHoje == 0 ? 0.0 : valorVendasHoje / totalVendasHoje;
 
     // Situação do caixa e saldo em dinheiro
     final mapaTurnos = <String, TurnoCaixa>{
       for (final t in _turnosHojeBanco)
         if (!t.excluido) t.id: t,
-      for (final t in loja.turnosCaixa)
-        if (!t.excluido) t.id: t,
     };
+    for (final t in loja.turnosCaixa) {
+      if (t.excluido) {
+        mapaTurnos.remove(t.id);
+      } else {
+        final ant = mapaTurnos[t.id];
+        mapaTurnos[t.id] = ant == null
+            ? t
+            : ConsolidadorPedidosETurnos.mesclarDoisTurnosCaixa(ant, t);
+      }
+    }
     final turnosAtivos = mapaTurnos.values.toList();
     final turnoAberto =
         turnosAtivos.where((t) => t.aberto && !t.excluido).firstOrNull;

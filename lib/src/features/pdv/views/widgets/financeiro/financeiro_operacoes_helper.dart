@@ -352,6 +352,7 @@ class FinanceiroOperacoesHelper {
   }) {
     if (loja == null) return [];
     final lista = loja.pagamentosFuncionarios.where((p) {
+      if (p.excluido) return false;
       if (desde != null && p.dataHora.isBefore(desde)) return false;
       if (ate != null && p.dataHora.isAfter(ate)) return false;
       return true;
@@ -367,6 +368,7 @@ class FinanceiroOperacoesHelper {
   }) {
     if (loja == null) return [];
     final lista = loja.movimentosEstoque.where((m) {
+      if (m.excluido) return false;
       if (desde != null && m.dataHora.isBefore(desde)) return false;
       if (ate != null && m.dataHora.isAfter(ate)) return false;
       return true;

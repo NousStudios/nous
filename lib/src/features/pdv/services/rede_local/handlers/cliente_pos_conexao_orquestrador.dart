@@ -117,20 +117,23 @@ class ClientePosConexaoOrquestrador {
         () async {
           await sincronizarIdentidadeUsuario();
           await reconciliarContasComServidor();
-        }(),
-        sincronizarPerfisLojasComServidor(),
-        ChatService.sincronizarMensagensComBalcao(
-          ipServidor: ipServidor,
-          portaServidor: portaServidor,
-          cpfUsuario: cpfLogado,
-          lojaId: idLojaSincronizada,
-        ),
-        if (idLojaSincronizada != PdvProvider.idLojaColetivaNous)
-          ChatService.sincronizarMensagensComBalcao(
+          // Garante que as chaves públicas (chaveTrocaPublica) dos contatos já foram
+          // sincronizadas antes de baixar e decifrar mensagens E2EE do balcão.
+          await ChatService.sincronizarMensagensComBalcao(
             ipServidor: ipServidor,
             portaServidor: portaServidor,
-            lojaId: PdvProvider.idLojaColetivaNous,
-          ),
+            cpfUsuario: cpfLogado,
+            lojaId: idLojaSincronizada,
+          );
+          if (idLojaSincronizada != PdvProvider.idLojaColetivaNous) {
+            await ChatService.sincronizarMensagensComBalcao(
+              ipServidor: ipServidor,
+              portaServidor: portaServidor,
+              lojaId: PdvProvider.idLojaColetivaNous,
+            );
+          }
+        }(),
+        sincronizarPerfisLojasComServidor(),
         TimelineService.sincronizarComServidorHttp(
           ip: ipServidor,
           porta: portaServidor,
@@ -139,6 +142,7 @@ class ClientePosConexaoOrquestrador {
       await ChatService.drenarFilaDeSaida();
       await ConvitesService.drenarPendenciasOffline();
       await NotificacoesProvider.instanciaAtiva?.drenarDispensasOffline();
+      await OutboxPdvService.reativarEsgotados();
       unawaited(
         OutboxPdvService.drenarPendentes(
           despachante: (evento) => DespachanteClienteRede.despacharEventoOutbox(

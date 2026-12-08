@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:nous/src/core/services/banco_dados_service.dart';
 import 'package:nous/src/features/auth/services/contas_nous_service.dart';
+import 'package:nous/src/features/pdv/models/cliente.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 
 class DadosAutopreenchimento {
@@ -66,6 +67,54 @@ class DadosLocaisService {
     final db = await BancoDadosService.db;
     final rowsLojas = await db.query('lojas');
 
+    void processarCliente(Cliente c) {
+      if (c.excluido) return;
+      final cDoc = c.cnpj.replaceAll(RegExp(r'[^0-9]'), '');
+      final cEmail = c.email.trim().toLowerCase();
+      final cNome = c.nome.trim().toLowerCase();
+
+      final mesmoDoc = cDoc.isNotEmpty && cDoc == digitos;
+      final mesmoEmail = cEmail.isNotEmpty && emailsConta.contains(cEmail);
+      final mesmoNome = nomeConta.isNotEmpty && cNome == nomeConta;
+
+      if (mesmoDoc || mesmoEmail || mesmoNome) {
+        if (nome.isEmpty && c.nome.isNotEmpty) nome = c.nome;
+        if (email.isEmpty && c.email.isNotEmpty) email = c.email;
+        if (telefone.isEmpty && c.telefone.isNotEmpty) {
+          telefone = c.telefone;
+        }
+        if (endereco.isEmpty && c.endereco.isNotEmpty) {
+          endereco = c.endereco;
+        }
+        if (numero.isEmpty && c.numero.isNotEmpty) {
+          numero = c.numero;
+        }
+        if (redesSociais.isEmpty && c.redesSociais.isNotEmpty) {
+          redesSociais = c.redesSociais;
+        }
+        if (descricao.isEmpty && c.descricao.isNotEmpty) {
+          descricao = c.descricao;
+        }
+        if (foto.isEmpty && c.foto.isNotEmpty) {
+          foto = c.foto;
+        }
+        if (origem.isEmpty) origem = 'Cadastro prévio de cliente';
+      }
+    }
+
+    try {
+      final rowsClientes = await db.query('clientes_loja');
+      for (final rc in rowsClientes) {
+        final raw = rc['dados_json'] as String?;
+        if (raw == null || raw.isEmpty) continue;
+        try {
+          processarCliente(
+            Cliente.fromJson(jsonDecode(raw) as Map<String, dynamic>),
+          );
+        } catch (_) {}
+      }
+    } catch (_) {}
+
     for (final row in rowsLojas) {
       final texto = row['dados_json'] as String?;
       if (texto == null || texto.isEmpty) continue;
@@ -74,39 +123,9 @@ class DadosLocaisService {
         final loja = Loja.fromJson(jsonDecode(texto) as Map<String, dynamic>);
         final chave = 'nous_lojas_${row['cpf_dono']}';
 
-          // 1. Vasculha cadastros de clientes da loja
+          // 1. Vasculha cadastros de clientes da loja (fallback legado)
           for (final c in loja.clientesLoja) {
-            final cDoc = c.cnpj.replaceAll(RegExp(r'[^0-9]'), '');
-            final cEmail = c.email.trim().toLowerCase();
-            final cNome = c.nome.trim().toLowerCase();
-
-            final mesmoDoc = cDoc.isNotEmpty && cDoc == digitos;
-            final mesmoEmail = cEmail.isNotEmpty && emailsConta.contains(cEmail);
-            final mesmoNome = nomeConta.isNotEmpty && cNome == nomeConta;
-
-            if (mesmoDoc || mesmoEmail || mesmoNome) {
-              if (nome.isEmpty && c.nome.isNotEmpty) nome = c.nome;
-              if (email.isEmpty && c.email.isNotEmpty) email = c.email;
-              if (telefone.isEmpty && c.telefone.isNotEmpty) {
-                telefone = c.telefone;
-              }
-              if (endereco.isEmpty && c.endereco.isNotEmpty) {
-                endereco = c.endereco;
-              }
-              if (numero.isEmpty && c.numero.isNotEmpty) {
-                numero = c.numero;
-              }
-              if (redesSociais.isEmpty && c.redesSociais.isNotEmpty) {
-                redesSociais = c.redesSociais;
-              }
-              if (descricao.isEmpty && c.descricao.isNotEmpty) {
-                descricao = c.descricao;
-              }
-              if (foto.isEmpty && c.foto.isNotEmpty) {
-                foto = c.foto;
-              }
-              if (origem.isEmpty) origem = 'Cadastro prévio de cliente';
-            }
+            processarCliente(c);
           }
 
           // 2. Vasculha fornecedores cadastrados na loja

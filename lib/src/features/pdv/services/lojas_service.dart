@@ -5,6 +5,7 @@ import 'package:nous/src/core/services/banco_dados_service.dart';
 import 'package:nous/src/core/services/relogio_rede_service.dart';
 import 'package:nous/src/features/auth/services/contas_nous_service.dart';
 import 'package:nous/src/features/auth/services/cpf_validator.dart';
+import 'package:nous/src/features/pdv/models/cliente.dart';
 import 'package:nous/src/features/pdv/models/gasto_diario.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/movimento_estoque.dart';
@@ -12,9 +13,11 @@ import 'package:nous/src/features/pdv/models/pagamento_funcionario.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/models/referencia_loja.dart';
 import 'package:nous/src/features/pdv/models/registro_acao.dart';
+import 'package:nous/src/features/pdv/models/registro_ponto_membro.dart';
 import 'package:nous/src/features/pdv/models/turno_caixa.dart';
 import 'package:nous/src/features/pdv/services/loja/acoes_repositorio_loja.dart';
 import 'package:nous/src/features/pdv/services/loja/autocura_imagens_loja.dart';
+import 'package:nous/src/features/pdv/services/loja/clientes_repositorio_loja.dart';
 import 'package:nous/src/features/pdv/services/loja/consolidador_loja_local.dart';
 import 'package:nous/src/features/pdv/services/loja/gastos_diarios_repositorio_loja.dart';
 import 'package:nous/src/features/pdv/services/loja/lojas_ciclo_vida_helper.dart';
@@ -23,6 +26,7 @@ import 'package:nous/src/features/pdv/services/loja/movimentos_repositorio_loja.
 import 'package:nous/src/features/pdv/services/loja/pagamentos_repositorio_loja.dart';
 import 'package:nous/src/features/pdv/services/loja/pedidos_repositorio_loja.dart';
 import 'package:nous/src/features/pdv/services/loja/referencias_repositorio_loja.dart';
+import 'package:nous/src/features/pdv/services/loja/registros_ponto_repositorio_loja.dart';
 import 'package:nous/src/features/pdv/services/loja/sanitizador_imagens_loja.dart';
 import 'package:nous/src/features/pdv/services/loja/turnos_repositorio_loja.dart';
 
@@ -111,6 +115,18 @@ class LojasService {
           completo ? null : GastosDiariosRepositorioLoja.limitePadraoMemoria,
       executor: db,
     );
+    final clientes = await ClientesRepositorioLoja.carregarParaMemoria(
+      lojaId,
+      executor: db,
+    );
+    final registrosPonto =
+        await RegistrosPontoRepositorioLoja.carregarParaMemoria(
+      lojaId,
+      limite: completo
+          ? null
+          : RegistrosPontoRepositorioLoja.limitePadraoMemoria,
+      executor: db,
+    );
 
     final lojaBruta = lojaDesserializada.copyWith(
       pedidosLoja: pedidos,
@@ -121,6 +137,14 @@ class LojasService {
       gastosDiarios: gastosDiarios.isNotEmpty
           ? gastosDiarios
           : lojaDesserializada.gastosDiarios,
+      clientesLoja: clientes.isNotEmpty
+          ? clientes
+          : lojaDesserializada.clientesLoja.where((c) => !c.excluido).toList(),
+      registrosPonto: registrosPonto.isNotEmpty
+          ? registrosPonto
+          : lojaDesserializada.registrosPonto
+              .where((r) => !r.excluido)
+              .toList(),
     );
     return sanitizarCaminhosImagens(lojaBruta);
   }
@@ -131,13 +155,7 @@ class LojasService {
     String cpfDono,
   ) async {
     final loja = sanitizarCaminhosImagens(lojaBruta);
-    final lojaBaseMap = Map<String, dynamic>.from(loja.toJson())
-      ..['pedidosLoja'] = const []
-      ..['movimentosEstoque'] = const []
-      ..['pagamentosFuncionarios'] = const []
-      ..['turnosCaixa'] = const []
-      ..['acoes'] = const []
-      ..['gastosDiarios'] = const [];
+    final lojaBaseMap = loja.toJson(incluirColecoesExtraidas: false);
 
     await txn.insert(
       'lojas',
@@ -167,6 +185,12 @@ class LojasService {
       txn,
       loja.id,
       loja.gastosDiarios,
+    );
+    await ClientesRepositorioLoja.salvarLote(txn, loja.id, loja.clientesLoja);
+    await RegistrosPontoRepositorioLoja.salvarLote(
+      txn,
+      loja.id,
+      loja.registrosPonto,
     );
   }
 
@@ -251,7 +275,10 @@ class LojasService {
     return listaLojas;
   }
 
-  static Future<Loja?> carregarLojaPorId(String lojaId) async {
+  static Future<Loja?> carregarLojaPorId(
+    String lojaId, {
+    bool completo = false,
+  }) async {
     if (ehLojaHostFalsa(lojaId)) return null;
     if (await LojasExcluidasService.estaExcluida(lojaId)) return null;
     final db = await BancoDadosService.db;
@@ -265,7 +292,27 @@ class LojasService {
 
     final lojaMap =
         jsonDecode(rows.first['dados_json'] as String) as Map<String, dynamic>;
-    return _hidratarLojaDoBanco(db, lojaId, lojaMap, completo: true);
+    return _hidratarLojaDoBanco(db, lojaId, lojaMap, completo: completo);
+  }
+
+  /// Carrega apenas os dados base da loja (sem hidratar as 6 tabelas transacionais).
+  /// Usado em gravações locais rápidas para preservar imagens/metadados sem varrer o histórico.
+  static Future<Loja?> _carregarLojaBasePorId(
+    DatabaseExecutor db,
+    String lojaId,
+  ) async {
+    final rows = await db.query(
+      'lojas',
+      where: 'id = ?',
+      whereArgs: [lojaId],
+      limit: 1,
+    );
+    if (rows.isEmpty) return null;
+    final lojaMap =
+        jsonDecode(rows.first['dados_json'] as String) as Map<String, dynamic>;
+    final lojaBase = Loja.fromJson(lojaMap);
+    if (lojaBase.excluido) return null;
+    return sanitizarCaminhosImagens(lojaBase);
   }
 
   static Future<void> salvar(String cpf, List<Loja> lojas) async {
@@ -581,17 +628,37 @@ class LojasService {
       if (await LojasExcluidasService.estaExcluida(loja.id)) return;
       final dono =
           loja.cpfDonoOriginal.isNotEmpty ? loja.cpfDonoOriginal : 'sistema';
-      final existente = await carregarLojaPorId(loja.id);
+      final db = await BancoDadosService.db;
+      final existente = mesclarColecoesRemotas
+          ? await carregarLojaPorId(loja.id, completo: false)
+          : await _carregarLojaBasePorId(db, loja.id);
       final lojaConsolidada = consolidarLojaComImagensLocais(
         loja.copyWith(cpfDonoOriginal: dono),
         existente,
         mesclarColecoesRemotas: mesclarColecoesRemotas,
       );
-      final db = await BancoDadosService.db;
       await db.transaction((txn) async {
         final lojaProtegida = await _protegerColecoesBanco(txn, lojaConsolidada);
         await _persistirLojaBaseEColecoes(txn, lojaProtegida, dono);
-        lojaSalva = lojaProtegida;
+        lojaSalva = lojaProtegida.copyWith(
+          pedidosLoja:
+              lojaProtegida.pedidosLoja.where((p) => !p.excluido).toList(),
+          movimentosEstoque: lojaProtegida.movimentosEstoque
+              .where((m) => !m.excluido)
+              .toList(),
+          turnosCaixa:
+              lojaProtegida.turnosCaixa.where((t) => !t.excluido).toList(),
+          gastosDiarios:
+              lojaProtegida.gastosDiarios.where((g) => !g.excluido).toList(),
+          pagamentosFuncionarios: lojaProtegida.pagamentosFuncionarios
+              .where((p) => !p.excluido)
+              .toList(),
+          clientesLoja:
+              lojaProtegida.clientesLoja.where((c) => !c.excluido).toList(),
+          registrosPonto: lojaProtegida.registrosPonto
+              .where((r) => !r.excluido)
+              .toList(),
+        );
       });
     });
     return lojaSalva;
@@ -682,7 +749,6 @@ class LojasService {
                     )
                   : m,
             )
-            .where((m) => !m.excluido)
             .toList();
     final turnosProt = turnosBanco.isEmpty
         ? loja.turnosCaixa
@@ -695,7 +761,6 @@ class LojasService {
                     )
                   : t,
             )
-            .where((t) => !t.excluido)
             .toList();
     final gastosProt = gastosBanco.isEmpty
         ? loja.gastosDiarios
@@ -708,7 +773,6 @@ class LojasService {
                     )
                   : g,
             )
-            .where((g) => !g.excluido)
             .toList();
     final pagamentosProt = pagamentosBanco.isEmpty
         ? loja.pagamentosFuncionarios
@@ -721,8 +785,42 @@ class LojasService {
                     )
                   : p,
             )
-            .where((p) => !p.excluido)
             .toList();
+
+    final clientesBanco = await ClientesRepositorioLoja.buscarPorIds(
+      loja.id,
+      loja.clientesLoja.map((c) => c.id),
+      executor: txn,
+    );
+    final clientesProt = clientesBanco.isEmpty
+        ? loja.clientesLoja
+        : loja.clientesLoja.map((c) {
+            final b = clientesBanco[c.id];
+            if (b == null) return c;
+            if (b.excluido || c.excluido) {
+              return (b.excluido ? b : c).copyWith(excluido: true);
+            }
+            return c;
+          }).toList();
+
+    final pontosBanco = await RegistrosPontoRepositorioLoja.buscarPorIds(
+      loja.id,
+      loja.registrosPonto.map((r) => r.id),
+      executor: txn,
+    );
+    final pontosProt = pontosBanco.isEmpty
+        ? loja.registrosPonto
+        : loja.registrosPonto.map((r) {
+            final b = pontosBanco[r.id];
+            if (b == null) return r;
+            if (b.excluido || r.excluido) {
+              return (b.excluido ? b : r).copyWith(excluido: true);
+            }
+            if (b.dataHoraSaida != null && r.dataHoraSaida == null) {
+              return r.copyWith(dataHoraSaida: b.dataHoraSaida);
+            }
+            return r;
+          }).toList();
 
     return loja.copyWith(
       pedidosLoja: pedidosProt,
@@ -730,8 +828,37 @@ class LojasService {
       turnosCaixa: turnosProt,
       gastosDiarios: gastosProt,
       pagamentosFuncionarios: pagamentosProt,
+      clientesLoja: clientesProt,
+      registrosPonto: pontosProt,
     );
   }
+
+  static Future<void> gravarTombstoneCliente(String lojaId, Cliente cliente) =>
+      LojasCicloVidaHelper.enfileirarPorLoja(lojaId, () async {
+        final db = await BancoDadosService.db;
+        final tombstone = cliente.excluido
+            ? cliente
+            : cliente.copyWith(
+                excluido: true,
+                atualizadaEm: RelogioRedeService.agora().toUtc(),
+              );
+        await ClientesRepositorioLoja.salvarLote(db, lojaId, [tombstone]);
+      });
+
+  static Future<void> gravarTombstoneRegistroPonto(
+    String lojaId,
+    RegistroPontoMembro registro,
+  ) =>
+      LojasCicloVidaHelper.enfileirarPorLoja(lojaId, () async {
+        final db = await BancoDadosService.db;
+        final tombstone = registro.excluido
+            ? registro
+            : registro.copyWith(
+                excluido: true,
+                atualizadaEm: RelogioRedeService.agora().toUtc(),
+              );
+        await RegistrosPontoRepositorioLoja.salvarLote(db, lojaId, [tombstone]);
+      });
 
   static Future<void> gravarTombstoneMovimentoEstoque(
     String lojaId,

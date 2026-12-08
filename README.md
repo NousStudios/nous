@@ -118,8 +118,8 @@ lib/
 
 ## Nerd Trivia & Project Stats
 
-- **Production Codebase (`lib/`):** **215,814 lines of Dart** across **803 source files**.
-- **Automated Test Suite (`test/`):** **432 automated tests** passing across **68 test files**, covering SQLite WAL persistence, store deletion tombstones, monotonic partial credit (`À Prazo`) and cash drawer closing merging, real-time preference/theme sync, thermal printer hardware/config separation, E2EE/Ed25519 signatures, and concurrent REST/WebSocket stress tests.
+- **Production Codebase (`lib/`):** **217,377 lines of Dart** across **806 source files**.
+- **Automated Test Suite (`test/`):** **446 automated tests** passing across **70 test files**, covering SQLite WAL persistence, store deletion tombstones, monotonic partial credit (`À Prazo`) and cash drawer closing merging, real-time preference/theme sync, thermal printer hardware/config separation, E2EE/Ed25519 signatures, and concurrent REST/WebSocket stress tests.
 - **Zero-Cloud Runtime:** Runs 100% offline with automatic daily JSON backups, self-healing P2P media mesh, and zero Big Tech API dependencies.
 
 ---
@@ -208,7 +208,7 @@ O que mais importa é **conquistarmos cada item dessa lista**. Você pode contri
 - **Busca, Mapa e Comunidade (`busca`):** OpenStreetMap + busca fuzzy (Photon) + rotas 3D (OSRM), busca por voz, catálogo comercial ordenado por distância, compartilhamento de localização opcional ao vivo, avaliações de produtos e projetos comunitários no mapa.
 - **Rede Social e Player Universal (`timeline`):** Fotos em carrossel, vídeos/Reels (`media_kit`), músicas com letra/cifra/tablatura, leitor nativo de PDF, livros, escritos e republicações, stories de 24h com destaques, feeds "Para você" e "Seguindo", Insights de publicação e mini-player contínuo.
 - **Mensageria e Autoatendimento (`chat`):** Envio instantâneo (0 ms) com fila offline, 4 estágios de confirmação (relógio, 1 check, 2 checks cinzas, 2 checks azuis `#34B7F1`), favoritar/fixar/reagir/editar/excluir em até 60s, isolamento estrito entre chat da Loja e chat Pessoal, chamadas WebRTC, comunidades/transmissão e pedidos completos dentro do chat.
-- **PDV Participativo (`pdv`):** Perfis de Loja Padrão, Restaurante (mesas, comandas e divisão de conta) e Fretes/Viagens; variantes, grupos de componentes, estoque multivariado (`un`/`g`/`ml`) com Kardex, pedidos programados recorrentes (`PedidosProgramados`), controle de turno de caixa (`TurnoCaixa`), financeiro igualitário com DRE e extrato PDF, impressão térmica 58mm/80mm e Modo Balcão em tela cheia.
+- **PDV Participativo (`pdv`):** Perfis de Loja Padrão, Restaurante (mesas, comandas e divisão de conta) e Fretes/Viagens; variantes, grupos de componentes, estoque multivariado (`un`/`g`/`ml`) com Kardex e baixa automática configurável por loja (`perguntarBaixaEstoqueAoVender`), pedidos programados recorrentes (`PedidosProgramados`), controle de turno de caixa (`TurnoCaixa`), financeiro igualitário com DRE e extrato PDF, impressão térmica 58mm/80mm, Modo Balcão em tela cheia e operação ágil por teclado (`Tab`, `Enter` com avanço automático de foco, atalhos `F1–F12` e `Ctrl+Enter`).
 - **Fretes e Viagens Autônomos (`delivery`):** Validação de CNH Digital e CRLV-e, alternador online exclusivo por CPF, despacho ao vivo no mapa com código de confirmação de 4 dígitos e relatórios de corridas/gastos.
 - **Notificações Deliberativas (`notificacoes`) e Compras (`compras`):** Avisos isolados por loja, reposição de estoque ao toque, aprovações mútuas entre sócios/donos, carrinho unificado por loja e histórico de compras.
 
@@ -246,6 +246,6 @@ lib/
 
 ## Curiosidades para Nerds (Nerd Trivia)
 
-- **Tamanho do Código em Produção (`lib/`):** **215.814 linhas de código Dart** distribuídas em **803 arquivos** dentro de `lib/`.
-- **Suíte de Testes Automatizados (`test/`):** **432 testes automatizados** passando em **68 arquivos de teste**, validando persistência SQLite WAL, tombstones de lojas excluídas, soma monotônica de abatimentos parciais no fiado (`À Prazo`) e fechamento de caixa, sincronização em tempo real de preferências e tema, separação entre hardware local e opções compartilhadas de impressora, assinaturas Ed25519 e estresse concorrente REST/WebSocket.
+- **Tamanho do Código em Produção (`lib/`):** **217.377 linhas de código Dart** distribuídas em **806 arquivos** dentro de `lib/`.
+- **Suíte de Testes Automatizados (`test/`):** **446 testes automatizados** passando em **70 arquivos de teste**, validando persistência SQLite WAL, tombstones de lojas excluídas, soma monotônica de abatimentos parciais no fiado (`À Prazo`) e fechamento de caixa, sincronização em tempo real de preferências e tema, separação entre hardware local e opções compartilhadas de impressora, assinaturas Ed25519 e estresse concorrente REST/WebSocket.
 - **Execução 100% Soberana:** Zero dependência de nuvem no uso diário, backups JSON automáticos locais, autocura simétrica de mídias entre aparelhos na mesma rede Wi-Fi e zero APIs de Big Techs.

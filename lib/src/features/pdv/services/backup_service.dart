@@ -10,6 +10,7 @@ import 'package:nous/src/core/services/criptografia_service.dart';
 import 'package:nous/src/core/services/preferencias_soberanas_service.dart';
 import 'package:nous/src/features/auth/models/usuario_nous.dart';
 import 'package:nous/src/features/auth/services/contas_nous_service.dart';
+import 'package:nous/src/features/chat/services/helpers/chat_sqlite_schema_helper.dart';
 import 'package:nous/src/features/delivery/models/corrida_frete.dart';
 import 'package:nous/src/features/delivery/services/corridas_repositorio.dart';
 import 'package:nous/src/features/notificacoes/models/convite_loja.dart';
@@ -339,6 +340,8 @@ class BackupService {
     if (substituir) {
       await LojasExcluidasService.garantirTabela(db);
       await db.transaction((txn) async {
+        // Limpa estritamente as tabelas que o backup efetivamente exporta e restaura,
+        // preservando biometrias e dados sociais/comunitários locais não presentes no JSON.
         for (final tabela in const [
           'contas_usuarios',
           'lojas',
@@ -348,29 +351,21 @@ class BackupService {
           'turnos_caixa',
           'acoes_loja',
           'gastos_diarios_loja',
+          'clientes_loja',
+          'registros_ponto_loja',
           'outbox_eventos',
           'referencias_loja',
           'convites',
           'lojas_excluidas_nous',
           'corridas_frete',
-          'registros_identidade',
           'preferencias_usuario',
           'conversas_chat',
           'mensagens_chat',
           'cofre_chaves_seguras',
           'cofre_chaves_troca',
-          'contas_excluidas_nous',
-          'biometrias_dispositivo',
-          'publicacoes_sociais',
-          'comentarios_sociais',
-          'stories_sociais',
           'validacoes_identidade',
           'outbox_eventos_chat',
-          'recibos_leitura_chat',
-          'conversas_excluidas',
           'outbox_midias',
-          'avaliacoes_produtos',
-          'projetos_comunitarios',
         ]) {
           try {
             await txn.delete(tabela);
@@ -570,8 +565,16 @@ class BackupService {
       } catch (_) {}
     }
 
-    // Restauração das Conversas do Chat
+    // Garante que as tabelas do chat existem antes da restauração (crítico em instalação limpa)
     final conversasJson = json['conversas'] as List<dynamic>? ?? const [];
+    final mensagensJson = json['mensagens'] as List<dynamic>? ?? const [];
+    if (conversasJson.isNotEmpty || mensagensJson.isNotEmpty) {
+      try {
+        await ChatSqliteSchemaHelper.garantirTabelas(db);
+      } catch (_) {}
+    }
+
+    // Restauração das Conversas do Chat
     for (final item in conversasJson) {
       if (item is Map<String, dynamic>) {
         final id = item['id']?.toString() ?? '';
@@ -589,7 +592,6 @@ class BackupService {
     }
 
     // Restauração das Mensagens do Chat
-    final mensagensJson = json['mensagens'] as List<dynamic>? ?? const [];
     for (final item in mensagensJson) {
       if (item is Map<String, dynamic>) {
         final id = item['id']?.toString() ?? '';

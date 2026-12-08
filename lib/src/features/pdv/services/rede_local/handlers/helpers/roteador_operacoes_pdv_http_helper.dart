@@ -15,6 +15,7 @@ import 'package:nous/src/features/pdv/services/loja/movimentos_repositorio_loja.
 import 'package:nous/src/features/pdv/services/lojas_service.dart';
 import 'package:nous/src/features/pdv/services/rede_local/handlers/autorizador_loja_balcao.dart';
 import 'package:nous/src/features/pdv/services/rede_local/handlers/roteador_loja_pedidos.dart';
+import 'package:nous/src/features/pdv/services/rede_local/helpers/delta_loja_helper.dart';
 import 'package:nous/src/features/pdv/services/rede_local/helpers/validador_integridade_pdv.dart';
 import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.dart';
 
@@ -262,7 +263,7 @@ class RoteadorOperacoesPdvHttpHelper {
           pedido: pedidoParaAcao,
           ehNovo: idx == -1 && !pedidoParaAcao.excluido,
         );
-        await _reconciliarTurnosFechadosSeNecessario(
+        await reconciliarTurnosFechadosSeNecessario(
           servidor: servidor,
           lojaId: lojaAtual.id,
           pedido: pedidoParaAcao,
@@ -508,16 +509,14 @@ class RoteadorOperacoesPdvHttpHelper {
     }
   }
 
-  static Future<void> _reconciliarTurnosFechadosSeNecessario({
+  static Future<void> reconciliarTurnosFechadosSeNecessario({
     required ServidorRedeLocal servidor,
     required String lojaId,
     required PedidoLoja pedido,
   }) async {
     final pdv = servidor.pdvProvider;
     if (pdv == null) return;
-    if (pedido.excluido ||
-        pedido.status == StatusPedido.cancelado ||
-        pedido.status == StatusPedido.novo) {
+    if (pedido.status == StatusPedido.novo) {
       return;
     }
     final loja = pdv.buscarPorId(lojaId);
@@ -545,13 +544,22 @@ class RoteadorOperacoesPdvHttpHelper {
       dataFim: maxFechamento,
     );
 
+    var houveAlteracao = false;
     await pdv.mutarLojaAsyncInterno(lojaId, (l) {
       final mapaPedidos = <String, PedidoLoja>{
         for (final p in pedidosBancoPeriodo) p.id: p,
       };
       for (final p in l.pedidosLoja) {
-        mapaPedidos[p.id] = p;
+        final ant = mapaPedidos[p.id];
+        mapaPedidos[p.id] = ant == null
+            ? p
+            : ConsolidadorPedidosETurnos.mesclarDoisPedidos(ant, p);
       }
+      final antAtual = mapaPedidos[pedido.id];
+      mapaPedidos[pedido.id] = antAtual == null
+          ? pedido
+          : ConsolidadorPedidosETurnos.mesclarDoisPedidos(antAtual, pedido);
+
       final todosPedidosJanela = mapaPedidos.values.toList();
       var mudou = false;
       final novosTurnos = l.turnosCaixa.map((t) {
@@ -564,20 +572,21 @@ class RoteadorOperacoesPdvHttpHelper {
           t,
           todosPedidosJanela,
         );
-        if (rec.saldoEsperadoFechamento != t.saldoEsperadoFechamento ||
-            rec.vendasDinheiroFechamento != t.vendasDinheiroFechamento) {
+        if (!identical(rec, t)) {
           mudou = true;
           return rec;
         }
         return t;
       }).toList();
+      houveAlteracao = mudou;
       return mudou ? l.copyWith(turnosCaixa: novosTurnos) : null;
     });
+    if (!houveAlteracao) return;
     final lojaAtualizada = pdv.buscarPorId(lojaId);
     if (lojaAtualizada != null) {
       servidor.notificarTodos({
         'tipo': 'loja_atualizada',
-        'loja': lojaAtualizada.toJson(),
+        'loja': DeltaLojaHelper.compactarParaRede(lojaAtualizada).toJson(),
         'ehLojaAtivaServidor': servidor.lojaAtiva?.id == lojaAtualizada.id,
       });
     }

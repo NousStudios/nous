@@ -8,6 +8,7 @@ import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:nous/src/features/pdv/services/rede_local/cliente_rede_local.dart';
 import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.dart';
 import 'package:nous/src/features/pdv/views/widgets/ajustes_loja/bloco_atalhos_teclado_widget.dart';
+import 'package:nous/src/features/pdv/views/widgets/ajustes_loja/bloco_baixa_estoque_venda_widget.dart';
 import 'package:nous/src/features/pdv/views/widgets/ajustes_loja/bloco_sons_alertas_widget.dart';
 import 'package:nous/src/features/pdv/views/widgets/ajustes_loja/bloco_tempo_conclusao_widget.dart';
 import 'package:nous/src/features/pdv/views/widgets/seletor_layouts_desktop_widget.dart';
@@ -23,6 +24,7 @@ class AbaAjustesLojaWidget extends StatelessWidget {
   final bool tecladoFisicoDetectado;
   final Map<String, String> atalhosTeclado;
   final int tempoConclusaoMinutos;
+  final bool perguntarBaixaEstoqueAoVender;
   final Map<String, String> sonsAlertas;
   final List<String> arquivosAudio;
   final Map<String, String> descricoesAnexos;
@@ -33,6 +35,7 @@ class AbaAjustesLojaWidget extends StatelessWidget {
   final VoidCallback onAlternarLayout;
   final void Function(String tecla, String? acao) onSalvarAtalho;
   final void Function(int minutos) onSalvarTempoConclusao;
+  final ValueChanged<bool> onSalvarPerguntarBaixaEstoqueAoVender;
   final void Function(String chave, String valor) onSalvarSomAlerta;
   final void Function(BuildContext context, AppTheme theme)
       onConfirmarResetTransacoes;
@@ -47,6 +50,7 @@ class AbaAjustesLojaWidget extends StatelessWidget {
     required this.tecladoFisicoDetectado,
     required this.atalhosTeclado,
     required this.tempoConclusaoMinutos,
+    this.perguntarBaixaEstoqueAoVender = true,
     required this.sonsAlertas,
     required this.arquivosAudio,
     required this.descricoesAnexos,
@@ -57,6 +61,7 @@ class AbaAjustesLojaWidget extends StatelessWidget {
     required this.onAlternarLayout,
     required this.onSalvarAtalho,
     required this.onSalvarTempoConclusao,
+    required this.onSalvarPerguntarBaixaEstoqueAoVender,
     required this.onSalvarSomAlerta,
     required this.onConfirmarResetTransacoes,
   });
@@ -462,6 +467,14 @@ class AbaAjustesLojaWidget extends StatelessWidget {
       onSalvarAtalho: onSalvarAtalho,
     );
 
+    final blocoBaixaEstoque = BlocoBaixaEstoqueVendaWidget(
+      theme: theme,
+      decoracaoBloco: decoracaoBloco,
+      podeEditar: possoEditarDados,
+      perguntarBaixaEstoqueAoVender: perguntarBaixaEstoqueAoVender,
+      onAlterarPerguntarBaixaEstoque: onSalvarPerguntarBaixaEstoqueAoVender,
+    );
+
     final blocoTempo = BlocoTempoConclusaoWidget(
       theme: theme,
       decoracaoBloco: decoracaoBloco,
@@ -510,6 +523,8 @@ class AbaAjustesLojaWidget extends StatelessWidget {
               Expanded(
                 child: Column(
                   children: [
+                    blocoBaixaEstoque,
+                    const SizedBox(height: 16),
                     blocoTempo,
                     const SizedBox(height: 16),
                     blocoSons,
@@ -536,6 +551,8 @@ class AbaAjustesLojaWidget extends StatelessWidget {
           const SizedBox(height: 16),
           blocoAtalhos,
         ],
+        const SizedBox(height: 16),
+        blocoBaixaEstoque,
         const SizedBox(height: 16),
         blocoTempo,
         const SizedBox(height: 16),

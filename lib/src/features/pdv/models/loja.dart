@@ -69,6 +69,7 @@ class Loja {
 
   final ConfiguracoesImpressora configuracoesImpressora;
   final int tempoConclusaoMinutos;
+  final bool perguntarBaixaEstoqueAoVender;
   final Map<String, String> sonsAlertas;
   final Map<String, String> atalhosTeclado;
   final bool layoutExpandido;
@@ -160,6 +161,7 @@ class Loja {
     this.descricoesAnexos = const {},
     this.configuracoesImpressora = const ConfiguracoesImpressora(),
     this.tempoConclusaoMinutos = 0,
+    this.perguntarBaixaEstoqueAoVender = true,
     this.sonsAlertas = const {},
     this.atalhosTeclado = const {},
     this.layoutExpandido = false,
@@ -220,6 +222,7 @@ class Loja {
     Map<String, String>? descricoesAnexos,
     ConfiguracoesImpressora? configuracoesImpressora,
     int? tempoConclusaoMinutos,
+    bool? perguntarBaixaEstoqueAoVender,
     Map<String, String>? sonsAlertas,
     Map<String, String>? atalhosTeclado,
     bool? layoutExpandido,
@@ -285,6 +288,8 @@ class Loja {
           configuracoesImpressora ?? this.configuracoesImpressora,
       tempoConclusaoMinutos:
           tempoConclusaoMinutos ?? this.tempoConclusaoMinutos,
+      perguntarBaixaEstoqueAoVender:
+          perguntarBaixaEstoqueAoVender ?? this.perguntarBaixaEstoqueAoVender,
       sonsAlertas: sonsAlertas ?? this.sonsAlertas,
       atalhosTeclado: atalhosTeclado ?? this.atalhosTeclado,
       layoutExpandido: layoutExpandido ?? this.layoutExpandido,
@@ -305,7 +310,7 @@ class Loja {
     );
   }
 
-  Map<String, dynamic> toJson() {
+  Map<String, dynamic> toJson({bool incluirColecoesExtraidas = true}) {
     return {
       'id': id,
       'cpfDonoOriginal': cpfDonoOriginal,
@@ -325,11 +330,17 @@ class Loja {
       'itensLoja': itensLoja.map((i) => i.toJson()).toList(),
       'gruposComponentesLoja':
           gruposComponentesLoja.map((g) => g.toJson()).toList(),
-      'clientesLoja': clientesLoja.map((c) => c.toJson()).toList(),
+      'clientesLoja': incluirColecoesExtraidas
+          ? clientesLoja.map((c) => c.toJson()).toList()
+          : const <Map<String, dynamic>>[],
       'fornecedoresLoja':
           fornecedoresLoja.map((f) => f.toJson()).toList(),
-      'pedidosLoja': pedidosLoja.map((p) => p.toJson()).toList(),
-      'acoes': acoes.map((a) => a.toJson()).toList(),
+      'pedidosLoja': incluirColecoesExtraidas
+          ? pedidosLoja.map((p) => p.toJson()).toList()
+          : const <Map<String, dynamic>>[],
+      'acoes': incluirColecoesExtraidas
+          ? acoes.map((a) => a.toJson()).toList()
+          : const <Map<String, dynamic>>[],
       'membros': membros.map((m) => m.toJson()).toList(),
       'cargosPersonalizados':
           cargosPersonalizados.map((c) => c.toJson()).toList(),
@@ -337,17 +348,25 @@ class Loja {
         (cargo, perms) => MapEntry(cargo, perms),
       ),
       'mesas': mesas.map((m) => m.toJson()).toList(),
-      'movimentosEstoque':
-          movimentosEstoque.map((m) => m.toJson()).toList(),
-      'pagamentosFuncionarios':
-          pagamentosFuncionarios.map((p) => p.toJson()).toList(),
-      'turnosCaixa': turnosCaixa.map((t) => t.toJson()).toList(),
+      'movimentosEstoque': incluirColecoesExtraidas
+          ? movimentosEstoque.map((m) => m.toJson()).toList()
+          : const <Map<String, dynamic>>[],
+      'pagamentosFuncionarios': incluirColecoesExtraidas
+          ? pagamentosFuncionarios.map((p) => p.toJson()).toList()
+          : const <Map<String, dynamic>>[],
+      'turnosCaixa': incluirColecoesExtraidas
+          ? turnosCaixa.map((t) => t.toJson()).toList()
+          : const <Map<String, dynamic>>[],
       'pedidosProgramados':
           pedidosProgramados.map((p) => p.toJson()).toList(),
-      'gastosDiarios': gastosDiarios.map((g) => g.toJson()).toList(),
+      'gastosDiarios': incluirColecoesExtraidas
+          ? gastosDiarios.map((g) => g.toJson()).toList()
+          : const <Map<String, dynamic>>[],
       'gastosFixos': gastosFixos.map((g) => g.toJson()).toList(),
       'contratosTrabalho': contratosTrabalho.map((c) => c.toJson()).toList(),
-      'registrosPonto': registrosPonto.map((r) => r.toJson()).toList(),
+      'registrosPonto': incluirColecoesExtraidas
+          ? registrosPonto.map((r) => r.toJson()).toList()
+          : const <Map<String, dynamic>>[],
       'escalasTrabalho': escalasTrabalho.map((e) => e.toJson()).toList(),
       'galeria': galeria,
       'arquivos': arquivos,
@@ -357,6 +376,7 @@ class Loja {
       'descricoesAnexos': descricoesAnexos,
       'configuracoesImpressora': configuracoesImpressora.toJson(),
       'tempoConclusaoMinutos': tempoConclusaoMinutos,
+      'perguntarBaixaEstoqueAoVender': perguntarBaixaEstoqueAoVender,
       'sonsAlertas': sonsAlertas,
       'atalhosTeclado': atalhosTeclado,
       'layoutExpandido': layoutExpandido,
@@ -498,6 +518,8 @@ class Loja {
             ),
       tempoConclusaoMinutos:
           (json['tempoConclusaoMinutos'] as num?)?.toInt() ?? 0,
+      perguntarBaixaEstoqueAoVender:
+          json['perguntarBaixaEstoqueAoVender'] as bool? ?? true,
       sonsAlertas:
           (json['sonsAlertas'] as Map<dynamic, dynamic>? ?? const {})
               .map((k, v) => MapEntry(k.toString(), v.toString())),

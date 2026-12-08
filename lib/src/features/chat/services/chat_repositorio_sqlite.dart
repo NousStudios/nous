@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:nous/src/core/services/banco_dados_service.dart';
+import 'package:nous/src/core/services/relogio_rede_service.dart';
 import 'package:nous/src/features/chat/models/mensagem_chat.dart';
 import 'package:nous/src/features/chat/services/chat_outbox_e_recibos_service.dart';
 import 'package:nous/src/features/chat/services/helpers/chat_sqlite_mensagem_mapper.dart';
@@ -126,9 +127,15 @@ class ChatRepositorioSqlite {
     if (leitorEhLoja) {
       final idLimpo =
           idLeitor.startsWith('loja_') ? idLeitor.substring(5) : idLeitor;
+      final agoraIso = RelogioRedeService.agora().toIso8601String();
       final alterados = await db.update(
         'mensagens_chat',
-        {'lida': 1, 'entregue': 1, 'status_envio': 'lida'},
+        {
+          'lida': 1,
+          'entregue': 1,
+          'status_envio': 'lida',
+          'atualizada_em': agoraIso,
+        },
         where:
             'conversa_id = ? AND lida = 0 AND remetente_id NOT IN (?, ?) AND remetente_id NOT LIKE \'loja_%\'',
         whereArgs: [conversaId, idLimpo, 'loja_$idLimpo'],
@@ -143,15 +150,26 @@ class ChatRepositorioSqlite {
     }
 
     final leitorNorm = normalizarCpf(idLeitor);
-    final filtroLoja = conversaId.startsWith('loja_')
-        ? ' AND remetente_id LIKE \'loja_%\''
-        : '';
+    final agoraIso = RelogioRedeService.agora().toIso8601String();
+    final idsConversa = <String>[conversaId];
+    final matchDirect =
+        RegExp(r'^user_(\d{11})_user_(\d{11})$').firstMatch(conversaId);
+    if (matchDirect != null) {
+      final inverso = 'user_${matchDirect.group(2)}_user_${matchDirect.group(1)}';
+      if (inverso != conversaId) idsConversa.add(inverso);
+    }
+    final placeholdersConv = List.filled(idsConversa.length, '?').join(',');
     final alterados = await db.update(
       'mensagens_chat',
-      {'lida': 1, 'entregue': 1, 'status_envio': 'lida'},
+      {
+        'lida': 1,
+        'entregue': 1,
+        'status_envio': 'lida',
+        'atualizada_em': agoraIso,
+      },
       where:
-          'conversa_id = ? AND lida = 0 AND remetente_id NOT IN (?, ?, ?)$filtroLoja',
-      whereArgs: [conversaId, idLeitor, leitorNorm, 'user_$leitorNorm'],
+          'conversa_id IN ($placeholdersConv) AND lida = 0 AND remetente_id NOT IN (?, ?, ?)',
+      whereArgs: [...idsConversa, idLeitor, leitorNorm, 'user_$leitorNorm'],
     );
     if (alterados > 0) {
       await ChatOutboxERecibosService.registrarLeituraConversa(
@@ -168,20 +186,31 @@ class ChatRepositorioSqlite {
     String idLeitor,
   ) async {
     final db = await obterDb();
+    final idLimpo =
+        lojaId.startsWith('loja_') ? lojaId.substring(5) : lojaId;
     final leitorNorm = normalizarCpf(idLeitor);
+    final agoraIso = RelogioRedeService.agora().toIso8601String();
 
     final alterados = await db.update(
       'mensagens_chat',
-      {'lida': 1, 'status_envio': 'lida'},
+      {
+        'lida': 1,
+        'entregue': 1,
+        'status_envio': 'lida',
+        'atualizada_em': agoraIso,
+      },
       where:
-          '(destinatario_id = ? OR conversa_id LIKE ?) AND remetente_id NOT IN (?, ?, ?, ?) AND lida = 0',
+          '(destinatario_id IN (?, ?) OR conversa_id LIKE ?) '
+          'AND remetente_id NOT IN (?, ?, ?, ?, ?) AND lida = 0',
       whereArgs: [
-        lojaId,
-        'loja_${lojaId}_%',
+        idLimpo,
+        'loja_$idLimpo',
+        'loja_${idLimpo}_%',
         idLeitor,
         leitorNorm,
         'user_$leitorNorm',
-        lojaId,
+        idLimpo,
+        'loja_$idLimpo',
       ],
     );
 

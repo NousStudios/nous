@@ -40,9 +40,15 @@ class ExportadorPdfExtratoCliente {
     final todosAbates = <({int numeroPedido, PagamentoFiado pg})>[];
 
     for (final p in pedidos) {
-      if (p.status != StatusPedido.cancelado) {
+      if (p.status != StatusPedido.cancelado && !p.excluido) {
         totalComprado += p.valor;
-        totalJaPago += p.quitado ? p.valor : p.valorPago;
+        if (p.temAPrazo) {
+          totalJaPago += p.valorPagoEfetivo;
+        } else if (p.status == StatusPedido.concluido || p.estaQuitado) {
+          totalJaPago += p.valor;
+        } else {
+          totalJaPago += p.valorPagoEfetivo;
+        }
       }
       if (p.aPrazoEmAberto) {
         dividaEmAberto += p.valorRestante;
@@ -247,9 +253,9 @@ class ExportadorPdfExtratoCliente {
                           ? p.formaPagamento
                           : 'Não inf.');
                   final detalhePrazo = p.temAPrazo
-                      ? (p.quitado
+                      ? (p.estaQuitado
                           ? '\n(Quitado)'
-                          : '\n(Pago: ${PdfFormatacaoUtil.valor(p.valorPago)} | Falta: ${PdfFormatacaoUtil.valor(p.valorRestante)})')
+                          : '\n(Pago: ${PdfFormatacaoUtil.valor(p.valorPagoEfetivo)} | Falta: ${PdfFormatacaoUtil.valor(p.valorRestante)})')
                       : '';
                   final pagamentosTexto = '$basePagamentos$detalhePrazo';
 

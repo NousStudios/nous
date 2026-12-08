@@ -248,6 +248,22 @@ class ChatMensagemPersistenciaHelper {
     required bool editada,
     required bool usarRelogioRedeAoCriar,
   }) async {
+    // Preserva exclusão lógica existente para que mensagens apagadas nunca
+    // ressuscitem em um re-sync via ConflictAlgorithm.replace.
+    var jaExcluida = false;
+    try {
+      final exRows = await db.query(
+        'mensagens_chat',
+        columns: ['excluido'],
+        where: 'id = ?',
+        whereArgs: [mensagemPersistida.id],
+        limit: 1,
+      );
+      if (exRows.isNotEmpty) {
+        jaExcluida = (exRows.first['excluido'] as int? ?? 0) == 1;
+      }
+    } catch (_) {}
+
     await db.insert('mensagens_chat', {
       'id': mensagemPersistida.id,
       'conversa_id': mensagemPersistida.conversaId,
@@ -259,7 +275,8 @@ class ChatMensagemPersistenciaHelper {
       'data_hora': mensagemPersistida.dataHora.toIso8601String(),
       'nome_atendente': mensagemPersistida.nomeAtendente,
       'cpf_atendente': mensagemPersistida.cpfAtendente,
-      'lida': lida ? 1 : 0,
+      'lida': jaExcluida ? 1 : (lida ? 1 : 0),
+      'excluido': jaExcluida ? 1 : 0,
       'tipo': mensagemPersistida.tipo,
       'caminho_anexo': mensagemPersistida.caminhoAnexo,
       'nome_anexo': mensagemPersistida.nomeAnexo,

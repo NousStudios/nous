@@ -190,7 +190,13 @@ class ExportadorPdfFinanceiro {
             pw.Text('Entradas por forma de pagamento', style: estiloSecao),
           );
           blocos.add(pw.SizedBox(height: 6));
+          double totalAPrazoPeriodo = 0;
           for (final forma in kFormasDePagamento) {
+            final lower = forma.trim().toLowerCase();
+            if (lower == 'à prazo' || lower == 'a prazo') {
+              totalAPrazoPeriodo += entradasPorForma[forma] ?? 0;
+              continue;
+            }
             blocos.add(
               linhaDupla(forma, PdfFormatacaoUtil.valor(entradasPorForma[forma] ?? 0)),
             );
@@ -199,6 +205,14 @@ class ExportadorPdfFinanceiro {
             linhaDupla('Total de entradas', PdfFormatacaoUtil.valor(totalEntradas),
                 negrito: true),
           );
+          if (totalAPrazoPeriodo > 0.005) {
+            blocos.add(
+              linhaDupla(
+                'Vendas À Prazo (informativo)',
+                PdfFormatacaoUtil.valor(totalAPrazoPeriodo),
+              ),
+            );
+          }
 
           if (vendasOrdenadas.isNotEmpty) {
             blocos.add(pw.SizedBox(height: 16));

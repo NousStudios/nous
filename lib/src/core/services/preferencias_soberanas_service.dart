@@ -271,8 +271,27 @@ class PreferenciasSoberanasService {
           limit: 1,
         );
         var deveGravar = false;
+        var valorFinal = valor;
         if (existentes.isEmpty) {
           deveGravar = true;
+        } else if (chave.startsWith('nous_notificacoes_dispensadas_')) {
+          // União monotônica de notificações já dispensadas: nunca apaga dispensas
+          // locais quando outro dispositivo envia uma lista menor/mais antiga.
+          try {
+            final localList =
+                (jsonDecode(existentes.first['valor']?.toString() ?? '[]')
+                        as List)
+                    .map((e) => e.toString())
+                    .toSet();
+            final remoteList = (jsonDecode(valor) as List)
+                .map((e) => e.toString())
+                .toSet();
+            final uniao = {...localList, ...remoteList}.toList();
+            if (uniao.length > localList.length) {
+              valorFinal = jsonEncode(uniao);
+              deveGravar = true;
+            }
+          } catch (_) {}
         } else {
           final atualizadoLocal = DateTime.tryParse(
             existentes.first['atualizado_em']?.toString() ?? '',
@@ -293,12 +312,12 @@ class PreferenciasSoberanasService {
             'preferencias_usuario',
             {
               'chave': chave,
-              'valor': valor,
+              'valor': valorFinal,
               'atualizado_em': isoEfetivo,
             },
             conflictAlgorithm: ConflictAlgorithm.replace,
           );
-          await _espelharEmSharedPreferences(prefs, chave, valor);
+          await _espelharEmSharedPreferences(prefs, chave, valorFinal);
           chavesAtualizadas.add(chave);
         }
       }

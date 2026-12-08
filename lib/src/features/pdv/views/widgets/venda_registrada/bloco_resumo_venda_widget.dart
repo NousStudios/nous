@@ -357,8 +357,8 @@ class BlocoResumoVendaWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     final pagamentos = pedido.todosPagamentos;
     final temAPrazo = pedido.temAPrazo;
-    final pago = pedido.quitado ? pedido.valor : pedido.valorPago;
-    final restante = pedido.quitado ? 0.0 : pedido.valorRestante;
+    final pago = pedido.estaQuitado ? pedido.valor : pedido.valorPagoEfetivo;
+    final restante = pedido.estaQuitado ? 0.0 : pedido.valorRestante;
 
     return Center(
       child: Container(

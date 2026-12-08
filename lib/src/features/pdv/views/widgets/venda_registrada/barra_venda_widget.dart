@@ -62,8 +62,8 @@ class _BarraVendaWidgetState extends State<BarraVendaWidget> {
       _dataHora(pedido.dataHora),
       if (formas.isNotEmpty) formas,
       if (pedido.aPrazoEmAberto) 'em aberto',
-      if (pedido.aPrazoEmAberto && pedido.valorPago > 0)
-        'pago ${_valor(pedido.valorPago)}',
+      if (pedido.aPrazoEmAberto && pedido.valorPagoEfetivo > 0)
+        'pago ${_valor(pedido.valorPagoEfetivo)}',
       if (temAPrazo && pedido.quitado) 'quitado',
     ].join(' • ');
   }

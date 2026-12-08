@@ -315,8 +315,10 @@ class _FinanceiroViewState extends State<FinanceiroView> {
         rotuloPeriodo: _rotuloPeriodoAtual,
         vendasConcluidas: _vendasConcluidas,
         pedidosAceitos: _pedidosAceitos,
+        todosPedidos: _todosPedidosDisponiveis(loja),
         desde: _inicioDoPeriodo,
         ate: _fimDoPeriodo,
+        desconsiderarQuitacoesDividas: _desconsiderarQuitacoesDividas,
         contarEstoque: _contarEstoque,
       );
       if (!mounted) return;

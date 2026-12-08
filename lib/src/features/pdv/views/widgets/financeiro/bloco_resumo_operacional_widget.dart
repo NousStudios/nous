@@ -129,21 +129,22 @@ class BlocoResumoOperacionalWidget extends StatelessWidget {
     }).toList();
 
     final totalVendas = pedidosPeriodoConcluidos.length;
-    final faturamento = totalEntradasReais ??
-        pedidosPeriodoConcluidos.fold<double>(
-          0.0,
-          (soma, p) => soma + p.valor,
-        );
+    final valorVendasPeriodo = pedidosPeriodoConcluidos.fold<double>(
+      0.0,
+      (soma, p) => soma + p.valor,
+    );
+    final faturamento = totalEntradasReais ?? valorVendasPeriodo;
     final totalEmAberto = pedidosPeriodoEmAberto.fold<double>(
       0.0,
       (soma, p) => soma + p.valorRestante,
     );
-    final ticketMedio = totalVendas == 0 ? 0.0 : faturamento / totalVendas;
+    final ticketMedio =
+        totalVendas == 0 ? 0.0 : valorVendasPeriodo / totalVendas;
     final totalGastosDeclarados =
-        gastosDiarios.fold<double>(0.0, (soma, g) => soma + g.valor);
+        FinanceiroOperacoesHelper.obterTotalGastosPagos(gastosDiarios);
     final saldoOperacional = faturamento - totalGastosDeclarados;
 
-    // Cálculo do Total Devido (Passivo pendente a prazo no período: diárias, compras estoque, gastos avulsos)
+    // Cálculo do Total Devido (Passivo pendente no período: diárias, compras estoque, gastos avulsos)
     bool dentroDoPeriodo(DateTime data) {
       if (desde != null && data.isBefore(desde!)) return false;
       if (ate != null && data.isAfter(ate!)) return false;
@@ -154,20 +155,20 @@ class BlocoResumoOperacionalWidget extends StatelessWidget {
         .where((p) =>
             !p.excluido &&
             dentroDoPeriodo(p.dataHora) &&
-            p.formaPagamento.toLowerCase().contains('prazo') &&
-            !p.pago)
+            !FinanceiroOperacoesHelper.despesaPaga(p.pago, p.formaPagamento))
         .fold<double>(0.0, (s, p) => s + p.valor);
 
     final comprasEstoqueDevidas = loja!.movimentosEstoque
         .where((m) =>
             !m.excluido &&
             dentroDoPeriodo(m.dataHora) &&
-            m.formaPagamento.toLowerCase().contains('prazo') &&
-            !m.pago)
+            !FinanceiroOperacoesHelper.despesaPaga(m.pago, m.formaPagamento))
         .fold<double>(0.0, (s, m) => s + m.custoTotal);
 
     final gastosDiariosDevidos = gastosDiarios
-        .where((g) => g.formaPagamento.toLowerCase().contains('prazo') && !g.pago)
+        .where((g) =>
+            !g.excluido &&
+            !FinanceiroOperacoesHelper.despesaPaga(g.pago, g.formaPagamento))
         .fold<double>(0.0, (s, g) => s + g.valor);
 
     final totalDevido =

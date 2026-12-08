@@ -14,13 +14,34 @@ class GastosDiariosRepositorioLoja {
     String lojaId, {
     int? limite = limitePadraoMemoria,
     DatabaseExecutor? executor,
-  }) {
-    return carregarPaginado(
+  }) async {
+    final recentes = await carregarPaginado(
       lojaId: lojaId,
       limite: limite,
       offset: 0,
       executor: executor,
     );
+    if (limite == null || limite <= 0) return recentes;
+
+    final db = executor ?? await BancoDadosService.db;
+    final naoPagosRows = await db.query(
+      'gastos_diarios_loja',
+      where: 'loja_id = ? AND dados_json LIKE ?',
+      whereArgs: [lojaId, '%"pago":false%'],
+      orderBy: 'data_hora DESC',
+    );
+    if (naoPagosRows.isEmpty) return recentes;
+
+    final mapa = <String, GastoDiario>{for (final g in recentes) g.id: g};
+    for (final r in naoPagosRows) {
+      final gasto =
+          GastoDiario.fromJson(jsonDecode(r['dados_json'] as String));
+      if (!gasto.excluido && !gasto.pago) {
+        mapa.putIfAbsent(gasto.id, () => gasto);
+      }
+    }
+    return mapa.values.toList()
+      ..sort((a, b) => b.dataHora.compareTo(a.dataHora));
   }
 
   static Future<List<GastoDiario>> carregarPaginado({

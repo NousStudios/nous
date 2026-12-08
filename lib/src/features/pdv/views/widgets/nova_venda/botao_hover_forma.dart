@@ -22,6 +22,7 @@ class BotaoHoverForma extends StatefulWidget {
 
 class _BotaoHoverFormaState extends State<BotaoHoverForma> {
   bool _hover = false;
+  bool _focado = false;
 
   @override
   Widget build(BuildContext context) {
@@ -39,8 +40,8 @@ class _BotaoHoverFormaState extends State<BotaoHoverForma> {
 
     final corBorda = ativo
         ? theme.textColor
-        : (_hover
-            ? theme.borderColor
+        : ((_hover || _focado)
+            ? theme.textColor.withValues(alpha: 0.85)
             : theme.borderColor.withValues(alpha: 0.6));
 
     final corTexto = ativo
@@ -53,8 +54,15 @@ class _BotaoHoverFormaState extends State<BotaoHoverForma> {
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hover = true),
       onExit: (_) => setState(() => _hover = false),
-      child: GestureDetector(
+      child: InkWell(
         onTap: widget.aoClicar,
+        onFocusChange: (focado) {
+          if (_focado != focado) {
+            setState(() => _focado = focado);
+          }
+        },
+        borderRadius: BorderRadius.circular(10),
+        focusColor: theme.buttonColor.withValues(alpha: 0.16),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 140),
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
@@ -63,7 +71,7 @@ class _BotaoHoverFormaState extends State<BotaoHoverForma> {
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
               color: corBorda,
-              width: ativo ? 1.6 : 1.0,
+              width: (ativo || _focado) ? 1.6 : 1.0,
             ),
           ),
           child: Center(

@@ -12,6 +12,8 @@ class Cliente {
   final String descricao;
   final String foto;
   final double fretePadrao;
+  final DateTime? atualizadaEm;
+  final bool excluido;
 
   const Cliente({
     required this.id,
@@ -25,6 +27,8 @@ class Cliente {
     this.descricao = '',
     this.foto = '',
     this.fretePadrao = 0.0,
+    this.atualizadaEm,
+    this.excluido = false,
   });
 
   Cliente copyWith({
@@ -38,6 +42,8 @@ class Cliente {
     String? descricao,
     String? foto,
     double? fretePadrao,
+    DateTime? atualizadaEm,
+    bool? excluido,
   }) {
     return Cliente(
       id: id,
@@ -51,6 +57,8 @@ class Cliente {
       descricao: descricao ?? this.descricao,
       foto: foto ?? this.foto,
       fretePadrao: fretePadrao ?? this.fretePadrao,
+      atualizadaEm: atualizadaEm ?? this.atualizadaEm,
+      excluido: excluido ?? this.excluido,
     );
   }
 
@@ -67,6 +75,8 @@ class Cliente {
       'descricao': descricao,
       'foto': foto,
       'fretePadrao': fretePadrao,
+      if (atualizadaEm != null) 'atualizadaEm': atualizadaEm!.toIso8601String(),
+      'excluido': excluido,
     };
   }
 
@@ -83,6 +93,10 @@ class Cliente {
       descricao: json['descricao'] as String? ?? '',
       foto: json['foto'] as String? ?? '',
       fretePadrao: (json['fretePadrao'] as num?)?.toDouble() ?? 0.0,
+      atualizadaEm: json['atualizadaEm'] != null
+          ? DateTime.tryParse(json['atualizadaEm'] as String)
+          : null,
+      excluido: json['excluido'] as bool? ?? false,
     );
   }
 

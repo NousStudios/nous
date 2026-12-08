@@ -13,8 +13,10 @@ import 'package:nous/src/features/pdv/services/loja/consolidador_loja_local.dart
 import 'package:nous/src/features/pdv/services/loja/lojas_excluidas_service.dart';
 import 'package:nous/src/features/pdv/services/lojas_service.dart';
 import 'package:nous/src/features/pdv/services/rede_local/handlers/autorizador_loja_balcao.dart';
+import 'package:nous/src/features/pdv/services/rede_local/handlers/helpers/roteador_operacoes_pdv_http_helper.dart';
 import 'package:nous/src/features/pdv/services/rede_local/handlers/servidor_ws_message_handler.dart';
 import 'package:nous/src/features/pdv/services/rede_local/helpers/validador_integridade_pdv.dart';
+import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.dart';
 
 /// Helper para processamento de eventos de pedidos, clientes, lojas e convites no servidor WS.
 class ServidorWsPdvConvitesHelper {
@@ -151,6 +153,11 @@ class ServidorWsPdvConvitesHelper {
         }
       }
       await ctx.pdvProvider!.atualizarListasLoja(lojaAtual.id, pedidos: pedidos);
+      await RoteadorOperacoesPdvHttpHelper.reconciliarTurnosFechadosSeNecessario(
+        servidor: ServidorRedeLocal(),
+        lojaId: lojaAtual.id,
+        pedido: pedidoFinal,
+      );
 
       if (ehNovo) {
         SomService.tocarEvento(

@@ -43,11 +43,18 @@ class CancelarPedidoDialog extends StatefulWidget {
 
 class _CancelarPedidoDialogState extends State<CancelarPedidoDialog> {
   final _motivoController = TextEditingController();
-  bool _devolverEstoque = true;
+  late bool _devolverEstoque;
   String _erro = '';
 
   AppTheme get theme => widget.theme;
   PedidoLoja get pedido => widget.pedido;
+
+  @override
+  void initState() {
+    super.initState();
+    // Pedidos 'novo' ainda não tiveram baixa de estoque; só sugere devolver se já foi aceito/concluído.
+    _devolverEstoque = widget.pedido.status != StatusPedido.novo;
+  }
 
   @override
   void dispose() {

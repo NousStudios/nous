@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:nous/src/core/services/preferencias_soberanas_service.dart';
+import 'package:nous/src/core/services/relogio_rede_service.dart';
 import 'package:nous/src/features/auth/services/contas_nous_service.dart';
 import 'package:nous/src/features/chat/models/mensagem_chat.dart';
 import 'package:nous/src/features/chat/services/chat_service.dart';
@@ -50,7 +51,11 @@ class SincronizadorChatBalcao {
       if (desdeEfetivo != null) {
         queryParams['desde'] = desdeEfetivo.toIso8601String();
       }
-      final inicioSyncIso = DateTime.now().toIso8601String();
+      // Usa o relógio sincronizado com o balcão (com margem de segurança de 5s)
+      // para evitar que um relógio local adiantado pule mensagens novas.
+      final inicioSyncIso = RelogioRedeService.agora()
+          .subtract(const Duration(seconds: 5))
+          .toIso8601String();
       bool mensagensSincronizadasOk = false;
 
       // 1. Baixar conversas e grupos registrados no balcão

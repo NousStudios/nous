@@ -11,6 +11,7 @@ import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:nous/src/features/pdv/services/lojas_service.dart';
 import 'package:nous/src/features/pdv/services/rede_local/handlers/autorizador_loja_balcao.dart';
 import 'package:nous/src/features/pdv/services/rede_local/handlers/roteador_loja_pedidos.dart';
+import 'package:nous/src/features/pdv/services/rede_local/helpers/delta_loja_helper.dart';
 import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.dart';
 
 /// Atende rotas HTTP de mutação direta da entidade Loja (`POST /api/loja/atualizar`
@@ -143,21 +144,23 @@ class RoteadorLojaMutacaoHttpHelper {
                       .toList(),
                 );
 
-          if (servidor.lojaAtiva?.id == lojaConsolidada.id) {
-            servidor.lojaAtiva = lojaConsolidada;
+          final lojaPersistida =
+              await LojasService.salvarLojaIndividual(lojaConsolidada) ??
+                  lojaConsolidada;
+          if (servidor.lojaAtiva?.id == lojaPersistida.id) {
+            servidor.lojaAtiva = lojaPersistida;
           }
-          await LojasService.salvarLojaIndividual(lojaConsolidada);
-          await servidor.pdvProvider!.adicionarOuAtualizarLoja(lojaConsolidada);
-          if (lojaConsolidada.pedidosProgramados.isNotEmpty) {
+          await servidor.pdvProvider!.adicionarOuAtualizarLoja(lojaPersistida);
+          if (lojaPersistida.pedidosProgramados.isNotEmpty) {
             servidor.pdvProvider!
-                .verificarEGerarPedidosProgramados(lojaConsolidada.id)
+                .verificarEGerarPedidosProgramados(lojaPersistida.id)
                 .ignore();
           }
 
           servidor.notificarTodos({
             'tipo': 'loja_atualizada',
-            'loja': lojaConsolidada.toJson(),
-            'ehLojaAtivaServidor': servidor.lojaAtiva?.id == lojaConsolidada.id,
+            'loja': DeltaLojaHelper.compactarParaRede(lojaPersistida).toJson(),
+            'ehLojaAtivaServidor': servidor.lojaAtiva?.id == lojaPersistida.id,
           });
         } else {
           ServidorRedeLocal.responderJson(

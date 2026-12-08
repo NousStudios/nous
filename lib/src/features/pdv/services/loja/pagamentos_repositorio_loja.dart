@@ -21,11 +21,32 @@ class PagamentosRepositorioLoja {
       limit: usarLimite ? limite : null,
     );
 
-    return rows
-        .map((r) =>
-            PagamentoFuncionario.fromJson(jsonDecode(r['dados_json'] as String)))
-        .where((p) => !p.excluido)
-        .toList();
+    final mapa = <String, PagamentoFuncionario>{};
+    for (final r in rows) {
+      final pag =
+          PagamentoFuncionario.fromJson(jsonDecode(r['dados_json'] as String));
+      if (!pag.excluido) mapa[pag.id] = pag;
+    }
+
+    if (usarLimite) {
+      final naoPagosRows = await db.query(
+        'pagamentos_funcionarios',
+        where: 'loja_id = ? AND dados_json LIKE ?',
+        whereArgs: [lojaId, '%"pago":false%'],
+        orderBy: 'data_hora DESC',
+      );
+      for (final r in naoPagosRows) {
+        final pag = PagamentoFuncionario.fromJson(
+          jsonDecode(r['dados_json'] as String),
+        );
+        if (!pag.excluido && !pag.pago) {
+          mapa.putIfAbsent(pag.id, () => pag);
+        }
+      }
+    }
+
+    return mapa.values.toList()
+      ..sort((a, b) => b.dataHora.compareTo(a.dataHora));
   }
 
   static Future<void> salvarLote(
@@ -95,6 +116,10 @@ class PagamentosRepositorioLoja {
     if (dataFim != null) {
       condicoes.add('data_hora <= ?');
       args.add(dataFim.toIso8601String());
+    }
+    if (cpfFuncionario != null && cpfFuncionario.isNotEmpty) {
+      condicoes.add('dados_json LIKE ?');
+      args.add('%"cpf":"$cpfFuncionario"%');
     }
 
     final usarLimite = limite != null && limite > 0;

@@ -485,6 +485,10 @@ class ChatProcessadorRedeService {
           idConversaAtiva.isNotEmpty &&
           idConversaAtiva == mensagem.conversaId;
 
+      final jaEstavaLidaLocal = jaExisteLocal &&
+          ((msgsExistentes.first['lida'] as int? ?? 0) == 1 ||
+              (msgsExistentes.first['status_envio'] as String? ?? '') == 'lida');
+
       if (ehMinhaPropriaMensagem) {
         final statusAtualLocal = jaExisteLocal
             ? (msgsExistentes.first['status_envio'] as String? ?? 'enviada')
@@ -494,13 +498,14 @@ class ChatProcessadorRedeService {
           statusEnvio: statusAtualLocal == 'pendente' ? 'enviada' : statusAtualLocal,
         );
       } else {
+        final lidaEfetiva = usuarioEstaOlhandoConversa || jaEstavaLidaLocal;
         mensagem = mensagem.copyWith(
           enviadaPorMim: false,
-          statusEnvio: usuarioEstaOlhandoConversa ? 'lida' : 'recebida',
-          lida: usuarioEstaOlhandoConversa,
+          statusEnvio: lidaEfetiva ? 'lida' : 'recebida',
+          lida: lidaEfetiva,
           entregue: souDestinatarioReal ? true : mensagem.entregue,
         );
-        if (usuarioEstaOlhandoConversa) {
+        if (lidaEfetiva) {
           NotificacaoAndroidService.cancelarNotificacaoConversa(mensagem.conversaId);
         }
       }
@@ -516,10 +521,10 @@ class ChatProcessadorRedeService {
         final leitorIdEnvio = (ehConversaLoja && esteDispositivoOperaComoEstaLoja)
             ? 'loja_$lojaIdConv'
             : meuCpf;
-        if (usuarioEstaOlhandoConversa) {
+        if (usuarioEstaOlhandoConversa || jaEstavaLidaLocal) {
           ChatSincronizacaoService.despacharConfirmacaoLida(
               mensagem.conversaId, leitorIdEnvio);
-        } else {
+        } else if (!jaExisteLocal) {
           ChatSincronizacaoService.despacharConfirmacaoEntrega(
               mensagem.id, mensagem.conversaId);
 

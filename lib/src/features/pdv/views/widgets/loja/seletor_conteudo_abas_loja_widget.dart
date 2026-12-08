@@ -124,6 +124,7 @@ class SeletorConteudoAbasLojaWidget extends StatelessWidget {
   final bool tecladoFisicoDetectado;
   final Map<String, String> atalhosTeclado;
   final int tempoConclusaoMinutos;
+  final bool perguntarBaixaEstoqueAoVender;
   final Map<String, String> sonsAlertas;
   final List<String> acoesAtalhosDisponiveis;
   final List<String> teclasFuncao;
@@ -131,6 +132,7 @@ class SeletorConteudoAbasLojaWidget extends StatelessWidget {
   final VoidCallback onAlternarLayout;
   final void Function(String tecla, String? novoValor) onSalvarAtalho;
   final void Function(int minutos) onSalvarTempoConclusao;
+  final ValueChanged<bool> onSalvarPerguntarBaixaEstoqueAoVender;
   final void Function(String chave, String valor) onSalvarSomAlerta;
   final Future<void> Function(BuildContext context, AppTheme theme) onConfirmarResetTransacoes;
 
@@ -224,6 +226,7 @@ class SeletorConteudoAbasLojaWidget extends StatelessWidget {
     required this.tecladoFisicoDetectado,
     required this.atalhosTeclado,
     required this.tempoConclusaoMinutos,
+    this.perguntarBaixaEstoqueAoVender = true,
     required this.sonsAlertas,
     required this.acoesAtalhosDisponiveis,
     required this.teclasFuncao,
@@ -231,6 +234,7 @@ class SeletorConteudoAbasLojaWidget extends StatelessWidget {
     required this.onAlternarLayout,
     required this.onSalvarAtalho,
     required this.onSalvarTempoConclusao,
+    required this.onSalvarPerguntarBaixaEstoqueAoVender,
     required this.onSalvarSomAlerta,
     required this.onConfirmarResetTransacoes,
   });
@@ -405,6 +409,7 @@ class SeletorConteudoAbasLojaWidget extends StatelessWidget {
           tecladoFisicoDetectado: tecladoFisicoDetectado,
           atalhosTeclado: atalhosTeclado,
           tempoConclusaoMinutos: tempoConclusaoMinutos,
+          perguntarBaixaEstoqueAoVender: perguntarBaixaEstoqueAoVender,
           sonsAlertas: sonsAlertas,
           arquivosAudio: arquivosAudio,
           descricoesAnexos: descricoesAnexos,
@@ -415,6 +420,8 @@ class SeletorConteudoAbasLojaWidget extends StatelessWidget {
           onAlternarLayout: onAlternarLayout,
           onSalvarAtalho: onSalvarAtalho,
           onSalvarTempoConclusao: onSalvarTempoConclusao,
+          onSalvarPerguntarBaixaEstoqueAoVender:
+              onSalvarPerguntarBaixaEstoqueAoVender,
           onSalvarSomAlerta: onSalvarSomAlerta,
           onConfirmarResetTransacoes: onConfirmarResetTransacoes,
         );

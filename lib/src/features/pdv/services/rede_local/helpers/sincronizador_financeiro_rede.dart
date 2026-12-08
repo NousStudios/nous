@@ -153,6 +153,20 @@ class SincronizadorFinanceiroRede {
         );
       }
 
+      final pagsLocais = await PagamentosRepositorioLoja.buscarPorIds(
+        lojaId,
+        pagsRemotos.map((p) => p.id),
+      );
+      final pagsParaSalvar = <PagamentoFuncionario>[];
+      for (final pr in pagsRemotos) {
+        final pl = pagsLocais[pr.id];
+        pagsParaSalvar.add(
+          pl != null
+              ? ConsolidadorLojaLocal.mesclarDoisPagamentosFuncionario(pl, pr)
+              : pr,
+        );
+      }
+
       final db = await BancoDadosService.db;
       await db.transaction((txn) async {
         await PedidosRepositorioLoja.salvarLote(
@@ -161,7 +175,7 @@ class SincronizadorFinanceiroRede {
           pedidosParaSalvar,
         );
         await MovimentosRepositorioLoja.salvarLote(txn, lojaId, movsParaSalvar);
-        await PagamentosRepositorioLoja.salvarLote(txn, lojaId, pagsRemotos);
+        await PagamentosRepositorioLoja.salvarLote(txn, lojaId, pagsParaSalvar);
         await GastosDiariosRepositorioLoja.salvarLote(
           txn,
           lojaId,
@@ -173,7 +187,7 @@ class SincronizadorFinanceiroRede {
       return ResultadoPeriodoFinanceiroRede(
         pedidos: pedidosParaSalvar.where((p) => !p.excluido).toList(),
         movimentos: movsParaSalvar.where((m) => !m.excluido).toList(),
-        pagamentos: pagsRemotos.where((p) => !p.excluido).toList(),
+        pagamentos: pagsParaSalvar.where((p) => !p.excluido).toList(),
         gastosDiarios: gastosParaSalvar.where((g) => !g.excluido).toList(),
         turnosCaixa: turnosParaSalvar.where((t) => !t.excluido).toList(),
       );

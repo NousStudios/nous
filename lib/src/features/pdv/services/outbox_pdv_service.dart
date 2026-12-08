@@ -203,6 +203,29 @@ class OutboxPdvService {
     return (entregues: entregues, falhas: falhas);
   }
 
+  /// Reativa eventos financeiros/operacionais que esgotaram tentativas em período
+  /// offline prolongado, permitindo nova tentativa segura após reconexão da rede.
+  static Future<int> reativarEsgotados({
+    String? lojaId,
+    int maxTentativas = 100,
+  }) async {
+    try {
+      final db = await _obterDb();
+      final temLoja = lojaId != null && lojaId.trim().isNotEmpty;
+      return await db.update(
+        'outbox_eventos',
+        {'tentativas': 0},
+        where: temLoja
+            ? 'loja_id = ? AND tentativas >= ?'
+            : 'tentativas >= ?',
+        whereArgs: temLoja ? [lojaId.trim(), maxTentativas] : [maxTentativas],
+      );
+    } catch (e) {
+      debugPrint('[OutboxPdvService] Erro ao reativar eventos esgotados: $e');
+      return 0;
+    }
+  }
+
   /// Remove todos os eventos pendentes associados a uma loja específica.
   static Future<void> limparPorLoja(String lojaId) async {
     if (lojaId.trim().isEmpty) return;

@@ -264,38 +264,71 @@ class _EditarItensObservacaoPedidoDialogState
     final resumoItens =
         _itens.map((i) => '${i.quantidade}x ${i.nomeExibicao}').join(', ');
 
+    bool ehPrazo(String forma) {
+      final f = forma.trim().toLowerCase();
+      return f == 'à prazo' || f == 'a prazo' || f.contains('prazo');
+    }
+
     final List<PagamentoParcial> pagamentosExtrasAtualizados;
     if (widget.pedido.pagamentosExtras.length == 1) {
       pagamentosExtrasAtualizados = [
         widget.pedido.pagamentosExtras.first.copyWith(valor: novoTotal),
       ];
     } else if (widget.pedido.pagamentosExtras.length > 1) {
-      final somaAnteriores = widget.pedido.pagamentosExtras
-          .take(widget.pedido.pagamentosExtras.length - 1)
-          .fold<double>(0.0, (s, p) => s + p.valor);
-      final ultimoAjustado = novoTotal - somaAnteriores;
-      if (ultimoAjustado >= 0) {
-        pagamentosExtrasAtualizados = [
-          ...widget.pedido.pagamentosExtras
-              .take(widget.pedido.pagamentosExtras.length - 1),
-          widget.pedido.pagamentosExtras.last.copyWith(valor: ultimoAjustado),
-        ];
+      final lista = List<PagamentoParcial>.from(widget.pedido.pagamentosExtras);
+      final idxPrazo = lista.indexWhere((p) => ehPrazo(p.forma));
+      final idxAlvo = idxPrazo != -1 ? idxPrazo : lista.length - 1;
+      var somaOutras = 0.0;
+      for (var i = 0; i < lista.length; i++) {
+        if (i != idxAlvo) somaOutras += lista[i].valor;
+      }
+      final alvoAjustado = novoTotal - somaOutras;
+      if (alvoAjustado >= 0) {
+        lista[idxAlvo] = lista[idxAlvo].copyWith(valor: alvoAjustado);
+        pagamentosExtrasAtualizados = lista;
       } else {
-        pagamentosExtrasAtualizados = [
-          widget.pedido.pagamentosExtras.first.copyWith(valor: novoTotal),
-        ];
+        // Pedido diminuiu abaixo da soma das outras parcelas: remove a parcela alvo
+        // e ajusta a última parcela restante para fechar exatamente em novoTotal.
+        lista.removeAt(idxAlvo);
+        var restante = novoTotal;
+        final ajustadas = <PagamentoParcial>[];
+        for (var i = 0; i < lista.length; i++) {
+          if (i == lista.length - 1) {
+            ajustadas.add(
+              lista[i].copyWith(valor: restante < 0 ? 0.0 : restante),
+            );
+          } else {
+            final v = lista[i].valor <= restante ? lista[i].valor : restante;
+            ajustadas.add(lista[i].copyWith(valor: v < 0 ? 0.0 : v));
+            restante -= v;
+          }
+        }
+        pagamentosExtrasAtualizados = ajustadas
+            .where((p) => p.valor > 0.005)
+            .toList();
       }
     } else {
       pagamentosExtrasAtualizados = widget.pedido.pagamentosExtras;
     }
 
+    final temPrazoAtualizado = pagamentosExtrasAtualizados.isNotEmpty
+        ? pagamentosExtrasAtualizados.any((p) => ehPrazo(p.forma))
+        : widget.pedido.temAPrazo;
     final pagoEfetivoAnterior = widget.pedido.valorPagoEfetivo;
-    final novoValorPago = pagoEfetivoAnterior > 0.005
-        ? pagoEfetivoAnterior.clamp(0.0, novoTotal).toDouble()
-        : widget.pedido.valorPago;
-    final novoQuitado = pagoEfetivoAnterior > 0.005
-        ? novoValorPago >= novoTotal - 0.005
-        : widget.pedido.quitado;
+    final entradaAtualizada = pagamentosExtrasAtualizados
+        .where((p) => !ehPrazo(p.forma))
+        .fold<double>(0.0, (s, p) => s + p.valor);
+    final basePago = pagoEfetivoAnterior >= entradaAtualizada
+        ? pagoEfetivoAnterior
+        : entradaAtualizada;
+    final novoValorPago = basePago > 0.005
+        ? basePago.clamp(0.0, novoTotal).toDouble()
+        : (temPrazoAtualizado ? 0.0 : widget.pedido.valorPago);
+    final novoQuitado = temPrazoAtualizado
+        ? (novoTotal <= 0.005 || novoValorPago >= novoTotal - 0.005)
+        : (pagoEfetivoAnterior > 0.005
+            ? novoValorPago >= novoTotal - 0.005
+            : widget.pedido.quitado);
 
     final atualizado = widget.pedido.copyWith(
       itens: _itens,
@@ -434,7 +467,9 @@ class _EditarItensObservacaoPedidoDialogState
               if (!_usarSelecaoPorCategoria) ...[
                 TextField(
                   controller: _buscaController,
+                  textInputAction: TextInputAction.next,
                   style: theme.getTextStyle(fontSize: 13, color: theme.textColor),
+                  onSubmitted: (_) => FocusScope.of(context).nextFocus(),
                   decoration: InputDecoration(
                     hintText: 'Adicionar item do cardápio...',
                     hintStyle: theme.getTextStyle(
@@ -674,6 +709,7 @@ class _EditarItensObservacaoPedidoDialogState
                       const SizedBox(height: 6),
                       TextField(
                         controller: _obsController,
+                        textInputAction: TextInputAction.done,
                         minLines: 2,
                         maxLines: 4,
                         style: theme.getTextStyle(

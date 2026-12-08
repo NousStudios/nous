@@ -254,6 +254,7 @@ class _NovaVendaConteudoState extends State<_NovaVendaConteudo> {
       onClienteFocadoChanged: _c.setClienteFocado,
       onDigitarCliente: _c.aoDigitarCliente,
       onSelecionarCliente: _c.selecionarCliente,
+      onAvancarParaProduto: () => _c.buscaFocusNode.requestFocus(),
       onNovoCliente: _c.abrirClientes,
       obterDadoPrioritario: _c.obterDadoPrioritarioCliente,
       obterDividaCliente: _c.dividaDoCliente,
@@ -385,8 +386,9 @@ class _NovaVendaConteudoState extends State<_NovaVendaConteudo> {
                 : theme.textColor;
           }),
           side: WidgetStateProperty.resolveWith((states) {
-            if (states.contains(WidgetState.hovered)) {
-              return BorderSide(color: theme.textColor, width: 1.4);
+            if (states.contains(WidgetState.hovered) ||
+                states.contains(WidgetState.focused)) {
+              return BorderSide(color: theme.textColor, width: 1.8);
             }
             return BorderSide(color: theme.borderColor, width: 1.0);
           }),
@@ -414,8 +416,25 @@ class _NovaVendaConteudoState extends State<_NovaVendaConteudo> {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: _c,
+    return CallbackShortcuts(
+      bindings: <ShortcutActivator, VoidCallback>{
+        const SingleActivator(LogicalKeyboardKey.enter, control: true): () {
+          _c.concluir(context);
+        },
+        const SingleActivator(LogicalKeyboardKey.escape): () {
+          if (_c.clienteFocado || _c.buscaFocada) {
+            _c.setClienteFocado(false);
+            _c.setBuscaFocada(false);
+            FocusManager.instance.primaryFocus?.unfocus();
+          } else {
+            Navigator.of(context).pop();
+          }
+        },
+      },
+      child: FocusTraversalGroup(
+        policy: OrderedTraversalPolicy(),
+        child: ListenableBuilder(
+          listenable: _c,
       builder: (context, _) {
         final temDados = _c.carrinho.isNotEmpty ||
             _c.pagamentos.isNotEmpty ||
@@ -540,6 +559,8 @@ class _NovaVendaConteudoState extends State<_NovaVendaConteudo> {
           ],
         );
       },
+    ),
+    ),
     );
   }
 }

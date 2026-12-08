@@ -27,6 +27,7 @@ class BlocoAjustesNovaVendaWidget extends StatelessWidget {
   });
 
   Widget _campoValor({
+    required BuildContext context,
     required TextEditingController controller,
     required String rotulo,
     TextInputType keyboardType =
@@ -36,6 +37,7 @@ class BlocoAjustesNovaVendaWidget extends StatelessWidget {
       child: TextField(
         controller: controller,
         keyboardType: keyboardType,
+        textInputAction: TextInputAction.next,
         cursorColor: theme.textColor,
         style: theme.getTextStyle(fontSize: 12),
         decoration: decoracaoCampo(rotulo),
@@ -48,6 +50,7 @@ class BlocoAjustesNovaVendaWidget extends StatelessWidget {
           }
         },
         onChanged: (_) => onRecalcularPrazo(),
+        onSubmitted: (_) => FocusScope.of(context).nextFocus(),
       ),
     );
   }
@@ -69,6 +72,7 @@ class BlocoAjustesNovaVendaWidget extends StatelessWidget {
                     Row(
                       children: [
                         _campoValor(
+                          context: context,
                           controller: freteController,
                           rotulo: 'Frete',
                         ),
@@ -78,12 +82,14 @@ class BlocoAjustesNovaVendaWidget extends StatelessWidget {
                     Row(
                       children: [
                         _campoValor(
+                          context: context,
                           controller: descontoController,
                           rotulo: 'Desconto',
                           keyboardType: TextInputType.text,
                         ),
                         const SizedBox(width: 8),
                         _campoValor(
+                          context: context,
                           controller: acrescimoController,
                           rotulo: 'Acréscimo',
                           keyboardType: TextInputType.text,
@@ -96,17 +102,20 @@ class BlocoAjustesNovaVendaWidget extends StatelessWidget {
               return Row(
                 children: [
                   _campoValor(
+                    context: context,
                     controller: freteController,
                     rotulo: 'Frete',
                   ),
                   const SizedBox(width: 8),
                   _campoValor(
+                    context: context,
                     controller: descontoController,
                     rotulo: 'Desconto (R\$ ou %)',
                     keyboardType: TextInputType.text,
                   ),
                   const SizedBox(width: 8),
                   _campoValor(
+                    context: context,
                     controller: acrescimoController,
                     rotulo: 'Acréscimo (R\$ ou %)',
                     keyboardType: TextInputType.text,
@@ -156,7 +165,7 @@ class BlocoPagamentoNovaVendaWidget extends StatelessWidget {
     required this.valorComVirgula,
   });
 
-  Widget _linhaDePagamento(LinhaPagamento p) {
+  Widget _linhaDePagamento(BuildContext context, LinhaPagamento p) {
     final ehPrazo = p.forma == formaAPrazo;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
@@ -174,6 +183,7 @@ class BlocoPagamentoNovaVendaWidget extends StatelessWidget {
             child: TextField(
               controller: p.controller,
               readOnly: ehPrazo,
+              textInputAction: TextInputAction.next,
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
               cursorColor: theme.textColor,
@@ -188,6 +198,7 @@ class BlocoPagamentoNovaVendaWidget extends StatelessWidget {
                 }
               },
               onChanged: (_) => onRecalcularPrazo(),
+              onSubmitted: (_) => FocusScope.of(context).nextFocus(),
             ),
           ),
           IconButton(
@@ -235,7 +246,7 @@ class BlocoPagamentoNovaVendaWidget extends StatelessWidget {
           ),
           if (pagamentos.isNotEmpty) ...[
             const SizedBox(height: 8),
-            for (final p in pagamentos) _linhaDePagamento(p),
+            for (final p in pagamentos) _linhaDePagamento(context, p),
           ],
           const SizedBox(height: 8),
           if (pagamentos.isEmpty)

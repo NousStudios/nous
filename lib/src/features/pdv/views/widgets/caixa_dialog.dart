@@ -389,7 +389,20 @@ class _CaixaConteudoState extends State<_CaixaConteudo> {
   }
 
   Future<void> _fecharCaixa({bool imprimir = false}) async {
-    final valorInformado = _parsearValor(_saldoFechamentoController.text);
+    final textoSaldo = _saldoFechamentoController.text.trim();
+    if (textoSaldo.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: theme.cardBackgroundColor,
+          content: Text(
+            'Informe o valor contado em dinheiro (digite 0,00 se o caixa estiver zerado).',
+            style: theme.getTextStyle(color: theme.textColor),
+          ),
+        ),
+      );
+      return;
+    }
+    final valorInformado = _parsearValor(textoSaldo);
     final obs = _observacaoFechamentoController.text.trim();
 
     if (imprimir) {

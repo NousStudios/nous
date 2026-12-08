@@ -6,8 +6,10 @@ import 'package:nous/src/features/chat/services/chat_media_service.dart';
 import 'package:nous/src/features/chat/services/chat_processador_rede_service.dart';
 import 'package:nous/src/features/chat/services/chat_repositorio_sqlite.dart';
 import 'package:nous/src/features/chat/services/chat_sincronizacao_service.dart';
+import 'package:nous/src/features/chat/services/helpers/chat_identidade_helper.dart';
 import 'package:nous/src/features/chat/services/helpers/chat_mensagem_persistencia_helper.dart';
 import 'package:nous/src/features/chat/services/helpers/chat_mensagem_seguranca_helper.dart';
+import 'package:nous/src/features/chat/services/helpers/chat_sqlite_mensagem_mapper.dart';
 
 class ChatMensagensService {
   static Future<void> consolidarConversasDuplicadas() async {
@@ -337,12 +339,19 @@ class ChatMensagensService {
       );
       if (ultimas.isNotEmpty) {
         final m = ultimas.first;
-        final texto = (m['texto'] as String? ?? '').trim();
-        final resumo = texto.isNotEmpty
-            ? texto
-            : ((m['nome_anexo'] as String? ?? '').trim().isNotEmpty
-                ? '📎 ${m['nome_anexo']}'
-                : '');
+        final cpfLocal = await ChatIdentidadeHelper.obterCpfLogadoLocal();
+        var msg = ChatSqliteMensagemMapper.mapearRowParaMensagem(
+          Map<String, dynamic>.from(m),
+          conversaId,
+          cpfLocal,
+        );
+        if (cpfLocal.length == 11 && msg.texto.startsWith('e2ee:v1:')) {
+          msg = await ChatE2eeService.decifrarMensagemSeAplicavel(
+            msg,
+            cpfVisualizador: cpfLocal,
+          );
+        }
+        final resumo = ChatMediaService.gerarResumoMensagem(msg);
         await db.update(
           'conversas_chat',
           {

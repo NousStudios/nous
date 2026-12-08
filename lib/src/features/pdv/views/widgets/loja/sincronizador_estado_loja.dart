@@ -35,6 +35,7 @@ class SincronizadorEstadoLoja {
     required String logoAtual,
     required bool lojaOnlineAtual,
     required int tempoConclusaoMinutosAtual,
+    required bool perguntarBaixaEstoqueAtual,
     required void Function({
       required bool onlineMudou,
       required bool logoMudou,
@@ -45,6 +46,7 @@ class SincronizadorEstadoLoja {
       required bool arquivosMudaram,
       required bool descricoesMudaram,
       required bool tempoConclusaoMudou,
+      required bool perguntarBaixaEstoqueMudou,
       required bool movsMudaram,
       required bool pedidosMudaram,
       required bool membrosMudaram,
@@ -158,6 +160,8 @@ class SincronizadorEstadoLoja {
     final arquivosMudaram = !listEquals(arquivos, lojaAtual.arquivos);
     final descricoesMudaram = !mapEquals(descricoesAnexos, lojaAtual.descricoesAnexos);
     final tempoConclusaoMudou = tempoConclusaoMinutosAtual != lojaAtual.tempoConclusaoMinutos;
+    final perguntarBaixaEstoqueMudou =
+        perguntarBaixaEstoqueAtual != lojaAtual.perguntarBaixaEstoqueAoVender;
     final cadastroMudou = controllers.nome.text != lojaAtual.nome ||
         controllers.cnpj.text != lojaAtual.cnpj ||
         controllers.telefone.text != lojaAtual.telefone ||
@@ -188,6 +192,7 @@ class SincronizadorEstadoLoja {
         arquivosMudaram ||
         descricoesMudaram ||
         tempoConclusaoMudou ||
+        perguntarBaixaEstoqueMudou ||
         cadastroMudou;
 
     if (houveMudanca) {
@@ -235,6 +240,7 @@ class SincronizadorEstadoLoja {
         arquivosMudaram: arquivosMudaram,
         descricoesMudaram: descricoesMudaram,
         tempoConclusaoMudou: tempoConclusaoMudou,
+        perguntarBaixaEstoqueMudou: perguntarBaixaEstoqueMudou,
         movsMudaram: movsMudaram,
         pedidosMudaram: pedidosMudaram,
         membrosMudaram: membrosMudaram,

@@ -85,7 +85,12 @@ class MescladorEntidadesRede {
       if (!mapaPedidos.containsKey(pLocal.id)) {
         final ehDeHoje = mesmoDia(pLocal.dataHora, agora);
         final ehNovo = pLocal.status == StatusPedido.novo;
-        if (!ehNovo && ehDeHoje) {
+        final atualizadoRecentemente = pLocal.atualizadaEm != null &&
+            agora.difference(pLocal.atualizadaEm!).inDays <= 30;
+        final temFiadoRelevante =
+            pLocal.aPrazoEmAberto || pLocal.pagamentosFiado.isNotEmpty;
+        if (!ehNovo &&
+            (ehDeHoje || temFiadoRelevante || atualizadoRecentemente)) {
           mapaPedidos[pLocal.id] = pLocal;
           houveCura = true;
         }

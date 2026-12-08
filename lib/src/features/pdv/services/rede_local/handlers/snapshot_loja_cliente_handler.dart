@@ -55,7 +55,7 @@ class SnapshotLojaClienteHandler {
         .expand((l) => l.pedidosLoja)
         .where((p) => p.aPrazoEmAberto)
         .map((p) => p.id)
-        .take(120)
+        .take(400)
         .join(',');
     final uriLoja = ResolvedorUrlRede.montarUriHttp(
       hostOuIp: ipServidor,

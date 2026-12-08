@@ -358,9 +358,10 @@ Primeiro item: botão de **Sincronização em Rede Wi-Fi** (abre 4.1). Depois:
    - Todas as teclas nascem **Desativadas**; o usuário escolhe. Salvo em `Loja.atalhosTeclado`.
    - **F11 é fixa** ("Tela Cheia (Padrão do Sistema)", com selo "Fixo"). **Esc** é fixa no topo ("Voltar / Fechar Janelas").
    - **Quando aparece**: some no **modo compacto em celular** (Android/iOS sem teclado físico). Aparece no Windows, mesmo em modo compacto, e quando um teclado físico é detectado.
-3. **Tempo de Conclusão dos Pedidos** e **Sons e Alertas do Sistema**: ver 6.1 (itens 4 e 6, quando exibidos aqui). (a confirmar em qual aba cada um está)
-4. **Financeiro do Perfil**: botão **Resetar Transações** (confirmação em vermelho). Apaga vendas, turnos de caixa e pagamentos a trabalhadores; **mantém** produtos, clientes, membros e o saldo físico de estoque. Só Dono, Sócio ou quem tiver a permissão `resetarTransacoes`.
-5. **Somente leitura**: quem não é Dono/Sócio vê um **banner com cadeado** e os seletores ficam esmaecidos (opacidade 0,65) e bloqueados.
+3. **Baixa de Estoque ao Vender** (`pdv/views/widgets/ajustes_loja/bloco_baixa_estoque_venda_widget.dart`): posicionado acima de **Tempo de Conclusão dos Pedidos**, com título centralizado e interruptor (`ThemedSwitch`) para ligar ou desligar a exibição automática de `BaixaEstoqueDialog` ao finalizar uma venda (salvo em `Loja.perguntarBaixaEstoqueAoVender`, padrão `true`). Lojas que deixarem desligado não precisam confirmar baixa item a item a cada venda.
+4. **Tempo de Conclusão dos Pedidos** e **Sons e Alertas do Sistema**: ver 6.1 (itens 4 e 6, quando exibidos aqui).
+5. **Financeiro do Perfil**: botão **Resetar Transações** (confirmação em vermelho). Apaga vendas, turnos de caixa e pagamentos a trabalhadores; **mantém** produtos, clientes, membros e o saldo físico de estoque. Só Dono, Sócio ou quem tiver a permissão `resetarTransacoes`.
+6. **Somente leitura**: quem não é Dono/Sócio vê um **banner com cadeado** e os seletores ficam esmaecidos (opacidade 0,65) e bloqueados.
 
 ### 6.3 Aba "Loja / Catálogo"
 📄 partes: `categoria_loja_container.dart`, `grupo_componentes_loja_container.dart` (e `grupo_componentes_container.dart`, a confirmar qual está em uso), `produto_loja_row.dart`, `componente_loja_row.dart`, `item_loja_card.dart`, `estoque_container.dart`
@@ -402,7 +403,9 @@ Todas abrem centralizadas, aceitam **F11** e, no desktop expandido, ficam em **d
 - **Leitor de código de barras**: digitar/bipar o código exato + Enter adiciona ao carrinho e limpa o campo.
 - **Variantes**: ao escolher produto com variantes, abre seletor (Padrão + variantes com preço).
 - **Frete, Desconto, Acréscimo**: aceitam R$ ou `%` (ex.: `10%`). Ao tocar, o valor inteiro fica selecionado. Em telas estreitas, quebra em linhas separadas para evitar qualquer estouro visual. Ao selecionar um cliente com taxa de frete cadastrada, o valor do frete é preenchido automaticamente na comanda.
-- **Pagamento**: Dinheiro, Pix, Débito, Crédito, Voucher, À Prazo; pode combinar várias formas. Troco = excesso real sobre o total.
+- **Pagamento**: Dinheiro, Pix, Débito, Crédito, Voucher, À Prazo; pode combinar várias formas. Troco = excesso real sobre o total. Os botões de forma de pagamento (`BotaoHoverForma`) são navegáveis por `Tab` e selecionáveis por `Enter`/`Espaço` com destaque visual de foco.
+- **Navegação Inteligente por Teclado (`Tab` / `Enter` / `Ctrl+Enter` / `Esc`)**: todo o fluxo do pedido segue ordem lógica de `FocusTraversalGroup` (`OrderedTraversalPolicy`). Pressionar `Enter` no campo de cliente seleciona o primeiro cliente sugerido (se houver busca) e avança automaticamente para a busca de produtos; `Enter` com busca de produtos vazia, ou nos campos de observação do item, frete, desconto, acréscimo e valor pago, avança o foco automaticamente para o próximo campo. `Ctrl+Enter` conclui a venda de qualquer campo; `Esc` fecha primeiro dropdowns abertos e depois o diálogo.
+- **Baixa de Estoque Configurável**: ao finalizar, exibe `BaixaEstoqueDialog` somente se `Loja.perguntarBaixaEstoqueAoVender` estiver ligado (padrão `true`).
 - **Rascunho**: se a janela for fechada sem querer (Esc, voltar, clique fora), tudo é guardado e volta ao reabrir. Botão **lixeira** "Limpar campos da venda". Venda concluída limpa o rascunho.
 - Cada item mostra saldo (`Est: X un`) ou "Esgotado".
 - Cadastro rápido de produto aqui com estoque inicial gera o movimento de estoque automaticamente.

@@ -30,8 +30,20 @@ class BlocoEntradasFinanceiroWidget extends StatelessWidget {
     required this.linha,
   });
 
+  static bool _ehPrazo(String forma) {
+    final lower = forma.trim().toLowerCase();
+    return lower == 'à prazo' || lower == 'a prazo';
+  }
+
   @override
   Widget build(BuildContext context) {
+    final formasReais = formasDePagamento.where((f) => !_ehPrazo(f)).toList();
+    final formasPrazo = formasDePagamento.where(_ehPrazo).toList();
+    final totalAPrazoPeriodo = formasPrazo.fold<double>(
+      0.0,
+      (soma, f) => soma + entradasPorForma(f),
+    );
+
     return Container(
       width: 320,
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
@@ -39,15 +51,23 @@ class BlocoEntradasFinanceiroWidget extends StatelessWidget {
       child: Column(
         children: [
           tituloDoBloco(theme, 'Entradas por forma de pagamento'),
-          for (final forma in formasDePagamento)
+          for (final forma in formasReais)
             linha(theme, forma, valorFormatado(entradasPorForma(forma))),
           const Divider(height: 20),
           linha(
             theme,
-            'Total',
+            'Total de entradas',
             valorFormatado(totalEntradas),
             destaque: true,
           ),
+          if (totalAPrazoPeriodo > 0.005) ...[
+            const SizedBox(height: 6),
+            linha(
+              theme,
+              'Vendas À Prazo (informativo)',
+              valorFormatado(totalAPrazoPeriodo),
+            ),
+          ],
         ],
       ),
     );

@@ -155,6 +155,16 @@ class PdvLayoutImpressoraHelper {
     );
   }
 
+  static Loja atualizarPerguntarBaixaEstoqueAoVender(
+    Loja loja,
+    bool perguntar,
+  ) {
+    return loja.copyWith(
+      perguntarBaixaEstoqueAoVender: perguntar,
+      dadosAtualizadosEm: DateTime.now(),
+    );
+  }
+
   static Loja atualizarDescricaoAnexo(Loja loja, String caminho, String descricao) {
     final mapa = Map<String, String>.from(loja.descricoesAnexos);
     if (descricao.trim().isEmpty) {

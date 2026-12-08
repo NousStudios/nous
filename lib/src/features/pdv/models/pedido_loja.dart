@@ -805,7 +805,7 @@ List<PedidoLoja> aplicarPagamentoAPrazo(
       restante -= falta;
     } else {
       atualizados[pedido.id] = pedido.copyWith(
-        valorPago: pedido.valorPago + restante,
+        valorPago: pedido.valorPagoEfetivo + restante,
         pagamentosFiado: novosPagamentosFiado,
         atualizadaEm: atualizadaEmUtc,
       );

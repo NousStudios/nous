@@ -164,7 +164,13 @@ class GeradorBobinaFinanceiro {
             ),
           );
           blocos.add(pw.SizedBox(height: 2));
+          double totalAPrazoPeriodo = 0;
           for (final forma in kFormasDePagamentoImpressao) {
+            final lower = forma.trim().toLowerCase();
+            if (lower == 'à prazo' || lower == 'a prazo') {
+              totalAPrazoPeriodo += entradasPorForma[forma] ?? 0;
+              continue;
+            }
             blocos.add(
               linhaDupla(
                   forma, ImpressaoUtils.valor(entradasPorForma[forma] ?? 0)),
@@ -174,6 +180,14 @@ class GeradorBobinaFinanceiro {
             linhaDupla(
                 'Total', ImpressaoUtils.valor(totalEntradas), negrito: true),
           );
+          if (totalAPrazoPeriodo > 0.005) {
+            blocos.add(
+              linhaDupla(
+                'Vendas À Prazo (info)',
+                ImpressaoUtils.valor(totalAPrazoPeriodo),
+              ),
+            );
+          }
 
           if (vendasOrdenadas.isNotEmpty) {
             blocos.add(pw.SizedBox(height: 6));

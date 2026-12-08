@@ -470,6 +470,7 @@ class _BotaoAtalhoSidebar extends StatefulWidget {
 
 class _BotaoAtalhoSidebarState extends State<_BotaoAtalhoSidebar> {
   bool _hover = false;
+  bool _focado = false;
 
   @override
   Widget build(BuildContext context) {
@@ -483,19 +484,25 @@ class _BotaoAtalhoSidebarState extends State<_BotaoAtalhoSidebar> {
         cursor: SystemMouseCursors.click,
         child: InkWell(
           onTap: widget.onTap,
+          onFocusChange: (focado) {
+            if (_focado != focado) {
+              setState(() => _focado = focado);
+            }
+          },
+          focusColor: theme.buttonColor.withValues(alpha: 0.16),
           borderRadius: BorderRadius.circular(8),
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
             decoration: BoxDecoration(
-              color: _hover
+              color: (_hover || _focado)
                   ? theme.borderColor.withValues(alpha: 0.18)
                   : theme.backgroundColor.withValues(alpha: 0.2),
               borderRadius: BorderRadius.circular(8),
               border: Border.all(
-                color: _hover
+                color: (_hover || _focado)
                     ? theme.textColor
                     : theme.borderColor.withValues(alpha: 0.4),
-                width: 1.0,
+                width: _focado ? 1.5 : 1.0,
               ),
             ),
             child: Row(

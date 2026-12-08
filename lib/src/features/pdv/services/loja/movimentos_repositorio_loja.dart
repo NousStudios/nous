@@ -21,11 +21,31 @@ class MovimentosRepositorioLoja {
       limit: usarLimite ? limite : null,
     );
 
-    return rows
-        .map((r) =>
-            MovimentoEstoque.fromJson(jsonDecode(r['dados_json'] as String)))
-        .where((m) => !m.excluido)
-        .toList();
+    final mapa = <String, MovimentoEstoque>{};
+    for (final r in rows) {
+      final mov =
+          MovimentoEstoque.fromJson(jsonDecode(r['dados_json'] as String));
+      if (!mov.excluido) mapa[mov.id] = mov;
+    }
+
+    if (usarLimite) {
+      final naoPagosRows = await db.query(
+        'movimentos_estoque',
+        where: 'loja_id = ? AND dados_json LIKE ?',
+        whereArgs: [lojaId, '%"pago":false%'],
+        orderBy: 'data_hora DESC',
+      );
+      for (final r in naoPagosRows) {
+        final mov =
+            MovimentoEstoque.fromJson(jsonDecode(r['dados_json'] as String));
+        if (!mov.excluido && !mov.pago) {
+          mapa.putIfAbsent(mov.id, () => mov);
+        }
+      }
+    }
+
+    return mapa.values.toList()
+      ..sort((a, b) => b.dataHora.compareTo(a.dataHora));
   }
 
   /// Calcula o mapa completo de saldos (`itemId -> saldo`) considerando todos
@@ -161,6 +181,10 @@ class MovimentosRepositorioLoja {
       condicoes.add('data_hora <= ?');
       args.add(dataFim.toIso8601String());
     }
+    if (itemId != null && itemId.isNotEmpty) {
+      condicoes.add('item_id = ?');
+      args.add(itemId);
+    }
 
     final usarLimite = limite != null && limite > 0;
     final rows = await db.query(
@@ -172,17 +196,11 @@ class MovimentosRepositorioLoja {
       offset: usarLimite ? offset : null,
     );
 
-    var lista = rows
+    return rows
         .map((r) =>
             MovimentoEstoque.fromJson(jsonDecode(r['dados_json'] as String)))
         .where((m) => !m.excluido)
         .toList();
-
-    if (itemId != null && itemId.isNotEmpty) {
-      lista = lista.where((m) => m.itemId == itemId).toList();
-    }
-
-    return lista;
   }
 
   static Future<int> contarTotal({

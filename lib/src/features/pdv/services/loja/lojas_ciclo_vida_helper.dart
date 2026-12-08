@@ -61,6 +61,16 @@ class LojasCicloVidaHelper {
       where: 'loja_id = ?',
       whereArgs: [lojaId],
     );
+    await executor.delete(
+      'clientes_loja',
+      where: 'loja_id = ?',
+      whereArgs: [lojaId],
+    );
+    await executor.delete(
+      'registros_ponto_loja',
+      where: 'loja_id = ?',
+      whereArgs: [lojaId],
+    );
   }
 
   /// Remove quaisquer lojas artificiais ou resquícios de host pessoal criados acidentalmente.

@@ -444,8 +444,10 @@ class _ClientesConteudoState extends State<_ClientesConteudo> {
   Future<void> _confirmarExclusao(Cliente cliente) async {
     final devido = _devido(cliente.id, nome: cliente.nome);
     final aviso = devido > 0
-        ? 'Este cliente tem ${_valor(devido)} em aberto. '
-            'Deseja excluir mesmo assim? Essa ação não pode ser desfeita.'
+        ? 'Atenção: este cliente tem ${_valor(devido)} em aberto. '
+            'Os pedidos pendentes continuarão registrados em Relatórios > Pendências, '
+            'mas sem ficha de cliente vinculada. Deseja excluir o cadastro mesmo assim? '
+            'Essa ação não pode ser desfeita.'
         : 'Tem certeza que deseja excluir este cliente? Essa ação não '
             'pode ser desfeita.';
 

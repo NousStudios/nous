@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:nous/src/core/services/relogio_rede_service.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
 import 'package:nous/src/features/pdv/models/cliente.dart';
 import 'package:nous/src/features/pdv/models/fornecedor.dart';
@@ -9,6 +10,7 @@ import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/models/registro_acao.dart';
 import 'package:nous/src/features/pdv/models/turno_caixa.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
+import 'package:nous/src/features/pdv/services/loja/consolidador/consolidador_pedidos_e_turnos.dart';
 import 'package:nous/src/features/pdv/services/lojas_service.dart';
 import 'package:nous/src/features/pdv/services/rede_local/cliente_rede_local.dart';
 import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.dart';
@@ -49,13 +51,17 @@ class GerenciadorClientesFornecedoresLoja {
   void salvarCliente(Cliente cliente) {
     final clientes = obterClientes();
     final existia = clientes.any((c) => c.id == cliente.id);
+    final clienteAtualizado = cliente.copyWith(
+      atualizadaEm: RelogioRedeService.agora().toUtc(),
+      excluido: false,
+    );
 
     setState(() {
       final indice = clientes.indexWhere((c) => c.id == cliente.id);
       if (indice == -1) {
-        clientes.add(cliente);
+        clientes.add(clienteAtualizado);
       } else {
-        clientes[indice] = cliente;
+        clientes[indice] = clienteAtualizado;
       }
     });
     persistirListasLoja();
@@ -88,17 +94,39 @@ class GerenciadorClientesFornecedoresLoja {
     final nomeCliente =
         indiceCliente == -1 ? '' : clientes[indiceCliente].nome;
 
-    // Garante que dívidas antigas fora da janela de memória RAM também sejam incluídas na quitação
+    // Garante que dívidas antigas fora da janela de memória RAM (SQLite local e balcão remoto)
+    // também sejam incluídas e mescladas sem perder abates mais novos.
     final doBancoCliente = await LojasService.carregarPedidosPorCliente(
       lojaId: lojaId,
       clienteId: clienteId,
       clienteNome: nomeCliente,
     );
+    final List<PedidoLoja> extrasRemotos;
+    final ctx = obterContext();
+    if (ctx.mounted && ClienteRedeLocal().conectado) {
+      extrasRemotos = await ctx.read<PdvProvider>().obterHistoricoPedidosCliente(
+            lojaId: lojaId,
+            clienteId: clienteId,
+            clienteNome: nomeCliente,
+          );
+    } else {
+      extrasRemotos = const [];
+    }
+
     final pedidos = obterPedidos();
-    final idsMemoria = pedidos.map((p) => p.id).toSet();
-    for (final pBanco in doBancoCliente) {
-      if (pBanco.aPrazoEmAberto && idsMemoria.add(pBanco.id)) {
-        pedidos.add(pBanco);
+    final indicePorId = <String, int>{
+      for (var i = 0; i < pedidos.length; i++) pedidos[i].id: i,
+    };
+    for (final pExtra in [...doBancoCliente, ...extrasRemotos]) {
+      final idxExistente = indicePorId[pExtra.id];
+      if (idxExistente != null) {
+        pedidos[idxExistente] = ConsolidadorPedidosETurnos.mesclarDoisPedidos(
+          pedidos[idxExistente],
+          pExtra,
+        );
+      } else if (pExtra.aPrazoEmAberto) {
+        indicePorId[pExtra.id] = pedidos.length;
+        pedidos.add(pExtra);
       }
     }
 
@@ -185,9 +213,13 @@ class GerenciadorClientesFornecedoresLoja {
   void excluirCliente(String clienteId) {
     final clientes = obterClientes();
     final indice = clientes.indexWhere((c) => c.id == clienteId);
-    final nome = indice == -1 ? '' : clientes[indice].nome;
+    final clienteAlvo = indice == -1 ? null : clientes[indice];
+    final nome = clienteAlvo?.nome ?? '';
 
     setState(() => clientes.removeWhere((c) => c.id == clienteId));
+    if (clienteAlvo != null) {
+      unawaited(LojasService.gravarTombstoneCliente(lojaId, clienteAlvo));
+    }
     persistirListasLoja();
 
     registrarAcao(

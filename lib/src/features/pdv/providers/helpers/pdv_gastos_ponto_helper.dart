@@ -75,8 +75,11 @@ class PdvGastosPontoHelper {
   }
 
   static Loja finalizarPonto(Loja loja, String pontoId, DateTime dataHoraSaida) {
+    final agora = DateTime.now().toUtc();
     final novos = loja.registrosPonto.map((p) {
-      if (p.id == pontoId) return p.copyWith(dataHoraSaida: dataHoraSaida);
+      if (p.id == pontoId) {
+        return p.copyWith(dataHoraSaida: dataHoraSaida, atualizadaEm: agora);
+      }
       return p;
     }).toList();
     return loja.copyWith(registrosPonto: novos);

@@ -113,6 +113,10 @@ class SincronizadorUsuariosMesclagemHelper {
   /// enviados ao servidor balcão.
   static bool contaLocalPrecisaEnvio(UsuarioNous conta, UsuarioNous? srv) {
     return srv == null ||
+        (conta.chavePublica.isNotEmpty &&
+            conta.chavePublica != srv.chavePublica) ||
+        (conta.chaveTrocaPublica.isNotEmpty &&
+            conta.chaveTrocaPublica != srv.chaveTrocaPublica) ||
         (conta.foto.isNotEmpty && ImagemService.existe(conta.foto)) ||
         (conta.fotoPublica.isNotEmpty &&
             ImagemService.existe(conta.fotoPublica) &&

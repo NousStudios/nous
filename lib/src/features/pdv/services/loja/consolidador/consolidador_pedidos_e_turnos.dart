@@ -19,11 +19,6 @@ class ConsolidadorPedidosETurnos {
     }
   }
 
-  static bool _mesmoDia(DateTime? a, DateTime b) {
-    if (a == null) return false;
-    return a.year == b.year && a.month == b.month && a.day == b.day;
-  }
-
   static List<PedidoLoja> protegerPedidosNaoMesclados({
     required List<PedidoLoja> novos,
     required List<PedidoLoja> locais,
@@ -95,14 +90,17 @@ class ConsolidadorPedidosETurnos {
     final agora = DateTime.now();
     final pedidosMesclados = <String, PedidoLoja>{};
     for (final p in locais) {
-      // Expurgo profilático: pedidos 'novo' de dias anteriores são zumbis.
-      if (p.status == StatusPedido.novo && !_mesmoDia(p.dataHora, agora)) {
+      // Expurgo profilático: pedidos 'novo' abandonados há mais de 24h são zumbis.
+      // (Evita descartar pedidos criados às 23:59 e sincronizados às 00:01.)
+      if (p.status == StatusPedido.novo &&
+          agora.difference(p.dataHora).inHours >= 24) {
         continue;
       }
       pedidosMesclados[p.id] = p;
     }
     for (final p in novos) {
-      if (p.status == StatusPedido.novo && !_mesmoDia(p.dataHora, agora)) {
+      if (p.status == StatusPedido.novo &&
+          agora.difference(p.dataHora).inHours >= 24) {
         continue;
       }
       final existente = pedidosMesclados[p.id];
@@ -335,15 +333,28 @@ class ConsolidadorPedidosETurnos {
       }
     }
 
-    final novoEsperado = turno.saldoInicial +
+    final novoEsperadoBruto = turno.saldoInicial +
         dinheiro +
         turno.totalSuprimentos -
         turno.totalSangrias;
+    final novoEsperado = novoEsperadoBruto < 0 ? 0.0 : novoEsperadoBruto;
+
+    final mudou =
+        ((turno.vendasDinheiroFechamento ?? 0.0) - dinheiro).abs() > 0.005 ||
+            ((turno.vendasEletronicoFechamento ?? 0.0) - eletronico).abs() >
+                0.005 ||
+            ((turno.vendasAPrazoFechamento ?? 0.0) - aPrazo).abs() > 0.005 ||
+            ((turno.saldoEsperadoFechamento ?? 0.0) - novoEsperado).abs() >
+                0.005;
+
+    if (!mudou) return turno;
+
     return turno.copyWith(
       vendasDinheiroFechamento: dinheiro,
       vendasEletronicoFechamento: eletronico,
       vendasAPrazoFechamento: aPrazo,
-      saldoEsperadoFechamento: novoEsperado < 0 ? 0.0 : novoEsperado,
+      saldoEsperadoFechamento: novoEsperado,
+      atualizadaEm: DateTime.now().toUtc(),
     );
   }
 
@@ -376,8 +387,13 @@ class ConsolidadorPedidosETurnos {
     final maxPg = a.valorPago >= b.valorPago ? a.valorPago : b.valorPago;
     final bruto = porSoma > maxPg ? porSoma : maxPg;
 
-    final quitado = a.quitado ||
-        b.quitado ||
+    // Quitação monotônica: uma quitação válida nunca regride, mas se o valor
+    // do pedido foi aumentado acima do que já foi pago, a diferença não é
+    // quitada silenciosamente sem pagamento correspondente.
+    final aQuitadoValido = a.quitado && a.valor >= valRef - 0.005;
+    final bQuitadoValido = b.quitado && b.valor >= valRef - 0.005;
+    final quitado = aQuitadoValido ||
+        bQuitadoValido ||
         (aPrazo && valRef > 0 && bruto >= valRef - 0.005);
     final valorPago = quitado
         ? (valRef > 0 ? valRef : bruto)

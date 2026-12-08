@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/features/pdv/models/cliente.dart';
 import 'package:nous/src/features/pdv/models/configuracoes_impressora.dart';
@@ -6,6 +7,7 @@ import 'package:nous/src/features/pdv/models/item_loja.dart';
 import 'package:nous/src/features/pdv/models/modelos_nova_venda.dart';
 import 'package:nous/src/features/pdv/models/movimento_estoque.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
+import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:nous/src/features/pdv/views/widgets/baixa_estoque_dialog.dart';
 import 'package:nous/src/features/pdv/views/widgets/venda_concluida_dialog.dart';
 
@@ -175,14 +177,24 @@ class FinalizadorNovaVenda {
       lojaId: lojaId ?? '',
     );
 
-    final movimentosSugeridos = await BaixaEstoqueDialog.mostrar(
-      context,
-      theme: theme,
-      itensDisponiveis: itensDisponiveis,
-      pedido: pedido,
-      cpfAutor: cpfAutor,
-      nomeAutor: nomeAutor,
-    );
+    final perguntarBaixaEstoque = lojaId == null
+        ? true
+        : (context
+                .read<PdvProvider>()
+                .buscarPorId(lojaId)
+                ?.perguntarBaixaEstoqueAoVender ??
+            true);
+
+    final List<MovimentoEstoque>? movimentosSugeridos = perguntarBaixaEstoque
+        ? await BaixaEstoqueDialog.mostrar(
+            context,
+            theme: theme,
+            itensDisponiveis: itensDisponiveis,
+            pedido: pedido,
+            cpfAutor: cpfAutor,
+            nomeAutor: nomeAutor,
+          )
+        : const <MovimentoEstoque>[];
 
     if (!context.mounted) return;
     if (movimentosSugeridos == null) return;

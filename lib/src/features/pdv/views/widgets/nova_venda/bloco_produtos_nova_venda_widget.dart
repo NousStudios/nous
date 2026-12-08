@@ -77,6 +77,8 @@ class BlocoProdutosNovaVendaWidget extends StatelessWidget {
   Widget _linhaDeCategoriaNaBusca(CategoriaLoja categoria) {
     return InkWell(
       borderRadius: BorderRadius.circular(8),
+      focusColor: theme.buttonColor.withValues(alpha: 0.16),
+      hoverColor: theme.borderColor.withValues(alpha: 0.12),
       onTap: () => onSelecionarCategoriaNaBusca(categoria),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
@@ -121,6 +123,9 @@ class BlocoProdutosNovaVendaWidget extends StatelessWidget {
         : null;
     final temFoto = fotoResolvida != null;
     return InkWell(
+      borderRadius: BorderRadius.circular(8),
+      focusColor: theme.buttonColor.withValues(alpha: 0.16),
+      hoverColor: theme.borderColor.withValues(alpha: 0.12),
       onTap: () => onSelecionarItemNaBusca(item),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
@@ -332,11 +337,15 @@ class BlocoProdutosNovaVendaWidget extends StatelessWidget {
           ),
           Padding(
             padding: const EdgeInsets.only(left: 4, top: 4, right: 4),
-            child: TextField(
-              controller: linha.observacaoController,
-              cursorColor: theme.textColor,
-              style: theme.getTextStyle(fontSize: 11),
-              decoration: decoracaoCampo('Observação do item'),
+            child: Builder(
+              builder: (obsCtx) => TextField(
+                controller: linha.observacaoController,
+                textInputAction: TextInputAction.next,
+                cursorColor: theme.textColor,
+                style: theme.getTextStyle(fontSize: 11),
+                decoration: decoracaoCampo('Observação do item'),
+                onSubmitted: (_) => FocusScope.of(obsCtx).nextFocus(),
+              ),
             ),
           ),
         ],
@@ -371,12 +380,20 @@ class BlocoProdutosNovaVendaWidget extends StatelessWidget {
                   child: TextField(
                     controller: buscaController,
                     focusNode: buscaFocusNode,
+                    textInputAction: TextInputAction.next,
                     cursorColor: theme.textColor,
                     style: theme.getTextStyle(fontSize: 12),
                     decoration:
                         decoracaoCampo('Pesquisar nome ou bipar código de barras'),
                     onTap: () => onBuscaFocadaChanged(true),
-                    onSubmitted: onSubmeterBusca,
+                    onSubmitted: (valor) {
+                      if (valor.trim().isEmpty) {
+                        onBuscaFocadaChanged(false);
+                        FocusScope.of(context).nextFocus();
+                        return;
+                      }
+                      onSubmeterBusca(valor);
+                    },
                   ),
                 ),
                 const SizedBox(width: 8),

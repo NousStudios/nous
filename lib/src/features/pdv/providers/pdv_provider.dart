@@ -236,8 +236,13 @@ class PdvProvider extends ChangeNotifier
         break;
       }
     }
+    var lojaAtualizada = atualMemoria;
     if (alterou) {
-      _lojas[indice] = atualMemoria.copyWith(pedidosLoja: protegidos);
+      lojaAtualizada = lojaAtualizada.copyWith(pedidosLoja: protegidos);
+    }
+    final podada = ConsolidadorLojaLocal.podarJanelaMemoria(lojaAtualizada);
+    if (alterou || !identical(podada, lojaAtualizada)) {
+      _lojas[indice] = podada;
       notifyListeners();
     }
   }
@@ -518,6 +523,15 @@ class PdvProvider extends ChangeNotifier
 
   void atualizarTempoConclusao(String id, int minutos) =>
       _mutarLoja(id, (l) => PdvLayoutImpressoraHelper.atualizarTempoConclusao(l, minutos));
+
+  void atualizarPerguntarBaixaEstoqueAoVender(String id, bool perguntar) =>
+      _mutarLoja(
+        id,
+        (l) => PdvLayoutImpressoraHelper.atualizarPerguntarBaixaEstoqueAoVender(
+          l,
+          perguntar,
+        ),
+      );
 
   void atualizarDescricaoAnexo(String id, String caminho, String descricao) =>
       _mutarLoja(id, (l) => PdvLayoutImpressoraHelper.atualizarDescricaoAnexo(l, caminho, descricao));

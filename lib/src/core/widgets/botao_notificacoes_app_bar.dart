@@ -76,6 +76,11 @@ class _BotaoNotificacoesAppBarState extends State<BotaoNotificacoesAppBar> {
     try {
       final List<MensagemChat> resultado;
       if (widget.lojaId != null) {
+        if (mounted) {
+          await context
+              .read<NotificacoesProvider>()
+              .carregarDispensadasLoja(widget.lojaId!);
+        }
         resultado =
             await ChatService.obterMensagensNaoLidasDaLoja(widget.lojaId!);
       } else if (widget.cpfUsuario.isNotEmpty) {

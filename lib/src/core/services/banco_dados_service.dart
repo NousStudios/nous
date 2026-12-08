@@ -319,6 +319,32 @@ class BancoDadosService {
         'CREATE INDEX IF NOT EXISTS idx_gastos_diarios_loja_data ON gastos_diarios_loja (loja_id, data_hora DESC);');
 
     await db.execute('''
+      CREATE TABLE IF NOT EXISTS clientes_loja (
+        id TEXT PRIMARY KEY,
+        loja_id TEXT NOT NULL,
+        nome TEXT NOT NULL DEFAULT '',
+        cnpj TEXT NOT NULL DEFAULT '',
+        dados_json TEXT NOT NULL
+      );
+    ''');
+    await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_clientes_loja_loja_nome ON clientes_loja (loja_id, nome);');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS registros_ponto_loja (
+        id TEXT PRIMARY KEY,
+        loja_id TEXT NOT NULL,
+        cpf TEXT NOT NULL DEFAULT '',
+        data_hora_entrada TEXT NOT NULL,
+        dados_json TEXT NOT NULL
+      );
+    ''');
+    await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_registros_ponto_loja_data ON registros_ponto_loja (loja_id, data_hora_entrada DESC);');
+    await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_registros_ponto_loja_cpf ON registros_ponto_loja (loja_id, cpf, data_hora_entrada DESC);');
+
+    await db.execute('''
       CREATE TABLE IF NOT EXISTS lojas_excluidas_nous (
         loja_id TEXT PRIMARY KEY,
         cpf_dono TEXT NOT NULL DEFAULT '',
@@ -355,16 +381,18 @@ class BancoDadosService {
 
     await _migrarAcoesEmbutidasSeNecessario(db);
     await _migrarGastosDiariosEmbutidosSeNecessario(db);
+    await _migrarClientesEmbutidosSeNecessario(db);
+    await _migrarRegistrosPontoEmbutidosSeNecessario(db);
   }
 
   static Future<void> _migrarAcoesEmbutidasSeNecessario(Database db) async {
     try {
-      final totalAcoes = _primeiroValorInteiro(
-        await db.rawQuery('SELECT COUNT(*) FROM acoes_loja'),
+      final lojasRows = await db.query(
+        'lojas',
+        columns: ['id', 'dados_json'],
+        where: 'dados_json LIKE ?',
+        whereArgs: ['%"acoes":[{%'],
       );
-      if (totalAcoes > 0) return;
-
-      final lojasRows = await db.query('lojas', columns: ['id', 'dados_json']);
       if (lojasRows.isEmpty) return;
 
       await db.transaction((txn) async {
@@ -400,12 +428,12 @@ class BancoDadosService {
   static Future<void> _migrarGastosDiariosEmbutidosSeNecessario(
       Database db) async {
     try {
-      final totalGastos = _primeiroValorInteiro(
-        await db.rawQuery('SELECT COUNT(*) FROM gastos_diarios_loja'),
+      final lojasRows = await db.query(
+        'lojas',
+        columns: ['id', 'dados_json'],
+        where: 'dados_json LIKE ?',
+        whereArgs: ['%"gastosDiarios":[{%'],
       );
-      if (totalGastos > 0) return;
-
-      final lojasRows = await db.query('lojas', columns: ['id', 'dados_json']);
       if (lojasRows.isEmpty) return;
 
       await db.transaction((txn) async {
@@ -428,6 +456,90 @@ class BancoDadosService {
                 'id': id,
                 'loja_id': lojaId,
                 'data_hora': dataHora,
+                'dados_json': jsonEncode(item),
+              },
+              conflictAlgorithm: ConflictAlgorithm.ignore,
+            );
+          }
+        }
+      });
+    } catch (_) {}
+  }
+
+  static Future<void> _migrarClientesEmbutidosSeNecessario(Database db) async {
+    try {
+      final lojasRows = await db.query(
+        'lojas',
+        columns: ['id', 'dados_json'],
+        where: 'dados_json LIKE ?',
+        whereArgs: ['%"clientesLoja":[{%'],
+      );
+      if (lojasRows.isEmpty) return;
+
+      await db.transaction((txn) async {
+        for (final row in lojasRows) {
+          final lojaId = row['id'] as String? ?? '';
+          final jsonStr = row['dados_json'] as String? ?? '';
+          if (lojaId.isEmpty || jsonStr.isEmpty) continue;
+          final mapa = jsonDecode(jsonStr) as Map<String, dynamic>;
+          final clientesRaw =
+              mapa['clientesLoja'] as List<dynamic>? ?? const [];
+          if (clientesRaw.isEmpty) continue;
+
+          for (final item in clientesRaw) {
+            if (item is! Map<String, dynamic>) continue;
+            final id = item['id'] as String? ?? '';
+            if (id.isEmpty) continue;
+            await txn.insert(
+              'clientes_loja',
+              {
+                'id': id,
+                'loja_id': lojaId,
+                'nome': item['nome'] as String? ?? '',
+                'cnpj': item['cnpj'] as String? ?? '',
+                'dados_json': jsonEncode(item),
+              },
+              conflictAlgorithm: ConflictAlgorithm.ignore,
+            );
+          }
+        }
+      });
+    } catch (_) {}
+  }
+
+  static Future<void> _migrarRegistrosPontoEmbutidosSeNecessario(
+      Database db) async {
+    try {
+      final lojasRows = await db.query(
+        'lojas',
+        columns: ['id', 'dados_json'],
+        where: 'dados_json LIKE ?',
+        whereArgs: ['%"registrosPonto":[{%'],
+      );
+      if (lojasRows.isEmpty) return;
+
+      await db.transaction((txn) async {
+        for (final row in lojasRows) {
+          final lojaId = row['id'] as String? ?? '';
+          final jsonStr = row['dados_json'] as String? ?? '';
+          if (lojaId.isEmpty || jsonStr.isEmpty) continue;
+          final mapa = jsonDecode(jsonStr) as Map<String, dynamic>;
+          final pontosRaw =
+              mapa['registrosPonto'] as List<dynamic>? ?? const [];
+          if (pontosRaw.isEmpty) continue;
+
+          for (final item in pontosRaw) {
+            if (item is! Map<String, dynamic>) continue;
+            final id = item['id'] as String? ?? '';
+            final entrada = item['dataHoraEntrada'] as String? ?? '';
+            if (id.isEmpty) continue;
+            await txn.insert(
+              'registros_ponto_loja',
+              {
+                'id': id,
+                'loja_id': lojaId,
+                'cpf': item['cpf'] as String? ?? '',
+                'data_hora_entrada': entrada,
                 'dados_json': jsonEncode(item),
               },
               conflictAlgorithm: ConflictAlgorithm.ignore,

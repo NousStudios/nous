@@ -341,6 +341,7 @@ class _DadosPerfilViewState extends State<DadosPerfilView> {
       tecladoFisicoDetectado: _c.tecladoFisicoDetectado,
       atalhosTeclado: _c.atalhosTeclado,
       tempoConclusaoMinutos: _c.tempoConclusaoMinutos,
+      perguntarBaixaEstoqueAoVender: _c.perguntarBaixaEstoqueAoVender,
       sonsAlertas: _c.sonsAlertas,
       acoesAtalhosDisponiveis: _acoesAtalhosDisponiveis,
       teclasFuncao: _teclasFuncao,
@@ -360,6 +361,13 @@ class _DadosPerfilViewState extends State<DadosPerfilView> {
         context.read<PdvProvider>().atualizarTempoConclusao(
               widget.lojaId,
               minutos,
+            );
+      },
+      onSalvarPerguntarBaixaEstoqueAoVender: (perguntar) {
+        setState(() => _c.perguntarBaixaEstoqueAoVender = perguntar);
+        context.read<PdvProvider>().atualizarPerguntarBaixaEstoqueAoVender(
+              widget.lojaId,
+              perguntar,
             );
       },
       onSalvarSomAlerta: (chave, valor) {

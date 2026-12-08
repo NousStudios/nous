@@ -6,6 +6,7 @@ import 'package:nous/src/features/chat/models/mensagem_chat.dart';
 import 'package:nous/src/features/chat/services/chat_e2ee_service.dart';
 import 'package:nous/src/features/chat/services/chat_media_service.dart';
 import 'package:nous/src/features/chat/services/chat_repositorio_sqlite.dart';
+import 'package:nous/src/features/chat/services/helpers/chat_sqlite_mensagem_mapper.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/services/imagem_service.dart';
 import 'package:nous/src/features/pdv/services/lojas_service.dart';
@@ -104,7 +105,10 @@ class ChatConversasHidratadorService {
 
     try {
       final rowsNaoLidas = await db.rawQuery(
-        'SELECT conversa_id, remetente_id FROM mensagens_chat WHERE lida = 0',
+        "SELECT conversa_id, remetente_id FROM mensagens_chat "
+        "WHERE lida = 0 AND (excluido = 0 OR excluido IS NULL) "
+        "AND COALESCE(remetente_id, '') != 'sistema' "
+        "AND COALESCE(tipo, '') NOT IN ('mensagem_entregue', 'mensagens_lidas')",
       );
       final idVisNorm = cpfNormUsuario;
       for (final nr in rowsNaoLidas) {
@@ -138,8 +142,10 @@ class ChatConversasHidratadorService {
         INNER JOIN (
           SELECT conversa_id, MAX(data_hora) AS max_data
           FROM mensagens_chat
+          WHERE (excluido = 0 OR excluido IS NULL)
           GROUP BY conversa_id
         ) u ON m.conversa_id = u.conversa_id AND m.data_hora = u.max_data
+        WHERE (m.excluido = 0 OR m.excluido IS NULL)
       ''');
       for (final ur in rowsUltimas) {
         final cid = ur['conversa_id'] as String? ?? '';
@@ -183,17 +189,28 @@ class ChatConversasHidratadorService {
     for (final r in rows) {
       final convId = r['id'] as String;
       var ultMsg = r['ultima_mensagem'] as String? ?? '';
-      if ((ultMsg.startsWith('e2ee:v1:') ||
-              ultMsg == '[Mensagem Cifrada Protegida]') &&
-          cpfNormUsuario.length == 11) {
+      final precisaRedecifrar = ultMsg.startsWith('e2ee:v1:') ||
+          ultMsg == '[Mensagem Cifrada Protegida]' ||
+          ultMsg == '🔒 Mensagem criptografada' ||
+          ultMsg == '🔒 Mensagem protegida';
+      if (precisaRedecifrar && cpfNormUsuario.length == 11) {
         try {
-          final ultMsgs = await ChatRepositorioSqlite.carregarMensagens(
-            convId,
-            idVisualizador: cpfNormUsuario,
-            limite: 1,
+          // Busca diretamente a ÚLTIMA mensagem (DESC LIMIT 1), sem usar
+          // carregarMensagens(limite: 1) que ordenava ASC e trazia a primeira.
+          final ultRows = await db.query(
+            'mensagens_chat',
+            where:
+                'conversa_id = ? AND (excluido = 0 OR excluido IS NULL)',
+            whereArgs: [convId],
+            orderBy: 'data_hora DESC, id DESC',
+            limit: 1,
           );
-          if (ultMsgs.isNotEmpty) {
-            final msgBruta = ultMsgs.last;
+          if (ultRows.isNotEmpty) {
+            final msgBruta = ChatSqliteMensagemMapper.mapearRowParaMensagem(
+              Map<String, dynamic>.from(ultRows.first),
+              convId,
+              cpfNormUsuario,
+            );
             final msgDecifrada =
                 await ChatE2eeService.decifrarMensagemSeAplicavel(
               msgBruta,
@@ -202,7 +219,9 @@ class ChatConversasHidratadorService {
             final resumoLimpo =
                 ChatMediaService.gerarResumoMensagem(msgDecifrada);
             if (!resumoLimpo.startsWith('e2ee:v1:') &&
-                resumoLimpo != '[Mensagem Cifrada Protegida]') {
+                resumoLimpo != '[Mensagem Cifrada Protegida]' &&
+                resumoLimpo != '🔒 Mensagem criptografada' &&
+                resumoLimpo != '🔒 Mensagem protegida') {
               ultMsg = resumoLimpo;
             }
           }

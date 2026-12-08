@@ -546,7 +546,7 @@ class CriptografiaService {
         await db.insert(
           'cofre_chaves_seguras',
           Map<String, dynamic>.from(chavesSeguras),
-          conflictAlgorithm: ConflictAlgorithm.ignore,
+          conflictAlgorithm: ConflictAlgorithm.replace,
         );
       }
 
@@ -555,7 +555,7 @@ class CriptografiaService {
         await db.insert(
           'cofre_chaves_troca',
           Map<String, dynamic>.from(chavesTroca),
-          conflictAlgorithm: ConflictAlgorithm.ignore,
+          conflictAlgorithm: ConflictAlgorithm.replace,
         );
       }
 

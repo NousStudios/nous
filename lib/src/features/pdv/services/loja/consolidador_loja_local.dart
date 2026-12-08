@@ -7,6 +7,7 @@ import 'package:nous/src/features/pdv/models/movimento_estoque.dart';
 import 'package:nous/src/features/pdv/models/pagamento_funcionario.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/models/pedido_programado.dart';
+import 'package:nous/src/features/pdv/models/registro_acao.dart';
 import 'package:nous/src/features/pdv/models/turno_caixa.dart';
 import 'package:nous/src/features/pdv/services/loja/consolidador/consolidador_config_e_operacao.dart';
 import 'package:nous/src/features/pdv/services/loja/consolidador/consolidador_financeiro_e_estoque.dart';
@@ -226,4 +227,122 @@ class ConsolidadorLojaLocal {
 
   static GastoFixo mesclarDoisGastosFixos(GastoFixo a, GastoFixo b) =>
       ConsolidadorFinanceiroEEstoque.mesclarDoisGastosFixos(a, b);
+
+  /// Poda apenas a cópia em memória RAM após persistência no SQLite,
+  /// evitando crescimento infinito em sessões longas (sem apagar nada do banco).
+  /// Preserva SEMPRE 100% dos pedidos ativos (`novo`, `aceito`), todas as dívidas
+  /// `aPrazoEmAberto`, todas as despesas `!pago` e todos os turnos abertos.
+  static Loja podarJanelaMemoria(
+    Loja loja, {
+    int limitePedidosHistorico = 120,
+    int limiteMovimentos = 150,
+    int limitePagamentos = 120,
+    int limiteTurnosFechados = 50,
+    int limiteAcoes = 150,
+    int limiteGastos = 180,
+  }) {
+    var mudou = false;
+
+    List<PedidoLoja> pedidosPodados = loja.pedidosLoja;
+    if (loja.pedidosLoja.length > limitePedidosHistorico + 40) {
+      final essenciais = <PedidoLoja>[];
+      final historico = <PedidoLoja>[];
+      for (final p in loja.pedidosLoja) {
+        if (p.excluido) continue;
+        if (p.status == StatusPedido.novo ||
+            p.status == StatusPedido.aceito ||
+            p.aPrazoEmAberto) {
+          essenciais.add(p);
+        } else {
+          historico.add(p);
+        }
+      }
+      if (historico.length > limitePedidosHistorico) {
+        historico.sort((a, b) => b.dataHora.compareTo(a.dataHora));
+        pedidosPodados = [
+          ...essenciais,
+          ...historico.take(limitePedidosHistorico),
+        ]..sort((a, b) => b.dataHora.compareTo(a.dataHora));
+        mudou = true;
+      }
+    }
+
+    List<MovimentoEstoque> movsPodados = loja.movimentosEstoque;
+    if (loja.movimentosEstoque.length > limiteMovimentos + 40) {
+      final naoPagos = loja.movimentosEstoque
+          .where((m) => !m.excluido && !m.pago)
+          .toList();
+      final pagos = loja.movimentosEstoque
+          .where((m) => !m.excluido && m.pago)
+          .toList()
+        ..sort((a, b) => b.dataHora.compareTo(a.dataHora));
+      if (pagos.length > limiteMovimentos) {
+        movsPodados = [...naoPagos, ...pagos.take(limiteMovimentos)]
+          ..sort((a, b) => b.dataHora.compareTo(a.dataHora));
+        mudou = true;
+      }
+    }
+
+    List<PagamentoFuncionario> pagsPodados = loja.pagamentosFuncionarios;
+    if (loja.pagamentosFuncionarios.length > limitePagamentos + 40) {
+      final naoPagos = loja.pagamentosFuncionarios
+          .where((p) => !p.excluido && !p.pago)
+          .toList();
+      final pagos = loja.pagamentosFuncionarios
+          .where((p) => !p.excluido && p.pago)
+          .toList()
+        ..sort((a, b) => b.dataHora.compareTo(a.dataHora));
+      if (pagos.length > limitePagamentos) {
+        pagsPodados = [...naoPagos, ...pagos.take(limitePagamentos)]
+          ..sort((a, b) => b.dataHora.compareTo(a.dataHora));
+        mudou = true;
+      }
+    }
+
+    List<TurnoCaixa> turnosPodados = loja.turnosCaixa;
+    if (loja.turnosCaixa.length > limiteTurnosFechados + 10) {
+      final abertos =
+          loja.turnosCaixa.where((t) => !t.excluido && t.aberto).toList();
+      final fechados =
+          loja.turnosCaixa.where((t) => !t.excluido && !t.aberto).toList()
+            ..sort((a, b) => b.dataAbertura.compareTo(a.dataAbertura));
+      if (fechados.length > limiteTurnosFechados) {
+        turnosPodados = [...abertos, ...fechados.take(limiteTurnosFechados)]
+          ..sort((a, b) => b.dataAbertura.compareTo(a.dataAbertura));
+        mudou = true;
+      }
+    }
+
+    List<RegistroAcao> acoesPodadas = loja.acoes;
+    if (loja.acoes.length > limiteAcoes + 50) {
+      final ordenadas = [...loja.acoes]
+        ..sort((a, b) => b.dataHora.compareTo(a.dataHora));
+      acoesPodadas = ordenadas.take(limiteAcoes).toList();
+      mudou = true;
+    }
+
+    List<GastoDiario> gastosPodados = loja.gastosDiarios;
+    if (loja.gastosDiarios.length > limiteGastos + 40) {
+      final naoPagos =
+          loja.gastosDiarios.where((g) => !g.excluido && !g.pago).toList();
+      final pagos =
+          loja.gastosDiarios.where((g) => !g.excluido && g.pago).toList()
+            ..sort((a, b) => b.dataHora.compareTo(a.dataHora));
+      if (pagos.length > limiteGastos) {
+        gastosPodados = [...naoPagos, ...pagos.take(limiteGastos)]
+          ..sort((a, b) => b.dataHora.compareTo(a.dataHora));
+        mudou = true;
+      }
+    }
+
+    if (!mudou) return loja;
+    return loja.copyWith(
+      pedidosLoja: pedidosPodados,
+      movimentosEstoque: movsPodados,
+      pagamentosFuncionarios: pagsPodados,
+      turnosCaixa: turnosPodados,
+      acoes: acoesPodadas,
+      gastosDiarios: gastosPodados,
+    );
+  }
 }

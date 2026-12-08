@@ -251,10 +251,13 @@ class _RelatoriosConteudoState extends State<_RelatoriosConteudo> {
 
     final lista = _pedidos.where((p) {
       if (p.status == StatusPedido.cancelado) return false;
-      if (_forma != null &&
-          !p.todosPagamentos
-              .any((pag) => PedidoLoja.mesmaFormaPagamento(pag.forma, _forma!))) {
-        return false;
+      if (_forma != null) {
+        final bateNaVenda = p.todosPagamentos
+            .any((pag) => PedidoLoja.mesmaFormaPagamento(pag.forma, _forma!));
+        final bateNoFiado = p.pagamentosFiado.any(
+          (pg) => PedidoLoja.mesmaFormaPagamento(pg.formaPagamento, _forma!),
+        );
+        if (!bateNaVenda && !bateNoFiado) return false;
       }
       if (desde != null && p.dataHora.isBefore(desde)) return false;
       if (termo.isEmpty) return true;

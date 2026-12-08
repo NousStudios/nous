@@ -165,8 +165,32 @@ class PedidosRepositorioLoja {
     return resultado;
   }
 
+  /// Expressão SQLite que remove acentos comuns do português para buscas humanas
+  /// (ex.: buscar "joao" encontra "João", buscar "acai" encontra "Açaí").
+  static String _sqlSemAcento(String coluna) {
+    const mapa = [
+      ['á', 'a'], ['à', 'a'], ['â', 'a'], ['ã', 'a'],
+      ['Á', 'a'], ['À', 'a'], ['Â', 'a'], ['Ã', 'a'],
+      ['é', 'e'], ['è', 'e'], ['ê', 'e'],
+      ['É', 'e'], ['È', 'e'], ['Ê', 'e'],
+      ['í', 'i'], ['ì', 'i'], ['î', 'i'],
+      ['Í', 'i'], ['Ì', 'i'], ['Î', 'i'],
+      ['ó', 'o'], ['ò', 'o'], ['ô', 'o'], ['õ', 'o'],
+      ['Ó', 'o'], ['Ò', 'o'], ['Ô', 'o'], ['Õ', 'o'],
+      ['ú', 'u'], ['ù', 'u'], ['û', 'u'],
+      ['Ú', 'u'], ['Ù', 'u'], ['Û', 'u'],
+      ['ç', 'c'], ['Ç', 'c'],
+    ];
+    var expr = 'LOWER(COALESCE($coluna, \'\'))';
+    for (final par in mapa) {
+      expr = "REPLACE($expr, '${par[0]}', '${par[1]}')";
+    }
+    return expr;
+  }
+
   /// Carrega todo o histórico de pedidos de um cliente específico diretamente do SQLite,
-  /// combinando correspondência por [clienteId] (no JSON) ou por [clienteNome] normalizado.
+  /// combinando correspondência por [clienteId] (no JSON) ou por [clienteNome] normalizado
+  /// (insensível a maiúsculas e acentos).
   static Future<List<PedidoLoja>> carregarPorCliente({
     required String lojaId,
     required String clienteId,
@@ -175,6 +199,7 @@ class PedidosRepositorioLoja {
   }) async {
     final idLimpo = clienteId.trim();
     final nomeAlvo = clienteNome.trim().toLowerCase();
+    final nomeNormalizado = TextoUtils.normalizarParaBusca(clienteNome);
     if (idLimpo.isEmpty && nomeAlvo.isEmpty) return [];
 
     final db = executor ?? await BancoDadosService.db;
@@ -185,9 +210,9 @@ class PedidosRepositorioLoja {
       filtrosCliente.add('dados_json LIKE ?');
       whereArgs.add('%"clienteId":"$idLimpo"%');
     }
-    if (nomeAlvo.isNotEmpty) {
-      filtrosCliente.add('LOWER(TRIM(cliente_nome)) = ?');
-      whereArgs.add(nomeAlvo);
+    if (nomeNormalizado.isNotEmpty) {
+      filtrosCliente.add('TRIM(${_sqlSemAcento('cliente_nome')}) = ?');
+      whereArgs.add(nomeNormalizado);
     }
 
     final rows = await db.query(
@@ -209,8 +234,9 @@ class PedidosRepositorioLoja {
     return pedidos;
   }
 
-  /// Busca pedidos diretamente no SQLite por termo livre (número, cliente ou conteúdo do JSON),
-  /// garantindo que pesquisas em lojas com dezenas de milhares de vendas encontrem registros antigos.
+  /// Busca pedidos diretamente no SQLite por termo livre (número com ou sem zeros à esquerda,
+  /// data humana, cliente ou conteúdo do JSON, insensível a acentos), garantindo que pesquisas
+  /// em lojas com dezenas de milhares de vendas encontrem registros antigos.
   static Future<List<PedidoLoja>> buscarPorTermo({
     required String lojaId,
     required String termo,
@@ -219,6 +245,7 @@ class PedidosRepositorioLoja {
     DatabaseExecutor? executor,
   }) async {
     final limpo = termo.trim().toLowerCase().replaceAll('#', '');
+    final normalizado = TextoUtils.normalizarParaBusca(limpo);
     if (limpo.isEmpty) return [];
 
     final db = executor ?? await BancoDadosService.db;
@@ -238,11 +265,19 @@ class PedidosRepositorioLoja {
         whereArgs.add('%-$mm-$dd%');
       }
     } else {
-      whereClauses.add(
-        '(CAST(numero AS TEXT) LIKE ? OR LOWER(COALESCE(cliente_nome, \'\')) LIKE ? OR LOWER(dados_json) LIKE ?)',
-      );
-      final like = '%$limpo%';
-      whereArgs.addAll([like, like, like]);
+      final numeroExato = int.tryParse(limpo);
+      final condicoesTermo = <String>[
+        'CAST(numero AS TEXT) LIKE ?',
+        '${_sqlSemAcento('cliente_nome')} LIKE ?',
+        '${_sqlSemAcento('dados_json')} LIKE ?',
+      ];
+      final likeNorm = '%$normalizado%';
+      whereArgs.addAll(['%$limpo%', likeNorm, likeNorm]);
+      if (numeroExato != null) {
+        condicoesTermo.add('numero = ?');
+        whereArgs.add(numeroExato);
+      }
+      whereClauses.add('(${condicoesTermo.join(' OR ')})');
     }
 
     if (dataInicio != null) {

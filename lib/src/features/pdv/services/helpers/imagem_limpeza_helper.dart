@@ -153,6 +153,7 @@ class ImagemLimpezaHelper {
         'pedidos',
         'movimentos_estoque',
         'pagamentos_funcionarios',
+        'clientes_loja',
         'convites',
         'publicacoes_sociais',
         'stories_sociais',

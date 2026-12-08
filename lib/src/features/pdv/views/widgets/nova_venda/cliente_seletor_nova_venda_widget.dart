@@ -14,6 +14,7 @@ class ClienteSeletorNovaVendaWidget extends StatelessWidget {
   final ValueChanged<bool> onClienteFocadoChanged;
   final ValueChanged<String> onDigitarCliente;
   final ValueChanged<Cliente> onSelecionarCliente;
+  final VoidCallback? onAvancarParaProduto;
   final VoidCallback onNovoCliente;
   final String Function(Cliente) obterDadoPrioritario;
   final double Function(Cliente)? obterDividaCliente;
@@ -34,6 +35,7 @@ class ClienteSeletorNovaVendaWidget extends StatelessWidget {
     required this.onClienteFocadoChanged,
     required this.onDigitarCliente,
     required this.onSelecionarCliente,
+    this.onAvancarParaProduto,
     required this.onNovoCliente,
     required this.obterDadoPrioritario,
     this.obterDividaCliente,
@@ -74,6 +76,8 @@ class ClienteSeletorNovaVendaWidget extends StatelessWidget {
 
     return InkWell(
       borderRadius: BorderRadius.circular(8),
+      focusColor: theme.buttonColor.withValues(alpha: 0.16),
+      hoverColor: theme.borderColor.withValues(alpha: 0.12),
       onTap: () => onSelecionarCliente(cliente),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
@@ -145,6 +149,7 @@ class ClienteSeletorNovaVendaWidget extends StatelessWidget {
                   child: TextField(
                     controller: clienteController,
                     focusNode: clienteFocusNode,
+                    textInputAction: TextInputAction.next,
                     cursorColor: theme.textColor,
                     style: theme.getTextStyle(fontSize: 12),
                     decoration: decoracaoCampo('Nome do cliente'),
@@ -158,6 +163,20 @@ class ClienteSeletorNovaVendaWidget extends StatelessWidget {
                       }
                     },
                     onChanged: onDigitarCliente,
+                    onSubmitted: (_) {
+                      final termo = clienteController.text.trim();
+                      if (clienteSelecionado == null &&
+                          termo.isNotEmpty &&
+                          sugestoes.isNotEmpty) {
+                        onSelecionarCliente(sugestoes.first);
+                      }
+                      onClienteFocadoChanged(false);
+                      if (onAvancarParaProduto != null) {
+                        onAvancarParaProduto!();
+                      } else {
+                        FocusScope.of(context).nextFocus();
+                      }
+                    },
                   ),
                 ),
                 const SizedBox(width: 8),
