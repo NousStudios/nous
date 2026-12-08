@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:nous/src/core/services/guarda_acao_ui.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
+import 'package:nous/src/core/widgets/transicao_aba_deslizante.dart';
 import 'package:nous/src/core/utils/texto_utils.dart';
 import 'package:nous/src/core/widgets/texto_rolante.dart';
 import 'package:nous/src/features/pdv/models/cliente.dart';
@@ -672,7 +673,12 @@ class _BlocoPedidosGestaoWidgetState extends State<BlocoPedidosGestaoWidget> {
             ),
           ],
           const SizedBox(height: 12),
-          _listaDePedidos(context),
+          TransicaoAbaDeslizante<AbaPedidos>(
+            abas: AbaPedidos.values,
+            abaAtual: widget.abaPedidos,
+            onTrocarAba: widget.aoTrocarAbaPedidos,
+            child: _listaDePedidos(context),
+          ),
         ],
       ),
     );

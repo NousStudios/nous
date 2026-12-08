@@ -9,6 +9,7 @@ import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/models/pedido_programado.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:nous/src/features/pdv/services/helpers/item_comanda_montagem_helper.dart';
+import 'package:nous/src/features/pdv/views/dialogs/dialog_comentario_comanda.dart';
 import 'package:nous/src/features/pdv/views/widgets/programar_pedido/bloco_frequencia_horario_widget.dart';
 import 'package:nous/src/features/pdv/views/widgets/programar_pedido/bloco_selecao_item_programado_widget.dart';
 import 'package:nous/src/features/pdv/views/widgets/programar_pedido/bloco_comanda_programada_widget.dart';
@@ -664,6 +665,25 @@ class _ProgramarPedidoDialogState extends State<ProgramarPedidoDialog> {
                               totalGeralPedido: _totalGeralPedido,
                               onRemoverItem: (idx) => setState(
                                   () => _itensAdicionados.removeAt(idx)),
+                              onEditarObsItem: (idx) async {
+                                final item = _itensAdicionados[idx];
+                                final novaObs =
+                                    await DialogComentarioComanda.mostrar(
+                                  context,
+                                  theme: theme,
+                                  titulo: 'Observação do item',
+                                  subtitulo: item.nomeExibicao,
+                                  valorInicial: item.observacao,
+                                  hintText: 'Ex.: sem cebola, bem passado...',
+                                  textoBotaoConfirmar: 'Salvar',
+                                );
+                                if (novaObs != null && mounted) {
+                                  setState(() {
+                                    _itensAdicionados[idx] =
+                                        item.copyWith(observacao: novaObs);
+                                  });
+                                }
+                              },
                               formaPagamento: _formaPagamento,
                               formasDisponiveis: _formas,
                               onFormaPagamentoChanged: (val) {
@@ -692,13 +712,20 @@ class _ProgramarPedidoDialogState extends State<ProgramarPedidoDialog> {
                           style: OutlinedButton.styleFrom(
                             foregroundColor: theme.textColor,
                             side: BorderSide(color: theme.borderColor),
-                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 12,
+                            ),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(10),
                             ),
                           ),
                           onPressed: () => Navigator.of(context).pop(),
-                          child: const Text('Cancelar'),
+                          child: const Text(
+                            'Cancelar',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -708,18 +735,25 @@ class _ProgramarPedidoDialogState extends State<ProgramarPedidoDialog> {
                           style: ElevatedButton.styleFrom(
                             backgroundColor: theme.buttonColor,
                             foregroundColor: theme.textColor,
-                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 12,
+                            ),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(10),
                             ),
                           ),
                           icon: const Icon(Icons.check, size: 18),
-                          label: Text(
-                            '${ehFretes ? 'Salvar Serviço' : 'Salvar Programação'} (${_valorFormatado(valorTotalExibicao)})',
-                            style: theme.getTextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
-                              color: theme.textColor,
+                          label: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              '${ehFretes ? 'Salvar Serviço' : 'Salvar Programação'} (${_valorFormatado(valorTotalExibicao)})',
+                              maxLines: 1,
+                              style: theme.getTextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.bold,
+                                color: theme.textColor,
+                              ),
                             ),
                           ),
                           onPressed: _salvarPedidoProgramado,

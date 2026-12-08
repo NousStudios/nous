@@ -92,12 +92,13 @@ class BlocoFrequenciaHorarioWidget extends StatelessWidget {
             Flexible(
               child: Text(
                 label,
+                textAlign: TextAlign.center,
                 style: theme.getTextStyle(
-                  fontSize: 12,
+                  fontSize: 11.5,
                   fontWeight: selecionado ? FontWeight.bold : FontWeight.normal,
                   color: theme.textColor,
                 ),
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
             ),
@@ -199,6 +200,79 @@ class BlocoFrequenciaHorarioWidget extends StatelessWidget {
     );
   }
 
+  Widget _campoHorario(BuildContext context) {
+    return MouseRegion(
+      onEnter: (_) => onMouseSobreHorarioChanged(true),
+      onExit: (_) => onMouseSobreHorarioChanged(false),
+      child: Listener(
+        onPointerSignal: (event) {},
+        child: Container(
+          width: 86,
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          decoration: BoxDecoration(
+            color: theme.textColor.withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(
+              color: horarioFocusNode.hasFocus
+                  ? theme.textColor
+                  : theme.borderColor,
+              width: horarioFocusNode.hasFocus ? 1.4 : 1.0,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: horarioController,
+                  focusNode: horarioFocusNode,
+                  cursorColor: theme.textColor,
+                  textAlign: TextAlign.center,
+                  style: theme.getTextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                    color: theme.textColor,
+                  ),
+                  decoration: const InputDecoration(
+                    isDense: true,
+                    contentPadding: EdgeInsets.symmetric(vertical: 4),
+                    border: InputBorder.none,
+                  ),
+                  onTap: () {
+                    horarioController.selection = TextSelection(
+                      baseOffset: 0,
+                      extentOffset: horarioController.text.length,
+                    );
+                  },
+                  onChanged: onDigitarHorario,
+                  onSubmitted: (_) => horarioFocusNode.unfocus(),
+                ),
+              ),
+              IconButton(
+                icon: const Icon(Icons.arrow_drop_down, size: 18),
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
+                color: theme.secondaryTextColor,
+                tooltip: 'Abrir seletor de horário',
+                onPressed: () => _abrirSeletorHora(context),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _chipsHorariosRapidos() {
+    return [
+      _chipHorarioRapido(const TimeOfDay(hour: 11, minute: 30)),
+      _chipHorarioRapido(const TimeOfDay(hour: 12, minute: 0)),
+      _chipHorarioRapido(const TimeOfDay(hour: 12, minute: 30)),
+      _chipHorarioRapido(const TimeOfDay(hour: 18, minute: 0)),
+      _chipHorarioRapido(const TimeOfDay(hour: 19, minute: 30)),
+    ];
+  }
+
   Widget _chipHorarioRapido(TimeOfDay hora) {
     final selecionado = horarioSelecionado.hour == hora.hour &&
         horarioSelecionado.minute == hora.minute;
@@ -289,34 +363,36 @@ class BlocoFrequenciaHorarioWidget extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 8),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                _chipDiaSemana(numero: 1, label: 'Seg'),
-                const SizedBox(width: 6),
-                _chipDiaSemana(numero: 2, label: 'Ter'),
-                const SizedBox(width: 6),
-                _chipDiaSemana(numero: 3, label: 'Qua'),
-                const SizedBox(width: 6),
-                _chipDiaSemana(numero: 4, label: 'Qui'),
-                const SizedBox(width: 6),
-                _chipDiaSemana(numero: 5, label: 'Sex'),
-                const SizedBox(width: 6),
-                _chipDiaSemana(numero: 6, label: 'Sáb'),
-                const SizedBox(width: 6),
-                _chipDiaSemana(numero: 7, label: 'Dom'),
-              ],
+            Center(
+              child: Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  _chipDiaSemana(numero: 1, label: 'Seg'),
+                  _chipDiaSemana(numero: 2, label: 'Ter'),
+                  _chipDiaSemana(numero: 3, label: 'Qua'),
+                  _chipDiaSemana(numero: 4, label: 'Qui'),
+                  _chipDiaSemana(numero: 5, label: 'Sex'),
+                  _chipDiaSemana(numero: 6, label: 'Sáb'),
+                  _chipDiaSemana(numero: 7, label: 'Dom'),
+                ],
+              ),
             ),
             const SizedBox(height: 8),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                _atalhoDiaSemana(label: 'Dias Úteis (Seg-Sex)', dias: [1, 2, 3, 4, 5]),
-                const SizedBox(width: 6),
-                _atalhoDiaSemana(label: 'Fim de Semana', dias: [6, 7]),
-                const SizedBox(width: 6),
-                _atalhoDiaSemana(label: 'Todos os Dias', dias: [1, 2, 3, 4, 5, 6, 7]),
-              ],
+            Center(
+              child: Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  _atalhoDiaSemana(
+                      label: 'Dias Úteis (Seg-Sex)', dias: [1, 2, 3, 4, 5]),
+                  _atalhoDiaSemana(label: 'Fim de Semana', dias: [6, 7]),
+                  _atalhoDiaSemana(
+                      label: 'Todos os Dias', dias: [1, 2, 3, 4, 5, 6, 7]),
+                ],
+              ),
             ),
           ] else ...[
             CalendarioProgramacaoWidget(
@@ -337,13 +413,48 @@ class BlocoFrequenciaHorarioWidget extends StatelessWidget {
           const SizedBox(height: 12),
           Divider(color: theme.borderColor.withValues(alpha: 0.4), height: 1),
           const SizedBox(height: 10),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Expanded(
-                child: Row(
+          LayoutBuilder(
+            builder: (ctx, constraints) {
+              final compacto = constraints.maxWidth < 430;
+              final controleHorario = Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _campoHorario(context),
+                  const SizedBox(width: 8),
+                  _botaoAjusteMinuto(-1, '-1m'),
+                  const SizedBox(width: 4),
+                  _botaoAjusteMinuto(1, '+1m'),
+                ],
+              );
+
+              if (compacto) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Column(
+                    Text(
+                      'Horário de Entrega/Retirada:',
+                      style: theme.getTextStyle(
+                        fontSize: 11,
+                        color: theme.secondaryTextColor,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    controleHorario,
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: _chipsHorariosRapidos(),
+                    ),
+                  ],
+                );
+              }
+
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(
+                    child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
@@ -354,98 +465,22 @@ class BlocoFrequenciaHorarioWidget extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 4),
-                        MouseRegion(
-                          onEnter: (_) => onMouseSobreHorarioChanged(true),
-                          onExit: (_) => onMouseSobreHorarioChanged(false),
-                          child: Listener(
-                            onPointerSignal: (event) {},
-                            child: Container(
-                              width: 82,
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: theme.textColor.withValues(alpha: 0.08),
-                                borderRadius: BorderRadius.circular(6),
-                                border: Border.all(
-                                  color: horarioFocusNode.hasFocus
-                                      ? theme.textColor
-                                      : theme.borderColor,
-                                  width: horarioFocusNode.hasFocus ? 1.4 : 1.0,
-                                ),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Expanded(
-                                    child: TextField(
-                                      controller: horarioController,
-                                      focusNode: horarioFocusNode,
-                                      cursorColor: theme.textColor,
-                                      textAlign: TextAlign.center,
-                                      style: theme.getTextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.bold,
-                                        color: theme.textColor,
-                                      ),
-                                      decoration: const InputDecoration(
-                                        isDense: true,
-                                        contentPadding: EdgeInsets.symmetric(vertical: 4),
-                                        border: InputBorder.none,
-                                      ),
-                                      onTap: () {
-                                        horarioController.selection = TextSelection(
-                                          baseOffset: 0,
-                                          extentOffset: horarioController.text.length,
-                                        );
-                                      },
-                                      onChanged: onDigitarHorario,
-                                      onSubmitted: (_) => horarioFocusNode.unfocus(),
-                                    ),
-                                  ),
-                                  IconButton(
-                                    icon: const Icon(Icons.arrow_drop_down, size: 18),
-                                    padding: EdgeInsets.zero,
-                                    constraints: const BoxConstraints(),
-                                    color: theme.secondaryTextColor,
-                                    tooltip: 'Abrir seletor de horário',
-                                    onPressed: () => _abrirSeletorHora(context),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
+                        controleHorario,
                       ],
                     ),
-                    const SizedBox(width: 8),
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 2),
-                      child: Row(
-                        children: [
-                          _botaoAjusteMinuto(-1, '-1m'),
-                          const SizedBox(width: 4),
-                          _botaoAjusteMinuto(1, '+1m'),
-                        ],
-                      ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Wrap(
+                      spacing: 4,
+                      runSpacing: 4,
+                      alignment: WrapAlignment.end,
+                      children: _chipsHorariosRapidos(),
                     ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Wrap(
-                  spacing: 4,
-                  runSpacing: 4,
-                  alignment: WrapAlignment.end,
-                  children: [
-                    _chipHorarioRapido(const TimeOfDay(hour: 11, minute: 30)),
-                    _chipHorarioRapido(const TimeOfDay(hour: 12, minute: 0)),
-                    _chipHorarioRapido(const TimeOfDay(hour: 12, minute: 30)),
-                    _chipHorarioRapido(const TimeOfDay(hour: 18, minute: 0)),
-                    _chipHorarioRapido(const TimeOfDay(hour: 19, minute: 30)),
-                  ],
-                ),
-              ),
-            ],
+                  ),
+                ],
+              );
+            },
           ),
         ],
       ),

@@ -393,7 +393,7 @@ class _ModoBalcaoWidgetState extends State<ModoBalcaoWidget> {
       nomeAutor: widget.nomeAutor,
     );
 
-    final confirmou = await VendaConcluidaDialog.mostrar(
+    final pedidoFinal = await VendaConcluidaDialog.mostrar(
       context,
       theme: theme,
       pedido: pedido,
@@ -401,8 +401,8 @@ class _ModoBalcaoWidgetState extends State<ModoBalcaoWidget> {
       cliente: _clienteSelecionado,
     );
 
-    if (confirmou) {
-      widget.onConcluirVenda(pedido, baixas);
+    if (pedidoFinal != null) {
+      widget.onConcluirVenda(pedidoFinal, baixas);
       _limparVenda();
     }
   }

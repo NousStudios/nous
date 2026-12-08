@@ -221,19 +221,34 @@ class PedidoProgramado {
     final mesStr = momento.month.toString().padLeft(2, '0');
     final ehServicoFretes =
         itens.any((i) => i.itemId.startsWith('srv_fretes_'));
+    final obsGeral = observacao.trim();
+    final List<ItemVendido> itensComObs;
+    if (obsGeral.isNotEmpty && itens.isNotEmpty) {
+      final primeiro = itens.first;
+      final obsAtual = primeiro.observacao.trim();
+      final novaObs = obsAtual.isEmpty
+          ? obsGeral
+          : (obsAtual.contains(obsGeral) ? obsAtual : '$obsAtual • $obsGeral');
+      itensComObs = [
+        primeiro.copyWith(observacao: novaObs),
+        ...itens.skip(1),
+      ];
+    } else {
+      itensComObs = itens;
+    }
     return PedidoLoja(
       id: 'prog_${id}_${momento.year}_${mesStr}_$diaStr',
       numero: numero,
       clienteId: clienteId.isEmpty ? null : clienteId,
       clienteNome: clienteNome,
-      produtoNome: itens.map((e) => e.nomeExibicao).join(', '),
+      produtoNome: itensComObs.map((e) => e.nomeExibicao).join(', '),
       dataHora: momento,
       valor: valorTotal,
       status: StatusPedido.novo,
       comanda: '',
-      comentario: observacao.trim(),
+      comentario: itensComObs.isEmpty ? obsGeral : '',
       formaPagamento: formaPagamento,
-      itens: itens,
+      itens: itensComObs,
       frete: ehServicoFretes ? valorTotal : frete,
       desconto: desconto,
       acrescimo: acrescimo,

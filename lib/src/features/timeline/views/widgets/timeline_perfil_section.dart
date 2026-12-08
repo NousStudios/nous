@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:nous/src/core/services/preferencias_soberanas_service.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
+import 'package:nous/src/core/widgets/transicao_aba_deslizante.dart';
 import 'package:nous/src/features/auth/models/usuario_nous.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
 import 'package:nous/src/features/timeline/models/interacao_social.dart';
@@ -519,7 +520,7 @@ class _TimelinePerfilSectionState extends State<TimelinePerfilSection> {
                           _feedExtraSelecionado = null;
                           _tipoSelecionado = tipo;
                         });
-                        _carregarTudo();
+                        _carregarTudo(notificarInicio: false);
                       },
                       onLongPress: widget.ehProprioUsuario
                           ? () => _abrirOpcoesAbaTimeline(tipo)
@@ -533,7 +534,7 @@ class _TimelinePerfilSectionState extends State<TimelinePerfilSection> {
                       selecionada: _feedExtraSelecionado?.id == extra.id,
                       onTap: () {
                         setState(() => _feedExtraSelecionado = extra);
-                        _carregarTudo();
+                        _carregarTudo(notificarInicio: false);
                       },
                     ),
                   if (widget.ehProprioUsuario)
@@ -606,41 +607,59 @@ class _TimelinePerfilSectionState extends State<TimelinePerfilSection> {
             child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
           )
         else
-          GestureDetector(
-            behavior: HitTestBehavior.translucent,
-            onHorizontalDragEnd: (details) {
-              if (_timelinesVisiveis.length <= 1 || _tipoSelecionado == null) {
-                return;
-              }
-              final vel = details.primaryVelocity ?? 0;
-              if (vel.abs() < 220) return;
-              final idxAtual = _timelinesVisiveis.indexOf(_tipoSelecionado!);
-              if (idxAtual < 0) return;
-              final novoIdx = vel < 0 ? idxAtual + 1 : idxAtual - 1;
-              if (novoIdx < 0 || novoIdx >= _timelinesVisiveis.length) return;
-              setState(() {
-                _feedExtraSelecionado = null;
-                _tipoSelecionado = _timelinesVisiveis[novoIdx];
-              });
-              _carregarTudo();
-            },
-            child: TimelineFeedConteudoWidget(
-              theme: theme,
-              feedExtraSelecionado: _feedExtraSelecionado,
-              tipoSelecionado: _tipoSelecionado,
-              estaEmGaleria: _tipoSelecionado != null &&
-                  _estaEmGaleria(_tipoSelecionado!),
-              publicacoes: _publicacoes,
-              interacoes: _interacoes,
-              denuncias: _denuncias,
-              contaPerfil: widget.contaPerfil,
-              usuarioLogado: widget.usuarioLogado,
-              ehProprioUsuario: widget.ehProprioUsuario,
-              modoGaleria3Colunas: _modoGaleria3Colunas,
-              onRecarregar: _carregarTudo,
-            ),
-          ),
+          _construirConteudoComTransicao(theme),
       ],
+    );
+  }
+
+  Widget _construirConteudoComTransicao(AppTheme theme) {
+    final chavesAbas = <String>[
+      for (final t in _timelinesVisiveis) 'tipo_${t.name}',
+      for (final e in _feedsExtras) 'extra_${e.id}',
+    ];
+    final chaveAtual = _feedExtraSelecionado != null
+        ? 'extra_${_feedExtraSelecionado!.id}'
+        : (_tipoSelecionado != null ? 'tipo_${_tipoSelecionado!.name}' : '');
+
+    return TransicaoAbaDeslizante<String>(
+      abas: chavesAbas,
+      abaAtual: chaveAtual,
+      habilitarArraste: chavesAbas.length > 1,
+      onTrocarAba: (novaChave) {
+        if (novaChave.startsWith('tipo_')) {
+          final nome = novaChave.substring(5);
+          final tipo = _timelinesVisiveis
+              .where((t) => t.name == nome)
+              .firstOrNull;
+          if (tipo == null) return;
+          setState(() {
+            _feedExtraSelecionado = null;
+            _tipoSelecionado = tipo;
+          });
+          _carregarTudo(notificarInicio: false);
+        } else if (novaChave.startsWith('extra_')) {
+          final id = novaChave.substring(6);
+          final extra = _feedsExtras.where((e) => e.id == id).firstOrNull;
+          if (extra == null) return;
+          setState(() => _feedExtraSelecionado = extra);
+          _carregarTudo(notificarInicio: false);
+        }
+      },
+      child: TimelineFeedConteudoWidget(
+        theme: theme,
+        feedExtraSelecionado: _feedExtraSelecionado,
+        tipoSelecionado: _tipoSelecionado,
+        estaEmGaleria:
+            _tipoSelecionado != null && _estaEmGaleria(_tipoSelecionado!),
+        publicacoes: _publicacoes,
+        interacoes: _interacoes,
+        denuncias: _denuncias,
+        contaPerfil: widget.contaPerfil,
+        usuarioLogado: widget.usuarioLogado,
+        ehProprioUsuario: widget.ehProprioUsuario,
+        modoGaleria3Colunas: _modoGaleria3Colunas,
+        onRecarregar: _carregarTudo,
+      ),
     );
   }
 

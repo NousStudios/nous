@@ -7,6 +7,7 @@ class BlocoComandaProgramadaWidget extends StatelessWidget {
   final List<ItemVendido> itensAdicionados;
   final double totalGeralPedido;
   final ValueChanged<int> onRemoverItem;
+  final ValueChanged<int>? onEditarObsItem;
   final String formaPagamento;
   final List<String> formasDisponiveis;
   final ValueChanged<String?> onFormaPagamentoChanged;
@@ -23,6 +24,7 @@ class BlocoComandaProgramadaWidget extends StatelessWidget {
     required this.itensAdicionados,
     required this.totalGeralPedido,
     required this.onRemoverItem,
+    this.onEditarObsItem,
     required this.formaPagamento,
     required this.formasDisponiveis,
     required this.onFormaPagamentoChanged,
@@ -145,6 +147,22 @@ class BlocoComandaProgramadaWidget extends StatelessWidget {
                               ],
                             ),
                           ),
+                          if (onEditarObsItem != null) ...[
+                            IconButton(
+                              tooltip: 'Editar observação do item',
+                              icon: Icon(
+                                item.observacao.isNotEmpty
+                                    ? Icons.comment
+                                    : Icons.add_comment_outlined,
+                                size: 17,
+                                color: theme.textColor,
+                              ),
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(),
+                              onPressed: () => onEditarObsItem!(index),
+                            ),
+                            const SizedBox(width: 8),
+                          ],
                           IconButton(
                             icon: Icon(Icons.delete_outline,
                                 size: 18, color: theme.dangerColor),
@@ -247,7 +265,7 @@ class BlocoComandaProgramadaWidget extends StatelessWidget {
                 style: theme.getTextStyle(fontSize: 12, color: theme.textColor),
                 decoration: InputDecoration(
                   labelText:
-                      'Observações do Contrato / Pedido Programado (opcional)',
+                      'Observação do item agendado (aparece abaixo do item)',
                   labelStyle: theme.getTextStyle(
                       fontSize: 11, color: theme.secondaryTextColor),
                   contentPadding:

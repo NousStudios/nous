@@ -199,7 +199,7 @@ class FinalizadorNovaVenda {
     if (!context.mounted) return;
     if (movimentosSugeridos == null) return;
 
-    final confirmou = await VendaConcluidaDialog.mostrar(
+    final pedidoFinal = await VendaConcluidaDialog.mostrar(
       context,
       theme: theme,
       pedido: pedido,
@@ -209,10 +209,10 @@ class FinalizadorNovaVenda {
 
     if (!context.mounted) return;
 
-    if (confirmou) {
+    if (pedidoFinal != null) {
       onVendaFinalizadaComSucesso();
       Navigator.of(context).pop();
-      onConcluir(pedido, movimentosSugeridos);
+      onConcluir(pedidoFinal, movimentosSugeridos);
     }
   }
 }

@@ -6,6 +6,7 @@ import 'package:nous/src/features/pdv/models/item_loja.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/services/helpers/item_comanda_montagem_helper.dart';
+import 'package:nous/src/features/pdv/views/dialogs/dialog_comentario_comanda.dart';
 import 'package:nous/src/features/pdv/views/widgets/programar_pedido/bloco_selecao_item_programado_widget.dart';
 
 /// Diálogo modular para editar itens e observação de um pedido em aberto
@@ -661,8 +662,45 @@ class _EditarItensObservacaoPedidoDialogState
                                         color: theme.secondaryTextColor,
                                       ),
                                     ),
+                                    if (_itens[i].observacao.trim().isNotEmpty)
+                                      Text(
+                                        'Obs: ${_itens[i].observacao.trim()}',
+                                        style: theme.getTextStyle(
+                                          fontSize: 11,
+                                          color: theme.secondaryTextColor,
+                                        ).copyWith(fontStyle: FontStyle.italic),
+                                      ),
                                   ],
                                 ),
+                              ),
+                              IconButton(
+                                tooltip: 'Editar observação do item',
+                                icon: Icon(
+                                  _itens[i].observacao.trim().isNotEmpty
+                                      ? Icons.comment
+                                      : Icons.add_comment_outlined,
+                                  size: 17,
+                                  color: theme.textColor,
+                                ),
+                                visualDensity: VisualDensity.compact,
+                                onPressed: () async {
+                                  final novaObs =
+                                      await DialogComentarioComanda.mostrar(
+                                    context,
+                                    theme: theme,
+                                    titulo: 'Observação do item',
+                                    subtitulo: _itens[i].nomeExibicao,
+                                    valorInicial: _itens[i].observacao,
+                                    hintText: 'Ex.: sem cebola, caprichar...',
+                                    textoBotaoConfirmar: 'Salvar',
+                                  );
+                                  if (novaObs != null && mounted) {
+                                    setState(() {
+                                      _itens[i] = _itens[i]
+                                          .copyWith(observacao: novaObs);
+                                    });
+                                  }
+                                },
                               ),
                               IconButton(
                                 icon: Icon(

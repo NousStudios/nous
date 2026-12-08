@@ -8,6 +8,7 @@ import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:nous/src/features/pdv/models/configuracoes_impressora.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/services/impressao_service.dart';
+import 'package:nous/src/features/pdv/views/dialogs/dialog_comentario_comanda.dart';
 import 'package:nous/src/features/pdv/views/widgets/comanda_pedido.dart';
 
 const Map<String, String> _rotulosCamposCliente = {
@@ -21,14 +22,15 @@ const Map<String, String> _rotulosCamposCliente = {
 };
 
 class VendaConcluidaDialog {
-  static Future<bool> mostrar(
+  static Future<PedidoLoja?> mostrar(
     BuildContext context, {
     required AppTheme theme,
     required PedidoLoja pedido,
     required ConfiguracoesImpressora configuracoesImpressora,
     Cliente? cliente,
   }) async {
-    final resultado = await showDialog<bool>(
+    var pedidoMaisRecente = pedido;
+    final resultado = await showDialog<PedidoLoja?>(
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) {
@@ -39,7 +41,8 @@ class VendaConcluidaDialog {
             final querRegistrar =
                 await _confirmarRegistroVenda(dialogContext, theme);
             if (dialogContext.mounted) {
-              Navigator.of(dialogContext).pop(querRegistrar);
+              Navigator.of(dialogContext)
+                  .pop(querRegistrar ? pedidoMaisRecente : null);
             }
           },
           child: Dialog(
@@ -56,13 +59,14 @@ class VendaConcluidaDialog {
                 pedido: pedido,
                 configuracoesImpressora: configuracoesImpressora,
                 cliente: cliente,
+                onPedidoAtualizado: (p) => pedidoMaisRecente = p,
               ),
             ),
           ),
         );
       },
     );
-    return resultado ?? false;
+    return resultado;
   }
 }
 
@@ -138,12 +142,14 @@ class _VendaConcluidaConteudo extends StatefulWidget {
   final PedidoLoja pedido;
   final ConfiguracoesImpressora configuracoesImpressora;
   final Cliente? cliente;
+  final ValueChanged<PedidoLoja>? onPedidoAtualizado;
 
   const _VendaConcluidaConteudo({
     required this.theme,
     required this.pedido,
     required this.configuracoesImpressora,
     this.cliente,
+    this.onPedidoAtualizado,
   });
 
   @override
@@ -153,14 +159,17 @@ class _VendaConcluidaConteudo extends StatefulWidget {
 
 class _VendaConcluidaConteudoState extends State<_VendaConcluidaConteudo> {
   bool _imprimindo = false;
+  bool _comentarioFinalDefinido = false;
+  late PedidoLoja _pedidoAtual;
   late List<String> _camposClienteComanda;
 
   AppTheme get theme => widget.theme;
-  PedidoLoja get pedido => widget.pedido;
+  PedidoLoja get pedido => _pedidoAtual;
 
   @override
   void initState() {
     super.initState();
+    _pedidoAtual = widget.pedido;
     final config = widget.configuracoesImpressora;
     final configCampos = config.camposClienteComanda;
     final ehPadraoAntigoCompleto = !config.camposClientePersonalizados &&
@@ -229,6 +238,43 @@ class _VendaConcluidaConteudoState extends State<_VendaConcluidaConteudo> {
     } finally {
       if (mounted) setState(() => _imprimindo = false);
     }
+  }
+
+  Future<bool> _garantirComentarioFinal() async {
+    if (_comentarioFinalDefinido) return true;
+    final texto = await DialogComentarioComanda.mostrar(
+      context,
+      theme: theme,
+      titulo: 'Comentário no final da comanda',
+      subtitulo:
+          'Deseja adicionar um último comentário opcional? Ele aparecerá ao final da comanda.',
+      valorInicial: _pedidoAtual.comentario,
+      hintText: 'Ex.: entregar no portão, troco para R\$ 50...',
+      textoBotaoSecundario: 'Voltar',
+      textoBotaoPular: 'Sem comentário',
+      textoBotaoConfirmar: 'Confirmar',
+    );
+    if (texto == null || !mounted) return false;
+    final atualizado = _pedidoAtual.copyWith(comentario: texto);
+    setState(() {
+      _pedidoAtual = atualizado;
+      _comentarioFinalDefinido = true;
+    });
+    widget.onPedidoAtualizado?.call(atualizado);
+    return true;
+  }
+
+  Future<void> _aoClicarImprimir() async {
+    if (_imprimindo) return;
+    final prosseguir = await _garantirComentarioFinal();
+    if (!prosseguir || !mounted) return;
+    await _imprimir();
+  }
+
+  Future<void> _aoClicarConcluido() async {
+    final prosseguir = await _garantirComentarioFinal();
+    if (!prosseguir || !mounted) return;
+    Navigator.of(context).pop(_pedidoAtual);
   }
 
   Widget _linhaCheckbox(String chave) {
@@ -491,7 +537,7 @@ class _VendaConcluidaConteudoState extends State<_VendaConcluidaConteudo> {
                       borderRadius: BorderRadius.circular(10),
                     ),
                   ),
-                  onPressed: () => Navigator.of(context).pop(false),
+                  onPressed: () => Navigator.of(context).pop(null),
                   child: Text(
                     'Voltar',
                     style: theme.getTextStyle(
@@ -510,7 +556,7 @@ class _VendaConcluidaConteudoState extends State<_VendaConcluidaConteudo> {
                       borderRadius: BorderRadius.circular(10),
                     ),
                   ),
-                  onPressed: _imprimindo ? null : _imprimir,
+                  onPressed: _imprimindo ? null : _aoClicarImprimir,
                   child: _imprimindo
                       ? SizedBox(
                           width: 16,
@@ -538,7 +584,7 @@ class _VendaConcluidaConteudoState extends State<_VendaConcluidaConteudo> {
                       borderRadius: BorderRadius.circular(10),
                     ),
                   ),
-                  onPressed: () => Navigator.of(context).pop(true),
+                  onPressed: _aoClicarConcluido,
                   child: Text(
                     'Concluído',
                     style: theme.getTextStyle(

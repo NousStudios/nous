@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/core/widgets/custom_app_bar.dart';
 import 'package:nous/src/core/widgets/floating_bottom_nav_bar.dart';
+import 'package:nous/src/core/widgets/transicao_aba_deslizante.dart';
 import 'package:nous/src/features/pdv/models/categoria_loja.dart';
 import 'package:nous/src/features/pdv/models/cliente.dart';
 import 'package:nous/src/features/pdv/models/configuracoes_impressora.dart';
@@ -132,6 +133,11 @@ class LayoutPrincipalLojaWidget extends StatelessWidget {
 
             final larguraDaTela = MediaQuery.sizeOf(context).width;
             final expandido = pdv.layoutDesktopAtivo(lojaId, larguraDaTela);
+            final ehLojaColetiva = lojaId == PdvProvider.idLojaColetivaNous;
+            final apenasDadosEGestao = lojaAtual?.ehFretesEViagens ?? false;
+            final abasDisponiveis = (ehLojaColetiva || apenasDadosEGestao)
+                ? const [AbaLoja.dados, AbaLoja.gestao]
+                : AbaLoja.values;
 
             if (expandido) {
               return Scaffold(
@@ -170,9 +176,14 @@ class LayoutPrincipalLojaWidget extends StatelessWidget {
                             if (abaSelecionada == AbaLoja.loja)
                               construtorBarraAcoes(theme, double.infinity),
                             Expanded(
-                              child: SingleChildScrollView(
-                                padding: const EdgeInsets.all(20),
-                                child: construtorConteudoAba(theme),
+                              child: TransicaoAbaDeslizante<AbaLoja>(
+                                abas: abasDisponiveis,
+                                abaAtual: abaSelecionada,
+                                onTrocarAba: onTrocarAba,
+                                child: SingleChildScrollView(
+                                  padding: const EdgeInsets.all(20),
+                                  child: construtorConteudoAba(theme),
+                                ),
                               ),
                             ),
                           ],
@@ -192,12 +203,17 @@ class LayoutPrincipalLojaWidget extends StatelessWidget {
                 onLogout: onLogout,
               ),
               body: SafeArea(
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(maxWidth: larguraDinamica),
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.all(16),
-                      child: construtorConteudoAba(theme),
+                child: TransicaoAbaDeslizante<AbaLoja>(
+                  abas: abasDisponiveis,
+                  abaAtual: abaSelecionada,
+                  onTrocarAba: onTrocarAba,
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: larguraDinamica),
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.all(16),
+                        child: construtorConteudoAba(theme),
+                      ),
                     ),
                   ),
                 ),
