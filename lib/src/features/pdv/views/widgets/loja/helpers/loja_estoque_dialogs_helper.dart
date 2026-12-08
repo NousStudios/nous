@@ -146,10 +146,23 @@ class LojaEstoqueDialogsHelper {
       orElse: () => const ItemLoja(id: '', nome: ''),
     );
 
+    final tombstone = movimento.copyWith(
+      excluido: true,
+      atualizadaEm: DateTime.now().toUtc(),
+    );
     setState(() {
       obterMovimentosEstoque().removeWhere((m) => m.id == movimento.id);
     });
-    LojasService.excluirMovimentoEstoqueIndividual(lojaId, movimento.id);
+    LojasService.gravarTombstoneMovimentoEstoque(lojaId, tombstone);
+    if (ServidorRedeLocal().ativo) {
+      ServidorRedeLocal().notificarTodos({
+        'tipo': 'movimento_estoque',
+        'lojaId': lojaId,
+        'movimento': tombstone.toJson(),
+      });
+    } else {
+      ClienteRedeLocal().enviarMovimentoEstoque(tombstone, lojaId: lojaId);
+    }
     persistirListasLoja();
 
     registrarAcao(

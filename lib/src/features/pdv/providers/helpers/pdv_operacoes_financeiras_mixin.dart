@@ -15,6 +15,8 @@ import 'package:nous/src/features/pdv/providers/helpers/pdv_caixa_helper.dart';
 import 'package:nous/src/features/pdv/providers/helpers/pdv_estoque_financeiro_helper.dart';
 import 'package:nous/src/features/pdv/providers/helpers/pdv_gastos_ponto_helper.dart';
 import 'package:nous/src/features/pdv/services/lojas_service.dart';
+import 'package:nous/src/features/pdv/services/rede_local/cliente_rede_local.dart';
+import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.dart';
 
 /// Mixin de operações financeiras, gastos, estoque, ponto e turnos de caixa do [PdvProvider].
 mixin PdvOperacoesFinanceirasMixin on ChangeNotifier {
@@ -122,12 +124,37 @@ mixin PdvOperacoesFinanceirasMixin on ChangeNotifier {
       );
 
   void removerMovimentoEstoque(String lojaId, String movimentoId) {
-    LojasService.excluirMovimentoEstoqueIndividual(lojaId, movimentoId);
+    MovimentoEstoque? removido;
     mutarLojaInterno(
       lojaId,
-      (l) =>
-          PdvEstoqueFinanceiroHelper.removerMovimentoEstoque(l, movimentoId),
+      (l) {
+        removido = l.movimentosEstoque
+            .where((m) => m.id == movimentoId)
+            .firstOrNull;
+        return PdvEstoqueFinanceiroHelper.removerMovimentoEstoque(
+          l,
+          movimentoId,
+        );
+      },
     );
+    if (removido != null) {
+      final tombstone = removido!.copyWith(
+        excluido: true,
+        atualizadaEm: DateTime.now().toUtc(),
+      );
+      LojasService.gravarTombstoneMovimentoEstoque(lojaId, tombstone);
+      if (ServidorRedeLocal().ativo) {
+        ServidorRedeLocal().notificarTodos({
+          'tipo': 'estoque_atualizado',
+          'lojaId': lojaId,
+          'movimento': tombstone.toJson(),
+        });
+      } else {
+        ClienteRedeLocal().enviarMovimentoEstoque(tombstone, lojaId: lojaId);
+      }
+    } else {
+      LojasService.excluirMovimentoEstoqueIndividual(lojaId, movimentoId);
+    }
   }
 
   void adicionarPagamentoFuncionario(
@@ -143,13 +170,27 @@ mixin PdvOperacoesFinanceirasMixin on ChangeNotifier {
       );
 
   void removerPagamentoFuncionario(String lojaId, String pagamentoId) {
-    LojasService.excluirPagamentoFuncionarioIndividual(lojaId, pagamentoId);
     mutarLojaInterno(
       lojaId,
-      (l) => PdvEstoqueFinanceiroHelper.removerPagamentoFuncionario(
-        l,
-        pagamentoId,
-      ),
+      (l) {
+        final existente = l.pagamentosFuncionarios
+            .where((p) => p.id == pagamentoId)
+            .firstOrNull;
+        if (existente == null) {
+          return PdvEstoqueFinanceiroHelper.removerPagamentoFuncionario(
+            l,
+            pagamentoId,
+          );
+        }
+        final tombstone = existente.copyWith(
+          excluido: true,
+          atualizadaEm: DateTime.now().toUtc(),
+        );
+        final atualizados = l.pagamentosFuncionarios
+            .map((p) => p.id == pagamentoId ? tombstone : p)
+            .toList();
+        return l.copyWith(pagamentosFuncionarios: atualizados);
+      },
     );
   }
 

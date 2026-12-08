@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:nous/src/core/services/assinatura_rede_service.dart';
 import 'package:nous/src/core/services/atualizacao_service.dart';
 import 'package:nous/src/core/services/changelog_service.dart';
 import 'package:nous/src/features/auth/services/contas_nous_service.dart';
@@ -53,7 +55,7 @@ class ManipuladorMidiaServidor {
 
     // 5. Informações de versão e atualização na rede local
     if (path == '/api/versao' && method == 'GET') {
-      await _atenderVersao(request);
+      await _atenderVersao(request, pdvProvider: pdvProvider);
       return true;
     }
 
@@ -153,7 +155,12 @@ class ManipuladorMidiaServidor {
     }
 
     // Validação estrita de Sandbox e proteção contra Path Traversal
-    if (!SegurancaServidorRelay.validarCaminhoLeituraPermitido(caminhoResolvido)) {
+    final pastaBase = await _obterPastaBaseMidia();
+    if (pastaBase == null ||
+        !SegurancaServidorRelay.validarCaminhoLeituraPermitido(
+          caminhoResolvido,
+          pastaBasePermitida: pastaBase,
+        )) {
       debugPrint('[ManipuladorMidiaServidor] Acesso bloqueado por segurança (Path Traversal/Fora do Sandbox): $caminhoResolvido');
       request.response.statusCode = HttpStatus.forbidden;
       await request.response.close();
@@ -201,8 +208,16 @@ class ManipuladorMidiaServidor {
     try {
       final nomeBruto = request.uri.queryParameters['nome'];
       final nomeOriginal = SegurancaServidorRelay.sanitizarNomeArquivo(nomeBruto);
-      final bytes = await request.fold<List<int>>([], (acc, chunk) => acc..addAll(chunk));
-      if (bytes.isEmpty) {
+      final bytes = await SegurancaServidorRelay.lerBytesComLimite(
+        request,
+        150 * 1024 * 1024,
+      );
+      if (bytes == null) {
+        request.response.statusCode = HttpStatus.requestEntityTooLarge;
+        await request.response.close();
+        return;
+      }
+      if (bytes.isEmpty || !_ehImagemValidaPorMagicBytes(bytes)) {
         request.response.statusCode = HttpStatus.badRequest;
         await request.response.close();
         return;
@@ -231,14 +246,60 @@ class ManipuladorMidiaServidor {
     }
   }
 
+  static bool _ehImagemValidaPorMagicBytes(List<int> b) {
+    if (b.length < 4) return false;
+    // JPEG: FF D8 FF
+    if (b[0] == 0xFF && b[1] == 0xD8 && b[2] == 0xFF) return true;
+    // PNG: 89 50 4E 47
+    if (b[0] == 0x89 && b[1] == 0x50 && b[2] == 0x4E && b[3] == 0x47) return true;
+    // GIF: 47 49 46
+    if (b[0] == 0x47 && b[1] == 0x49 && b[2] == 0x46) return true;
+    // BMP: 42 4D
+    if (b[0] == 0x42 && b[1] == 0x4D) return true;
+    // WEBP: RIFF....WEBP
+    if (b.length >= 12 &&
+        b[0] == 0x52 &&
+        b[1] == 0x49 &&
+        b[2] == 0x46 &&
+        b[3] == 0x46 &&
+        b[8] == 0x57 &&
+        b[9] == 0x45 &&
+        b[10] == 0x42 &&
+        b[11] == 0x50) {
+      return true;
+    }
+    return false;
+  }
+
+  static Future<String?> _obterPastaBaseMidia() async {
+    try {
+      final dir = await getApplicationSupportDirectory();
+      return dir.path;
+    } catch (_) {
+      return null;
+    }
+  }
+
   static Future<void> _atenderUploadAnexo(HttpRequest request) async {
     try {
       final nomeBruto = request.uri.queryParameters['nome'];
       final pastaBruta = request.uri.queryParameters['pasta'] ?? 'musicas';
       final nomeOriginal = SegurancaServidorRelay.sanitizarNomeArquivo(nomeBruto);
       final subpasta = SegurancaServidorRelay.sanitizarSubpasta(pastaBruta);
-      final bytes = await request.fold<List<int>>([], (acc, chunk) => acc..addAll(chunk));
-      if (bytes.isEmpty) {
+      final bytes = await SegurancaServidorRelay.lerBytesComLimite(
+        request,
+        150 * 1024 * 1024,
+      );
+      if (bytes == null) {
+        request.response.statusCode = HttpStatus.requestEntityTooLarge;
+        await request.response.close();
+        return;
+      }
+      final extAnexo = nomeOriginal.split('.').last.toLowerCase();
+      const extsBloqueadas = {
+        'exe', 'bat', 'cmd', 'ps1', 'sh', 'msi', 'vbs', 'js', 'com', 'scr', 'pif', 'dll'
+      };
+      if (bytes.isEmpty || extsBloqueadas.contains(extAnexo)) {
         request.response.statusCode = HttpStatus.badRequest;
         await request.response.close();
         return;
@@ -282,7 +343,12 @@ class ManipuladorMidiaServidor {
     }
 
     // Validação estrita de Sandbox e proteção contra Path Traversal
-    if (!SegurancaServidorRelay.validarCaminhoLeituraPermitido(caminhoResolvido)) {
+    final pastaBaseAudio = await _obterPastaBaseMidia();
+    if (pastaBaseAudio == null ||
+        !SegurancaServidorRelay.validarCaminhoLeituraPermitido(
+          caminhoResolvido,
+          pastaBasePermitida: pastaBaseAudio,
+        )) {
       debugPrint('[ManipuladorMidiaServidor] Acesso bloqueado por segurança (Path Traversal/Fora do Sandbox): $caminhoResolvido');
       request.response.statusCode = HttpStatus.forbidden;
       await request.response.close();
@@ -345,9 +411,12 @@ class ManipuladorMidiaServidor {
       }
     }
 
+    final pastaBaseVideo = await _obterPastaBaseMidia();
     if (caminhoResolvido == null ||
+        pastaBaseVideo == null ||
         !SegurancaServidorRelay.validarCaminhoLeituraPermitido(
           caminhoResolvido,
+          pastaBasePermitida: pastaBaseVideo,
         )) {
       request.response.statusCode = HttpStatus.notFound;
       await request.response.close();
@@ -391,6 +460,12 @@ class ManipuladorMidiaServidor {
       if (rangeHeader != null && rangeHeader.startsWith('bytes=')) {
         final spec = rangeHeader.substring('bytes='.length).split('-');
         final inicio = int.tryParse(spec.first.trim()) ?? 0;
+        if (total <= 0 || inicio < 0 || inicio >= total) {
+          request.response.statusCode = HttpStatus.requestedRangeNotSatisfiable;
+          request.response.headers.set(HttpHeaders.contentRangeHeader, 'bytes */$total');
+          await request.response.close();
+          return;
+        }
         final fimReq = spec.length > 1 && spec[1].trim().isNotEmpty
             ? int.tryParse(spec[1].trim())
             : null;
@@ -419,7 +494,10 @@ class ManipuladorMidiaServidor {
     }
   }
 
-  static Future<void> _atenderVersao(HttpRequest request) async {
+  static Future<void> _atenderVersao(
+    HttpRequest request, {
+    PdvProvider? pdvProvider,
+  }) async {
     final arquivoApk = obterArquivoApk();
     final temApk = arquivoApk != null && arquivoApk.existsSync() && arquivoApk.lengthSync() > 0;
     final tamanho = temApk ? arquivoApk.lengthSync() : 0;
@@ -435,24 +513,30 @@ class ManipuladorMidiaServidor {
     final novidade = ChangelogService.obterUltimaVersao(AtualizacaoService.versaoAtual) ??
         ChangelogService.obterUltimaVersao();
 
+    final basePayload = <String, dynamic>{
+      'sucesso': true,
+      'versao': AtualizacaoService.versaoAtual,
+      'build': AtualizacaoService.buildAtual,
+      'temApk': temApk,
+      'tamanhoBytes': tamanho,
+      'nomeArquivo': 'Nous_Android_v${AtualizacaoService.versaoAtual}.apk',
+      'temExe': temExe,
+      'tamanhoExeBytes': tamanhoExe,
+      'nomeArquivoExe': 'Nous_Instalador_v${AtualizacaoService.versaoAtual}_Versao_Teste.exe',
+      'temZip': temZip,
+      'tamanhoZipBytes': tamanhoZip,
+      'nomeArquivoZip': 'Nous_Windows_v${AtualizacaoService.versaoAtual}.zip',
+      'alteracoes': novidade?.alteracoes ?? <String>[],
+    };
+    final cpfBalcao = (pdvProvider?.cpfAtual ?? '').replaceAll(RegExp(r'\D'), '');
+    final payloadFinal = cpfBalcao.length == 11
+        ? await AssinaturaRedeService.assinarPayload(basePayload, cpfBalcao)
+        : basePayload;
+
     request.response
       ..statusCode = HttpStatus.ok
       ..headers.contentType = ContentType.json
-      ..write(jsonEncode({
-        'sucesso': true,
-        'versao': AtualizacaoService.versaoAtual,
-        'build': AtualizacaoService.buildAtual,
-        'temApk': temApk,
-        'tamanhoBytes': tamanho,
-        'nomeArquivo': 'Nous_Android_v${AtualizacaoService.versaoAtual}.apk',
-        'temExe': temExe,
-        'tamanhoExeBytes': tamanhoExe,
-        'nomeArquivoExe': 'Nous_Instalador_v${AtualizacaoService.versaoAtual}_Versao_Teste.exe',
-        'temZip': temZip,
-        'tamanhoZipBytes': tamanhoZip,
-        'nomeArquivoZip': 'Nous_Windows_v${AtualizacaoService.versaoAtual}.zip',
-        'alteracoes': novidade?.alteracoes ?? <String>[],
-      }));
+      ..write(jsonEncode(payloadFinal));
     await request.response.close();
   }
 

@@ -1,3 +1,4 @@
+import 'package:nous/src/core/services/relogio_rede_service.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/movimento_estoque.dart';
 import 'package:nous/src/features/pdv/models/pagamento_funcionario.dart';
@@ -16,14 +17,15 @@ class DeltaLojaHelper {
 
   static const int limitePedidosRecentes = 30;
   static const int limiteMovimentosRecentes = 50;
-  static const int limiteAcoesRecentes = 30;
+  static const int limiteAcoesRecentes = 100;
   static const int limiteTurnosFechadosRecentes = 5;
   static const int limitePagamentosRecentes = 30;
 
   static Loja compactarParaRede(Loja loja) {
-    final limiteRecente = DateTime.now().subtract(const Duration(days: 7));
+    final limiteRecente =
+        RelogioRedeService.agora().toUtc().subtract(const Duration(days: 7));
     bool ehRecente(DateTime? dt) =>
-        dt != null && !dt.toLocal().isBefore(limiteRecente);
+        dt != null && !dt.toUtc().isBefore(limiteRecente);
 
     // 1. Pedidos: mantém ativos, a prazo em aberto, atualizados recentemente + últimos N
     final pedidosPrioritarios = <String, PedidoLoja>{};
@@ -31,7 +33,11 @@ class DeltaLojaHelper {
     for (final p in loja.pedidosLoja) {
       final ativo = p.status != StatusPedido.concluido &&
           p.status != StatusPedido.cancelado;
-      if (ativo || p.aPrazoEmAberto || ehRecente(p.atualizadaEm)) {
+      final abateRecente = p.pagamentosFiado.any((pg) => ehRecente(pg.dataHora));
+      if (ativo ||
+          p.aPrazoEmAberto ||
+          ehRecente(p.atualizadaEm) ||
+          abateRecente) {
         pedidosPrioritarios[p.id] = p;
       } else {
         pedidosHistorico.add(p);

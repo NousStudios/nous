@@ -389,22 +389,29 @@ class PdvLojasCofreHelper {
     }
   }
 
-  /// Salva a loja no SQLite individual com segurança e notifica a rede local se necessário
-  static Future<void> salvarLojaNoCofreCorreto(Loja loja, String? cpfAtual) async {
-    if (cpfAtual == null) return;
+  /// Salva a loja no SQLite individual com segurança e notifica a rede local se necessário.
+  static Future<Loja?> salvarLojaNoCofreCorreto(
+    Loja loja,
+    String? cpfAtual,
+  ) async {
+    if (cpfAtual == null) return null;
     final suprimirEnvioCliente = ClienteRedeLocal().aplicandoAtualizacaoRemota;
     final dono = loja.cpfDonoOriginal.isEmpty ? cpfAtual : loja.cpfDonoOriginal;
 
-    await LojasService.salvarLojaIndividual(loja.copyWith(cpfDonoOriginal: dono));
+    final lojaSalva = await LojasService.salvarLojaIndividual(
+      loja.copyWith(cpfDonoOriginal: dono),
+    );
+    final lojaEfetiva = lojaSalva ?? loja;
 
     if (ServidorRedeLocal().ativo) {
-      ServidorRedeLocal().notificarLojaAtualizada(loja);
+      ServidorRedeLocal().notificarLojaAtualizada(lojaEfetiva);
     }
 
     if (ClienteRedeLocal().conectado &&
         !suprimirEnvioCliente &&
         !ClienteRedeLocal().aplicandoAtualizacaoRemota) {
-      ClienteRedeLocal().enviarLojaAtualizada(loja);
+      ClienteRedeLocal().enviarLojaAtualizada(lojaEfetiva);
     }
+    return lojaSalva;
   }
 }

@@ -6,6 +6,7 @@ import 'package:nous/src/features/pdv/models/movimento_estoque.dart';
 import 'package:nous/src/features/pdv/models/pagamento_funcionario.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/models/registro_acao.dart';
+import 'package:nous/src/features/pdv/services/loja/movimentos_repositorio_loja.dart';
 import 'package:nous/src/features/pdv/services/lojas_service.dart';
 import 'package:nous/src/features/pdv/services/rede_local/cliente_rede_local.dart';
 import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.dart';
@@ -17,9 +18,9 @@ class PdvEstoqueFinanceiroHelper {
     String autorCpf = '',
     String autorNome = '',
     String autorEmail = '',
+    Map<String, double>? saldosCompletos,
   }) {
-    final novaAcao = RegistroAcao(
-      id: DateTime.now().millisecondsSinceEpoch.toString(),
+    final novaAcao = RegistroAcao.criarEncadeada(
       dataHora: DateTime.now(),
       tipo: TipoAcao.transacoesResetadas,
       descricao:
@@ -27,14 +28,19 @@ class PdvEstoqueFinanceiroHelper {
       cpfAutor: autorCpf,
       nomeAutor: autorNome,
       emailAutor: autorEmail,
+      acoesExistentes: loja.acoes,
     );
 
     // Consolidar saldo de estoque de cada item com custo financeiro zero,
-    // preservando rigorosamente a contagem física atual de produtos sem deixar resquícios de compras financeiras.
+    // preservando rigorosamente a contagem física atual de produtos (priorizando histórico completo do SQLite).
     final saldosPorItem = <String, double>{};
-    for (final m in loja.movimentosEstoque) {
-      saldosPorItem[m.itemId] =
-          (saldosPorItem[m.itemId] ?? 0.0) + m.quantidadeComSinal;
+    if (saldosCompletos != null && saldosCompletos.isNotEmpty) {
+      saldosPorItem.addAll(saldosCompletos);
+    } else {
+      for (final m in loja.movimentosEstoque) {
+        saldosPorItem[m.itemId] =
+            (saldosPorItem[m.itemId] ?? 0.0) + m.quantidadeComSinal;
+      }
     }
 
     final agora = DateTime.now();
@@ -64,6 +70,7 @@ class PdvEstoqueFinanceiroHelper {
       pedidosLoja: const [],
       turnosCaixa: const [],
       pagamentosFuncionarios: const [],
+      gastosDiarios: const [],
       movimentosEstoque: novosMovimentosEstoque,
       acoes: [novaAcao, ...loja.acoes],
     );
@@ -178,11 +185,14 @@ class PdvEstoqueFinanceiroHelper {
     required String autorEmail,
     required Future<void> Function(Loja) salvarEAtualizar,
   }) async {
+    final saldosCompletos =
+        await MovimentosRepositorioLoja.calcularMapaSaldosPorLoja(loja.id);
     final atualizada = resetarTransacoes(
       loja,
       autorCpf: autorCpf,
       autorNome: autorNome,
       autorEmail: autorEmail,
+      saldosCompletos: saldosCompletos,
     );
     await LojasService.limparTransacoesBancoLoja(loja.id);
     await salvarEAtualizar(atualizada);
@@ -238,8 +248,7 @@ class PdvEstoqueFinanceiroHelper {
           ? ' • Obs: "${comentario.trim()}"'
           : '';
       registrarAcao(
-        RegistroAcao(
-          id: DateTime.now().millisecondsSinceEpoch.toString(),
+        RegistroAcao.criarEncadeada(
           dataHora: DateTime.now(),
           tipo: TipoAcao.pagamentoPrazoRecebido,
           descricao:
@@ -247,6 +256,7 @@ class PdvEstoqueFinanceiroHelper {
           cpfAutor: autorCpf,
           nomeAutor: autorNome,
           emailAutor: autorEmail,
+          acoesExistentes: loja.acoes,
         ),
       );
     }

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:nous/src/core/services/assinatura_rede_service.dart';
 import 'package:nous/src/features/pdv/models/categoria_loja.dart';
 import 'package:nous/src/features/pdv/models/cliente.dart';
 import 'package:nous/src/features/pdv/models/fornecedor.dart';
@@ -50,7 +51,13 @@ class ReconciliadorLojaRede {
       if (cpfRem.isNotEmpty) {
         request.headers.set('x-cpf-remetente', cpfRem);
       }
-      request.write(jsonEncode(lojaCurada.toJson()));
+      final corpo = cpfRem.length == 11
+          ? await AssinaturaRedeService.assinarPayload(
+              lojaCurada.toJson(),
+              cpfRem,
+            )
+          : lojaCurada.toJson();
+      request.write(jsonEncode(corpo));
       final response = await request.close();
       final ok = response.statusCode == HttpStatus.ok;
       debugPrint(

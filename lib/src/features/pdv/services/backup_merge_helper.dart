@@ -110,6 +110,7 @@ class BackupMergeHelper {
     }
 
     final clientesMesclados = <Cliente>[...existente.clientesLoja];
+    final mapaClienteIds = <String, String>{};
     for (final cImp in importada.clientesLoja) {
       final idx = clientesMesclados.indexWhere((c) {
         if (c.id == cImp.id) return true;
@@ -122,6 +123,9 @@ class BackupMergeHelper {
         clientesMesclados.add(cImp);
       } else {
         final atual = clientesMesclados[idx];
+        if (cImp.id.isNotEmpty && cImp.id != atual.id) {
+          mapaClienteIds[cImp.id] = atual.id;
+        }
         clientesMesclados[idx] = atual.copyWith(
           cnpj: atual.cnpj.trim().isNotEmpty ? atual.cnpj : cImp.cnpj,
           telefone: atual.telefone.trim().isNotEmpty
@@ -225,7 +229,13 @@ class BackupMergeHelper {
     acoesMescladas.sort((a, b) => b.dataHora.compareTo(a.dataHora));
 
     final pedidosMesclados = <PedidoLoja>[...existente.pedidosLoja];
-    for (final pImp in importada.pedidosLoja) {
+    for (final pImpBruto in importada.pedidosLoja) {
+      final clienteIdRemapeado = pImpBruto.clienteId != null
+          ? (mapaClienteIds[pImpBruto.clienteId!] ?? pImpBruto.clienteId)
+          : null;
+      final pImp = clienteIdRemapeado != pImpBruto.clienteId
+          ? pImpBruto.copyWith(clienteId: clienteIdRemapeado)
+          : pImpBruto;
       final idx = pedidosMesclados.indexWhere((p) => p.id == pImp.id);
       if (idx == -1) {
         pedidosMesclados.add(pImp);
@@ -360,7 +370,13 @@ class BackupMergeHelper {
     final lngFinal = existente.longitude ?? importada.longitude;
 
     final programadosMesclados = <PedidoProgramado>[...existente.pedidosProgramados];
-    for (final pImp in importada.pedidosProgramados) {
+    for (final pImpBruto in importada.pedidosProgramados) {
+      final clienteIdRemapeado = pImpBruto.clienteId.isNotEmpty
+          ? (mapaClienteIds[pImpBruto.clienteId] ?? pImpBruto.clienteId)
+          : pImpBruto.clienteId;
+      final pImp = clienteIdRemapeado != pImpBruto.clienteId
+          ? pImpBruto.copyWith(clienteId: clienteIdRemapeado)
+          : pImpBruto;
       final idx = programadosMesclados.indexWhere((e) => e.id == pImp.id);
       if (idx == -1) {
         programadosMesclados.add(pImp);

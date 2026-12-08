@@ -5,6 +5,8 @@ import 'package:file_selector/file_selector.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:nous/src/core/services/banco_dados_service.dart';
+import 'package:nous/src/core/services/cripto_service.dart';
+import 'package:nous/src/core/services/criptografia_service.dart';
 import 'package:nous/src/core/services/preferencias_soberanas_service.dart';
 import 'package:nous/src/features/auth/models/usuario_nous.dart';
 import 'package:nous/src/features/auth/services/contas_nous_service.dart';
@@ -56,6 +58,7 @@ class BackupService {
 
   static Future<Map<String, dynamic>> gerarJson({
     bool incluirMidias = true,
+    String? cpfAssinante,
   }) async {
     final contas = await ContasNousService.carregarTodas();
     final db = await BancoDadosService.db;
@@ -170,7 +173,7 @@ class BackupService {
     final preferenciasUsuario = await PreferenciasSoberanasService.exportarTodas();
     final lojasExcluidas = await LojasExcluidasService.carregarTodas();
 
-    return {
+    final mapa = <String, dynamic>{
       'versao': 2,
       'exportadoEm': DateTime.now().toIso8601String(),
       'contas': contas.map((c) => c.toJson()).toList(),
@@ -186,6 +189,68 @@ class BackupService {
       'preferenciasUsuario': preferenciasUsuario,
       'midias': midias,
     };
+    final sha = calcularIntegridadeSha256(mapa);
+    mapa['integridadeSha256'] = sha;
+    final cpfLimpo = (cpfAssinante ?? '').replaceAll(RegExp(r'\D'), '');
+    if (cpfLimpo.length == 11) {
+      try {
+        final pub = await CriptografiaService.obterOuGerarChavePublica(cpfLimpo);
+        final sig = await CriptografiaService.assinarDados(
+          cpf: cpfLimpo,
+          mensagem: sha,
+        );
+        if (sig != null && sig.isNotEmpty) {
+          mapa['assinanteCpfBackup'] = cpfLimpo;
+          mapa['assinanteChavePubBackup'] = pub;
+          mapa['assinaturaBackupEd25519'] = sig;
+        }
+      } catch (_) {}
+    }
+    return mapa;
+  }
+
+  /// Calcula o checksum SHA-256 canônico do conteúdo do backup, ignorando os campos de lacre/assinatura.
+  static String calcularIntegridadeSha256(Map<String, dynamic> dados) {
+    final copia = Map<String, dynamic>.from(dados)
+      ..remove('integridadeSha256')
+      ..remove('assinanteCpfBackup')
+      ..remove('assinanteChavePubBackup')
+      ..remove('assinaturaBackupEd25519');
+    return CriptoService.sha256(jsonEncode(copia));
+  }
+
+  /// Verifica se o checksum SHA-256 presente no backup confere com o conteúdo.
+  /// Backups legados sem o campo `integridadeSha256` retornam `true`.
+  static bool verificarIntegridadeBackup(Map<String, dynamic> dados) {
+    final hashInformado = (dados['integridadeSha256'] as String? ?? '').trim();
+    if (hashInformado.isEmpty) return true;
+    return hashInformado == calcularIntegridadeSha256(dados);
+  }
+
+  /// Verifica tanto o SHA-256 quanto eventual assinatura Ed25519 do backup.
+  static Future<bool> verificarIntegridadeCompletaBackup(
+    Map<String, dynamic> dados,
+  ) async {
+    if (!verificarIntegridadeBackup(dados)) return false;
+    final sig = (dados['assinaturaBackupEd25519'] as String? ?? '').trim();
+    final pub = (dados['assinanteChavePubBackup'] as String? ?? '').trim();
+    final cpfAssinante =
+        (dados['assinanteCpfBackup'] as String? ?? '').replaceAll(RegExp(r'\D'), '');
+    final sha = (dados['integridadeSha256'] as String? ?? '').trim();
+    if (sig.isEmpty && pub.isEmpty) return true;
+    if (sig.isEmpty || pub.isEmpty || sha.isEmpty) return false;
+    if (cpfAssinante.length == 11) {
+      final contaLocal = await ContasNousService.buscarPorCpf(cpfAssinante);
+      final pubLocal = contaLocal?.chavePublica.trim() ?? '';
+      if (pubLocal.isNotEmpty && pubLocal != pub) {
+        return false;
+      }
+    }
+    return CriptografiaService.verificarAssinatura(
+      mensagem: sha,
+      assinaturaHex: sig,
+      chavePublicaHex: pub,
+    );
   }
 
   static Future<void> realizarBackupAutomaticoSeNecessario() async {
@@ -227,8 +292,8 @@ class BackupService {
     } catch (_) {}
   }
 
-  static Future<String?> exportar() async {
-    final json = await gerarJson();
+  static Future<String?> exportar({String? cpfAssinante}) async {
+    final json = await gerarJson(cpfAssinante: cpfAssinante);
     final texto = const JsonEncoder.withIndent('  ').convert(json);
 
     final agora = DateTime.now();
@@ -264,19 +329,53 @@ class BackupService {
     Map<String, dynamic> json, {
     required bool substituir,
   }) async {
+    if (!await verificarIntegridadeCompletaBackup(json)) {
+      throw const FormatException(
+        'Backup corrompido ou adulterado: lacre SHA-256/Ed25519 inválido.',
+      );
+    }
     final db = await BancoDadosService.db;
 
     if (substituir) {
       await LojasExcluidasService.garantirTabela(db);
       await db.transaction((txn) async {
-        await txn.delete('contas_usuarios');
-        await txn.delete('lojas');
-        await txn.delete('pedidos');
-        await txn.delete('movimentos_estoque');
-        await txn.delete('pagamentos_funcionarios');
-        await txn.delete('referencias_loja');
-        await txn.delete('convites');
-        await txn.delete('lojas_excluidas_nous');
+        for (final tabela in const [
+          'contas_usuarios',
+          'lojas',
+          'pedidos',
+          'movimentos_estoque',
+          'pagamentos_funcionarios',
+          'turnos_caixa',
+          'acoes_loja',
+          'gastos_diarios_loja',
+          'outbox_eventos',
+          'referencias_loja',
+          'convites',
+          'lojas_excluidas_nous',
+          'corridas_frete',
+          'registros_identidade',
+          'preferencias_usuario',
+          'conversas_chat',
+          'mensagens_chat',
+          'cofre_chaves_seguras',
+          'cofre_chaves_troca',
+          'contas_excluidas_nous',
+          'biometrias_dispositivo',
+          'publicacoes_sociais',
+          'comentarios_sociais',
+          'stories_sociais',
+          'validacoes_identidade',
+          'outbox_eventos_chat',
+          'recibos_leitura_chat',
+          'conversas_excluidas',
+          'outbox_midias',
+          'avaliacoes_produtos',
+          'projetos_comunitarios',
+        ]) {
+          try {
+            await txn.delete(tabela);
+          } catch (_) {}
+        }
       });
     }
 
@@ -313,7 +412,12 @@ class BackupService {
           ...atual.emails,
           ...nova.emails,
         }.toList();
-        await ContasNousService.salvar(nova.copyWith(emails: emailsUnicos));
+        final dtAtual = DateTime.tryParse(atual.atualizadoEm);
+        final dtNova = DateTime.tryParse(nova.atualizadoEm);
+        final atualMaisNovo = dtAtual != null &&
+            (dtNova == null || dtAtual.isAfter(dtNova));
+        final contaBase = atualMaisNovo ? atual : nova;
+        await ContasNousService.salvar(contaBase.copyWith(emails: emailsUnicos));
       }
       contasImportadas++;
     }
@@ -440,9 +544,19 @@ class BackupService {
           await pastaImagens.create(recursive: true);
         }
         for (final entry in midiasJson.entries) {
-          final nome = entry.key;
+          final nomeBruto = entry.key.trim();
+          final nome = p.basename(nomeBruto);
+          final ext = p.extension(nome).replaceFirst('.', '').toLowerCase();
+          const extsProibidas = {
+            'exe', 'bat', 'cmd', 'ps1', 'sh', 'msi', 'vbs', 'js', 'com', 'scr', 'pif', 'dll', 'db'
+          };
           final b64 = entry.value?.toString() ?? '';
-          if (nome.isNotEmpty && b64.isNotEmpty) {
+          if (nome.isNotEmpty &&
+              nome != '.' &&
+              nome != '..' &&
+              !nomeBruto.contains('..') &&
+              !extsProibidas.contains(ext) &&
+              b64.isNotEmpty) {
             final destino = File(p.join(pastaImagens.path, nome));
             if (!destino.existsSync()) {
               try {

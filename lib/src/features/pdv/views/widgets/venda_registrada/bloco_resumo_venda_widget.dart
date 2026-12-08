@@ -319,10 +319,24 @@ class BlocoResumoVendaWidget extends StatelessWidget {
       onPedidoAtualizado(pedidoAtualizado);
     } else {
       final agora = DateTime.now();
+      final valorQuitado = pedido.valorRestante;
+      final novosAbates = valorQuitado > 0.005
+          ? [
+              ...pedido.pagamentosFiado,
+              PagamentoFiado(
+                id: 'pgto_${pedido.id}_${agora.microsecondsSinceEpoch}',
+                dataHora: agora,
+                valor: valorQuitado,
+                formaPagamento: resultado.forma,
+                comentario: resultado.comentario,
+              ),
+            ]
+          : pedido.pagamentosFiado;
       onPedidoAtualizado(
         pedido.copyWith(
           quitado: true,
           valorPago: pedido.valor,
+          pagamentosFiado: novosAbates,
           atualizadaEm: agora,
         ),
       );

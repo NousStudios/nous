@@ -429,15 +429,17 @@ class _CaixaConteudoState extends State<_CaixaConteudo> {
       pedidosTurno,
       t.dataAbertura,
       dataFechamento: t.dataFechamento,
+      turno: t,
     );
     final vDinheiro = vendasTurno.dinheiro;
     final vEletronico = vendasTurno.eletronico;
     final vPrazo = vendasTurno.aPrazo;
 
-    final saldoEsperado = t.saldoInicial +
-        vDinheiro +
-        t.totalSuprimentos -
-        t.totalSangrias;
+    final saldoEsperado = t.saldoEsperadoFechamento ??
+        (t.saldoInicial +
+            vDinheiro +
+            t.totalSuprimentos -
+            t.totalSangrias);
 
     try {
       await ImpressaoService.imprimirFechamentoCaixa(

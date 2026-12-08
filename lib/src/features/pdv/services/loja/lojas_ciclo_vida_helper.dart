@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:nous/src/core/services/banco_dados_service.dart';
+import 'package:nous/src/features/pdv/services/loja/gastos_diarios_repositorio_loja.dart';
 import 'package:nous/src/features/pdv/services/loja/movimentos_repositorio_loja.dart';
 import 'package:nous/src/features/pdv/services/loja/pagamentos_repositorio_loja.dart';
 import 'package:nous/src/features/pdv/services/loja/pedidos_repositorio_loja.dart';
@@ -130,6 +131,7 @@ class LojasCicloVidaHelper {
       await MovimentosRepositorioLoja.excluirTodosDaLoja(lojaId, executor: txn);
       await PagamentosRepositorioLoja.excluirTodosDaLoja(lojaId, executor: txn);
       await TurnosRepositorioLoja.excluirTodosDaLoja(lojaId, executor: txn);
+      await GastosDiariosRepositorioLoja.excluirTodosDaLoja(lojaId, executor: txn);
     });
   }
 }

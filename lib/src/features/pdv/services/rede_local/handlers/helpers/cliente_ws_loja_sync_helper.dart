@@ -108,8 +108,9 @@ class ClienteWsLojaSyncHelper {
               .where(
                 (pLoc) =>
                     !pLoc.excluido &&
-                    pLoc.status != StatusPedido.concluido &&
-                    pLoc.status != StatusPedido.cancelado &&
+                    ((pLoc.status != StatusPedido.concluido &&
+                            pLoc.status != StatusPedido.cancelado) ||
+                        pLoc.aPrazoEmAberto) &&
                     !lojaBruta.pedidosLoja.any((pRem) => pRem.id == pLoc.id),
               )
               .toList();

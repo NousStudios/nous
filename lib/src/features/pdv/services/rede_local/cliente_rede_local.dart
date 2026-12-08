@@ -369,14 +369,22 @@ class ClienteRedeLocal {
   /// Envia um evento de controle ou confirmação via WebSocket (ex: mensagem_entregue, mensagem_lida).
   void enviarEventoWs(Map<String, dynamic> payload) => enviarMensagemRaw(payload);
 
+  String? get _cpfRemetenteAtual {
+    final c = _authProvider?.contaAtual?.cpf ?? _pdvProvider?.cpfAtual ?? '';
+    final limpo = c.replaceAll(RegExp(r'\D'), '');
+    return limpo.isEmpty ? null : limpo;
+  }
+
   /// Envia um pedido (novo ou atualizado) realizado no celular para o servidor central da loja.
   /// Usa o canal REST (que persiste e retransmite via WS); se offline/falhar REST, usa WS como fallback.
   Future<bool> enviarPedido(PedidoLoja pedido) async {
+    final cpfRem = _cpfRemetenteAtual;
     final enviadoRest = await _despachante.enviarPedido(
       ipServidor: _ipServidor,
       portaServidor: _portaServidor,
       pedido: pedido,
       lojaId: pedido.lojaId.isNotEmpty ? pedido.lojaId : _lojaSincronizada?.id,
+      cpfRemetente: cpfRem,
     );
     if (!enviadoRest && estaConectado.value) {
       enviarMensagemRaw({
@@ -397,6 +405,7 @@ class ClienteRedeLocal {
         portaServidor: _portaServidor,
         mov: mov,
         lojaId: lojaId ?? _lojaSincronizada?.id,
+        cpfRemetente: _cpfRemetenteAtual,
       );
 
   /// Envia atualização de mesa para o servidor central.
@@ -409,6 +418,7 @@ class ClienteRedeLocal {
         portaServidor: _portaServidor,
         mesa: mesa,
         lojaId: lojaId ?? _lojaSincronizada?.id,
+        cpfRemetente: _cpfRemetenteAtual,
       );
 
   Future<String> enviarUploadImagem(String caminhoLocal) =>

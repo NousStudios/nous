@@ -243,7 +243,7 @@ class _FecharContaMesaDialogState extends State<FecharContaMesaDialog> {
     if (!mounted) return;
 
     if (_dividirPagamento) {
-      if (_restantePagar > 0.01) {
+      if (_restantePagar > 0.005) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             backgroundColor: widget.theme.cardBackgroundColor,
@@ -256,7 +256,7 @@ class _FecharContaMesaDialogState extends State<FecharContaMesaDialog> {
         return;
       }
 
-      if (_totalPagoDividido > _totalFinal + 0.01) {
+      if (_totalPagoDividido > _totalFinal + 0.005) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             backgroundColor: widget.theme.cardBackgroundColor,

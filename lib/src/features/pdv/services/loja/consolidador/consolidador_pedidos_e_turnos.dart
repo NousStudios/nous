@@ -36,7 +36,11 @@ class ConsolidadorPedidosETurnos {
       if (pLocal == null || pNovo.excluido) return pNovo;
       // Tombstone monotônico: pedido excluído localmente nunca ressuscita.
       if (pLocal.excluido) return pLocal;
-      final pg = mesclarPagamentoMonotonico(pLocal, pNovo);
+      final pg = mesclarPagamentoMonotonico(
+        pLocal,
+        pNovo,
+        valorReferencia: pNovo.valor,
+      );
       final statusFinal =
           _pesoStatus(pLocal.status) > _pesoStatus(pNovo.status)
               ? pLocal.status
@@ -164,7 +168,6 @@ class ConsolidadorPedidosETurnos {
       statusFinal = a.status;
     }
 
-    final pg = mesclarPagamentoMonotonico(a, b);
     final comandaFinal = b.comanda.isNotEmpty ? b.comanda : a.comanda;
 
     String comentarioFinal = a.comentario;
@@ -188,6 +191,12 @@ class ConsolidadorPedidosETurnos {
     final pedidoBase = lww != null
         ? (lww ? b : a)
         : (a.dataHora.isBefore(b.dataHora) ? a : b);
+
+    final pg = mesclarPagamentoMonotonico(
+      a,
+      b,
+      valorReferencia: pedidoBase.valor,
+    );
 
     DateTime? atualizadaEmFinal = a.atualizadaEm ?? b.atualizadaEm;
     if (a.atualizadaEm != null && b.atualizadaEm != null) {
@@ -233,16 +242,14 @@ class ConsolidadorPedidosETurnos {
   /// Mescla soberana de dois turnos de caixa com o mesmo ID, respeitando LWW,
   /// tombstones, movimentações e priorizando o estado fechado.
   static TurnoCaixa mesclarDoisTurnosCaixa(TurnoCaixa a, TurnoCaixa b) {
+    if (a.excluido) return a;
+    if (b.excluido) return b;
     final lww = ConsolidadorLwwEMidias.bVencePorLwwOuTombstone(
       atualizadaEmA: a.atualizadaEm,
       excluidoA: a.excluido,
       atualizadaEmB: b.atualizadaEm,
       excluidoB: b.excluido,
     );
-    if (lww != null && (a.excluido || b.excluido)) {
-      return lww ? b : a;
-    }
-    if (a.excluido && b.excluido) return b;
 
     final mapaMovs = <String, MovimentoCaixa>{
       for (final m in a.movimentacoes) m.id: m,
@@ -264,9 +271,79 @@ class ConsolidadorPedidosETurnos {
       base = b;
     }
 
+    double? saldoEsperadoAtualizado = base.saldoEsperadoFechamento;
+    if (!base.aberto && saldoEsperadoAtualizado != null) {
+      final totalSuprimentos = movsMescladas
+          .where((m) => m.tipo == TipoMovimentoCaixa.suprimento)
+          .fold(0.0, (acc, m) => acc + m.valor);
+      final totalSangrias = movsMescladas
+          .where((m) => m.tipo == TipoMovimentoCaixa.sangria)
+          .fold(0.0, (acc, m) => acc + m.valor);
+      final alterouMovimentos =
+          movsMescladas.length != base.movimentacoes.length ||
+              (totalSuprimentos - base.totalSuprimentos).abs() > 0.005 ||
+              (totalSangrias - base.totalSangrias).abs() > 0.005;
+      if (alterouMovimentos) {
+        final novoEsperado = base.saldoInicial +
+            (base.vendasDinheiroFechamento ?? 0.0) +
+            totalSuprimentos -
+            totalSangrias;
+        saldoEsperadoAtualizado = novoEsperado < 0 ? 0.0 : novoEsperado;
+      }
+    }
+
     return base.copyWith(
       movimentacoes: movsMescladas,
+      saldoEsperadoFechamento: saldoEsperadoAtualizado,
       atualizadaEm: base.atualizadaEm ?? a.atualizadaEm ?? b.atualizadaEm,
+    );
+  }
+
+  /// Recalcula os totais congelados de um turno já fechado caso pedidos
+  /// atrasados (criados offline na janela do turno) tenham chegado depois.
+  static TurnoCaixa reconciliarTurnoComPedidos(
+    TurnoCaixa turno,
+    List<PedidoLoja> pedidos,
+  ) {
+    if (turno.aberto || turno.dataFechamento == null) return turno;
+    final fechamento = turno.dataFechamento!;
+    double dinheiro = 0.0;
+    double eletronico = 0.0;
+    double aPrazo = 0.0;
+
+    for (final p in pedidos) {
+      if (p.excluido ||
+          p.status == StatusPedido.cancelado ||
+          p.status == StatusPedido.novo) {
+        continue;
+      }
+      if (p.dataHora.isBefore(turno.dataAbertura) ||
+          p.dataHora.isAfter(fechamento)) {
+        continue;
+      }
+      final pags = p.pagamentosLiquidos;
+      if (pags.isEmpty) continue;
+      for (final pag in pags) {
+        final f = pag.forma.toLowerCase();
+        if (f.contains('dinheiro')) {
+          dinheiro += pag.valor;
+        } else if (f.contains('prazo') || f.contains('fiado')) {
+          aPrazo += pag.valor;
+        } else {
+          eletronico += pag.valor;
+        }
+      }
+    }
+
+    final novoEsperado = turno.saldoInicial +
+        dinheiro +
+        turno.totalSuprimentos -
+        turno.totalSangrias;
+    return turno.copyWith(
+      vendasDinheiroFechamento: dinheiro,
+      vendasEletronicoFechamento: eletronico,
+      vendasAPrazoFechamento: aPrazo,
+      saldoEsperadoFechamento: novoEsperado < 0 ? 0.0 : novoEsperado,
     );
   }
 

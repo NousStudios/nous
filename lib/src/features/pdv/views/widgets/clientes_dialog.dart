@@ -171,7 +171,7 @@ class _ClientesConteudoState extends State<_ClientesConteudo> {
 
   String _assinaturaPedidos(List<PedidoLoja> lista) => lista
       .map((p) =>
-          '${p.id}:${p.excluido}:${p.status.name}:${p.quitado}:${p.valorPago.toStringAsFixed(2)}:${p.pagamentosFiado.length}')
+          '${p.id}:${p.excluido}:${p.status.name}:${p.valor.toStringAsFixed(2)}:${p.quitado}:${p.valorPago.toStringAsFixed(2)}:${p.pagamentosFiado.length}')
       .join('|');
 
   @override
@@ -356,6 +356,7 @@ class _ClientesConteudoState extends State<_ClientesConteudo> {
   }) async {
     if (_pagando) return;
     _pagando = true;
+    final assinaturaAntes = _assinaturaPedidos(_pedidos);
     try {
       await widget.onPagar(
         clienteId,
@@ -365,14 +366,16 @@ class _ClientesConteudoState extends State<_ClientesConteudo> {
       );
       if (!mounted) return;
       setState(() {
-        _pedidos = aplicarPagamentoAPrazo(
-          _pedidos,
-          clienteId,
-          valor,
-          clienteNome: _editando?.nome,
-          formaPagamento: formaPagamento,
-          comentario: comentario,
-        );
+        if (_assinaturaPedidos(_pedidos) == assinaturaAntes) {
+          _pedidos = aplicarPagamentoAPrazo(
+            _pedidos,
+            clienteId,
+            valor,
+            clienteNome: _editando?.nome,
+            formaPagamento: formaPagamento,
+            comentario: comentario,
+          );
+        }
         _pagamentoController.clear();
         _avisoPagamento = null;
       });

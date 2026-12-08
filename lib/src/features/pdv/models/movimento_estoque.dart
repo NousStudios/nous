@@ -1,4 +1,5 @@
 import 'package:nous/src/core/services/gerador_id.dart';
+import 'package:nous/src/core/services/relogio_rede_service.dart';
 
 enum TipoMovimentoEstoque { entrada, saida }
 
@@ -61,7 +62,7 @@ class MovimentoEstoque {
       tipo: tipo,
       quantidade: quantidade,
       custoUnitario: custoUnitario,
-      dataHora: DateTime.now(),
+      dataHora: RelogioRedeService.agoraComUltimoOffset(),
       motivo: motivo,
       cpfAutor: cpfAutor,
       nomeAutor: nomeAutor,
@@ -70,6 +71,7 @@ class MovimentoEstoque {
       categoria: categoria,
       formaPagamento: formaPagamento,
       pago: pago,
+      atualizadaEm: RelogioRedeService.agoraComUltimoOffset().toUtc(),
     );
   }
 

@@ -111,6 +111,48 @@ class SincronizadorFinanceiroRede {
         );
       }
 
+      final movsLocais = await MovimentosRepositorioLoja.buscarPorIds(
+        lojaId,
+        movsRemotos.map((m) => m.id),
+      );
+      final movsParaSalvar = <MovimentoEstoque>[];
+      for (final mr in movsRemotos) {
+        final ml = movsLocais[mr.id];
+        movsParaSalvar.add(
+          ml != null
+              ? ConsolidadorLojaLocal.mesclarDoisMovimentosEstoque(ml, mr)
+              : mr,
+        );
+      }
+
+      final gastosLocais = await GastosDiariosRepositorioLoja.buscarPorIds(
+        lojaId,
+        gastosRemotos.map((g) => g.id),
+      );
+      final gastosParaSalvar = <GastoDiario>[];
+      for (final gr in gastosRemotos) {
+        final gl = gastosLocais[gr.id];
+        gastosParaSalvar.add(
+          gl != null
+              ? ConsolidadorLojaLocal.mesclarDoisGastosDiarios(gl, gr)
+              : gr,
+        );
+      }
+
+      final turnosLocais = await TurnosRepositorioLoja.buscarPorIds(
+        lojaId,
+        turnosRemotos.map((t) => t.id),
+      );
+      final turnosParaSalvar = <TurnoCaixa>[];
+      for (final tr in turnosRemotos) {
+        final tl = turnosLocais[tr.id];
+        turnosParaSalvar.add(
+          tl != null
+              ? ConsolidadorLojaLocal.mesclarDoisTurnosCaixa(tl, tr)
+              : tr,
+        );
+      }
+
       final db = await BancoDadosService.db;
       await db.transaction((txn) async {
         await PedidosRepositorioLoja.salvarLote(
@@ -118,22 +160,22 @@ class SincronizadorFinanceiroRede {
           lojaId,
           pedidosParaSalvar,
         );
-        await MovimentosRepositorioLoja.salvarLote(txn, lojaId, movsRemotos);
+        await MovimentosRepositorioLoja.salvarLote(txn, lojaId, movsParaSalvar);
         await PagamentosRepositorioLoja.salvarLote(txn, lojaId, pagsRemotos);
         await GastosDiariosRepositorioLoja.salvarLote(
           txn,
           lojaId,
-          gastosRemotos,
+          gastosParaSalvar,
         );
-        await TurnosRepositorioLoja.salvarLote(txn, lojaId, turnosRemotos);
+        await TurnosRepositorioLoja.salvarLote(txn, lojaId, turnosParaSalvar);
       });
 
       return ResultadoPeriodoFinanceiroRede(
         pedidos: pedidosParaSalvar.where((p) => !p.excluido).toList(),
-        movimentos: movsRemotos.where((m) => !m.excluido).toList(),
+        movimentos: movsParaSalvar.where((m) => !m.excluido).toList(),
         pagamentos: pagsRemotos.where((p) => !p.excluido).toList(),
-        gastosDiarios: gastosRemotos.where((g) => !g.excluido).toList(),
-        turnosCaixa: turnosRemotos.where((t) => !t.excluido).toList(),
+        gastosDiarios: gastosParaSalvar.where((g) => !g.excluido).toList(),
+        turnosCaixa: turnosParaSalvar.where((t) => !t.excluido).toList(),
       );
     } catch (e) {
       debugPrint(

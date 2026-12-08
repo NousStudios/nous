@@ -150,6 +150,7 @@ class GerenciadorClientesFornecedoresLoja {
       }
     }
 
+    final enviosRede = <Future<bool>>[];
     for (final p in atualizados) {
       final anterior = anterioresPorId[p.id];
       if (anterior != null &&
@@ -163,9 +164,12 @@ class GerenciadorClientesFornecedoresLoja {
           });
         } else {
           // Envia via REST ou enfileira automaticamente no OutboxPdvService se offline
-          ClienteRedeLocal().enviarPedido(p);
+          enviosRede.add(ClienteRedeLocal().enviarPedido(p));
         }
       }
+    }
+    if (enviosRede.isNotEmpty) {
+      await Future.wait(enviosRede);
     }
 
     final obsAcao = comentario.trim().isNotEmpty

@@ -20,6 +20,7 @@ class RoteadorLojaPedidos {
     Map<String, dynamic> dados, {
     bool permitirNaoMembroSePedidoNovo = false,
     PedidoLoja? pedido,
+    String? permissaoExigida,
   }) async {
     final ehMembro =
         AutorizadorLojaBalcao.remetenteHttpAutorizado(request, lojaAtual);
@@ -43,7 +44,42 @@ class RoteadorLojaPedidos {
       }
     }
 
-    if ((dados['assinaturaEd25519'] as String? ?? '').trim().isNotEmpty) {
+    if (permissaoExigida != null &&
+        permissaoExigida.isNotEmpty &&
+        !AutorizadorLojaBalcao.remetenteTemPermissao(
+          request,
+          lojaAtual,
+          permissaoExigida,
+        )) {
+      ServidorRedeLocal.responderJson(
+        request,
+        {
+          'sucesso': false,
+          'mensagem': 'Seu papel na loja não tem permissão para esta operação.',
+        },
+        statusCode: HttpStatus.forbidden,
+      );
+      return false;
+    }
+
+    final temAssinatura =
+        (dados['assinaturaEd25519'] as String? ?? '').trim().isNotEmpty ||
+            AssinaturaRedeService.temAssinaturaParcial(dados);
+    if (temAssinatura) {
+      if (!AssinaturaRedeService.assinanteConfereComRemetente(
+        dados,
+        request.headers.value('x-cpf-remetente'),
+      )) {
+        ServidorRedeLocal.responderJson(
+          request,
+          {
+            'sucesso': false,
+            'mensagem': 'CPF assinante diverge do remetente declarado.',
+          },
+          statusCode: HttpStatus.forbidden,
+        );
+        return false;
+      }
       final integra = await AssinaturaRedeService.verificarPayload(dados);
       if (!integra) {
         ServidorRedeLocal.responderJson(

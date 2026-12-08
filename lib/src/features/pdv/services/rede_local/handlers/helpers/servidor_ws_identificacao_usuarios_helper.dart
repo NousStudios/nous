@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
+import 'package:nous/src/core/services/assinatura_rede_service.dart';
 import 'package:nous/src/core/services/criptografia_service.dart';
 import 'package:nous/src/core/services/preferencias_soberanas_service.dart';
 import 'package:nous/src/core/services/relogio_rede_service.dart';
@@ -227,10 +228,21 @@ class ServidorWsIdentificacaoUsuariosHelper {
       }
 
       // Portabilidade automática de chaves E2EE/Ed25519 entre aparelhos do MESMO CPF
+      // Exige assinatura Ed25519 válida na identificação para impedir roubo de chaves na LAN.
       final cpfBalcao = ChatService.normalizarCpf(
         ctx.authProvider?.contaAtual?.cpf ?? ctx.authProvider?.cpf ?? '',
       );
-      if (cpfBalcao.isNotEmpty && cpfBalcao == cpfLimpoTerm) {
+      final temAssinaturaIdent =
+          (dados['assinaturaEd25519'] as String? ?? '').trim().isNotEmpty;
+      final identAssinadaValida = temAssinaturaIdent &&
+          await AssinaturaRedeService.verificarPayload(
+            dados,
+            exigirAssinatura: true,
+            exigirChavePublica: true,
+          );
+      if (cpfBalcao.isNotEmpty &&
+          cpfBalcao == cpfLimpoTerm &&
+          identAssinadaValida) {
         try {
           final pacoteChaves = await CriptografiaService.exportarChavesDoCpf(
             cpfLimpoTerm,

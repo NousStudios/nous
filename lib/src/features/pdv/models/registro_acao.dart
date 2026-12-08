@@ -1,4 +1,5 @@
 import 'package:nous/src/core/services/cripto_service.dart';
+import 'package:nous/src/core/services/gerador_id.dart';
 
 enum TipoAcao {
   dadosLojaAtualizados,
@@ -81,6 +82,43 @@ class RegistroAcao {
     return CriptoService.sha256(payload);
   }
 
+  /// Cria uma [RegistroAcao] com ID único e hash SHA-256 já encadeado.
+  factory RegistroAcao.criarEncadeada({
+    String? id,
+    DateTime? dataHora,
+    required TipoAcao tipo,
+    required String descricao,
+    required String cpfAutor,
+    required String nomeAutor,
+    required String emailAutor,
+    String hashAnterior = '',
+    List<RegistroAcao>? acoesExistentes,
+  }) {
+    final prev = hashAnterior.isNotEmpty
+        ? hashAnterior
+        : (acoesExistentes != null && acoesExistentes.isNotEmpty
+            ? acoesExistentes.first.hash
+            : '');
+    final base = RegistroAcao(
+      id: (id != null && id.isNotEmpty) ? id : gerarIdUnico(),
+      dataHora: dataHora ?? DateTime.now(),
+      tipo: tipo,
+      descricao: descricao,
+      cpfAutor: cpfAutor,
+      nomeAutor: nomeAutor,
+      emailAutor: emailAutor,
+      hashAnterior: prev,
+    );
+    return base.copyWith(hash: base.calcularHash(prev));
+  }
+
+  /// Retorna uma cópia com [hashAnterior] e [hash] SHA-256 calculados caso ainda não possua hash.
+  RegistroAcao encadearCom(String hashPrev) {
+    if (hash.isNotEmpty) return this;
+    final base = copyWith(hashAnterior: hashPrev);
+    return base.copyWith(hash: base.calcularHash(hashPrev));
+  }
+
   RegistroAcao copyWith({
     String? id,
     DateTime? dataHora,
@@ -137,4 +175,63 @@ class RegistroAcao {
       hash: json['hash'] as String? ?? '',
     );
   }
+
+  /// Verifica a integridade da cadeia SHA-256 em [acoes], detectando
+  /// adulterações de hash e eventuais bifurcações geradas em modo offline.
+  static ResultadoIntegridadeAcoes verificarIntegridadeCadeia(
+    List<RegistroAcao> acoes, {
+    bool janelaParcial = false,
+  }) {
+    final encadeadas = acoes.where((a) => a.hash.isNotEmpty).toList()
+      ..sort((a, b) => a.dataHora.compareTo(b.dataHora));
+    final adulteradas = <String>[];
+    final hashesPresentes = encadeadas.map((a) => a.hash).toSet();
+    final vistosPorHashAnterior = <String, String>{};
+    var bifurcacoes = 0;
+    var elosFaltantes = 0;
+
+    for (var i = 0; i < encadeadas.length; i++) {
+      final acao = encadeadas[i];
+      if (acao.hash != acao.calcularHash(acao.hashAnterior)) {
+        adulteradas.add(acao.id);
+      }
+      if (acao.hashAnterior.isNotEmpty) {
+        if (!janelaParcial &&
+            i > 0 &&
+            !hashesPresentes.contains(acao.hashAnterior)) {
+          elosFaltantes++;
+        }
+        final primeiroId = vistosPorHashAnterior[acao.hashAnterior];
+        if (primeiroId != null && primeiroId != acao.id) {
+          bifurcacoes++;
+        } else {
+          vistosPorHashAnterior[acao.hashAnterior] = acao.id;
+        }
+      }
+    }
+
+    return ResultadoIntegridadeAcoes(
+      totalVerificadas: encadeadas.length,
+      acoesAdulteradas: adulteradas,
+      bifurcacoesOffline: bifurcacoes,
+      elosFaltantes: elosFaltantes,
+    );
+  }
+}
+
+/// Resultado da verificação criptográfica da cadeia de auditoria ([RegistroAcao]).
+class ResultadoIntegridadeAcoes {
+  final int totalVerificadas;
+  final List<String> acoesAdulteradas;
+  final int bifurcacoesOffline;
+  final int elosFaltantes;
+
+  const ResultadoIntegridadeAcoes({
+    required this.totalVerificadas,
+    required this.acoesAdulteradas,
+    required this.bifurcacoesOffline,
+    this.elosFaltantes = 0,
+  });
+
+  bool get integro => acoesAdulteradas.isEmpty && elosFaltantes == 0;
 }

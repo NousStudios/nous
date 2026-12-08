@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
+import 'package:nous/src/core/services/relogio_rede_service.dart';
 import 'package:nous/src/features/pdv/models/categoria_loja.dart';
 import 'package:nous/src/features/pdv/models/cliente.dart';
 import 'package:nous/src/features/pdv/models/fornecedor.dart';
@@ -13,6 +14,12 @@ import 'package:nous/src/features/pdv/services/imagem_service.dart';
 class ConsolidadorLwwEMidias {
   ConsolidadorLwwEMidias._();
 
+  static DateTime? _limitarTimestampFuturo(DateTime? dt, DateTime tetoUtc) {
+    if (dt == null) return null;
+    final utc = dt.toUtc();
+    return utc.isAfter(tetoUtc) ? tetoUtc : utc;
+  }
+
   /// Resolve conflito LWW + Tombstone entre duas versões [a] e [b].
   /// Retorna `true` se [b] deve vencer, `false` se [a] deve vencer,
   /// ou `null` se houver empate/ausência de timestamps que exija regra específica.
@@ -22,38 +29,40 @@ class ConsolidadorLwwEMidias {
     required DateTime? atualizadaEmB,
     required bool excluidoB,
   }) {
+    final tetoUtc = RelogioRedeService.agoraComUltimoOffset()
+        .toUtc()
+        .add(const Duration(minutes: 5));
+    final tsA = _limitarTimestampFuturo(atualizadaEmA, tetoUtc);
+    final tsB = _limitarTimestampFuturo(atualizadaEmB, tetoUtc);
+
     if (excluidoA || excluidoB) {
       if (excluidoA && excluidoB) {
-        if (atualizadaEmA != null && atualizadaEmB != null) {
-          if (atualizadaEmB.isAfter(atualizadaEmA)) return true;
-          if (atualizadaEmA.isAfter(atualizadaEmB)) return false;
+        if (tsA != null && tsB != null) {
+          if (tsB.isAfter(tsA)) return true;
+          if (tsA.isAfter(tsB)) return false;
           return null;
         }
-        if (atualizadaEmB != null && atualizadaEmA == null) return true;
-        if (atualizadaEmA != null && atualizadaEmB == null) return false;
+        if (tsB != null && tsA == null) return true;
+        if (tsA != null && tsB == null) return false;
         return null;
       }
       if (excluidoA && !excluidoB) {
-        if (atualizadaEmA != null &&
-            atualizadaEmB != null &&
-            atualizadaEmB.isAfter(atualizadaEmA)) {
+        if (tsA != null && tsB != null && tsB.isAfter(tsA)) {
           return true;
         }
         return false;
       }
       if (!excluidoA && excluidoB) {
-        if (atualizadaEmA != null &&
-            atualizadaEmB != null &&
-            atualizadaEmA.isAfter(atualizadaEmB)) {
+        if (tsA != null && tsB != null && tsA.isAfter(tsB)) {
           return false;
         }
         return true;
       }
     }
 
-    if (atualizadaEmA != null && atualizadaEmB != null) {
-      if (atualizadaEmB.isAfter(atualizadaEmA)) return true;
-      if (atualizadaEmA.isAfter(atualizadaEmB)) return false;
+    if (tsA != null && tsB != null) {
+      if (tsB.isAfter(tsA)) return true;
+      if (tsA.isAfter(tsB)) return false;
     }
 
     return null;

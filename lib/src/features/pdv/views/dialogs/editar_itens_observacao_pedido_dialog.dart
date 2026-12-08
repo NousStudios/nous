@@ -264,10 +264,38 @@ class _EditarItensObservacaoPedidoDialogState
     final resumoItens =
         _itens.map((i) => '${i.quantidade}x ${i.nomeExibicao}').join(', ');
 
-    final pagamentosExtrasAtualizados =
-        widget.pedido.pagamentosExtras.length == 1
-            ? [widget.pedido.pagamentosExtras.first.copyWith(valor: novoTotal)]
-            : widget.pedido.pagamentosExtras;
+    final List<PagamentoParcial> pagamentosExtrasAtualizados;
+    if (widget.pedido.pagamentosExtras.length == 1) {
+      pagamentosExtrasAtualizados = [
+        widget.pedido.pagamentosExtras.first.copyWith(valor: novoTotal),
+      ];
+    } else if (widget.pedido.pagamentosExtras.length > 1) {
+      final somaAnteriores = widget.pedido.pagamentosExtras
+          .take(widget.pedido.pagamentosExtras.length - 1)
+          .fold<double>(0.0, (s, p) => s + p.valor);
+      final ultimoAjustado = novoTotal - somaAnteriores;
+      if (ultimoAjustado >= 0) {
+        pagamentosExtrasAtualizados = [
+          ...widget.pedido.pagamentosExtras
+              .take(widget.pedido.pagamentosExtras.length - 1),
+          widget.pedido.pagamentosExtras.last.copyWith(valor: ultimoAjustado),
+        ];
+      } else {
+        pagamentosExtrasAtualizados = [
+          widget.pedido.pagamentosExtras.first.copyWith(valor: novoTotal),
+        ];
+      }
+    } else {
+      pagamentosExtrasAtualizados = widget.pedido.pagamentosExtras;
+    }
+
+    final pagoEfetivoAnterior = widget.pedido.valorPagoEfetivo;
+    final novoValorPago = pagoEfetivoAnterior > 0.005
+        ? pagoEfetivoAnterior.clamp(0.0, novoTotal).toDouble()
+        : widget.pedido.valorPago;
+    final novoQuitado = pagoEfetivoAnterior > 0.005
+        ? novoValorPago >= novoTotal - 0.005
+        : widget.pedido.quitado;
 
     final atualizado = widget.pedido.copyWith(
       itens: _itens,
@@ -275,6 +303,8 @@ class _EditarItensObservacaoPedidoDialogState
       valor: novoTotal,
       comentario: obs,
       pagamentosExtras: pagamentosExtrasAtualizados,
+      valorPago: novoValorPago,
+      quitado: novoQuitado,
       atualizadaEm: DateTime.now().toUtc(),
     );
     Navigator.of(context).pop(atualizado);

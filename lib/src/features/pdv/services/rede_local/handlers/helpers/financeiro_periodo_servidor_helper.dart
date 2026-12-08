@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:nous/src/features/pdv/models/cargo_loja.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/services/loja/pedidos_repositorio_loja.dart';
 import 'package:nous/src/features/pdv/services/loja/turnos_repositorio_loja.dart';
@@ -40,6 +41,22 @@ class FinanceiroPeriodoServidorHelper {
         {
           'sucesso': false,
           'erro': 'Apenas membros autorizados podem consultar o financeiro.',
+        },
+        statusCode: HttpStatus.forbidden,
+      );
+      return true;
+    }
+
+    if (!AutorizadorLojaBalcao.remetenteTemPermissao(
+      request,
+      lojaAtual,
+      PermissaoLojaConst.usarFinanceiro,
+    )) {
+      ServidorRedeLocal.responderJson(
+        request,
+        {
+          'sucesso': false,
+          'erro': 'Seu papel na loja não tem permissão para consultar o financeiro.',
         },
         statusCode: HttpStatus.forbidden,
       );

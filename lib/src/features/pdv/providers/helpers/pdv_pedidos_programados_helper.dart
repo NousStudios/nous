@@ -51,6 +51,13 @@ class PdvPedidosProgramadosHelper {
         }
         temPedidoHoje = true;
         if (p.status == StatusPedido.novo) {
+          final pagoAnterior = p.valorPagoEfetivo;
+          final novoValorPago = pagoAnterior > 0.005
+              ? pagoAnterior.clamp(0.0, pedido.valorTotal).toDouble()
+              : p.valorPago;
+          final novoQuitado = pagoAnterior > 0.005
+              ? novoValorPago >= pedido.valorTotal - 0.005
+              : p.quitado;
           novosPedidosLoja.add(
             pedido
                 .toPedidoLoja(
@@ -61,10 +68,10 @@ class PdvPedidosProgramadosHelper {
                   lojaId: p.lojaId,
                 )
                 .copyWith(
-                  quitado: p.quitado,
-                  valorPago: p.valorPago,
+                  quitado: novoQuitado,
+                  valorPago: novoValorPago,
                   pagamentosFiado: p.pagamentosFiado,
-                  atualizadaEm: p.atualizadaEm,
+                  atualizadaEm: agoraUtc,
                 ),
           );
           continue;
@@ -85,6 +92,9 @@ class PdvPedidosProgramadosHelper {
             clienteEndereco: pedido.clienteEndereco,
             itens: pedido.itens,
             valorTotal: pedido.valorTotal,
+            frete: pedido.frete,
+            desconto: pedido.desconto,
+            acrescimo: pedido.acrescimo,
             formaPagamento: pedido.formaPagamento,
             horario: pedido.horario,
             recorrente: pedido.recorrente,
@@ -247,8 +257,8 @@ class PdvPedidosProgramadosHelper {
         final idEsperadoHoje = 'prog_${prog.id}_${agora.year}_${mesStr}_$diaStr';
 
         final jaExisteHoje = novosPedidosLoja.any((p) {
-          if (p.excluido) return false;
           if (p.id == idEsperadoHoje) return true;
+          if (p.excluido) return false;
           if (p.id.startsWith('prog_${prog.id}_') &&
               mesmoDia(p.dataHora, agora)) {
             return true;

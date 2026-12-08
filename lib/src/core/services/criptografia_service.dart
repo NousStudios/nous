@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 import 'package:cryptography/cryptography.dart';
 import 'package:flutter/foundation.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -400,10 +401,8 @@ class CriptografiaService {
     final jsonBytes = utf8.encode(jsonEncode(pacoteClaro));
 
     // Deriva chave de 256 bits a partir da senha mestre usando PBKDF2 com HMAC-SHA256
-    final salt = List<int>.generate(
-      16,
-      (i) => (DateTime.now().microsecondsSinceEpoch + i * 37) % 256,
-    );
+    final rng = Random.secure();
+    final salt = List<int>.generate(16, (_) => rng.nextInt(256));
     final pbkdf2 = Pbkdf2(
       macAlgorithm: Hmac.sha256(),
       iterations: 20000,

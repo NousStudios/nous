@@ -9,6 +9,7 @@ import 'package:nous/src/core/utils/texto_utils.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/models/registro_acao.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
+import 'package:nous/src/features/pdv/services/loja/consolidador_loja_local.dart';
 import 'package:nous/src/features/pdv/views/widgets/estado_vazio_container.dart';
 import 'package:nous/src/features/pdv/views/widgets/venda_registrada_dialog.dart';
 import 'package:nous/src/features/pdv/views/widgets/relatorios/filtros_relatorio_widget.dart';
@@ -495,9 +496,20 @@ class _RelatoriosConteudoState extends State<_RelatoriosConteudo> {
       for (final p in _pedidosBusca) p.id: p,
     };
     for (final p in (loja?.pedidosLoja ?? widget.pedidos)) {
-      if (p.excluido) continue;
+      if (p.excluido) {
+        mapaPedidos.remove(p.id);
+        continue;
+      }
       if (inicioFiltro != null && p.dataHora.isBefore(inicioFiltro)) continue;
-      mapaPedidos[p.id] = p;
+      final existente = mapaPedidos[p.id];
+      final mesclado = existente == null
+          ? p
+          : ConsolidadorLojaLocal.mesclarDoisPedidos(existente, p);
+      if (mesclado.excluido) {
+        mapaPedidos.remove(p.id);
+      } else {
+        mapaPedidos[p.id] = mesclado;
+      }
     }
     _pedidos
       ..clear()

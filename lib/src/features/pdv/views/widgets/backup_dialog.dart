@@ -68,7 +68,8 @@ class _BackupConteudoState extends State<_BackupConteudo> {
     if (_exportando) return;
     setState(() => _exportando = true);
     try {
-      final caminho = await BackupService.exportar();
+      final cpfLogado = context.read<AuthProvider>().cpf;
+      final caminho = await BackupService.exportar(cpfAssinante: cpfLogado);
       if (!mounted) return;
       if (caminho == null) {
         _snack('Exportação cancelada.');

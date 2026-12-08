@@ -74,7 +74,7 @@ class AcoesRepositorioLoja {
           'data_hora': acao.dataHora.toIso8601String(),
           'dados_json': jsonEncode(acao.toJson()),
         },
-        conflictAlgorithm: ConflictAlgorithm.replace,
+        conflictAlgorithm: ConflictAlgorithm.ignore,
       );
     }
   }

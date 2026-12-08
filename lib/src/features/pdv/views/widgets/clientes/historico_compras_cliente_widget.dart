@@ -5,6 +5,7 @@ import 'package:nous/src/features/pdv/models/cliente.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:nous/src/features/pdv/services/impressao_service.dart';
+import 'package:nous/src/features/pdv/services/loja/consolidador_loja_local.dart';
 import 'package:nous/src/features/pdv/views/widgets/estado_vazio_container.dart';
 import 'package:nous/src/features/pdv/views/widgets/venda_registrada_dialog.dart';
 import 'package:provider/provider.dart';
@@ -68,7 +69,7 @@ class _HistoricoComprasClienteWidgetState
 
   String _assinaturaHistorico(List<PedidoLoja> lista) => lista
       .map((p) =>
-          '${p.id}:${p.excluido}:${p.status.name}:${p.quitado}:${p.valorPago.toStringAsFixed(2)}:${p.pagamentosFiado.length}')
+          '${p.id}:${p.excluido}:${p.status.name}:${p.valor.toStringAsFixed(2)}:${p.formaPagamento}:${p.quitado}:${p.valorPago.toStringAsFixed(2)}:${p.pagamentosFiado.length}')
       .join('|');
 
   @override
@@ -117,7 +118,10 @@ class _HistoricoComprasClienteWidgetState
       for (final p in _pedidosBanco) p.id: p,
     };
     for (final p in widget.historico) {
-      mapa[p.id] = p;
+      final existente = mapa[p.id];
+      mapa[p.id] = existente == null
+          ? p
+          : ConsolidadorLojaLocal.mesclarDoisPedidos(existente, p);
     }
     final lista = mapa.values.where((p) => !p.excluido).toList()
       ..sort((a, b) => b.dataHora.compareTo(a.dataHora));

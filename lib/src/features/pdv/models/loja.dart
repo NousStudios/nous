@@ -537,7 +537,7 @@ class Loja {
   }
 
   TurnoCaixa? get turnoCaixaAberto =>
-      turnosCaixa.where((t) => t.aberto).firstOrNull;
+      turnosCaixa.where((t) => !t.excluido && t.aberto).firstOrNull;
 
   /// Retorna uma visão pública e segura da Loja (Cardápio Digital Público),
   /// ocultando estritamente dados financeiros, listas de fornecedores, clientes com fiado,

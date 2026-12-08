@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:nous/src/core/services/gerador_id.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
 import 'package:nous/src/features/pdv/models/item_loja.dart';
@@ -40,7 +41,7 @@ class DadosPerfilLojaAcoesHelper {
     );
 
     final acao = RegistroAcao(
-      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      id: gerarIdUnico(),
       dataHora: DateTime.now(),
       tipo: tipo,
       descricao: descricao,

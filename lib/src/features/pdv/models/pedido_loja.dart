@@ -437,12 +437,34 @@ class PedidoLoja {
     return p.contains(f) || f.contains(p);
   }
 
+  double get totalAbatimentosFiado =>
+      pagamentosFiado.fold<double>(0.0, (s, p) => s + p.valor);
+
+  double get valorPagoEfetivo {
+    final somaAbates = totalAbatimentosFiado;
+    final maiorPago = valorPago >= somaAbates ? valorPago : somaAbates;
+    if (quitado && valor > 0 && maiorPago < valor) {
+      return valor;
+    }
+    if (valor > 0 && maiorPago > valor) {
+      return valor;
+    }
+    return maiorPago;
+  }
+
+  bool get estaQuitado {
+    if (quitado) return true;
+    if (!temAPrazo || valor <= 0) return false;
+    return valorPagoEfetivo >= valor - 0.005;
+  }
+
   bool get aPrazoEmAberto =>
-      !excluido && status != StatusPedido.cancelado && temAPrazo && !quitado;
+      !excluido && status != StatusPedido.cancelado && temAPrazo && !estaQuitado;
 
   double get valorRestante {
-    final restante = valor - valorPago;
-    return restante < 0 ? 0 : restante;
+    if (estaQuitado) return 0.0;
+    final restante = valor - valorPagoEfetivo;
+    return restante <= 0.005 ? 0.0 : restante;
   }
 
   /// Verifica se este pedido pertence ao cliente informado.
@@ -638,6 +660,31 @@ class PedidoLoja {
     final dataHoraComentario = json['comentarioDataHora'] as String?;
     final dataHoraCancelamentoStr = json['dataHoraCancelamento'] as String?;
     final atualizadaEmStr = json['atualizadaEm'] as String?;
+    final valorPedido = (json['valor'] as num).toDouble();
+    final formaPgto = json['formaPagamento'] as String? ?? '';
+    final extras = (json['pagamentosExtras'] as List<dynamic>? ?? const [])
+        .map((p) => PagamentoParcial.fromJson(p as Map<String, dynamic>))
+        .toList();
+    final fiadoList = (json['pagamentosFiado'] as List<dynamic>? ?? const [])
+        .map((p) => PagamentoFiado.fromJson(p as Map<String, dynamic>))
+        .toList();
+    final somaAbates = fiadoList.fold<double>(0.0, (s, p) => s + p.valor);
+    final valorPagoRaw = (json['valorPago'] as num?)?.toDouble() ?? 0;
+    final valorPagoBase = valorPagoRaw >= somaAbates
+        ? valorPagoRaw
+        : (valorPedido > 0 && somaAbates > valorPedido
+            ? valorPedido
+            : somaAbates);
+    final temPrazo = extras.isNotEmpty
+        ? extras.any((p) => p.forma.toLowerCase().contains('prazo'))
+        : formaPgto.toLowerCase().contains('prazo');
+    final quitadoNormalizado = (json['quitado'] as bool? ?? false) ||
+        (temPrazo && valorPedido > 0 && valorPagoBase >= valorPedido - 0.005);
+    final valorPagoNormalizado =
+        quitadoNormalizado && valorPedido > 0 && valorPagoBase < valorPedido
+            ? valorPedido
+            : valorPagoBase;
+
     return PedidoLoja(
       id: json['id'] as String,
       numero: json['numero'] as int,
@@ -645,24 +692,18 @@ class PedidoLoja {
       clienteNome: json['clienteNome'] as String,
       produtoNome: json['produtoNome'] as String,
       dataHora: DateTime.parse(json['dataHora'] as String),
-      valor: (json['valor'] as num).toDouble(),
+      valor: valorPedido,
       temMensagem: json['temMensagem'] as bool? ?? false,
       status: StatusPedido.values.firstWhere(
         (s) => s.name == json['status'],
         orElse: () => StatusPedido.novo,
       ),
       comanda: json['comanda'] as String? ?? '',
-      formaPagamento: json['formaPagamento'] as String? ?? '',
-      pagamentosExtras:
-          (json['pagamentosExtras'] as List<dynamic>? ?? const [])
-              .map((p) => PagamentoParcial.fromJson(p as Map<String, dynamic>))
-              .toList(),
-      pagamentosFiado:
-          (json['pagamentosFiado'] as List<dynamic>? ?? const [])
-              .map((p) => PagamentoFiado.fromJson(p as Map<String, dynamic>))
-              .toList(),
-      quitado: json['quitado'] as bool? ?? false,
-      valorPago: (json['valorPago'] as num?)?.toDouble() ?? 0,
+      formaPagamento: formaPgto,
+      pagamentosExtras: extras,
+      pagamentosFiado: fiadoList,
+      quitado: quitadoNormalizado,
+      valorPago: valorPagoNormalizado,
       valorRecebido: (json['valorRecebido'] as num?)?.toDouble() ?? 0,
       troco: (json['troco'] as num?)?.toDouble() ?? 0,
       itens: (json['itens'] as List<dynamic>? ?? const [])
@@ -713,7 +754,10 @@ List<PedidoLoja> aplicarPagamentoAPrazo(
   final abertos = pedidos
       .where(
         (p) =>
-            p.aPrazoEmAberto &&
+            !p.excluido &&
+            p.status != StatusPedido.cancelado &&
+            p.temAPrazo &&
+            !p.quitado &&
             p.pertenceAoCliente(clienteId, clienteNomeAlvo: clienteNome),
       )
       .toList();
@@ -728,7 +772,7 @@ List<PedidoLoja> aplicarPagamentoAPrazo(
     final pedido = abertos[i];
     if (restante <= 0.0001) break;
     final falta = pedido.valorRestante;
-    if (falta <= 0.0001) {
+    if (falta <= 0.005) {
       if (!pedido.quitado) {
         atualizados[pedido.id] = pedido.copyWith(
           quitado: true,

@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:nous/src/core/utils/json_isolate_utils.dart';
+import 'package:nous/src/core/services/assinatura_rede_service.dart';
+import 'package:nous/src/features/pdv/models/cargo_loja.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/registro_acao.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
@@ -55,15 +57,46 @@ class RoteadorLojaMutacaoHttpHelper {
           );
           if (!autorizado) return true;
 
-          for (final m in lojaAtual.membros) {
-            final aindaExiste =
-                lojaRemota.membros.any((rm) => rm.cpf == m.cpf);
-            if (!aindaExiste) {
-              await LojasService.removerReferencia(m.cpf, lojaAtual.id);
-              debugPrint(
-                '[ServidorRedeLocal] Membro ${m.nome} (${m.cpf}) removido via sincronização do terminal móvel',
-              );
-            }
+          final membrosRemovidos = lojaAtual.membros
+              .where((m) => !lojaRemota.membros.any((rm) => rm.cpf == m.cpf))
+              .toList();
+          if (membrosRemovidos.isNotEmpty &&
+              !AutorizadorLojaBalcao.remetenteTemPermissao(
+                request,
+                lojaAtual,
+                PermissaoLojaConst.gerenciarMembros,
+              )) {
+            ServidorRedeLocal.responderJson(
+              request,
+              {
+                'sucesso': false,
+                'mensagem':
+                    'Seu papel na loja não tem permissão para remover membros.',
+              },
+              statusCode: HttpStatus.forbidden,
+            );
+            return true;
+          }
+
+          final erroRbac = _validarPermissoesGranularesAtualizar(
+            request,
+            lojaAtual,
+            lojaRemota,
+          );
+          if (erroRbac != null) {
+            ServidorRedeLocal.responderJson(
+              request,
+              {'sucesso': false, 'mensagem': erroRbac},
+              statusCode: HttpStatus.forbidden,
+            );
+            return true;
+          }
+
+          for (final m in membrosRemovidos) {
+            await LojasService.removerReferencia(m.cpf, lojaAtual.id);
+            debugPrint(
+              '[ServidorRedeLocal] Membro ${m.nome} (${m.cpf}) removido via sincronização do terminal móvel',
+            );
           }
 
           final acoesMescladas = List<RegistroAcao>.from(lojaAtual.acoes);
@@ -94,11 +127,21 @@ class RoteadorLojaMutacaoHttpHelper {
             }
           }
 
-          final lojaConsolidada = LojasService.consolidarLojaComImagensLocais(
+          final lojaConsolidadaBruta =
+              LojasService.consolidarLojaComImagensLocais(
             lojaRemota.copyWith(acoes: acoesMescladas),
             lojaBaseServidor,
             manterItensAusentes: true,
           );
+          final cpfsRemovidos =
+              membrosRemovidos.map((m) => m.cpf).toSet();
+          final lojaConsolidada = cpfsRemovidos.isEmpty
+              ? lojaConsolidadaBruta
+              : lojaConsolidadaBruta.copyWith(
+                  membros: lojaConsolidadaBruta.membros
+                      .where((m) => !cpfsRemovidos.contains(m.cpf))
+                      .toList(),
+                );
 
           if (servidor.lojaAtiva?.id == lojaConsolidada.id) {
             servidor.lojaAtiva = lojaConsolidada;
@@ -141,6 +184,122 @@ class RoteadorLojaMutacaoHttpHelper {
     }
   }
 
+  static String? _validarPermissoesGranularesAtualizar(
+    HttpRequest request,
+    Loja atual,
+    Loja remota,
+  ) {
+    final cpfRemetente = AutorizadorLojaBalcao.extrairCpfRemetente(request);
+    if (cpfRemetente == null) {
+      return null;
+    }
+
+    if (remota.cpfDonoOriginal.replaceAll(RegExp(r'\D'), '') !=
+            atual.cpfDonoOriginal.replaceAll(RegExp(r'\D'), '') &&
+        !AutorizadorLojaBalcao.remetenteEhDono(cpfRemetente, atual)) {
+      return 'Apenas o dono original pode alterar a titularidade da loja.';
+    }
+
+    bool temPerm(String perm) =>
+        AutorizadorLojaBalcao.remetenteTemPermissao(request, atual, perm);
+
+    final alterouMembroOuCargo = remota.membros.any((rm) {
+          final antigo = atual.membros
+              .where((m) => m.cpf == rm.cpf)
+              .firstOrNull;
+          return antigo == null || antigo.papel != rm.papel;
+        }) ||
+        jsonEncode(remota.cargosPersonalizados.map((c) => c.toJson()).toList()) !=
+            jsonEncode(
+              atual.cargosPersonalizados.map((c) => c.toJson()).toList(),
+            ) ||
+        jsonEncode(remota.permissoesCargosNativos) !=
+            jsonEncode(atual.permissoesCargosNativos) ||
+        jsonEncode(remota.contratosTrabalho.map((c) => c.toJson()).toList()) !=
+            jsonEncode(
+              atual.contratosTrabalho.map((c) => c.toJson()).toList(),
+            ) ||
+        jsonEncode(remota.escalasTrabalho.map((e) => e.toJson()).toList()) !=
+            jsonEncode(
+              atual.escalasTrabalho.map((e) => e.toJson()).toList(),
+            ) ||
+        jsonEncode(remota.registrosPonto.map((r) => r.toJson()).toList()) !=
+            jsonEncode(
+              atual.registrosPonto.map((r) => r.toJson()).toList(),
+            );
+    if (alterouMembroOuCargo && !temPerm(PermissaoLojaConst.gerenciarMembros)) {
+      return 'Seu papel na loja não tem permissão para gerenciar membros, cargos ou contratos.';
+    }
+
+    final alterouCatalogoOuEstoque =
+        jsonEncode(remota.itensLoja.map((i) => i.toJson()).toList()) !=
+                jsonEncode(atual.itensLoja.map((i) => i.toJson()).toList()) ||
+            jsonEncode(remota.categoriasLoja.map((c) => c.toJson()).toList()) !=
+                jsonEncode(
+                  atual.categoriasLoja.map((c) => c.toJson()).toList(),
+                ) ||
+            jsonEncode(remota.movimentosEstoque.map((m) => m.toJson()).toList()) !=
+                jsonEncode(
+                  atual.movimentosEstoque.map((m) => m.toJson()).toList(),
+                ) ||
+            jsonEncode(remota.fornecedoresLoja.map((f) => f.toJson()).toList()) !=
+                jsonEncode(
+                  atual.fornecedoresLoja.map((f) => f.toJson()).toList(),
+                ) ||
+            jsonEncode(
+                  remota.gruposComponentesLoja.map((g) => g.toJson()).toList(),
+                ) !=
+                jsonEncode(
+                  atual.gruposComponentesLoja.map((g) => g.toJson()).toList(),
+                );
+    if (alterouCatalogoOuEstoque && !temPerm(PermissaoLojaConst.editarAbaLoja)) {
+      return 'Seu papel na loja não tem permissão para alterar itens, categorias, fornecedores ou estoque.';
+    }
+
+    final alterouFinanceiro =
+        jsonEncode(remota.turnosCaixa.map((t) => t.toJson()).toList()) !=
+                jsonEncode(
+                  atual.turnosCaixa.map((t) => t.toJson()).toList(),
+                ) ||
+            jsonEncode(remota.gastosDiarios.map((g) => g.toJson()).toList()) !=
+                jsonEncode(
+                  atual.gastosDiarios.map((g) => g.toJson()).toList(),
+                ) ||
+            jsonEncode(remota.gastosFixos.map((g) => g.toJson()).toList()) !=
+                jsonEncode(
+                  atual.gastosFixos.map((g) => g.toJson()).toList(),
+                ) ||
+            jsonEncode(
+                  remota.pagamentosFuncionarios.map((p) => p.toJson()).toList(),
+                ) !=
+                jsonEncode(
+                  atual.pagamentosFuncionarios.map((p) => p.toJson()).toList(),
+                );
+    if (alterouFinanceiro && !temPerm(PermissaoLojaConst.usarFinanceiro)) {
+      return 'Seu papel na loja não tem permissão para alterar turnos ou registros financeiros.';
+    }
+
+    final alterouDados = remota.nome != atual.nome ||
+        remota.telefone != atual.telefone ||
+        remota.endereco != atual.endereco ||
+        remota.cnpj != atual.cnpj ||
+        remota.email != atual.email ||
+        remota.cidade != atual.cidade ||
+        remota.aberta != atual.aberta ||
+        remota.excluido != atual.excluido;
+    if (alterouDados && !temPerm(PermissaoLojaConst.editarDadosLoja)) {
+      return 'Seu papel na loja não tem permissão para editar dados ou status da loja.';
+    }
+
+    if (jsonEncode(remota.configuracoesImpressora.toJson()) !=
+            jsonEncode(atual.configuracoesImpressora.toJson()) &&
+        !temPerm(PermissaoLojaConst.usarImpressora)) {
+      return 'Seu papel na loja não tem permissão para alterar configurações da impressora.';
+    }
+
+    return null;
+  }
+
   static Future<bool> atenderSair(
     HttpRequest request, {
     required ServidorRedeLocal servidor,
@@ -152,9 +311,43 @@ class RoteadorLojaMutacaoHttpHelper {
           (dados['cpf'] as String? ?? '').replaceAll(RegExp(r'\D'), '');
       final lojaId = dados['lojaId'] as String? ?? '';
 
+      if ((dados['assinaturaEd25519'] as String? ?? '').trim().isNotEmpty ||
+          AssinaturaRedeService.temAssinaturaParcial(dados)) {
+        if (!AssinaturaRedeService.assinanteConfereComRemetente(
+              dados,
+              request.headers.value('x-cpf-remetente'),
+            ) ||
+            !(await AssinaturaRedeService.verificarPayload(dados))) {
+          ServidorRedeLocal.responderJson(
+            request,
+            {'sucesso': false, 'erro': 'Assinatura Ed25519 inválida.'},
+            statusCode: HttpStatus.forbidden,
+          );
+          return true;
+        }
+      }
+
       if (cpf.isNotEmpty && lojaId.isNotEmpty) {
         final loja = await LojasService.carregarLojaPorId(lojaId);
         if (loja != null) {
+          final cpfRemetente = AutorizadorLojaBalcao.extrairCpfRemetente(request);
+          if (cpfRemetente != null && cpfRemetente != cpf) {
+            if (!AutorizadorLojaBalcao.remetenteTemPermissao(
+              request,
+              loja,
+              PermissaoLojaConst.gerenciarMembros,
+            )) {
+              ServidorRedeLocal.responderJson(
+                request,
+                {
+                  'sucesso': false,
+                  'erro': 'Sem permissão para remover outro membro.',
+                },
+                statusCode: HttpStatus.forbidden,
+              );
+              return true;
+            }
+          }
           final novosMembros = loja.membros
               .where((m) => m.cpf.replaceAll(RegExp(r'\D'), '') != cpf)
               .toList();

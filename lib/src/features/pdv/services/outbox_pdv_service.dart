@@ -81,7 +81,7 @@ class OutboxPdvService {
   static Future<List<Map<String, dynamic>>> listarPendentes({
     String? lojaId,
     int limite = 100,
-    int maxTentativas = 10,
+    int maxTentativas = 100,
   }) async {
     try {
       final db = await _obterDb();
@@ -164,7 +164,7 @@ class OutboxPdvService {
   static Future<({int entregues, int falhas})> drenarPendentes({
     required Future<bool> Function(Map<String, dynamic> evento) despachante,
     String? lojaId,
-    int maxTentativas = 10,
+    int maxTentativas = 100,
   }) async {
     if (_drenando) return (entregues: 0, falhas: 0);
     _drenando = true;

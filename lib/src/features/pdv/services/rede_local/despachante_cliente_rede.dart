@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:nous/src/core/services/assinatura_rede_service.dart';
 import 'package:nous/src/core/services/atualizacao_service.dart';
 import 'package:nous/src/core/services/changelog_service.dart';
 import 'package:nous/src/core/services/gerador_id.dart';
@@ -22,15 +23,32 @@ import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.da
 class DespachanteClienteRede {
   const DespachanteClienteRede();
 
+  Future<Map<String, dynamic>> _prepararPayloadAssinado(
+    Map<String, dynamic> payload,
+    String? cpfRemetente,
+  ) async {
+    final cpfLimpo = (cpfRemetente ?? '').replaceAll(RegExp(r'\D'), '');
+    if (cpfLimpo.length != 11) return payload;
+    return AssinaturaRedeService.assinarPayload(payload, cpfLimpo);
+  }
+
+  void _aplicarHeaderRemetente(HttpClientRequest request, String? cpfRemetente) {
+    final cpfLimpo = (cpfRemetente ?? '').replaceAll(RegExp(r'\D'), '');
+    if (cpfLimpo.isNotEmpty) {
+      request.headers.set('x-cpf-remetente', cpfLimpo);
+    }
+  }
+
   /// Envia um pedido para o servidor via HTTP REST (com fallback para Outbox offline).
   Future<bool> enviarPedido({
     required String? ipServidor,
     required int? portaServidor,
     required PedidoLoja pedido,
     String? lojaId,
+    String? cpfRemetente,
     bool enfileirarSeFalhar = true,
   }) async {
-    final payload = pedido.toJson();
+    final payload = await _prepararPayloadAssinado(pedido.toJson(), cpfRemetente);
     final lojaDestino =
         (lojaId != null && lojaId.isNotEmpty) ? lojaId : pedido.lojaId;
     if (ipServidor == null || portaServidor == null) {
@@ -56,6 +74,7 @@ class DespachanteClienteRede {
         ),
       );
       request.headers.contentType = ContentType.json;
+      _aplicarHeaderRemetente(request, cpfRemetente);
       request.write(jsonEncode(payload));
       final response = await request.close();
       final ok = response.statusCode == HttpStatus.ok;
@@ -92,12 +111,14 @@ class DespachanteClienteRede {
     required int? portaServidor,
     required MovimentoEstoque mov,
     String? lojaId,
+    String? cpfRemetente,
     bool enfileirarSeFalhar = true,
   }) async {
-    final payload = mov.toJson();
+    final bruto = mov.toJson();
     if (lojaId != null && lojaId.isNotEmpty) {
-      payload['lojaId'] = lojaId;
+      bruto['lojaId'] = lojaId;
     }
+    final payload = await _prepararPayloadAssinado(bruto, cpfRemetente);
     final lojaDestino = lojaId ?? '';
     if (ipServidor == null || portaServidor == null) {
       if (enfileirarSeFalhar) {
@@ -122,6 +143,7 @@ class DespachanteClienteRede {
         ),
       );
       request.headers.contentType = ContentType.json;
+      _aplicarHeaderRemetente(request, cpfRemetente);
       request.write(jsonEncode(payload));
       final response = await request.close();
       final ok = response.statusCode == HttpStatus.ok;
@@ -158,12 +180,14 @@ class DespachanteClienteRede {
     required int? portaServidor,
     required MesaLoja mesa,
     String? lojaId,
+    String? cpfRemetente,
     bool enfileirarSeFalhar = true,
   }) async {
-    final payload = mesa.toJson();
+    final bruto = mesa.toJson();
     if (lojaId != null && lojaId.isNotEmpty) {
-      payload['lojaId'] = lojaId;
+      bruto['lojaId'] = lojaId;
     }
+    final payload = await _prepararPayloadAssinado(bruto, cpfRemetente);
     final lojaDestino = lojaId ?? '';
     if (ipServidor == null || portaServidor == null) {
       if (enfileirarSeFalhar) {
@@ -188,6 +212,7 @@ class DespachanteClienteRede {
         ),
       );
       request.headers.contentType = ContentType.json;
+      _aplicarHeaderRemetente(request, cpfRemetente);
       request.write(jsonEncode(payload));
       final response = await request.close();
       final ok = response.statusCode == HttpStatus.ok;
@@ -258,13 +283,15 @@ class DespachanteClienteRede {
       ),
     );
     request.headers.contentType = ContentType.json;
-    if (entidadeTipo == 'loja' && cpfRemetente != null) {
-      final cpfLimpo = cpfRemetente.replaceAll(RegExp(r'\D'), '');
-      if (cpfLimpo.isNotEmpty) {
-        request.headers.set('x-cpf-remetente', cpfLimpo);
-      }
+    final cpfLimpo = (cpfRemetente ?? '').replaceAll(RegExp(r'\D'), '');
+    if (cpfLimpo.isNotEmpty) {
+      request.headers.set('x-cpf-remetente', cpfLimpo);
     }
-    request.write(jsonEncode(corpo));
+    final corpoFinal = (cpfLimpo.length == 11 &&
+            (corpo['assinaturaEd25519'] as String? ?? '').trim().isEmpty)
+        ? await AssinaturaRedeService.assinarPayload(corpo, cpfLimpo)
+        : corpo;
+    request.write(jsonEncode(corpoFinal));
     final response = await request.close();
     await response.drain<void>();
     return response.statusCode == HttpStatus.ok;
@@ -317,6 +344,15 @@ class DespachanteClienteRede {
               : (dados['temApk'] == true);
 
           if (temNovaVersao && temBinarioLocal) {
+            final temAssinaturaVersao =
+                (dados['assinaturaEd25519'] as String? ?? '').trim().isNotEmpty;
+            if (temAssinaturaVersao &&
+                !(await AssinaturaRedeService.verificarPayload(dados))) {
+              debugPrint(
+                '[DespachanteClienteRede] Atualização LAN bloqueada: assinatura Ed25519 inválida.',
+              );
+              return;
+            }
             final infoAtual = AtualizacaoService.infoAtualizacao.value;
             final jaTemGithubIgualOuMaior = AtualizacaoService.temAtualizacao.value &&
                 infoAtual != null &&
@@ -402,7 +438,12 @@ class DespachanteClienteRede {
       );
       final req = await client.postUrl(uri);
       req.headers.contentType = ContentType.json;
-      req.write(jsonEncode({'cpf': cpf, 'lojaId': lojaId}));
+      _aplicarHeaderRemetente(req, cpf);
+      final payload = await _prepararPayloadAssinado(
+        {'cpf': cpf, 'lojaId': lojaId},
+        cpf,
+      );
+      req.write(jsonEncode(payload));
       final resp = await req.close().timeout(Duration(seconds: ehNuvem ? 12 : 5));
       await resp.drain();
       debugPrint('[DespachanteClienteRede] Saída da loja $lojaId notificada ao balcão com sucesso.');

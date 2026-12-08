@@ -202,6 +202,7 @@ class ConsolidadorConfigEOperacao {
         acoesMescladas.add(a);
       }
     }
+    acoesMescladas.sort((a, b) => b.dataHora.compareTo(a.dataHora));
     return acoesMescladas;
   }
 

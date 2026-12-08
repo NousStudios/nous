@@ -196,6 +196,10 @@ class _AuditoriaRelatorioWidgetState extends State<AuditoriaRelatorioWidget> {
     final totalFiltradas = todasFiltradas.length;
     final acoesExibidas = todasFiltradas.take(_limiteExibicao).toList();
     final nadaRegistrado = widget.acoesOrigem.isEmpty;
+    final integridade = RegistroAcao.verificarIntegridadeCadeia(
+      widget.acoesOrigem,
+      janelaParcial: true,
+    );
 
     return Container(
       width: double.infinity,
@@ -224,6 +228,55 @@ class _AuditoriaRelatorioWidgetState extends State<AuditoriaRelatorioWidget> {
               _limiteExibicao = _passoPaginacao;
             }),
           ),
+          if (integridade.totalVerificadas > 0) ...[
+            const SizedBox(height: 8),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: (integridade.integro
+                        ? theme.backgroundColor
+                        : theme.dangerColor)
+                    .withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: (integridade.integro
+                          ? theme.borderColor
+                          : theme.dangerColor)
+                      .withValues(alpha: 0.5),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    integridade.integro
+                        ? Icons.verified_user_outlined
+                        : Icons.gpp_bad_outlined,
+                    size: 16,
+                    color: integridade.integro
+                        ? theme.textColor
+                        : theme.dangerColor,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      integridade.integro
+                          ? (integridade.bifurcacoesOffline > 0
+                              ? 'Cadeia SHA-256 íntegra (${integridade.totalVerificadas} ações, ${integridade.bifurcacoesOffline} ramificação(ões) offline).'
+                              : 'Cadeia SHA-256 íntegra (${integridade.totalVerificadas} ações verificadas).')
+                          : 'Atenção: ${integridade.acoesAdulteradas.length} registro(s) com hash divergente e ${integridade.elosFaltantes} elo(s) ausente(s).',
+                      style: theme.getTextStyle(
+                        fontSize: 11,
+                        color: integridade.integro
+                            ? theme.textColor
+                            : theme.dangerColor,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 10),
           if (nadaRegistrado)
             EstadoVazioContainer(

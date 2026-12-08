@@ -82,6 +82,45 @@ class GastosDiariosRepositorioLoja {
     }
   }
 
+  static Future<Map<String, GastoDiario>> buscarPorIds(
+    String lojaId,
+    Iterable<String> ids, {
+    DatabaseExecutor? executor,
+  }) async {
+    final listaIds = ids.where((id) => id.isNotEmpty).toSet().toList();
+    if (listaIds.isEmpty) return const {};
+    final db = executor ?? await BancoDadosService.db;
+    final mapa = <String, GastoDiario>{};
+    for (var i = 0; i < listaIds.length; i += 400) {
+      final lote = listaIds.sublist(i, i + 400 > listaIds.length ? listaIds.length : i + 400);
+      final placeholders = List.filled(lote.length, '?').join(',');
+      final rows = await db.query(
+        'gastos_diarios_loja',
+        where: 'loja_id = ? AND id IN ($placeholders)',
+        whereArgs: [lojaId, ...lote],
+      );
+      for (final row in rows) {
+        final g = GastoDiario.fromJson(
+          jsonDecode(row['dados_json'] as String) as Map<String, dynamic>,
+        );
+        mapa[g.id] = g;
+      }
+    }
+    return mapa;
+  }
+
+  static Future<void> excluirTodosDaLoja(
+    String lojaId, {
+    DatabaseExecutor? executor,
+  }) async {
+    final db = executor ?? await BancoDadosService.db;
+    await db.delete(
+      'gastos_diarios_loja',
+      where: 'loja_id = ?',
+      whereArgs: [lojaId],
+    );
+  }
+
   static Future<void> excluirIndividual(
     String lojaId,
     String gastoId, {

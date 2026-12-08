@@ -1,8 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:nous/src/core/services/assinatura_rede_service.dart';
 import 'package:nous/src/core/utils/json_isolate_utils.dart';
 import 'package:nous/src/features/chat/services/chat_service.dart';
+import 'package:nous/src/features/pdv/models/cargo_loja.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/services/loja/acoes_repositorio_loja.dart';
@@ -18,13 +20,23 @@ import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.da
 class RoteadorHistoricoRemoto {
   RoteadorHistoricoRemoto._();
 
+  static bool _ehLoopbackDiretoSemProxy(HttpRequest request) {
+    final ehLoopback = request.connectionInfo?.remoteAddress.isLoopback ?? false;
+    if (!ehLoopback) return false;
+    final temProxyHeader =
+        (request.headers.value('cf-connecting-ip')?.trim().isNotEmpty ?? false) ||
+            (request.headers.value('x-forwarded-for')?.trim().isNotEmpty ?? false) ||
+            request.headers.value('cf-ray') != null;
+    return !temProxyHeader;
+  }
+
   static bool _operadorAutorizado(
     HttpRequest request,
     Loja loja,
     ServidorRedeLocal servidor,
     String cpfOperador,
   ) {
-    if (request.connectionInfo?.remoteAddress.isLoopback ?? false) {
+    if (_ehLoopbackDiretoSemProxy(request)) {
       return true;
     }
     final cpfLimpo = ChatService.normalizarCpf(cpfOperador);
@@ -93,6 +105,26 @@ class RoteadorHistoricoRemoto {
         return true;
       }
 
+      final temAssinatura =
+          (dados['assinaturaEd25519'] as String? ?? '').trim().isNotEmpty ||
+              AssinaturaRedeService.temAssinaturaParcial(dados);
+      if (temAssinatura &&
+          (!AssinaturaRedeService.assinanteConfereComRemetente(
+                dados,
+                request.headers.value('x-cpf-remetente') ?? cpfOperador,
+              ) ||
+              !(await AssinaturaRedeService.verificarPayload(dados)))) {
+        ServidorRedeLocal.responderJson(
+          request,
+          {
+            'sucesso': false,
+            'erro': 'Assinatura Ed25519 inválida para consulta de histórico.',
+          },
+          statusCode: HttpStatus.forbidden,
+        );
+        return true;
+      }
+
       final dataInicio = _parseData(dados['dataInicio']);
       final dataFim = _parseData(dados['dataFim']);
       final limiteBruto = dados['limite'];
@@ -101,6 +133,24 @@ class RoteadorHistoricoRemoto {
       final offset = (dados['offset'] as num?)?.toInt() ?? 0;
 
       if (path == '/api/historico/pedidos') {
+        final ehLoopback = _ehLoopbackDiretoSemProxy(request);
+        if (!ehLoopback &&
+            !AutorizadorLojaBalcao.cpfTemPermissao(
+              cpfOperador,
+              lojaAtual,
+              PermissaoLojaConst.usarFinanceiro,
+            )) {
+          ServidorRedeLocal.responderJson(
+            request,
+            {
+              'sucesso': false,
+              'erro':
+                  'Seu papel na loja não tem permissão para consultar histórico completo de pedidos.',
+            },
+            statusCode: HttpStatus.forbidden,
+          );
+          return true;
+        }
         final modo = (dados['modo'] as String? ?? 'paginado').trim();
         final List<PedidoLoja> pedidos;
 
@@ -142,6 +192,24 @@ class RoteadorHistoricoRemoto {
       }
 
       final entidade = (dados['entidade'] as String? ?? '').trim();
+      final ehLoopback = _ehLoopbackDiretoSemProxy(request);
+      if (!ehLoopback &&
+          (entidade == 'pagamentos' || entidade == 'turnos') &&
+          !AutorizadorLojaBalcao.cpfTemPermissao(
+            cpfOperador,
+            lojaAtual,
+            PermissaoLojaConst.usarFinanceiro,
+          )) {
+        ServidorRedeLocal.responderJson(
+          request,
+          {
+            'sucesso': false,
+            'erro': 'Seu papel na loja não tem permissão para consultar histórico financeiro.',
+          },
+          statusCode: HttpStatus.forbidden,
+        );
+        return true;
+      }
       List<Map<String, dynamic>> itens = const [];
       switch (entidade) {
         case 'movimentos':

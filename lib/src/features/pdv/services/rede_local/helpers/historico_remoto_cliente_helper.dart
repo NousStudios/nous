@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:nous/src/core/services/assinatura_rede_service.dart';
 import 'package:nous/src/core/services/gerador_id.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/services/outbox_pdv_service.dart';
@@ -37,7 +38,11 @@ class HistoricoRemotoClienteHelper {
       );
       final req = await client.postUrl(uri);
       req.headers.contentType = ContentType.json;
-      req.write(jsonEncode({
+      final cpfLimpo = cpfOperador.replaceAll(RegExp(r'\D'), '');
+      if (cpfLimpo.isNotEmpty) {
+        req.headers.set('x-cpf-remetente', cpfLimpo);
+      }
+      final bodyMap = await AssinaturaRedeService.assinarPayload({
         'lojaId': lojaId,
         'cpfOperador': cpfOperador,
         'modo': modo,
@@ -49,7 +54,8 @@ class HistoricoRemotoClienteHelper {
         'clienteId': clienteId,
         'clienteNome': clienteNome,
         'termo': termo,
-      }));
+      }, cpfLimpo);
+      req.write(jsonEncode(bodyMap));
       final resp = await req.close().timeout(const Duration(seconds: 8));
       if (resp.statusCode == HttpStatus.ok) {
         final body = await utf8.decodeStream(resp);
@@ -91,7 +97,11 @@ class HistoricoRemotoClienteHelper {
       );
       final req = await client.postUrl(uri);
       req.headers.contentType = ContentType.json;
-      req.write(jsonEncode({
+      final cpfLimpo = cpfOperador.replaceAll(RegExp(r'\D'), '');
+      if (cpfLimpo.isNotEmpty) {
+        req.headers.set('x-cpf-remetente', cpfLimpo);
+      }
+      final bodyMap = await AssinaturaRedeService.assinarPayload({
         'lojaId': lojaId,
         'cpfOperador': cpfOperador,
         'entidade': entidade,
@@ -101,7 +111,8 @@ class HistoricoRemotoClienteHelper {
         'dataFim': dataFim?.toIso8601String(),
         'itemId': itemId,
         'cpfFuncionario': cpfFuncionario,
-      }));
+      }, cpfLimpo);
+      req.write(jsonEncode(bodyMap));
       final resp = await req.close().timeout(const Duration(seconds: 8));
       if (resp.statusCode == HttpStatus.ok) {
         final body = await utf8.decodeStream(resp);

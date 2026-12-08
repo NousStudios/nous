@@ -32,8 +32,10 @@ class ServidorWsUpgradeHandler {
       final cfIp = request.headers.value('cf-connecting-ip')?.trim() ?? '';
       final xff =
           request.headers.value('x-forwarded-for')?.split(',').first.trim() ?? '';
-      final veioViaTunel =
-          cfIp.isNotEmpty || xff.isNotEmpty || request.headers.value('cf-ray') != null;
+      final veioViaTunel = ehLoopback &&
+          (cfIp.isNotEmpty ||
+              xff.isNotEmpty ||
+              request.headers.value('cf-ray') != null);
       final ehIpLocal = ipBruto == '127.0.0.1' ||
           ipBruto == '::1' ||
           (ipServidor != null && ipBruto == ipServidor);
@@ -47,7 +49,9 @@ class ServidorWsUpgradeHandler {
         return;
       }
 
-      final ipRemoto = cfIp.isNotEmpty ? cfIp : (xff.isNotEmpty ? xff : ipBruto);
+      final ipRemoto = veioViaTunel
+          ? (cfIp.isNotEmpty ? cfIp : (xff.isNotEmpty ? xff : ipBruto))
+          : ipBruto;
 
       final ws = await WebSocketTransformer.upgrade(request);
 

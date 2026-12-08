@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:nous/src/core/services/banco_dados_service.dart';
 import 'package:nous/src/core/services/relogio_rede_service.dart';
 import 'package:nous/src/features/delivery/services/delivery_service.dart';
@@ -60,7 +61,11 @@ class PdvOperacoesPedidosHelper {
       await db.transaction(
         (txn) => PedidosRepositorioLoja.salvarLote(txn, lojaId, paraSalvar),
       );
-    } catch (_) {}
+    } catch (e) {
+      debugPrint(
+        '[PdvOperacoesPedidosHelper] Erro ao persistir pedidos remotos mesclados: $e',
+      );
+    }
     final remotosFiltrados = remotos.where((r) {
       final b = existentesBanco[r.id];
       return !r.excluido && (b == null || !b.excluido);
@@ -475,14 +480,15 @@ class PdvOperacoesPedidosHelper {
     final numero = '#${pedido.numero.toString().padLeft(4, '0')}';
     final valorStr =
         'R\$ ${pedido.valor.toStringAsFixed(2).replaceAll('.', ',')}';
-    final acao = RegistroAcao(
-      id: 'acao_excl_${agoraLocal.millisecondsSinceEpoch}',
+    final acao = RegistroAcao.criarEncadeada(
+      id: 'acao_excl_${pedido.id}',
       cpfAutor: autorCpf,
       nomeAutor: autorNome.isNotEmpty ? autorNome : loja.nome,
       emailAutor: '',
       tipo: TipoAcao.pedidoExcluido,
       descricao: 'Registro $numero excluído ($valorStr)',
       dataHora: agoraLocal,
+      acoesExistentes: loja.acoes,
     );
     return loja.copyWith(
       pedidosLoja: loja.pedidosLoja.where((p) => p.id != pedido.id).toList(),

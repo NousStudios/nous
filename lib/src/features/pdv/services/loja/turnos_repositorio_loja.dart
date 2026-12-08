@@ -87,6 +87,33 @@ class TurnosRepositorioLoja {
     );
   }
 
+  static Future<Map<String, TurnoCaixa>> buscarPorIds(
+    String lojaId,
+    Iterable<String> ids, {
+    DatabaseExecutor? executor,
+  }) async {
+    final listaIds = ids.where((id) => id.isNotEmpty).toSet().toList();
+    if (listaIds.isEmpty) return const {};
+    final db = executor ?? await BancoDadosService.db;
+    final mapa = <String, TurnoCaixa>{};
+    for (var i = 0; i < listaIds.length; i += 400) {
+      final lote = listaIds.sublist(i, i + 400 > listaIds.length ? listaIds.length : i + 400);
+      final placeholders = List.filled(lote.length, '?').join(',');
+      final rows = await db.query(
+        'turnos_caixa',
+        where: 'loja_id = ? AND id IN ($placeholders)',
+        whereArgs: [lojaId, ...lote],
+      );
+      for (final row in rows) {
+        final t = TurnoCaixa.fromJson(
+          jsonDecode(row['dados_json'] as String) as Map<String, dynamic>,
+        );
+        mapa[t.id] = t;
+      }
+    }
+    return mapa;
+  }
+
   static Future<List<TurnoCaixa>> carregarPaginado({
     required String lojaId,
     int? limite = 50,

@@ -59,6 +59,44 @@ class AutorizadorLojaBalcao {
     return (ehDono || ehMembro) ? lojaCandidata : null;
   }
 
+  static String? extrairCpfRemetente(HttpRequest request) {
+    final cpf =
+        _normalizarCpf(request.headers.value('x-cpf-remetente') ?? '');
+    return cpf.isEmpty ? null : cpf;
+  }
+
+  static bool remetenteEhDono(String? cpfRemetente, Loja loja) {
+    final cpf = _normalizarCpf(cpfRemetente ?? '');
+    if (cpf.isEmpty) return false;
+    return cpf == _normalizarCpf(loja.cpfDonoOriginal);
+  }
+
+  static bool cpfTemPermissao(
+    String? cpf,
+    Loja loja,
+    String chavePermissao,
+  ) {
+    final cpfNorm = _normalizarCpf(cpf ?? '');
+    if (cpfNorm.isEmpty) return true;
+    if (cpfNorm == _normalizarCpf(loja.cpfDonoOriginal)) return true;
+    for (final m in loja.membros) {
+      if (_normalizarCpf(m.cpf) == cpfNorm) {
+        return loja.temPermissaoPapel(m.papel.name, chavePermissao);
+      }
+    }
+    return false;
+  }
+
+  static bool remetenteTemPermissao(
+    HttpRequest request,
+    Loja loja,
+    String chavePermissao,
+  ) {
+    final cpfRemetente = extrairCpfRemetente(request);
+    if (cpfRemetente == null) return true;
+    return cpfTemPermissao(cpfRemetente, loja, chavePermissao);
+  }
+
   /// Valida se o header `x-cpf-remetente` pertence ao dono ou a um membro ativo da [loja].
   /// Mantém compatibilidade quando o header não é enviado por nós legados.
   static bool remetenteHttpAutorizado(HttpRequest request, Loja loja) {

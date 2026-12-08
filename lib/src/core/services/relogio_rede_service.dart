@@ -49,6 +49,15 @@ class RelogioRedeService extends ChangeNotifier {
     return agoraLocal.add(_diferencaRelogio);
   }
 
+  /// Retorna a hora local ajustada pelo último offset calibrado conhecido,
+  /// mesmo quando o terminal está temporariamente desconectado da rede.
+  static DateTime agoraComUltimoOffset() {
+    final inst = instancia;
+    final agoraLocal = DateTime.now();
+    if (!inst._habilitado) return agoraLocal;
+    return agoraLocal.add(inst._diferencaRelogio);
+  }
+
   Future<void> _carregarConfiguracao() async {
     try {
       final prefs = await SharedPreferences.getInstance();

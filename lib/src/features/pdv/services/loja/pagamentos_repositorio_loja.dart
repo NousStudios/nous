@@ -149,4 +149,34 @@ class PagamentosRepositorioLoja {
     if (valor is num) return valor.toInt();
     return 0;
   }
+
+  static Future<Map<String, PagamentoFuncionario>> buscarPorIds(
+    String lojaId,
+    Iterable<String> ids, {
+    DatabaseExecutor? executor,
+  }) async {
+    final listaIds = ids.where((id) => id.isNotEmpty).toSet().toList();
+    if (listaIds.isEmpty) return const {};
+    final db = executor ?? await BancoDadosService.db;
+    final mapa = <String, PagamentoFuncionario>{};
+    const tamanhoLote = 400;
+    for (var i = 0; i < listaIds.length; i += tamanhoLote) {
+      final fim =
+          (i + tamanhoLote > listaIds.length) ? listaIds.length : i + tamanhoLote;
+      final lote = listaIds.sublist(i, fim);
+      final placeholders = List.filled(lote.length, '?').join(', ');
+      final rows = await db.query(
+        'pagamentos_funcionarios',
+        where: 'loja_id = ? AND id IN ($placeholders)',
+        whereArgs: [lojaId, ...lote],
+      );
+      for (final r in rows) {
+        final pag = PagamentoFuncionario.fromJson(
+          jsonDecode(r['dados_json'] as String) as Map<String, dynamic>,
+        );
+        mapa[pag.id] = pag;
+      }
+    }
+    return mapa;
+  }
 }

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:nous/src/core/services/relogio_rede_service.dart';
 import 'package:nous/src/features/delivery/models/configuracao_motorista.dart';
 import 'package:nous/src/features/auth/models/usuario_nous.dart';
 import 'package:nous/src/features/pdv/models/agendamento_funcionamento.dart';
@@ -31,6 +32,7 @@ import 'package:nous/src/features/pdv/providers/helpers/pdv_pedidos_programados_
 import 'package:nous/src/features/pdv/providers/helpers/pdv_permissoes_helper.dart';
 import 'package:nous/src/features/pdv/providers/helpers/pdv_sessao_rede_helper.dart';
 import 'package:nous/src/features/pdv/providers/helpers/pdv_sincronizacao_dados_helper.dart';
+import 'package:nous/src/features/pdv/services/loja/consolidador_loja_local.dart';
 import 'package:nous/src/features/pdv/services/loja/lojas_excluidas_service.dart';
 import 'package:nous/src/features/pdv/services/lojas_service.dart';
 import 'package:nous/src/features/pdv/services/rede_local/cliente_rede_local.dart';
@@ -211,8 +213,34 @@ class PdvProvider extends ChangeNotifier
 
   final Map<String, Future<void>> _filasMutacaoPorLoja = {};
 
-  Future<void> _salvarLojaNoCofreCorreto(Loja loja) =>
-      PdvLojasCofreHelper.salvarLojaNoCofreCorreto(loja, _cpfAtual);
+  Future<void> _salvarLojaNoCofreCorreto(Loja loja) async {
+    final lojaSalva =
+        await PdvLojasCofreHelper.salvarLojaNoCofreCorreto(loja, _cpfAtual);
+    if (lojaSalva == null) return;
+    final indice = _lojas.indexWhere((l) => l.id == lojaSalva.id);
+    if (indice == -1) return;
+    final atualMemoria = _lojas[indice];
+    final protegidos = ConsolidadorLojaLocal.protegerPedidosNaoMesclados(
+      novos: atualMemoria.pedidosLoja,
+      locais: lojaSalva.pedidosLoja,
+    );
+    var alterou = false;
+    for (var i = 0; i < protegidos.length; i++) {
+      final antes = atualMemoria.pedidosLoja[i];
+      final depois = protegidos[i];
+      if (antes.quitado != depois.quitado ||
+          (antes.valorPago - depois.valorPago).abs() > 0.001 ||
+          antes.pagamentosFiado.length != depois.pagamentosFiado.length ||
+          antes.status != depois.status) {
+        alterou = true;
+        break;
+      }
+    }
+    if (alterou) {
+      _lojas[indice] = atualMemoria.copyWith(pedidosLoja: protegidos);
+      notifyListeners();
+    }
+  }
 
   Future<void> _enfileirarSalvamentoCofre(Loja atualizada) {
     final anterior =
@@ -612,7 +640,10 @@ class PdvProvider extends ChangeNotifier
   Future<void> alternarLojaAberta(String id, bool aberta) =>
       _mutarLojaAsync(
         id,
-        (l) => l.copyWith(aberta: aberta, dadosAtualizadosEm: DateTime.now()),
+        (l) => l.copyWith(
+          aberta: aberta,
+          dadosAtualizadosEm: RelogioRedeService.agora(),
+        ),
       );
 
   Future<void> atualizarAgendamentoLoja(
@@ -624,9 +655,9 @@ class PdvProvider extends ChangeNotifier
         (l) => l.copyWith(
           agendamento: agendamento,
           aberta: agendamento.ativo
-              ? agendamento.estaNoPeriodoAtivo(DateTime.now())
+              ? agendamento.estaNoPeriodoAtivo(RelogioRedeService.agora())
               : l.aberta,
-          dadosAtualizadosEm: DateTime.now(),
+          dadosAtualizadosEm: RelogioRedeService.agora(),
         ),
       );
 
@@ -634,7 +665,7 @@ class PdvProvider extends ChangeNotifier
   /// ativação/desativação de itens) para lojas gerenciadas localmente.
   Future<void> verificarAgendamentosAutomaticos() async {
     if (ClienteRedeLocal().conectado) return;
-    final agora = DateTime.now();
+    final agora = RelogioRedeService.agora();
     final ids = _lojas
         .where((l) => l.id != idLojaColetivaNous)
         .map((l) => l.id)
@@ -670,7 +701,7 @@ class PdvProvider extends ChangeNotifier
           (l) => l.copyWith(
             aberta: novaAberta,
             itensLoja: mudouItens ? novosItens : l.itensLoja,
-            dadosAtualizadosEm: DateTime.now(),
+            dadosAtualizadosEm: RelogioRedeService.agora(),
           ),
         );
       }
@@ -680,8 +711,14 @@ class PdvProvider extends ChangeNotifier
   void atualizarAcoes(String id, List<RegistroAcao> acoes) =>
       _mutarLoja(id, (l) => l.copyWith(acoes: acoes));
 
-  void registrarAcao(String lojaId, RegistroAcao acao) =>
-      _mutarLoja(lojaId, (l) => l.copyWith(acoes: [acao, ...l.acoes]));
+  void registrarAcao(String lojaId, RegistroAcao acao) => _mutarLoja(
+        lojaId,
+        (l) {
+          final prevHash = l.acoes.isNotEmpty ? l.acoes.first.hash : '';
+          final acaoEncadeada = acao.encadearCom(prevHash);
+          return l.copyWith(acoes: [acaoEncadeada, ...l.acoes]);
+        },
+      );
 
   @override
   void mutarLojaInterno(String lojaId, Loja? Function(Loja) mutador) =>

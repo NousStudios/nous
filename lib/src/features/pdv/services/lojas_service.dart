@@ -332,9 +332,10 @@ class LojasService {
         }
 
         for (final loja in lojasValidas) {
+          final lojaProtegida = await _protegerColecoesBanco(txn, loja);
           await _persistirLojaBaseEColecoes(
             txn,
-            loja,
+            lojaProtegida,
             loja.cpfDonoOriginal.isNotEmpty ? loja.cpfDonoOriginal : cpf,
           );
         }
@@ -567,14 +568,16 @@ class LojasService {
 
   /// Salva ou atualiza uma única loja de forma atômica, serializada e isolada no SQLite,
   /// sem recarregar nem tocar nas demais lojas do mesmo CPF dono.
-  static Future<void> salvarLojaIndividual(
+  /// Retorna a loja consolidada e protegida persistida no banco (ou `null` se ignorada).
+  static Future<Loja?> salvarLojaIndividual(
     Loja loja, {
     bool mesclarColecoesRemotas = false,
-  }) {
+  }) async {
     if (loja.excluido || ehLojaHostFalsa(loja.id, loja.tags, loja.nome)) {
-      return Future.value();
+      return null;
     }
-    return LojasCicloVidaHelper.enfileirarPorLoja(loja.id, () async {
+    Loja? lojaSalva;
+    await LojasCicloVidaHelper.enfileirarPorLoja(loja.id, () async {
       if (await LojasExcluidasService.estaExcluida(loja.id)) return;
       final dono =
           loja.cpfDonoOriginal.isNotEmpty ? loja.cpfDonoOriginal : 'sistema';
@@ -586,22 +589,12 @@ class LojasService {
       );
       final db = await BancoDadosService.db;
       await db.transaction((txn) async {
-        final existentesBanco = await PedidosRepositorioLoja.buscarPorIds(
-          loja.id,
-          lojaConsolidada.pedidosLoja.map((p) => p.id),
-          executor: txn,
-        );
-        final lojaProtegida = existentesBanco.isEmpty
-            ? lojaConsolidada
-            : lojaConsolidada.copyWith(
-                pedidosLoja: ConsolidadorLojaLocal.protegerPedidosNaoMesclados(
-                  novos: lojaConsolidada.pedidosLoja,
-                  locais: existentesBanco.values.toList(),
-                ),
-              );
+        final lojaProtegida = await _protegerColecoesBanco(txn, lojaConsolidada);
         await _persistirLojaBaseEColecoes(txn, lojaProtegida, dono);
+        lojaSalva = lojaProtegida;
       });
     });
+    return lojaSalva;
   }
 
   static Future<void> excluirLojaFisicamenteDoBanco(String lojaId) =>
@@ -634,17 +627,169 @@ class LojasService {
         await TurnosRepositorioLoja.salvarLote(db, lojaId, [tombstone]);
       });
 
+  static Future<Loja> _protegerColecoesBanco(
+    DatabaseExecutor txn,
+    Loja loja,
+  ) async {
+    final pedidosBanco = await PedidosRepositorioLoja.buscarPorIds(
+      loja.id,
+      loja.pedidosLoja.map((p) => p.id),
+      executor: txn,
+    );
+    final movsBanco = await MovimentosRepositorioLoja.buscarPorIds(
+      loja.id,
+      loja.movimentosEstoque.map((m) => m.id),
+      executor: txn,
+    );
+    final turnosBanco = await TurnosRepositorioLoja.buscarPorIds(
+      loja.id,
+      loja.turnosCaixa.map((t) => t.id),
+      executor: txn,
+    );
+    final gastosBanco = await GastosDiariosRepositorioLoja.buscarPorIds(
+      loja.id,
+      loja.gastosDiarios.map((g) => g.id),
+      executor: txn,
+    );
+    final pagamentosBanco = await PagamentosRepositorioLoja.buscarPorIds(
+      loja.id,
+      loja.pagamentosFuncionarios.map((p) => p.id),
+      executor: txn,
+    );
+
+    if (pedidosBanco.isEmpty &&
+        movsBanco.isEmpty &&
+        turnosBanco.isEmpty &&
+        gastosBanco.isEmpty &&
+        pagamentosBanco.isEmpty) {
+      return loja;
+    }
+
+    final pedidosProt = pedidosBanco.isEmpty
+        ? loja.pedidosLoja
+        : ConsolidadorLojaLocal.protegerPedidosNaoMesclados(
+            novos: loja.pedidosLoja,
+            locais: pedidosBanco.values.toList(),
+          );
+    final movsProt = movsBanco.isEmpty
+        ? loja.movimentosEstoque
+        : loja.movimentosEstoque
+            .map(
+              (m) => movsBanco[m.id] != null
+                  ? ConsolidadorLojaLocal.mesclarDoisMovimentosEstoque(
+                      movsBanco[m.id]!,
+                      m,
+                    )
+                  : m,
+            )
+            .where((m) => !m.excluido)
+            .toList();
+    final turnosProt = turnosBanco.isEmpty
+        ? loja.turnosCaixa
+        : loja.turnosCaixa
+            .map(
+              (t) => turnosBanco[t.id] != null
+                  ? ConsolidadorLojaLocal.mesclarDoisTurnosCaixa(
+                      turnosBanco[t.id]!,
+                      t,
+                    )
+                  : t,
+            )
+            .where((t) => !t.excluido)
+            .toList();
+    final gastosProt = gastosBanco.isEmpty
+        ? loja.gastosDiarios
+        : loja.gastosDiarios
+            .map(
+              (g) => gastosBanco[g.id] != null
+                  ? ConsolidadorLojaLocal.mesclarDoisGastosDiarios(
+                      gastosBanco[g.id]!,
+                      g,
+                    )
+                  : g,
+            )
+            .where((g) => !g.excluido)
+            .toList();
+    final pagamentosProt = pagamentosBanco.isEmpty
+        ? loja.pagamentosFuncionarios
+        : loja.pagamentosFuncionarios
+            .map(
+              (p) => pagamentosBanco[p.id] != null
+                  ? ConsolidadorLojaLocal.mesclarDoisPagamentosFuncionario(
+                      pagamentosBanco[p.id]!,
+                      p,
+                    )
+                  : p,
+            )
+            .where((p) => !p.excluido)
+            .toList();
+
+    return loja.copyWith(
+      pedidosLoja: pedidosProt,
+      movimentosEstoque: movsProt,
+      turnosCaixa: turnosProt,
+      gastosDiarios: gastosProt,
+      pagamentosFuncionarios: pagamentosProt,
+    );
+  }
+
+  static Future<void> gravarTombstoneMovimentoEstoque(
+    String lojaId,
+    MovimentoEstoque movimento,
+  ) =>
+      LojasCicloVidaHelper.enfileirarPorLoja(lojaId, () async {
+        final db = await BancoDadosService.db;
+        final tombstone = movimento.excluido
+            ? movimento
+            : movimento.copyWith(
+                excluido: true,
+                atualizadaEm: RelogioRedeService.agora().toUtc(),
+              );
+        await MovimentosRepositorioLoja.salvarLote(db, lojaId, [tombstone]);
+      });
+
   static Future<void> excluirMovimentoEstoqueIndividual(
     String lojaId,
     String movimentoId,
   ) =>
-      MovimentosRepositorioLoja.excluirPorId(lojaId, movimentoId);
+      LojasCicloVidaHelper.enfileirarPorLoja(lojaId, () async {
+        final existente = await MovimentosRepositorioLoja.buscarPorId(
+          lojaId,
+          movimentoId,
+        );
+        if (existente != null) {
+          final db = await BancoDadosService.db;
+          final tombstone = existente.excluido
+              ? existente
+              : existente.copyWith(
+                  excluido: true,
+                  atualizadaEm: RelogioRedeService.agora().toUtc(),
+                );
+          await MovimentosRepositorioLoja.salvarLote(db, lojaId, [tombstone]);
+        }
+      });
 
   static Future<void> excluirPagamentoFuncionarioIndividual(
     String lojaId,
     String pagamentoId,
   ) =>
-      PagamentosRepositorioLoja.excluirPorId(lojaId, pagamentoId);
+      LojasCicloVidaHelper.enfileirarPorLoja(lojaId, () async {
+        final encontrados = await PagamentosRepositorioLoja.buscarPorIds(
+          lojaId,
+          [pagamentoId],
+        );
+        final existente = encontrados[pagamentoId];
+        if (existente != null) {
+          final db = await BancoDadosService.db;
+          final tombstone = existente.excluido
+              ? existente
+              : existente.copyWith(
+                  excluido: true,
+                  atualizadaEm: RelogioRedeService.agora().toUtc(),
+                );
+          await PagamentosRepositorioLoja.salvarLote(db, lojaId, [tombstone]);
+        }
+      });
 
   static Future<void> limparTransacoesBancoLoja(String lojaId) =>
       LojasCicloVidaHelper.limparTransacoesBancoLoja(lojaId);

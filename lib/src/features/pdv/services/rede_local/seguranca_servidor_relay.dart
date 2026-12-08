@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
@@ -35,16 +36,21 @@ class SegurancaServidorRelay {
     } catch (_) {}
   }
 
-  /// Extrai o IP de origem confiável considerando headers de proxy/túnel (ex: CF-Connecting-IP, X-Forwarded-For)
+  /// Extrai o IP de origem confiável considerando headers de proxy/túnel
+  /// somente quando a conexão TCP direta vier de loopback local (ex.: cloudflared).
   static String extrairIpOrigem(HttpRequest request) {
     try {
-      final cfIp = request.headers.value('cf-connecting-ip');
-      if (cfIp != null && cfIp.trim().isNotEmpty) {
-        return cfIp.trim();
-      }
-      final xForwarded = request.headers.value('x-forwarded-for');
-      if (xForwarded != null && xForwarded.trim().isNotEmpty) {
-        return xForwarded.split(',').first.trim();
+      final ehLoopbackDireto =
+          request.connectionInfo?.remoteAddress.isLoopback ?? false;
+      if (ehLoopbackDireto) {
+        final cfIp = request.headers.value('cf-connecting-ip');
+        if (cfIp != null && cfIp.trim().isNotEmpty) {
+          return cfIp.trim();
+        }
+        final xForwarded = request.headers.value('x-forwarded-for');
+        if (xForwarded != null && xForwarded.trim().isNotEmpty) {
+          return xForwarded.split(',').first.trim();
+        }
       }
       return request.connectionInfo?.remoteAddress.address ?? '127.0.0.1';
     } catch (_) {
@@ -213,6 +219,7 @@ class SegurancaServidorRelay {
     '.sys',
     '.ini',
     '.config',
+    '.json',
   };
 
   /// Segmentos de caminhos de sistema proibidos
@@ -242,12 +249,14 @@ class SegurancaServidorRelay {
       final canonico = p.canonicalize(normalizado);
       final canonicoLower = canonico.replaceAll(r'\', '/').toLowerCase();
 
-      // 1. Proibição estrita de acesso ao banco SQLite ou arquivos de banco
+      // 1. Proibição estrita de acesso ao banco SQLite, arquivos de banco ou backups
       if (canonicoLower.endsWith('nous.db') ||
           canonicoLower.contains('nous.db-') ||
           canonicoLower.endsWith('.db') ||
-          canonicoLower.endsWith('.sqlite')) {
-        debugPrint('[SegurancaServidorRelay] Tentativa de acesso bloqueada ao banco de dados: $canonico');
+          canonicoLower.endsWith('.sqlite') ||
+          canonicoLower.contains('/nous/backups/') ||
+          canonicoLower.contains('/backups/nous_backup_')) {
+        debugPrint('[SegurancaServidorRelay] Tentativa de acesso bloqueada ao banco de dados ou backup: $canonico');
         return false;
       }
 
@@ -268,9 +277,15 @@ class SegurancaServidorRelay {
 
       // 4. Se uma pasta base foi exigida, garante confinamento estrito (Sandbox)
       if (pastaBasePermitida != null && pastaBasePermitida.trim().isNotEmpty) {
-        final baseCanon = p.canonicalize(pastaBasePermitida.trim()).replaceAll(r'\', '/').toLowerCase();
-        if (!canonicoLower.startsWith(baseCanon)) {
-          debugPrint('[SegurancaServidorRelay] Violação de Sandbox (fora da pasta base $baseCanon): $canonicoLower');
+        final baseCanon = p
+            .canonicalize(pastaBasePermitida.trim())
+            .replaceAll(r'\', '/')
+            .toLowerCase();
+        final baseComBarra =
+            baseCanon.endsWith('/') ? baseCanon : '$baseCanon/';
+        if (canonicoLower != baseCanon &&
+            !canonicoLower.startsWith(baseComBarra)) {
+          debugPrint('[SegurancaServidorRelay] Violação de Sandbox (fora da pasta base $baseComBarra): $canonicoLower');
           return false;
         }
       }
@@ -280,6 +295,24 @@ class SegurancaServidorRelay {
       debugPrint('[SegurancaServidorRelay] Erro ao validar caminho: $e');
       return false;
     }
+  }
+
+  /// Lê os bytes de uma requisição HTTP respeitando o limite máximo [maxBytes],
+  /// inclusive quando enviada via `Transfer-Encoding: chunked` (`contentLength == -1`).
+  /// Retorna `null` se o limite for excedido.
+  static Future<List<int>?> lerBytesComLimite(
+    HttpRequest request,
+    int maxBytes,
+  ) async {
+    if (request.contentLength > maxBytes) return null;
+    final builder = BytesBuilder(copy: false);
+    await for (final chunk in request) {
+      if (builder.length + chunk.length > maxBytes) {
+        return null;
+      }
+      builder.add(chunk);
+    }
+    return builder.takeBytes();
   }
 
   /// Sanitiza o nome sugerido de um arquivo enviado por upload, arrancando qualquer

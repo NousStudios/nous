@@ -450,7 +450,7 @@ class DeliveryService {
       atualizadaEm: agora,
     );
 
-    final acao = RegistroAcao(
+    final acao = RegistroAcao.criarEncadeada(
       id: 'acao_${corrida.id}',
       cpfAutor: motoristaCpf,
       nomeAutor: motoristaNome,
@@ -458,6 +458,7 @@ class DeliveryService {
       tipo: TipoAcao.novaVenda,
       descricao: descricaoAcao,
       dataHora: DateTime.now(),
+      acoesExistentes: loja.acoes,
     );
 
     final acoesNovas = <RegistroAcao>[acao, ...loja.acoes];
@@ -478,7 +479,7 @@ class DeliveryService {
       );
       acoesNovas.insert(
         0,
-        RegistroAcao(
+        RegistroAcao.criarEncadeada(
           id: 'acao_gasto_${corrida.id}',
           cpfAutor: motoristaCpf,
           nomeAutor: motoristaNome,
@@ -487,6 +488,7 @@ class DeliveryService {
           descricao:
               'Gasto na rota ${corrida.codigoExibicao}: $descGasto — R\$ ${gastoValor.toStringAsFixed(2).replaceAll('.', ',')}',
           dataHora: DateTime.now(),
+          acoesExistentes: acoesNovas,
         ),
       );
     }

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:nous/src/core/services/assinatura_rede_service.dart';
 import 'package:nous/src/core/services/relogio_rede_service.dart';
 import 'package:nous/src/features/auth/models/usuario_nous.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
@@ -39,7 +40,9 @@ class EnvioHttpClienteHelper {
     required Future<Loja> Function(Loja) prepararLojaComUploads,
     bool imediato = false,
   }) async {
-    if (aplicandoAtualizacaoRemota) return false;
+    if (aplicandoAtualizacaoRemota) {
+      return false;
+    }
     if (ipServidor == null || portaServidor == null || !conectado) {
       await _enfileirarLojaOutbox(loja);
       return false;
@@ -66,7 +69,13 @@ class EnvioHttpClienteHelper {
         if (cpfRem.isNotEmpty) {
           request.headers.set('x-cpf-remetente', cpfRem);
         }
-        request.write(jsonEncode(lojaParaEnvio.toJson()));
+        final corpo = cpfRem.length == 11
+            ? await AssinaturaRedeService.assinarPayload(
+                lojaParaEnvio.toJson(),
+                cpfRem,
+              )
+            : lojaParaEnvio.toJson();
+        request.write(jsonEncode(corpo));
         final response = await request.close();
         final ok = response.statusCode == HttpStatus.ok;
         debugPrint(
@@ -114,6 +123,7 @@ class EnvioHttpClienteHelper {
     required int? portaServidor,
     required String lojaId,
     required List<String> ids,
+    String? cpfRemetente,
   }) async {
     if (ipServidor == null || portaServidor == null || ids.isEmpty) {
       return const [];
@@ -128,7 +138,17 @@ class EnvioHttpClienteHelper {
       );
       final req = await client.postUrl(uri);
       req.headers.contentType = ContentType.json;
-      req.write(jsonEncode({'lojaId': lojaId, 'ids': ids}));
+      final cpfLimpo = (cpfRemetente ?? '').replaceAll(RegExp(r'\D'), '');
+      if (cpfLimpo.isNotEmpty) {
+        req.headers.set('x-cpf-remetente', cpfLimpo);
+      }
+      final payload = cpfLimpo.length == 11
+          ? await AssinaturaRedeService.assinarPayload(
+              {'lojaId': lojaId, 'ids': ids, 'cpfRemetente': cpfLimpo},
+              cpfLimpo,
+            )
+          : {'lojaId': lojaId, 'ids': ids};
+      req.write(jsonEncode(payload));
       final resp = await req.close().timeout(const Duration(seconds: 5));
       if (resp.statusCode == HttpStatus.ok) {
         final body = await utf8.decodeStream(resp);
