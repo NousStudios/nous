@@ -112,29 +112,41 @@ class _PedidoAceitoConteudo extends StatelessWidget {
 
   Widget _linhaComanda(String esquerda, String direita,
       {bool destaque = false}) {
+    final ehPreco = direita.trim().startsWith('R\$');
+    final estilo = theme.getTextStyle(
+      fontSize: 13,
+      color: destaque ? theme.textColor : theme.secondaryTextColor,
+      fontWeight: destaque ? FontWeight.bold : FontWeight.normal,
+    );
+
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Text(
-              esquerda,
-              style: theme.getTextStyle(
-                fontSize: 13,
-                color: destaque ? theme.textColor : theme.secondaryTextColor,
-                fontWeight: destaque ? FontWeight.bold : FontWeight.normal,
+          if (ehPreco)
+            Expanded(
+              child: Text(esquerda, style: estilo),
+            )
+          else
+            Text(esquerda, style: estilo),
+          const SizedBox(width: 12),
+          if (ehPreco)
+            Text(
+              direita,
+              textAlign: TextAlign.right,
+              softWrap: false,
+              style: estilo,
+            )
+          else
+            Expanded(
+              child: Text(
+                direita,
+                textAlign: TextAlign.right,
+                softWrap: true,
+                style: estilo,
               ),
             ),
-          ),
-          Text(
-            direita,
-            style: theme.getTextStyle(
-              fontSize: 13,
-              color: destaque ? theme.textColor : theme.secondaryTextColor,
-              fontWeight: destaque ? FontWeight.bold : FontWeight.normal,
-            ),
-          ),
         ],
       ),
     );

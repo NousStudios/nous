@@ -2,6 +2,13 @@
 
 Uma linha por mudança, da mais recente para a mais antiga. O agente deve acrescentar aqui o que fez em cada ciclo (versão do `pubspec.yaml` + o que mudou). Este arquivo guarda **histórico**; a descrição atual do app fica em `MAPA_DO_APP.md`.
 
+## v1.1.92 (build 194) — 09/12/2026
+
+- **Correções em Comanda, Impressão após Comentário e Edição de Pedido Programado (`pdv`):**
+  - Corrigido `_linhaComanda` em [pedido_aceito_dialog.dart](file:///d:/Nous/nous/lib/src/features/pdv/views/widgets/pedido_aceito_dialog.dart) para expandir o valor à direita quando não for preço (como nomes de clientes longos), evitando que o rótulo "Cliente" quebre na vertical.
+  - Ajustado `initState` de [venda_concluida_dialog.dart](file:///d:/Nous/nous/lib/src/features/pdv/views/widgets/venda_concluida_dialog.dart) para chamar `_aoClicarImprimir()` na impressão automática ao concluir venda, garantindo que a tela de comentário final seja exibida antes da impressão da comanda.
+  - Atualizado `PdvPedidosProgramadosHelper.atualizarPedidoProgramado` em [pdv_pedidos_programados_helper.dart](file:///d:/Nous/nous/lib/src/features/pdv/providers/helpers/pdv_pedidos_programados_helper.dart) para repercutir alterações (incluindo observações/comentários nos itens) também no pedido do dia já aceito (`StatusPedido.aceito`).
+
 ## v1.1.91 (build 193) — 08/12/2026
 
 - **Tempo Real Real no Mapa ("Ao vivo" por Dispositivo), Isolamento de `lojaFretesOnlineAtiva` e Lojas Fechadas Ofuscadas (`busca`, `delivery`, `pdv`, `auth`):**

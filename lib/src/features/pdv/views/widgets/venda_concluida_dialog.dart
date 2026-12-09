@@ -183,7 +183,7 @@ class _VendaConcluidaConteudoState extends State<_VendaConcluidaConteudo> {
     if (config.imprimirAutomaticoAoConcluir) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
-          _imprimir();
+          _aoClicarImprimir();
         }
       });
     }

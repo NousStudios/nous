@@ -50,7 +50,7 @@ class PdvPedidosProgramadosHelper {
           continue;
         }
         temPedidoHoje = true;
-        if (p.status == StatusPedido.novo) {
+        if (p.status == StatusPedido.novo || p.status == StatusPedido.aceito) {
           final pagoAnterior = p.valorPagoEfetivo;
           final novoValorPago = pagoAnterior > 0.005
               ? pagoAnterior.clamp(0.0, pedido.valorTotal).toDouble()
@@ -68,9 +68,12 @@ class PdvPedidosProgramadosHelper {
                   lojaId: p.lojaId,
                 )
                 .copyWith(
+                  status: p.status,
                   quitado: novoQuitado,
                   valorPago: novoValorPago,
                   pagamentosFiado: p.pagamentosFiado,
+                  corridaFreteId: p.corridaFreteId,
+                  entregadorNome: p.entregadorNome,
                   atualizadaEm: agoraUtc,
                 ),
           );
