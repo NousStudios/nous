@@ -13,6 +13,7 @@ import 'package:nous/src/features/busca/controllers/helpers/busca_mapa_camera_e_
 import 'package:nous/src/features/busca/controllers/helpers/busca_mapa_corridas_helper.dart';
 import 'package:nous/src/features/busca/services/mapa_espelhamento_service.dart';
 import 'package:nous/src/features/busca/services/mapa_geo_service.dart';
+import 'package:nous/src/features/busca/services/mapa_presenca_ao_vivo_service.dart';
 import 'package:nous/src/features/busca/services/mapa_tile_cache_service.dart';
 import 'package:nous/src/features/busca/views/dialogs/dialog_criar_projeto_mapa.dart';
 import 'package:nous/src/features/busca/views/widgets/busca_mapa_overlays_widget.dart';
@@ -77,10 +78,21 @@ class _BuscaMapaViewState extends State<BuscaMapaView>
         _pdvProviderRef!,
         lojaDestinoInicial: widget.lojaDestinoInicial,
         cpfUsuario: cpfUsuario,
+        nomeUsuario: nomeUsuario,
       );
       if (!mounted) return;
       if (cpfUsuario.isNotEmpty) {
         DeliveryService.solicitarSincronizacaoCorridasRede();
+        if (_controller.compartilharLocalizacaoTempoReal) {
+          unawaited(
+            MapaPresencaAoVivoService.instancia.publicarLocalizacaoAoVivo(
+              cpf: cpfUsuario,
+              nome: nomeUsuario,
+              ativo: true,
+              coord: _controller.posicaoUsuario ?? _controller.centroReferencia,
+            ),
+          );
+        }
         final lojaOnline = _pdvProviderRef?.lojaFretesOnlineAtiva;
         if (lojaOnline != null) {
           DeliveryService.transmitirStatusMotorista(
@@ -107,6 +119,7 @@ class _BuscaMapaViewState extends State<BuscaMapaView>
 
   void _transmitirGpsSeMotoristaOnline() {
     if (!mounted) return;
+    final anterior = _ultimoBroadcastGpsMotorista;
     _ultimoBroadcastGpsMotorista =
         BuscaMapaCameraEEspelhamentoHelper.transmitirGpsSeMotoristaOnline(
       context: context,
@@ -114,6 +127,22 @@ class _BuscaMapaViewState extends State<BuscaMapaView>
       pdvProvider: _pdvProviderRef,
       ultimoBroadcast: _ultimoBroadcastGpsMotorista,
     );
+    if (_controller.compartilharLocalizacaoTempoReal &&
+        _controller.posicaoUsuario != null &&
+        _controller.cpfAtivo.isNotEmpty) {
+      final agora = DateTime.now();
+      if (anterior == null || agora.difference(anterior).inSeconds >= 4) {
+        _ultimoBroadcastGpsMotorista = agora;
+        unawaited(
+          MapaPresencaAoVivoService.instancia.publicarLocalizacaoAoVivo(
+            cpf: _controller.cpfAtivo,
+            nome: _controller.nomeUsuarioAtivo,
+            ativo: true,
+            coord: _controller.posicaoUsuario,
+          ),
+        );
+      }
+    }
   }
 
   Future<void> _aoChegarNovaOfertaNoMapa() =>
@@ -318,7 +347,12 @@ class _BuscaMapaViewState extends State<BuscaMapaView>
                     : null,
               ),
               AnimatedBuilder(
-                animation: _controller,
+                animation: Listenable.merge([
+                  _controller,
+                  DeliveryService.motoristasOnlineGpsNotifier,
+                  MapaPresencaAoVivoService.instancia,
+                  ClienteRedeLocal().presencasAtivas,
+                ]),
                 builder: (context, _) {
                   return Stack(
                     children: [

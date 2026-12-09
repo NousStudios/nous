@@ -2,6 +2,13 @@
 
 Uma linha por mudança, da mais recente para a mais antiga. O agente deve acrescentar aqui o que fez em cada ciclo (versão do `pubspec.yaml` + o que mudou). Este arquivo guarda **histórico**; a descrição atual do app fica em `MAPA_DO_APP.md`.
 
+## v1.1.91 (build 193) — 08/12/2026
+
+- **Tempo Real Real no Mapa ("Ao vivo" por Dispositivo), Isolamento de `lojaFretesOnlineAtiva` e Lojas Fechadas Ofuscadas (`busca`, `delivery`, `pdv`, `auth`):**
+  - Corrigido `PdvProvider.lojaFretesOnlineAtiva` em [pdv_provider.dart](file:///d:/Nous/nous/lib/src/features/pdv/providers/pdv_provider.dart) para filtrar estritamente pelo CPF logado (`_cpfAtual`), impedindo que o botão da motinha ou transmissão de motorista apareçam em contas que não possuem perfil Fretes e Viagens.
+  - Criado [mapa_presenca_ao_vivo_service.dart](file:///d:/Nous/nous/lib/src/features/busca/services/mapa_presenca_ao_vivo_service.dart) e conectado nos handlers WS ([servidor_ws_message_handler.dart](file:///d:/Nous/nous/lib/src/features/pdv/services/rede_local/handlers/servidor_ws_message_handler.dart), [cliente_ws_message_handler.dart](file:///d:/Nous/nous/lib/src/features/pdv/services/rede_local/handlers/cliente_ws_message_handler.dart)), em [busca_mapa_controller.dart](file:///d:/Nous/nous/lib/src/features/busca/controllers/busca_mapa_controller.dart), [busca_mapa_view.dart](file:///d:/Nous/nous/lib/src/features/busca/views/busca_mapa_view.dart) (com `Listenable.merge` direto no `MarkerLayer` para atualização instantânea) e [auth_provider.dart](file:///d:/Nous/nous/lib/src/features/auth/providers/auth_provider.dart): ligar/desligar "Ao vivo" nos filtros mostra ou remove o usuário na mesma hora para todos na rede, por dispositivo.
+  - Adicionado rastreio imediato de `cpfsMotoristasOfflineRecentes` em [delivery_service.dart](file:///d:/Nous/nous/lib/src/features/delivery/services/delivery_service.dart), ofuscamento/dessaturação para lojas fechadas (`!loja.abertaEfetiva`) e perfis Fretes offline em [marcadores_mapa_widget.dart](file:///d:/Nous/nous/lib/src/features/busca/views/widgets/marcadores_mapa_widget.dart), e exibição do dispositivo logado (e lista de dispositivos quando há 2+ online) em [card_resumo_entidade_mapa.dart](file:///d:/Nous/nous/lib/src/features/busca/views/widgets/card_resumo_entidade_mapa.dart).
+
 ## v1.1.90 (build 192) — 08/12/2026
 
 - **Barra Expansível da Corrida Solicitada e Notificações Android de Corrida e Rota Própria (`delivery`, `busca`, `chat`):**

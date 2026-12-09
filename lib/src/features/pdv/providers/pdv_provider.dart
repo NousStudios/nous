@@ -334,9 +334,16 @@ class PdvProvider extends ChangeNotifier
 
   /// Retorna a loja de Fretes e Viagens que está online para o usuário atual, se houver.
   Loja? get lojaFretesOnlineAtiva {
+    final cpf = (_cpfAtual ?? '').replaceAll(RegExp(r'\D'), '');
+    if (_modoVisitante || cpf.isEmpty) return null;
     for (final loja in _lojas) {
-      if (loja.ehFretesEViagens &&
-          (loja.configuracaoMotorista?.online ?? false)) {
+      if (!loja.ehFretesEViagens) continue;
+      if (!(loja.configuracaoMotorista?.online ?? false)) continue;
+      final ehDono =
+          loja.cpfDonoOriginal.replaceAll(RegExp(r'\D'), '') == cpf;
+      final ehMembro = loja.membros
+          .any((m) => m.cpf.replaceAll(RegExp(r'\D'), '') == cpf);
+      if (ehDono || ehMembro) {
         return loja;
       }
     }

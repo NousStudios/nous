@@ -5,6 +5,7 @@ import 'package:nous/src/core/services/preferencias_soberanas_service.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/features/auth/models/usuario_nous.dart';
 import 'package:nous/src/features/busca/services/mapa_espelhamento_service.dart';
+import 'package:nous/src/features/busca/services/mapa_presenca_ao_vivo_service.dart';
 import 'package:nous/src/features/busca/services/notificacao_rotas_android_service.dart';
 import 'package:nous/src/features/delivery/models/configuracao_motorista.dart';
 import 'package:nous/src/features/delivery/models/veiculo_motorista.dart';
@@ -665,7 +666,9 @@ class AuthProvider extends ChangeNotifier {
   }
 
   void sair() {
+    final cpfAnterior = _cpf;
     limparSessao();
+    MapaPresencaAoVivoService.instancia.limparLocalAoSair(cpfAnterior);
     _cpf = '';
     _errorMessage = null;
     _contaAtual = null;

@@ -25,6 +25,8 @@ import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.da
 class DeliveryService {
   DeliveryService._();
 
+  static final Set<String> cpfsMotoristasOfflineRecentes = <String>{};
+
   static final ValueNotifier<CorridaFrete?> corridaAtivaNotifier =
       ValueNotifier<CorridaFrete?>(null);
 
@@ -118,10 +120,12 @@ class DeliveryService {
     final online = dados['online'] as bool? ?? true;
     final mapa = Map.of(motoristasOnlineGpsNotifier.value);
     if (!online) {
+      cpfsMotoristasOfflineRecentes.add(cpf);
       mapa.remove(cpf);
       motoristasOnlineGpsNotifier.value = mapa;
       return;
     }
+    cpfsMotoristasOfflineRecentes.remove(cpf);
     final lat = (dados['latitude'] as num?)?.toDouble();
     final lng = (dados['longitude'] as num?)?.toDouble();
     final anterior = mapa[cpf];

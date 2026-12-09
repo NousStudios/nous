@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:nous/src/core/services/preferencias_soberanas_service.dart';
+import 'package:nous/src/features/busca/services/mapa_presenca_ao_vivo_service.dart';
+import 'package:nous/src/features/delivery/services/delivery_service.dart';
 import 'package:nous/src/features/auth/models/usuario_nous.dart';
 import 'package:nous/src/features/busca/controllers/helpers/busca_mapa_coordenadas_helper.dart';
 import 'package:nous/src/features/busca/controllers/helpers/busca_mapa_filtros_helper.dart';
@@ -55,6 +57,8 @@ class BuscaMapaController extends ChangeNotifier {
 
   Loja? lojaSelecionada;
   UsuarioNous? perfilSelecionado;
+  String? dispositivoSelecionadoMapa;
+  String nomeUsuarioAtivo = '';
   ProjetoComunitario? projetoSelecionado;
   LatLng? pontoMapaSelecionado;
   String enderecoPontoSelecionado = '';
@@ -119,8 +123,10 @@ class BuscaMapaController extends ChangeNotifier {
     PdvProvider pdv, {
     Loja? lojaDestinoInicial,
     String cpfUsuario = '',
+    String nomeUsuario = '',
   }) async {
     cpfAtivo = cpfUsuario;
+    nomeUsuarioAtivo = nomeUsuario;
     _inscricaoPrefsMapa ??=
         PreferenciasSoberanasService.aoAtualizarRemotas.listen((chaves) async {
       if (_disposed) return;
@@ -209,6 +215,12 @@ class BuscaMapaController extends ChangeNotifier {
     await BuscaMapaHistoricoHelper.salvarCompartilharLocalizacao(
       compartilharLocalizacaoTempoReal,
       cpf: cpfAtivo,
+    );
+    await MapaPresencaAoVivoService.instancia.publicarLocalizacaoAoVivo(
+      cpf: cpfAtivo,
+      nome: nomeUsuarioAtivo,
+      ativo: compartilharLocalizacaoTempoReal,
+      coord: posicaoUsuario ?? centroReferencia,
     );
     _notificar();
   }
@@ -336,13 +348,20 @@ class BuscaMapaController extends ChangeNotifier {
     _notificar();
   }
 
-  void selecionarPerfil(UsuarioNous? perfil) {
+  void selecionarPerfil(
+    UsuarioNous? perfil, {
+    String? nomeDispositivo,
+    LatLng? coordExplicita,
+  }) {
     _resetarSelecoes();
     perfilSelecionado = perfil;
+    dispositivoSelecionadoMapa = nomeDispositivo;
     if (perfil != null) {
       final cpfNorm = perfil.cpf.replaceAll(RegExp(r'\D'), '');
       final meuCpfNorm = cpfAtivo.replaceAll(RegExp(r'\D'), '');
-      final coord = coordenadasUsuariosTempoReal[cpfNorm] ??
+      final coord = coordExplicita ??
+          DeliveryService.motoristasOnlineGpsNotifier.value[cpfNorm]?.coord ??
+          coordenadasUsuariosTempoReal[cpfNorm] ??
           (cpfNorm == meuCpfNorm ? posicaoUsuario : null);
       if (coord != null) _moverCameraSuave(coord, 16.0);
     }

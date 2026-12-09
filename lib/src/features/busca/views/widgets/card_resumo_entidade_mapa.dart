@@ -9,8 +9,10 @@ import 'package:nous/src/features/auth/providers/auth_provider.dart';
 import 'package:nous/src/features/auth/views/perfil_social_view.dart';
 import 'package:nous/src/features/busca/controllers/busca_mapa_controller.dart';
 import 'package:nous/src/features/busca/models/projeto_comunitario.dart';
+import 'package:nous/src/features/busca/services/mapa_presenca_ao_vivo_service.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/services/imagem_service.dart';
+import 'package:nous/src/features/pdv/services/rede_local/cliente_rede_local.dart';
 import 'package:nous/src/features/pdv/views/vitrine_loja_view.dart';
 
 class CardResumoEntidadeMapa extends StatelessWidget {
@@ -399,10 +401,29 @@ class CardResumoEntidadeMapa extends StatelessWidget {
     final temFoto = fotoResolvida != null;
     final meuCpfNorm =
         context.read<AuthProvider>().cpf.replaceAll(RegExp(r'\D'), '');
+    final cpfPerfilNorm = perfil.cpf.replaceAll(RegExp(r'\D'), '');
     final ehProprioUsuario = meuCpfNorm.isNotEmpty &&
-        perfil.cpf.replaceAll(RegExp(r'\D'), '') == meuCpfNorm;
-    final tituloPerfil =
-        perfil.nome.isNotEmpty ? perfil.nome : perfil.usernameExibicao;
+        cpfPerfilNorm == meuCpfNorm;
+    final tituloPerfil = perfil.nomeExibicaoPara(cpfVisualizador: meuCpfNorm);
+    final dispositivosOnline = <String>{
+      if ((controller.dispositivoSelecionadoMapa ?? '').trim().isNotEmpty)
+        controller.dispositivoSelecionadoMapa!.trim(),
+      ...MapaPresencaAoVivoService.instancia
+          .presencasDoCpf(cpfPerfilNorm)
+          .map((p) => p.nomeDispositivo.trim())
+          .where((n) => n.isNotEmpty),
+      ...ClienteRedeLocal()
+          .presencasAtivas
+          .value
+          .where((p) =>
+              (p.cpf ?? '').replaceAll(RegExp(r'\D'), '') == cpfPerfilNorm)
+          .map((p) => p.nome.trim())
+          .where((n) => n.isNotEmpty),
+    }.toList();
+    final dispositivoPrincipal =
+        (controller.dispositivoSelecionadoMapa ?? '').trim().isNotEmpty
+            ? controller.dispositivoSelecionadoMapa!.trim()
+            : (dispositivosOnline.isNotEmpty ? dispositivosOnline.first : null);
 
     return _containerBase(
       context,
@@ -441,6 +462,34 @@ class CardResumoEntidadeMapa extends StatelessWidget {
                         style: theme.getTextStyle(
                           fontSize: 11.5,
                           color: theme.secondaryTextColor,
+                        ),
+                      ),
+                    if (dispositivoPrincipal != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.devices_rounded,
+                              size: 12,
+                              color: theme.secondaryTextColor,
+                            ),
+                            const SizedBox(width: 4),
+                            Expanded(
+                              child: Text(
+                                dispositivosOnline.length > 1
+                                    ? 'Este ponto: $dispositivoPrincipal (${dispositivosOnline.length} dispositivos online: ${dispositivosOnline.join(', ')})'
+                                    : 'Dispositivo: $dispositivoPrincipal',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.getTextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: theme.secondaryTextColor,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     if (perfil.biografiaPara(

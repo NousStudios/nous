@@ -9,11 +9,11 @@ import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/features/auth/models/usuario_nous.dart';
 import 'package:nous/src/features/busca/controllers/busca_mapa_controller.dart';
 import 'package:nous/src/features/busca/models/projeto_comunitario.dart';
+import 'package:nous/src/features/busca/services/mapa_presenca_ao_vivo_service.dart';
 import 'package:nous/src/features/delivery/models/veiculo_motorista.dart';
 import 'package:nous/src/features/delivery/services/delivery_service.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/services/imagem_service.dart';
-import 'package:nous/src/features/pdv/services/rede_local/cliente_rede_local.dart';
 
 class MarcadoresMapaWidget {
   MarcadoresMapaWidget._();
@@ -27,34 +27,49 @@ class MarcadoresMapaWidget {
     final marcadores = <Marker>[];
     final meuCpfNorm =
         (usuarioLogado?.cpf ?? '').replaceAll(RegExp(r'\D'), '');
-    final cpfsOnline = ClienteRedeLocal()
-        .presencasAtivas
-        .value
-        .map((p) => (p.cpf ?? '').replaceAll(RegExp(r'\D'), ''))
-        .where((c) => c.length == 11)
-        .toSet();
 
-    // 1. Outros usuários e motoristas online em tempo real
+    // 1. Outros usuários ao vivo (por dispositivo) e motoristas online em tempo real
     final motoristasGps = DeliveryService.motoristasOnlineGpsNotifier.value;
-    for (final usuario in controller.usuarios) {
-      final cpfNorm = usuario.cpf.replaceAll(RegExp(r'\D'), '');
-      if (cpfNorm == meuCpfNorm) continue;
-      final motoristaGps = motoristasGps[cpfNorm];
-      if (!cpfsOnline.contains(cpfNorm) && motoristaGps == null) continue;
-      final coord =
-          motoristaGps?.coord ?? controller.coordenadasUsuariosTempoReal[cpfNorm];
-      if (coord == null) continue;
-      final selecionado = controller.perfilSelecionado?.cpf == usuario.cpf;
+    final presencasAoVivo = MapaPresencaAoVivoService.instancia.presencasAtivas;
+    final meuDispositivoId =
+        MapaPresencaAoVivoService.instancia.dispositivoIdLocal;
+    final usuariosPorCpf = <String, UsuarioNous>{
+      for (final u in controller.usuarios)
+        u.cpf.replaceAll(RegExp(r'\D'), ''): u,
+    };
+    final cpfsRenderizados = <String>{};
+
+    // 1a. Presenças explícitas "Ao vivo" (suporta múltiplos dispositivos do mesmo CPF)
+    for (final presenca in presencasAoVivo) {
+      if (presenca.cpf == meuCpfNorm &&
+          presenca.dispositivoId == meuDispositivoId) {
+        continue;
+      }
+      cpfsRenderizados.add(presenca.cpf);
+      final usuario = usuariosPorCpf[presenca.cpf] ??
+          UsuarioNous(
+            cpf: presenca.cpf,
+            nome: presenca.nome.isNotEmpty ? presenca.nome : 'Usuário Nous',
+            dataNascimento: '',
+          );
+      final motoristaGps = motoristasGps[presenca.cpf];
+      final selecionado = controller.perfilSelecionado?.cpf
+              .replaceAll(RegExp(r'\D'), '') ==
+          presenca.cpf;
       final fotoResolvida =
           ImagemService.resolverCaminhoExistente(usuario.fotoExibicao);
 
       marcadores.add(
         Marker(
-          point: coord,
+          point: presenca.coord,
           width: motoristaGps != null ? 58 : 44,
           height: motoristaGps != null ? 52 : 44,
           child: GestureDetector(
-            onTap: () => controller.selecionarPerfil(usuario),
+            onTap: () => controller.selecionarPerfil(
+              usuario,
+              nomeDispositivo: presenca.nomeDispositivo,
+              coordExplicita: presenca.coord,
+            ),
             child: AnimatedScale(
               scale: selecionado ? 1.18 : 1.0,
               duration: const Duration(milliseconds: 160),
@@ -70,6 +85,53 @@ class MarcadoresMapaWidget {
                       fotoResolvida: fotoResolvida,
                       selecionado: selecionado,
                     ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    // 1b. Motoristas online via GPS que não estejam com "Ao vivo" social ligado
+    for (final entry in motoristasGps.entries) {
+      final cpfNorm = entry.key;
+      if (cpfNorm == meuCpfNorm || cpfsRenderizados.contains(cpfNorm)) continue;
+      final motoristaGps = entry.value;
+      final coord =
+          motoristaGps.coord ?? controller.coordenadasUsuariosTempoReal[cpfNorm];
+      if (coord == null) continue;
+      final usuario = usuariosPorCpf[cpfNorm] ??
+          UsuarioNous(
+            cpf: cpfNorm,
+            nome: motoristaGps.nome.isNotEmpty
+                ? motoristaGps.nome
+                : 'Motorista Nous',
+            dataNascimento: '',
+          );
+      final selecionado = controller.perfilSelecionado?.cpf
+              .replaceAll(RegExp(r'\D'), '') ==
+          cpfNorm;
+      final fotoResolvida =
+          ImagemService.resolverCaminhoExistente(usuario.fotoExibicao);
+
+      marcadores.add(
+        Marker(
+          point: coord,
+          width: 58,
+          height: 52,
+          child: GestureDetector(
+            onTap: () => controller.selecionarPerfil(
+              usuario,
+              coordExplicita: coord,
+            ),
+            child: AnimatedScale(
+              scale: selecionado ? 1.18 : 1.0,
+              duration: const Duration(milliseconds: 160),
+              child: _marcadorFotoSobreVeiculo(
+                theme: theme,
+                tipoVeiculo: motoristaGps.tipoVeiculo,
+                fotoResolvida: fotoResolvida,
+                selecionado: selecionado,
+              ),
             ),
           ),
         ),
@@ -151,24 +213,29 @@ class MarcadoresMapaWidget {
       zoomAtual = controller.mapController.camera.zoom;
     } catch (_) {}
 
-    final lojasComCoord = <(Loja loja, LatLng coord, bool offlineProprio)>[];
+    final lojasComCoord = <(Loja loja, LatLng coord, bool ofuscado)>[];
     for (final loja in controller.lojas) {
       final coord = controller.coordenadasLojas[loja.id];
       if (coord == null) continue;
-      var offlineProprio = false;
+      var ofuscado = false;
       if (loja.ehFretesEViagens) {
         final cpfDonoNorm =
             loja.cpfDonoOriginal.replaceAll(RegExp(r'\D'), '');
         final ehDono = meuCpfNorm.isNotEmpty && cpfDonoNorm == meuCpfNorm;
-        final onlineLocal = loja.configuracaoMotorista?.online ?? false;
+        final desligadoRecente =
+            DeliveryService.cpfsMotoristasOfflineRecentes.contains(cpfDonoNorm);
         final onlineGps = motoristasGps.containsKey(cpfDonoNorm);
-        final estaOnline = onlineLocal || onlineGps;
+        final onlineLocal = !desligadoRecente &&
+            (loja.configuracaoMotorista?.online ?? false);
+        final estaOnline = onlineGps || onlineLocal;
         if (!estaOnline && !ehDono) continue;
         if (estaOnline && !ehDono && onlineGps) continue;
         if (estaOnline && ehDono && veiculoOnlineUsuario != null) continue;
-        offlineProprio = !estaOnline && ehDono;
+        ofuscado = !estaOnline && ehDono;
+      } else {
+        ofuscado = !loja.abertaEfetiva;
       }
-      lojasComCoord.add((loja, coord, offlineProprio));
+      lojasComCoord.add((loja, coord, ofuscado));
     }
 
     final usarCluster = zoomAtual < 13.2 && lojasComCoord.length > 2;
@@ -526,7 +593,19 @@ class MarcadoresMapaWidget {
         onTap: () => controller.selecionarLoja(loja),
         child: Opacity(
           opacity: offlineProprio ? 0.42 : 1.0,
-          child: AnimatedScale(
+          child: ColorFiltered(
+            colorFilter: offlineProprio
+                ? const ColorFilter.matrix(<double>[
+                    0.35, 0.35, 0.35, 0, 0,
+                    0.35, 0.35, 0.35, 0, 0,
+                    0.35, 0.35, 0.35, 0, 0,
+                    0, 0, 0, 1, 0,
+                  ])
+                : const ColorFilter.mode(
+                    Colors.transparent,
+                    BlendMode.dst,
+                  ),
+            child: AnimatedScale(
             scale: selecionada ? 1.12 : 1.0,
             duration: const Duration(milliseconds: 160),
             child: Column(
@@ -598,6 +677,7 @@ class MarcadoresMapaWidget {
               ),
             ],
           ),
+        ),
         ),
         ),
       ),

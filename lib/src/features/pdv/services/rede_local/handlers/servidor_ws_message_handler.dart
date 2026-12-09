@@ -7,6 +7,7 @@ import 'package:nous/src/features/busca/models/avaliacao_produto.dart';
 import 'package:nous/src/features/busca/models/projeto_comunitario.dart';
 import 'package:nous/src/features/busca/services/avaliacoes_produto_service.dart';
 import 'package:nous/src/features/busca/services/mapa_espelhamento_service.dart';
+import 'package:nous/src/features/busca/services/mapa_presenca_ao_vivo_service.dart';
 import 'package:nous/src/features/delivery/services/corridas_repositorio.dart';
 import 'package:nous/src/features/delivery/services/delivery_service.dart';
 import 'package:nous/src/features/busca/services/projetos_comunitarios_service.dart';
@@ -158,12 +159,28 @@ class ServidorWsMessageHandler {
         return;
       }
 
+      if (tipo == 'usuario_localizacao_ao_vivo') {
+        final locMap = dados['dados'];
+        if (locMap is Map<String, dynamic>) {
+          MapaPresencaAoVivoService.instancia.receberEventoRede(locMap);
+          ctx.retransmitirParaOutros(msg, exceto: ws);
+        }
+        return;
+      }
+
       if (tipo == 'solicitar_corridas_abertas') {
         final abertas = await CorridasRepositorio.listarAbertas(limit: 30);
         for (final c in abertas) {
           ws.add(jsonEncode({
             'tipo': 'corrida_frete_atualizada',
             'dados': c.toJson(),
+          }));
+        }
+        for (final loc in MapaPresencaAoVivoService.instancia
+            .exportarSnapshotParaRede()) {
+          ws.add(jsonEncode({
+            'tipo': 'usuario_localizacao_ao_vivo',
+            'dados': loc,
           }));
         }
         for (final entry in DeliveryService.motoristasOnlineGpsNotifier.value.entries) {
