@@ -301,12 +301,46 @@ class _BarraBuscaUniversalMapaState extends State<BarraBuscaUniversalMapa> {
                   },
                 ),
               IconButton(
-                icon: Icon(
-                  Icons.filter_alt_outlined,
-                  size: 20,
-                  color: _mostrarFiltros || !ctrl.semFiltroEspecifico
-                      ? theme.textColor
-                      : theme.secondaryTextColor,
+                icon: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Icon(
+                      !ctrl.semFiltroEspecifico
+                          ? Icons.filter_alt_rounded
+                          : Icons.filter_alt_outlined,
+                      size: 20,
+                      color: _mostrarFiltros || !ctrl.semFiltroEspecifico
+                          ? theme.textColor
+                          : theme.secondaryTextColor,
+                    ),
+                    if (!ctrl.semFiltroEspecifico)
+                      Positioned(
+                        right: -5,
+                        top: -4,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 1,
+                          ),
+                          decoration: BoxDecoration(
+                            color: theme.buttonColor,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: theme.cardBackgroundColor,
+                              width: 1,
+                            ),
+                          ),
+                          child: Text(
+                            '${ctrl.filtrosAtivos.length}',
+                            style: theme.getTextStyle(
+                              fontSize: 9,
+                              fontWeight: FontWeight.bold,
+                              color: theme.buttonTextColor,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
                 tooltip: 'Filtrar pesquisa',
                 onPressed: () =>
@@ -346,159 +380,152 @@ class _BarraBuscaUniversalMapaState extends State<BarraBuscaUniversalMapa> {
         ],
         if (_mostrarFiltros) ...[
           const SizedBox(height: 8),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(16),
-                    onTap: ctrl.alternarCompartilhamentoLocalizacao,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: ctrl.compartilharLocalizacaoTempoReal
-                            ? theme.buttonColor
-                            : theme.cardBackgroundColor.withValues(alpha: 0.92),
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: ctrl.compartilharLocalizacaoTempoReal
-                              ? theme.buttonColor
-                              : theme.borderColor.withValues(alpha: 0.7),
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            ctrl.compartilharLocalizacaoTempoReal
-                                ? Icons.location_on_rounded
-                                : Icons.location_off_outlined,
-                            size: 13,
-                            color: ctrl.compartilharLocalizacaoTempoReal
-                                ? theme.buttonTextColor
-                                : theme.secondaryTextColor,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            ctrl.compartilharLocalizacaoTempoReal
-                                ? 'Ao vivo: Ativo'
-                                : 'Ao vivo: Oculto',
-                            style: theme.getTextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: ctrl.compartilharLocalizacaoTempoReal
-                                  ? theme.buttonTextColor
-                                  : theme.secondaryTextColor,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: theme.cardBackgroundColor.withValues(alpha: 0.95),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: theme.borderColor.withValues(alpha: 0.8),
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.28),
+                  blurRadius: 10,
+                  offset: const Offset(0, 4),
                 ),
-                Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(16),
-                    onTap: ctrl.alternarExibirLocalUsuario,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: ctrl.exibirLocalUsuario
-                            ? theme.buttonColor
-                            : theme.cardBackgroundColor.withValues(alpha: 0.92),
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: ctrl.exibirLocalUsuario
-                              ? theme.buttonColor
-                              : theme.borderColor.withValues(alpha: 0.7),
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            ctrl.exibirLocalUsuario
-                                ? Icons.place_outlined
-                                : Icons.visibility_off_outlined,
-                            size: 13,
-                            color: ctrl.exibirLocalUsuario
-                                ? theme.buttonTextColor
-                                : theme.secondaryTextColor,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            ctrl.exibirLocalUsuario
-                                ? 'Local: Visível'
-                                : 'Local: Oculto',
-                            style: theme.getTextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: ctrl.exibirLocalUsuario
-                                  ? theme.buttonTextColor
-                                  : theme.secondaryTextColor,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                ...FiltroBuscaMapa.values.map((filtro) {
-                final ativo = ctrl.filtrosAtivos.contains(filtro);
-                return Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(16),
-                    onTap: () => ctrl.alternarFiltro(filtro),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: ativo
-                            ? theme.buttonColor
-                            : theme.cardBackgroundColor.withValues(alpha: 0.92),
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: ativo
-                              ? theme.buttonColor
-                              : theme.borderColor.withValues(alpha: 0.7),
-                        ),
-                      ),
-                      child: Text(
-                        _rotuloFiltro(filtro),
-                        style: theme.getTextStyle(
-                          fontSize: 11.5,
-                          fontWeight:
-                              ativo ? FontWeight.bold : FontWeight.w500,
-                          color: ativo
-                              ? theme.buttonTextColor
-                              : theme.textColor,
-                        ),
-                      ),
-                    ),
-                  ),
-                );
-              }),
               ],
             ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Privacidade e local',
+                  style: theme.getTextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                    color: theme.secondaryTextColor,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    _chipFiltroVisual(
+                      theme: theme,
+                      ativo: ctrl.compartilharLocalizacaoTempoReal,
+                      icone: ctrl.compartilharLocalizacaoTempoReal
+                          ? Icons.location_on_rounded
+                          : Icons.location_off_outlined,
+                      label: ctrl.compartilharLocalizacaoTempoReal
+                          ? 'Ao vivo: Ligado'
+                          : 'Ao vivo: Desligado',
+                      mostrarCheckQuandoAtivo: false,
+                      onTap: ctrl.alternarCompartilhamentoLocalizacao,
+                    ),
+                    _chipFiltroVisual(
+                      theme: theme,
+                      ativo: ctrl.exibirLocalUsuario,
+                      icone: ctrl.exibirLocalUsuario
+                          ? Icons.place_outlined
+                          : Icons.visibility_off_outlined,
+                      label: ctrl.exibirLocalUsuario
+                          ? 'Local: Visível'
+                          : 'Local: Oculto',
+                      mostrarCheckQuandoAtivo: false,
+                      onTap: ctrl.alternarExibirLocalUsuario,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  'Filtros de busca (toque para ligar/desligar)',
+                  style: theme.getTextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                    color: theme.secondaryTextColor,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: FiltroBuscaMapa.values.map((filtro) {
+                    final ativo = ctrl.filtrosAtivos.contains(filtro);
+                    return _chipFiltroVisual(
+                      theme: theme,
+                      ativo: ativo,
+                      label: _rotuloFiltro(filtro),
+                      onTap: () => ctrl.alternarFiltro(filtro),
+                    );
+                  }).toList(),
+                ),
+              ],
             ),
           ),
         ],
       ],
+    );
+  }
+
+  Widget _chipFiltroVisual({
+    required AppTheme theme,
+    required bool ativo,
+    required String label,
+    required VoidCallback onTap,
+    IconData? icone,
+    bool mostrarCheckQuandoAtivo = true,
+  }) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(16),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: ativo
+              ? theme.buttonColor
+              : theme.backgroundColor.withValues(alpha: 0.35),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: ativo
+                ? theme.textColor
+                : theme.borderColor.withValues(alpha: 0.45),
+            width: ativo ? 1.4 : 1.0,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icone != null) ...[
+              Icon(
+                icone,
+                size: 13,
+                color: ativo ? theme.buttonTextColor : theme.secondaryTextColor,
+              ),
+              const SizedBox(width: 4),
+            ] else if (ativo && mostrarCheckQuandoAtivo) ...[
+              Icon(
+                Icons.check_rounded,
+                size: 13,
+                color: theme.buttonTextColor,
+              ),
+              const SizedBox(width: 4),
+            ],
+            Text(
+              label,
+              style: theme.getTextStyle(
+                fontSize: 11.5,
+                fontWeight: ativo ? FontWeight.bold : FontWeight.w500,
+                color: ativo
+                    ? theme.buttonTextColor
+                    : theme.secondaryTextColor.withValues(alpha: 0.8),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

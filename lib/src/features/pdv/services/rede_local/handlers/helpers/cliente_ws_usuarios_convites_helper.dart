@@ -89,12 +89,14 @@ class ClienteWsUsuariosConvitesHelper {
       final cpfPacote = (dados['cpf']?.toString() ?? '').replaceAll(RegExp(r'\D'), '');
       final cpfLogado = (ctx.authProvider?.contaAtual?.cpf ?? ctx.authProvider?.cpf ?? '')
           .replaceAll(RegExp(r'\D'), '');
-      if (cpfPacote.isNotEmpty &&
-          cpfLogado.isNotEmpty &&
-          cpfPacote != cpfLogado) {
+      if (cpfLogado.isEmpty || cpfPacote.isEmpty || cpfPacote != cpfLogado) {
         return true;
       }
-      final itens = dados['itens'] as List<dynamic>? ?? const [];
+      final itens = (dados['itens'] as List<dynamic>? ?? const []).where((item) {
+        if (item is! Map) return false;
+        final chave = item['chave']?.toString() ?? '';
+        return chave.contains(cpfLogado);
+      }).toList();
       await PreferenciasSoberanasService.mesclarRemotas(itens);
       return true;
     }

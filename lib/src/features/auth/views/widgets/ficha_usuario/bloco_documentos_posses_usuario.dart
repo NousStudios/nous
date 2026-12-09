@@ -4,6 +4,8 @@ import 'package:nous/src/core/widgets/themed_text_field.dart';
 import 'package:nous/src/features/auth/models/usuario_nous.dart';
 import 'package:nous/src/features/delivery/models/configuracao_motorista.dart';
 import 'package:nous/src/features/delivery/models/veiculo_motorista.dart';
+import 'package:nous/src/features/delivery/views/dialogs/dialog_editar_veiculo.dart';
+import 'package:nous/src/features/delivery/views/widgets/secao_cnh_veiculos_widget.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 
 /// Bloco da janela Identidade do Usuário dedicado a Documentos (CNH e extras)
@@ -37,15 +39,135 @@ class BlocoDocumentosPossesUsuario extends StatelessWidget {
 
   List<VeiculoMotorista> get _veiculosDoCpf {
     final mapa = <String, VeiculoMotorista>{};
-    for (final cfg in _configsMotorista) {
-      for (final v in cfg.veiculosAtivos) {
-        final chave = v.placa.trim().isNotEmpty
-            ? v.placa.trim().toUpperCase()
-            : '${v.id}_${v.modelo}';
+    void inserir(VeiculoMotorista v) {
+      final chave = v.id.trim().isNotEmpty
+          ? v.id.trim()
+          : (v.placa.trim().isNotEmpty
+              ? v.placa.trim().toUpperCase()
+              : v.modelo);
+      final anterior = mapa[chave];
+      if (anterior == null) {
+        mapa[chave] = v;
+      } else if (v.atualizadaEm != null &&
+          (anterior.atualizadaEm == null ||
+              v.atualizadaEm!.isAfter(anterior.atualizadaEm!))) {
         mapa[chave] = v;
       }
     }
-    return mapa.values.toList();
+
+    for (final v in usuario.veiculos) {
+      inserir(v);
+    }
+    for (final cfg in _configsMotorista) {
+      for (final v in cfg.veiculos) {
+        inserir(v);
+      }
+    }
+    return mapa.values.where((v) => !v.excluido).toList();
+  }
+
+  ConfiguracaoMotorista? get _cnhDoCpf {
+    final candidatos = <ConfiguracaoMotorista>[
+      if (usuario.cnhCondutor != null &&
+          usuario.cnhCondutor!.cnhNumero.trim().isNotEmpty)
+        usuario.cnhCondutor!,
+      ..._configsMotorista.where((c) => c.cnhNumero.trim().isNotEmpty),
+    ];
+    if (candidatos.isEmpty) return null;
+    candidatos.sort((a, b) {
+      final da = a.atualizadaEm ?? DateTime(1970);
+      final db = b.atualizadaEm ?? DateTime(1970);
+      return db.compareTo(da);
+    });
+    return candidatos.first;
+  }
+
+  Future<void> _abrirVeiculo(
+    BuildContext context, {
+    VeiculoMotorista? existente,
+  }) async {
+    final somenteLeitura = !ehProprioUsuario || onAtualizarUsuario == null;
+    final salvo = await DialogEditarVeiculo.mostrar(
+      context,
+      theme: theme,
+      existente: existente,
+      somenteLeitura: somenteLeitura,
+      onSelecionarPdf: SecaoCnhVeiculosWidget.selecionarPdfLocal,
+      blocoAnexoPdf: ({
+        required String titulo,
+        required String caminhoPdf,
+        required VoidCallback onSelecionar,
+        required VoidCallback onRemover,
+      }) =>
+          SecaoCnhVeiculosWidget.construirBlocoAnexoPdf(
+        context,
+        theme: theme,
+        titulo: titulo,
+        caminhoPdf: caminhoPdf,
+        onSelecionar: onSelecionar,
+        onRemover: onRemover,
+      ),
+    );
+    if (salvo == null || somenteLeitura) return;
+
+    final atual = List<VeiculoMotorista>.from(usuario.veiculos);
+    final idx = atual.indexWhere((v) => v.id == salvo.id);
+    if (idx != -1) {
+      atual[idx] = salvo;
+    } else {
+      atual.add(salvo);
+    }
+    onAtualizarUsuario!(usuario.copyWith(veiculos: atual));
+  }
+
+  Future<void> _removerVeiculo(
+    BuildContext context,
+    VeiculoMotorista veiculo,
+  ) async {
+    if (!ehProprioUsuario || onAtualizarUsuario == null) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: theme.cardBackgroundColor,
+        title: Text(
+          'Remover Veículo',
+          style: theme.getTextStyle(color: theme.textColor),
+        ),
+        content: Text(
+          'Deseja remover "${veiculo.resumoExibicao}" da sua ficha?',
+          style: theme.getTextStyle(color: theme.secondaryTextColor),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(
+              'Cancelar',
+              style: theme.getTextStyle(color: theme.secondaryTextColor),
+            ),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(
+              'Remover',
+              style: theme.getTextStyle(
+                color: theme.dangerColor,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    final agora = DateTime.now().toUtc();
+    final atual = List<VeiculoMotorista>.from(usuario.veiculos);
+    final idx = atual.indexWhere((v) => v.id == veiculo.id);
+    if (idx != -1) {
+      atual[idx] = atual[idx].copyWith(excluido: true, atualizadaEm: agora);
+    } else {
+      atual.add(veiculo.copyWith(excluido: true, atualizadaEm: agora));
+    }
+    onAtualizarUsuario!(usuario.copyWith(veiculos: atual));
   }
 
   Future<void> _adicionarItem(
@@ -114,9 +236,7 @@ class BlocoDocumentosPossesUsuario extends StatelessWidget {
         usuario.dadoAutorizadoPara('posses', cpfVisualizador ?? '');
 
     final veiculos = _veiculosDoCpf;
-    final cnhAtiva = _configsMotorista
-        .where((c) => c.cnhNumero.trim().isNotEmpty)
-        .firstOrNull;
+    final cnhAtiva = _cnhDoCpf;
 
     return Container(
       width: double.infinity,
@@ -188,7 +308,9 @@ class BlocoDocumentosPossesUsuario extends StatelessWidget {
                 child: Text(
                   ocultarDados
                       ? 'CNH: ••••••••${cnhAtiva.cnhNumero.length >= 3 ? cnhAtiva.cnhNumero.substring(cnhAtiva.cnhNumero.length - 3) : ''} • Cat. ${cnhAtiva.cnhCategoria}'
-                      : 'CNH: ${cnhAtiva.cnhNumero} • Cat. ${cnhAtiva.cnhCategoria}${cnhAtiva.cnhValidade.isNotEmpty ? ' • Val. ${cnhAtiva.cnhValidade}' : ''}',
+                      : 'CNH: ${cnhAtiva.cnhNumero} • Cat. ${cnhAtiva.cnhCategoria}'
+                          '${cnhAtiva.cnhUfEmissao.isNotEmpty ? ' • ${cnhAtiva.cnhUfEmissao}' : ''}'
+                          '${cnhAtiva.cnhValidade.isNotEmpty ? ' • Val. ${cnhAtiva.cnhValidade}' : ''}',
                   style: theme.getTextStyle(
                     fontSize: 12,
                     color: theme.textColor,
@@ -255,7 +377,19 @@ class BlocoDocumentosPossesUsuario extends StatelessWidget {
                   ),
                 ),
               ),
-              if (ehProprioUsuario && onAtualizarUsuario != null)
+              if (ehProprioUsuario && onAtualizarUsuario != null) ...[
+                InkWell(
+                  onTap: () => _abrirVeiculo(context),
+                  child: Text(
+                    '+ Veículo',
+                    style: theme.getTextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: theme.textColor,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
                 InkWell(
                   onTap: () => _adicionarItem(
                     context,
@@ -276,6 +410,7 @@ class BlocoDocumentosPossesUsuario extends StatelessWidget {
                     ),
                   ),
                 ),
+              ],
             ],
           ),
           const SizedBox(height: 6),
@@ -291,19 +426,94 @@ class BlocoDocumentosPossesUsuario extends StatelessWidget {
             ...veiculos.map((v) {
               final detalhes = [
                 v.tipo.rotulo,
-                v.modelo,
-                if (v.ano.isNotEmpty) v.ano,
+                if (v.anoFabricacaoModeloExibicao.isNotEmpty)
+                  v.anoFabricacaoModeloExibicao,
+                if (v.combustivel.isNotEmpty) v.combustivel,
                 if (!ocultarDados && v.placa.isNotEmpty) v.placa,
                 if (!ocultarDados && v.ultimoLicenciamento.isNotEmpty)
                   'Lic. ${v.ultimoLicenciamento}',
               ].join(' • ');
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: Text(
-                  '• $detalhes',
-                  style: theme.getTextStyle(
-                    fontSize: 12,
-                    color: theme.textColor,
+              final multasPend =
+                  v.multasAtivas.where((m) => !m.paga).length;
+              final revCount = v.revisoesAtivas.length;
+              return Container(
+                margin: const EdgeInsets.only(bottom: 6),
+                decoration: BoxDecoration(
+                  color: theme.cardBackgroundColor.withValues(alpha: 0.6),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: theme.borderColor.withValues(alpha: 0.6),
+                  ),
+                ),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: ocultarDados
+                      ? null
+                      : () => _abrirVeiculo(context, existente: v),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(v.tipo.icone, size: 20, color: theme.textColor),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                v.modelo.isNotEmpty ? v.modelo : v.tipo.rotulo,
+                                style: theme.getTextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: theme.textColor,
+                                ),
+                              ),
+                              Text(
+                                detalhes,
+                                style: theme.getTextStyle(
+                                  fontSize: 11,
+                                  color: theme.secondaryTextColor,
+                                ),
+                              ),
+                              if (!ocultarDados &&
+                                  (multasPend > 0 || revCount > 0))
+                                Text(
+                                  '${revCount > 0 ? '$revCount revisão(ões)' : ''}'
+                                  '${revCount > 0 && multasPend > 0 ? ' • ' : ''}'
+                                  '${multasPend > 0 ? '$multasPend multa(s) pendente(s)' : ''}',
+                                  style: theme.getTextStyle(
+                                    fontSize: 10,
+                                    color: multasPend > 0
+                                        ? theme.dangerColor
+                                        : theme.secondaryTextColor,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        if (ehProprioUsuario && onAtualizarUsuario != null)
+                          IconButton(
+                            tooltip: 'Remover veículo',
+                            icon: Icon(
+                              Icons.delete_outline,
+                              size: 16,
+                              color: theme.dangerColor,
+                            ),
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(),
+                            onPressed: () => _removerVeiculo(context, v),
+                          )
+                        else if (!ocultarDados)
+                          Icon(
+                            Icons.chevron_right_rounded,
+                            size: 18,
+                            color: theme.secondaryTextColor,
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               );

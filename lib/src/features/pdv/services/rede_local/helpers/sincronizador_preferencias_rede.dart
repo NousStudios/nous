@@ -19,9 +19,10 @@ class SincronizadorPreferenciasRede {
       String atualizadoEm,
     ) {
       final cpfExtrato = _extrairCpfDeChave(chave);
+      if (cpfExtrato.isEmpty) return;
       final payload = <String, dynamic>{
         'tipo': 'preferencias_cpf_sync',
-        if (cpfExtrato.isNotEmpty) 'cpf': cpfExtrato,
+        'cpf': cpfExtrato,
         'itens': [
           {
             'chave': chave,
@@ -43,7 +44,7 @@ class SincronizadorPreferenciasRede {
   }
 
   static String _extrairCpfDeChave(String chave) {
-    final match = RegExp(r'(\d{11})').firstMatch(chave);
+    final match = RegExp(r'(?:^|_)(\d{11})(?:$|_)').firstMatch(chave);
     return match?.group(1) ?? '';
   }
 }

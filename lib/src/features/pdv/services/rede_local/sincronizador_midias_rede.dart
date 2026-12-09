@@ -2,6 +2,9 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:nous/src/features/delivery/models/configuracao_motorista.dart';
+import 'package:nous/src/features/delivery/models/registros_veiculo.dart';
+import 'package:nous/src/features/delivery/models/veiculo_motorista.dart';
 import 'package:nous/src/features/pdv/models/categoria_loja.dart';
 import 'package:nous/src/features/pdv/models/cliente.dart';
 import 'package:nous/src/features/pdv/models/fornecedor.dart';
@@ -286,6 +289,63 @@ class SincronizadorMidiasRede {
         }
       }
 
+      ConfiguracaoMotorista? novaCfgMot = lojaRemota.configuracaoMotorista;
+      if (novaCfgMot != null) {
+        final novaCnhFoto = await resolverCaminhoImagem(novaCfgMot.cnhFoto);
+        if (novaCfgMot.cnhDocumentoPdf.trim().isNotEmpty &&
+            ImagemService.resolverCaminhoExistente(
+                  novaCfgMot.cnhDocumentoPdf,
+                ) ==
+                null) {
+          _transferencia.baixarAudioRemoto(
+            caminhoRemoto: novaCfgMot.cnhDocumentoPdf,
+            ipServidor: ipServidor,
+            portaServidor: portaServidor,
+          );
+        }
+        final novosVeiculos = <VeiculoMotorista>[];
+        for (final v in novaCfgMot.veiculos) {
+          final fotoVeic = await resolverCaminhoImagem(v.foto);
+          if (v.documentoPdf.trim().isNotEmpty &&
+              ImagemService.resolverCaminhoExistente(v.documentoPdf) == null) {
+            _transferencia.baixarAudioRemoto(
+              caminhoRemoto: v.documentoPdf,
+              ipServidor: ipServidor,
+              portaServidor: portaServidor,
+            );
+          }
+          final novasRevisoes = <RevisaoVeiculo>[];
+          for (final rev in v.revisoes) {
+            final fotosRev = <String>[];
+            for (final f in rev.fotos) {
+              fotosRev.add(await resolverCaminhoImagem(f));
+            }
+            novasRevisoes.add(rev.copyWith(fotos: fotosRev));
+          }
+          for (final pend in v.pendencias) {
+            if (pend.comprovantePdf.trim().isNotEmpty &&
+                ImagemService.resolverCaminhoExistente(pend.comprovantePdf) ==
+                    null) {
+              _transferencia.baixarAudioRemoto(
+                caminhoRemoto: pend.comprovantePdf,
+                ipServidor: ipServidor,
+                portaServidor: portaServidor,
+              );
+            }
+          }
+          novosVeiculos.add(
+            v.copyWith(
+              foto: fotoVeic,
+              revisoes: novasRevisoes,
+            ),
+          );
+        }
+        novaCfgMot = novaCfgMot.copyWith(
+          cnhFoto: novaCnhFoto,
+          veiculos: novosVeiculos,
+        );
+      }
+
       return lojaRemota.copyWith(
         logo: novaLogo,
         itensLoja: novosItens,
@@ -295,6 +355,7 @@ class SincronizadorMidiasRede {
         galeria: novaGaleria,
         musicas: novasMusicas,
         arquivosAudio: novosAudios,
+        configuracaoMotorista: novaCfgMot,
       );
     } catch (e) {
       debugPrint('[SincronizadorMidiasRede] Erro ao sincronizar imagens: $e');

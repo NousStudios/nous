@@ -89,9 +89,20 @@ class BuscaMapaCameraEEspelhamentoHelper {
     if (oferta == null || !estaMontado()) return;
     final lojaOnline = pdvProvider?.lojaFretesOnlineAtiva;
     if (lojaOnline == null) return;
+    final auth = context.read<AuthProvider>();
+    if (oferta.motoristaLojaId.isNotEmpty &&
+        oferta.motoristaLojaId != lojaOnline.id) {
+      return;
+    }
+    if (oferta.motoristaCpf.isNotEmpty) {
+      final ofertaCpf = oferta.motoristaCpf.replaceAll(RegExp(r'\D'), '');
+      final meuCpf = auth.cpf.replaceAll(RegExp(r'\D'), '');
+      if (ofertaCpf.isNotEmpty && meuCpf.isNotEmpty && ofertaCpf != meuCpf) {
+        return;
+      }
+    }
     DeliveryService.novaOfertaNotifier.value = null;
 
-    final auth = context.read<AuthProvider>();
     final theme = ThemeController.currentTheme.value;
     final res = await DialogNovaRotaMotorista.mostrar(
       context,

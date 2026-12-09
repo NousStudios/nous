@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/core/utils/validadores_documentos_br.dart';
 import 'package:nous/src/core/widgets/custom_app_bar.dart';
+import 'package:nous/src/features/auth/providers/auth_provider.dart';
 import 'package:nous/src/features/delivery/models/configuracao_motorista.dart';
 import 'package:nous/src/features/delivery/views/widgets/secao_cnh_veiculos_widget.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
@@ -29,6 +30,10 @@ class _CadastrarLojaViewState extends State<CadastrarLojaView> {
   final _cnhValidadeController = TextEditingController();
   final _cnhPrimeiraHabController = TextEditingController();
   final _cnhOrgaoEmissorController = TextEditingController();
+  final _cnhUfEmissaoController = TextEditingController();
+  final _cnhDataEmissaoController = TextEditingController();
+  final _cnhSegurancaController = TextEditingController();
+  final _sexoCondutorController = TextEditingController();
   ConfiguracaoMotorista _configMotorista = const ConfiguracaoMotorista();
   String _logo = '';
 
@@ -41,6 +46,28 @@ class _CadastrarLojaViewState extends State<CadastrarLojaView> {
   void initState() {
     super.initState();
     _controllers.categorias.text = widget.categoriaInicial;
+    final conta = context.read<AuthProvider>().contaAtual;
+    if (_ehFretesEViagens && conta != null) {
+      final cnh = conta.cnhCondutor;
+      if (cnh != null) {
+        _configMotorista = cnh.copyWith(
+          veiculos: cnh.veiculos.isNotEmpty ? cnh.veiculos : conta.veiculos,
+        );
+        _cnhNumeroController.text = cnh.cnhNumero;
+        _cnhCategoriaController.text = cnh.cnhCategoria;
+        _cnhValidadeController.text = cnh.cnhValidade;
+        _cnhPrimeiraHabController.text = cnh.cnhPrimeiraHabilitacao;
+        _cnhOrgaoEmissorController.text = cnh.cnhOrgaoEmissor;
+        _cnhUfEmissaoController.text = cnh.cnhUfEmissao;
+        _cnhDataEmissaoController.text = cnh.cnhDataEmissao;
+        _cnhSegurancaController.text = cnh.cnhNumeroSeguranca;
+        _sexoCondutorController.text =
+            cnh.sexoCondutor.isNotEmpty ? cnh.sexoCondutor : conta.sexo;
+      } else {
+        _configMotorista = _configMotorista.copyWith(veiculos: conta.veiculos);
+        _sexoCondutorController.text = conta.sexo;
+      }
+    }
   }
 
   @override
@@ -51,6 +78,10 @@ class _CadastrarLojaViewState extends State<CadastrarLojaView> {
     _cnhValidadeController.dispose();
     _cnhPrimeiraHabController.dispose();
     _cnhOrgaoEmissorController.dispose();
+    _cnhUfEmissaoController.dispose();
+    _cnhDataEmissaoController.dispose();
+    _cnhSegurancaController.dispose();
+    _sexoCondutorController.dispose();
     super.dispose();
   }
 
@@ -103,6 +134,7 @@ class _CadastrarLojaViewState extends State<CadastrarLojaView> {
       final numeroCnh =
           ValidadoresDocumentosBr.apenasDigitos(_cnhNumeroController.text);
       final validade = _cnhValidadeController.text.trim();
+      final dataEmissao = _cnhDataEmissaoController.text.trim();
       final primeiraHab = _cnhPrimeiraHabController.text.trim();
 
       String? erroCnh;
@@ -113,6 +145,9 @@ class _CadastrarLojaViewState extends State<CadastrarLojaView> {
       } else if (validade.isNotEmpty &&
           !ValidadoresDocumentosBr.validarDataBr(validade)) {
         erroCnh = 'Validade da CNH inválida. Use o formato dd/mm/aaaa.';
+      } else if (dataEmissao.isNotEmpty &&
+          !ValidadoresDocumentosBr.validarDataBr(dataEmissao)) {
+        erroCnh = 'Data de emissão da CNH inválida. Use o formato dd/mm/aaaa.';
       } else if (primeiraHab.isNotEmpty &&
           !ValidadoresDocumentosBr.validarDataBr(primeiraHab)) {
         erroCnh = 'Data da 1ª Habilitação inválida. Use o formato dd/mm/aaaa.';
@@ -143,9 +178,23 @@ class _CadastrarLojaViewState extends State<CadastrarLojaView> {
             cnhPrimeiraHabilitacao: _cnhPrimeiraHabController.text.trim(),
             cnhOrgaoEmissor:
                 _cnhOrgaoEmissorController.text.trim().toUpperCase(),
+            cnhUfEmissao: _cnhUfEmissaoController.text.trim().toUpperCase(),
+            cnhDataEmissao: _cnhDataEmissaoController.text.trim(),
+            cnhNumeroSeguranca: ValidadoresDocumentosBr.apenasDigitos(
+                _cnhSegurancaController.text),
+            sexoCondutor: _sexoCondutorController.text.trim(),
             atualizadaEm: DateTime.now().toUtc(),
           )
         : null;
+
+    if (configMotorista != null) {
+      final sexo = _sexoCondutorController.text.trim();
+      context.read<AuthProvider>().atualizarDadosPessoais(
+            sexo: sexo.isNotEmpty ? sexo : null,
+            cnhCondutor: configMotorista,
+            veiculos: configMotorista.veiculos,
+          );
+    }
 
     pdvProvider.salvarLoja(
       nome: _controllers.nome.text,
@@ -226,6 +275,12 @@ class _CadastrarLojaViewState extends State<CadastrarLojaView> {
                                   _cnhPrimeiraHabController,
                               cnhOrgaoEmissorController:
                                   _cnhOrgaoEmissorController,
+                              cnhUfEmissaoController: _cnhUfEmissaoController,
+                              cnhDataEmissaoController:
+                                  _cnhDataEmissaoController,
+                              cnhNumeroSegurancaController:
+                                  _cnhSegurancaController,
+                              sexoCondutorController: _sexoCondutorController,
                               configuracao: _configMotorista,
                               onAlterouConfiguracao: (nova) {
                                 setState(() => _configMotorista = nova);

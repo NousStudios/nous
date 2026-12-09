@@ -5,6 +5,7 @@ import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/core/widgets/themed_text_field.dart';
 import 'package:nous/src/features/busca/services/mapa_tile_cache_service.dart';
 import 'package:nous/src/features/delivery/models/corrida_frete.dart';
+import 'package:nous/src/features/delivery/services/calculo_tarifa_frete_helper.dart';
 
 enum AcaoOfertaRota { aceitar, negar, negociar }
 
@@ -162,7 +163,7 @@ class _DialogNovaRotaMotoristaState extends State<DialogNovaRotaMotorista> {
                         Expanded(
                           child: _infoQuadrado(
                             theme,
-                            titulo: 'Valor da Rota',
+                            titulo: 'Total Cliente',
                             valor:
                                 'R\$ ${c.valorEfetivo.toStringAsFixed(2).replaceAll('.', ',')}',
                             destaque: true,
@@ -172,11 +173,60 @@ class _DialogNovaRotaMotoristaState extends State<DialogNovaRotaMotorista> {
                         Expanded(
                           child: _infoQuadrado(
                             theme,
-                            titulo: 'Distância da Rota',
-                            valor: '${c.distanciaKm.toStringAsFixed(1)} KM',
+                            titulo: c.distanciaDeslocamentoKm > 0
+                                ? 'Desloc. + Viagem'
+                                : 'Distância da Rota',
+                            valor: c.distanciaDeslocamentoKm > 0
+                                ? '${c.distanciaDeslocamentoKm.toStringAsFixed(1)} + ${c.distanciaKm.toStringAsFixed(1)} KM'
+                                : '${c.distanciaKm.toStringAsFixed(1)} KM',
                           ),
                         ),
                       ],
+                    ),
+                    const SizedBox(height: 8),
+                    Builder(
+                      builder: (_) {
+                        final dec = (c.valorMotoristaLiquido > 0 &&
+                                c.taxaPlataformaValor > 0)
+                            ? ResumoTarifaFrete(
+                                distanciaDeslocamentoKm:
+                                    c.distanciaDeslocamentoKm,
+                                distanciaViagemKm: c.distanciaKm,
+                                valorMotoristaLiquido: c.valorMotoristaLiquido,
+                                taxaPlataformaPercentual:
+                                    c.taxaPlataformaPercentual,
+                                taxaPlataformaValor: c.taxaPlataformaValor,
+                                valorTotalCliente: c.valorEfetivo,
+                              )
+                            : CalculoTarifaFreteHelper.decomporValorTotal(
+                                valorTotalCliente: c.valorEfetivo,
+                                distanciaViagemKm: c.distanciaKm,
+                                distanciaDeslocamentoKm:
+                                    c.distanciaDeslocamentoKm,
+                              );
+                        return Row(
+                          children: [
+                            Expanded(
+                              child: _infoQuadrado(
+                                theme,
+                                titulo: 'Você Recebe',
+                                valor:
+                                    'R\$ ${dec.valorMotoristaLiquido.toStringAsFixed(2).replaceAll('.', ',')}',
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: _infoQuadrado(
+                                theme,
+                                titulo:
+                                    'Taxa Nous (${dec.taxaPlataformaPercentual.toStringAsFixed(0)}%)',
+                                valor:
+                                    'R\$ ${dec.taxaPlataformaValor.toStringAsFixed(2).replaceAll('.', ',')}',
+                              ),
+                            ),
+                          ],
+                        );
+                      },
                     ),
                     const SizedBox(height: 10),
                     _blocoPonto(
@@ -189,6 +239,31 @@ class _DialogNovaRotaMotoristaState extends State<DialogNovaRotaMotorista> {
                           c.lojaSolicitanteNome,
                         if (c.origemReferencia.isNotEmpty) c.origemReferencia,
                       ].join(' - '),
+                    ),
+                    const SizedBox(height: 8),
+                    _blocoPonto(
+                      theme,
+                      titulo: c.ehTransportePassageiros
+                          ? 'Transporte de Passageiros:'
+                          : 'Transporte de Itens / Frete:',
+                      texto: c.ehTransportePassageiros
+                          ? [
+                              '${c.quantidadePassageiros} passageiro(s)',
+                              if (c.precisaCapaceteExtra) 'Capacete extra',
+                              if (c.precisaBag) 'Com Bag',
+                              if (c.observacoes.isNotEmpty) c.observacoes,
+                            ].join(' • ')
+                          : [
+                              if (c.descricaoItemTransportado.isNotEmpty)
+                                c.descricaoItemTransportado
+                              else
+                                'Item avulso',
+                              if (c.porteItem.isNotEmpty)
+                                'Porte: ${c.porteItem}',
+                              if (c.itemFragil) 'Frágil',
+                              if (c.precisaBag) 'Com Bag',
+                              if (c.observacoes.isNotEmpty) c.observacoes,
+                            ].join(' • '),
                     ),
                     const SizedBox(height: 8),
                     _blocoPonto(

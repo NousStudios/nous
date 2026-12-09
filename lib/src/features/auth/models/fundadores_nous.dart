@@ -47,6 +47,9 @@ class FundadoresNous {
     }
 
     return usuario.copyWith(
+      criadoEm: usuario.criadoEm.trim().isNotEmpty
+          ? usuario.criadoEm
+          : dataPadrao,
       verificado: true,
       validadoPorCpf: usuario.validadoPorCpf.trim().isNotEmpty
           ? usuario.validadoPorCpf

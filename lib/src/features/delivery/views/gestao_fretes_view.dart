@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/core/widgets/themed_switch.dart';
@@ -13,8 +14,10 @@ import 'package:nous/src/features/delivery/views/dialogs/dialog_registrar_rota.d
 import 'package:nous/src/features/delivery/views/dialogs/dialogs_config_motorista.dart';
 import 'package:nous/src/features/delivery/views/widgets/bloco_agendamentos_hoje_fretes_widget.dart';
 import 'package:nous/src/features/delivery/views/widgets/bloco_solicitacoes_rota_widget.dart';
+import 'package:nous/src/features/pdv/models/configuracoes_impressora.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
+import 'package:nous/src/features/pdv/views/widgets/impressora_dialog.dart';
 
 class GestaoFretesView extends StatefulWidget {
   final AppTheme theme;
@@ -69,11 +72,27 @@ class _GestaoFretesViewState extends State<GestaoFretesView> {
     super.dispose();
   }
 
+  bool _ofertaEhParaEstaLoja(CorridaFrete oferta, Loja loja, String meuCpf) {
+    if (oferta.motoristaLojaId.isNotEmpty && oferta.motoristaLojaId != loja.id) {
+      return false;
+    }
+    if (oferta.motoristaCpf.isNotEmpty) {
+      final ofertaCpf = oferta.motoristaCpf.replaceAll(RegExp(r'\D'), '');
+      final atualCpf = meuCpf.replaceAll(RegExp(r'\D'), '');
+      if (ofertaCpf.isNotEmpty && atualCpf.isNotEmpty && ofertaCpf != atualCpf) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   void _aoChegarNovaOferta() {
     final oferta = DeliveryService.novaOfertaNotifier.value;
     if (oferta == null || !mounted) return;
     final loja = context.read<PdvProvider>().buscarPorId(widget.lojaId);
     if (loja == null || !(loja.configuracaoMotorista?.online ?? false)) return;
+    final meuCpf = context.read<AuthProvider>().cpf;
+    if (!_ofertaEhParaEstaLoja(oferta, loja, meuCpf)) return;
     DeliveryService.novaOfertaNotifier.value = null;
     _abrirOfertaRota(oferta, loja);
   }
@@ -116,8 +135,10 @@ class _GestaoFretesViewState extends State<GestaoFretesView> {
   Future<void> _carregarCorridas() async {
     setState(() => _carregandoCorridas = true);
     DeliveryService.solicitarSincronizacaoCorridasRede();
+    final meuCpf = context.read<AuthProvider>().cpf;
     final abertas = await DeliveryService.listarCorridasAbertas(limit: 20);
     final ativas = await DeliveryService.listarCorridasPaginado(
+      motoristaCpf: meuCpf,
       statusIn: const [
         StatusCorridaFrete.aceita,
         StatusCorridaFrete.coletando,
@@ -126,8 +147,12 @@ class _GestaoFretesViewState extends State<GestaoFretesView> {
       limit: 5,
     );
     if (!mounted) return;
+    final loja = context.read<PdvProvider>().buscarPorId(widget.lojaId);
+    final abertasFiltradas = loja == null
+        ? abertas
+        : abertas.where((c) => _ofertaEhParaEstaLoja(c, loja, meuCpf)).toList();
     setState(() {
-      _corridasAbertas = abertas;
+      _corridasAbertas = abertasFiltradas;
       _corridaAtiva = ativas.firstOrNull;
       _carregandoCorridas = false;
     });
@@ -217,10 +242,14 @@ class _GestaoFretesViewState extends State<GestaoFretesView> {
     final lojaAtual = context.read<PdvProvider>().buscarPorId(widget.lojaId);
     final auth = context.read<AuthProvider>();
     if (lojaAtual != null) {
+      final coordFallback = (lojaAtual.latitude != null && lojaAtual.longitude != null)
+          ? LatLng(lojaAtual.latitude!, lojaAtual.longitude!)
+          : null;
       DeliveryService.transmitirStatusMotorista(
         cpf: auth.cpf,
         nome: auth.contaAtual?.nome ?? lojaAtual.nome,
         loja: lojaAtual,
+        coord: coordFallback,
       );
     }
   }
@@ -336,6 +365,29 @@ class _GestaoFretesViewState extends State<GestaoFretesView> {
         icone: Icons.account_balance_wallet_outlined,
         badge: false,
         onTap: widget.onFinanceiro,
+      ),
+      (
+        label: 'Impressora',
+        icone: Icons.print_outlined,
+        badge: false,
+        onTap: () {
+          final pdv = context.read<PdvProvider>();
+          final loja = pdv.buscarPorId(widget.lojaId);
+          final atuais =
+              loja?.configuracoesImpressora ?? const ConfiguracoesImpressora();
+          ImpressoraDialog.mostrar(
+            context,
+            theme: theme,
+            lojaId: widget.lojaId,
+            configuracoes: atuais,
+            onSalvar: (configuracoes) {
+              pdv.atualizarConfiguracoesImpressora(
+                widget.lojaId,
+                configuracoes,
+              );
+            },
+          );
+        },
       ),
     ];
 

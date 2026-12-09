@@ -26,6 +26,10 @@ class SecaoCnhVeiculosWidget extends StatelessWidget {
   final TextEditingController cnhValidadeController;
   final TextEditingController? cnhPrimeiraHabilitacaoController;
   final TextEditingController? cnhOrgaoEmissorController;
+  final TextEditingController? cnhUfEmissaoController;
+  final TextEditingController? cnhDataEmissaoController;
+  final TextEditingController? cnhNumeroSegurancaController;
+  final TextEditingController? sexoCondutorController;
   final ConfiguracaoMotorista configuracao;
   final ValueChanged<ConfiguracaoMotorista> onAlterouConfiguracao;
   final bool habilitado;
@@ -38,19 +42,27 @@ class SecaoCnhVeiculosWidget extends StatelessWidget {
     required this.cnhValidadeController,
     this.cnhPrimeiraHabilitacaoController,
     this.cnhOrgaoEmissorController,
+    this.cnhUfEmissaoController,
+    this.cnhDataEmissaoController,
+    this.cnhNumeroSegurancaController,
+    this.sexoCondutorController,
     required this.configuracao,
     required this.onAlterouConfiguracao,
     this.habilitado = true,
   });
 
-  Future<String?> _selecionarPdfLocal() async {
+  static Future<String?> selecionarPdfLocal() async {
     const grupo = XTypeGroup(label: 'Documentos PDF', extensions: ['pdf']);
     final arquivo = await openFile(acceptedTypeGroups: const [grupo]);
     if (arquivo == null) return null;
     return ImagemService.salvarAnexoLocal(arquivo.path, 'documentos_motorista');
   }
 
-  Future<void> _abrirPdfLocal(BuildContext context, String caminho) async {
+  static Future<void> abrirPdfLocal(
+    BuildContext context,
+    AppTheme theme,
+    String caminho,
+  ) async {
     final resolvido = ImagemService.resolverCaminhoExistente(caminho);
     if (resolvido == null) {
       if (context.mounted) {
@@ -76,6 +88,91 @@ class SecaoCnhVeiculosWidget extends StatelessWidget {
     }
   }
 
+  static Widget construirBlocoAnexoPdf(
+    BuildContext context, {
+    required AppTheme theme,
+    required String titulo,
+    required String caminhoPdf,
+    required VoidCallback onSelecionar,
+    required VoidCallback onRemover,
+  }) {
+    final anexado = caminhoPdf.trim().isNotEmpty;
+    final nomeArquivo = anexado ? p.basename(caminhoPdf) : '';
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: theme.backgroundColor.withValues(alpha: 0.45),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: theme.borderColor.withValues(alpha: 0.7)),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            Icons.picture_as_pdf_rounded,
+            size: 20,
+            color: anexado ? theme.textColor : theme.secondaryTextColor,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  titulo,
+                  style: theme.getTextStyle(
+                    fontSize: 11,
+                    color: theme.secondaryTextColor,
+                  ),
+                ),
+                Text(
+                  anexado ? nomeArquivo : 'Nenhum PDF anexado',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.getTextStyle(
+                    fontSize: 12,
+                    fontWeight: anexado ? FontWeight.w600 : FontWeight.normal,
+                    color: anexado ? theme.textColor : theme.secondaryTextColor,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          TextButton(
+            onPressed: onSelecionar,
+            child: Text(
+              anexado ? 'Trocar' : 'Enviar PDF',
+              style: theme.getTextStyle(
+                fontSize: 12,
+                color: theme.textColor,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          if (anexado) ...[
+            IconButton(
+              tooltip: 'Visualizar PDF',
+              onPressed: () => abrirPdfLocal(context, theme, caminhoPdf),
+              icon: Icon(
+                Icons.open_in_new_rounded,
+                size: 16,
+                color: theme.textColor,
+              ),
+            ),
+            IconButton(
+              tooltip: 'Remover PDF',
+              onPressed: onRemover,
+              icon: Icon(
+                Icons.close_rounded,
+                size: 16,
+                color: theme.dangerColor,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   Future<void> _abrirDialogVeiculo(
     BuildContext context, {
     VeiculoMotorista? existente,
@@ -84,8 +181,21 @@ class SecaoCnhVeiculosWidget extends StatelessWidget {
       context,
       theme: theme,
       existente: existente,
-      onSelecionarPdf: _selecionarPdfLocal,
-      blocoAnexoPdf: _blocoAnexoPdf,
+      onSelecionarPdf: selecionarPdfLocal,
+      blocoAnexoPdf: ({
+        required String titulo,
+        required String caminhoPdf,
+        required VoidCallback onSelecionar,
+        required VoidCallback onRemover,
+      }) =>
+          construirBlocoAnexoPdf(
+        context,
+        theme: theme,
+        titulo: titulo,
+        caminhoPdf: caminhoPdf,
+        onSelecionar: onSelecionar,
+        onRemover: onRemover,
+      ),
     );
 
     if (salvo == null) return;
@@ -313,6 +423,70 @@ class SecaoCnhVeiculosWidget extends StatelessWidget {
               );
             },
           ),
+          if (cnhUfEmissaoController != null ||
+              cnhDataEmissaoController != null) ...[
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                if (cnhUfEmissaoController != null)
+                  Expanded(
+                    child: ThemedTextField(
+                      theme: theme,
+                      controller: cnhUfEmissaoController!,
+                      label: 'UF de Emissão (ex.: SP)',
+                      formatadores: [LengthLimitingTextInputFormatter(2)],
+                    ),
+                  ),
+                if (cnhUfEmissaoController != null &&
+                    cnhDataEmissaoController != null)
+                  const SizedBox(width: 10),
+                if (cnhDataEmissaoController != null)
+                  Expanded(
+                    child: ThemedTextField(
+                      theme: theme,
+                      controller: cnhDataEmissaoController!,
+                      label: 'Data de Emissão (dd/mm/aaaa)',
+                      tipoDeTeclado: TextInputType.number,
+                      formatadores: [DataInputFormatterBR()],
+                    ),
+                  ),
+              ],
+            ),
+          ],
+          if (cnhNumeroSegurancaController != null ||
+              sexoCondutorController != null) ...[
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                if (cnhNumeroSegurancaController != null)
+                  Expanded(
+                    flex: 3,
+                    child: ThemedTextField(
+                      theme: theme,
+                      controller: cnhNumeroSegurancaController!,
+                      label: 'Nº de Segurança CNH',
+                      tipoDeTeclado: TextInputType.number,
+                      formatadores: [
+                        FilteringTextInputFormatter.digitsOnly,
+                        LengthLimitingTextInputFormatter(11),
+                      ],
+                    ),
+                  ),
+                if (cnhNumeroSegurancaController != null &&
+                    sexoCondutorController != null)
+                  const SizedBox(width: 10),
+                if (sexoCondutorController != null)
+                  Expanded(
+                    flex: 2,
+                    child: ThemedTextField(
+                      theme: theme,
+                      controller: sexoCondutorController!,
+                      label: 'Sexo (M / F / Outro)',
+                    ),
+                  ),
+              ],
+            ),
+          ],
           if (cnhPrimeiraHabilitacaoController != null ||
               cnhOrgaoEmissorController != null) ...[
             const SizedBox(height: 10),
@@ -336,18 +510,20 @@ class SecaoCnhVeiculosWidget extends StatelessWidget {
                     child: ThemedTextField(
                       theme: theme,
                       controller: cnhOrgaoEmissorController!,
-                      label: 'Órgão Emissor / UF',
+                      label: 'Órgão Emissor',
                     ),
                   ),
               ],
             ),
           ],
           const SizedBox(height: 10),
-          _blocoAnexoPdf(
+          construirBlocoAnexoPdf(
+            context,
+            theme: theme,
             titulo: 'Documento Oficial da CNH (PDF)',
             caminhoPdf: configuracao.cnhDocumentoPdf,
             onSelecionar: () async {
-              final salvo = await _selecionarPdfLocal();
+              final salvo = await selecionarPdfLocal();
               if (salvo != null) {
                 onAlterouConfiguracao(
                   configuracao.copyWith(
@@ -449,7 +625,7 @@ class SecaoCnhVeiculosWidget extends StatelessWidget {
                             ),
                           ),
                           Text(
-                            '${veiculo.tipo.rotulo}${veiculo.ano.isNotEmpty ? ' • ${veiculo.ano}' : ''}${emUso ? ' • Em uso' : ''}',
+                            '${veiculo.tipo.rotulo}${veiculo.anoFabricacaoModeloExibicao.isNotEmpty ? ' • ${veiculo.anoFabricacaoModeloExibicao}' : ''}${emUso ? ' • Em uso' : ''}',
                             style: theme.getTextStyle(
                               fontSize: 11,
                               color: theme.secondaryTextColor,
@@ -501,91 +677,6 @@ class SecaoCnhVeiculosWidget extends StatelessWidget {
                 ),
               );
             }),
-        ],
-      ),
-    );
-  }
-
-  Widget _blocoAnexoPdf({
-    required String titulo,
-    required String caminhoPdf,
-    required VoidCallback onSelecionar,
-    required VoidCallback onRemover,
-  }) {
-    final anexado = caminhoPdf.trim().isNotEmpty;
-    final nomeArquivo = anexado ? p.basename(caminhoPdf) : '';
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: theme.backgroundColor.withValues(alpha: 0.45),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: theme.borderColor.withValues(alpha: 0.7)),
-      ),
-      child: Row(
-        children: [
-          Icon(
-            Icons.picture_as_pdf_rounded,
-            size: 20,
-            color: anexado ? theme.textColor : theme.secondaryTextColor,
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  titulo,
-                  style: theme.getTextStyle(
-                    fontSize: 11,
-                    color: theme.secondaryTextColor,
-                  ),
-                ),
-                Text(
-                  anexado ? nomeArquivo : 'Nenhum PDF anexado',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.getTextStyle(
-                    fontSize: 12,
-                    fontWeight: anexado ? FontWeight.w600 : FontWeight.normal,
-                    color: anexado ? theme.textColor : theme.secondaryTextColor,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          TextButton(
-            onPressed: onSelecionar,
-            child: Text(
-              anexado ? 'Trocar' : 'Enviar PDF',
-              style: theme.getTextStyle(
-                fontSize: 12,
-                color: theme.textColor,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-          if (anexado) ...[
-            Builder(
-              builder: (ctx) => IconButton(
-                tooltip: 'Visualizar PDF',
-                onPressed: () => _abrirPdfLocal(ctx, caminhoPdf),
-                icon: Icon(
-                  Icons.open_in_new_rounded,
-                  size: 16,
-                  color: theme.textColor,
-                ),
-              ),
-            ),
-            IconButton(
-              tooltip: 'Remover PDF',
-              onPressed: onRemover,
-              icon: Icon(
-                Icons.close_rounded,
-                size: 16,
-                color: theme.dangerColor,
-              ),
-            ),
-          ],
         ],
       ),
     );

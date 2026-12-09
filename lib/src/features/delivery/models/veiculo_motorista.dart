@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nous/src/features/delivery/models/registros_veiculo.dart';
 
 enum TipoVeiculo {
   moto,
@@ -60,13 +61,19 @@ class VeiculoMotorista {
   final String placa;
   final String renavam;
   final String cor;
+  final String anoFabricacao;
   final String ano;
+  final String combustivel;
   final String ultimoLicenciamento;
   final String numeroSegurancaCrv;
   final String proprietarioNome;
   final String proprietarioCpfCnpj;
   final String foto;
   final String documentoPdf;
+  final List<MultaVeiculo> multas;
+  final List<PedagioVeiculo> pedagios;
+  final List<RevisaoVeiculo> revisoes;
+  final List<PendenciaVeiculo> pendencias;
   final DateTime? atualizadaEm;
   final bool excluido;
 
@@ -77,16 +84,41 @@ class VeiculoMotorista {
     this.placa = '',
     this.renavam = '',
     this.cor = '',
+    this.anoFabricacao = '',
     this.ano = '',
+    this.combustivel = '',
     this.ultimoLicenciamento = '',
     this.numeroSegurancaCrv = '',
     this.proprietarioNome = '',
     this.proprietarioCpfCnpj = '',
     this.foto = '',
     this.documentoPdf = '',
+    this.multas = const [],
+    this.pedagios = const [],
+    this.revisoes = const [],
+    this.pendencias = const [],
     this.atualizadaEm,
     this.excluido = false,
   });
+
+  String get anoFabricacaoModeloExibicao {
+    final fab = anoFabricacao.trim();
+    final mod = ano.trim();
+    if (fab.isNotEmpty && mod.isNotEmpty) return '$fab/$mod';
+    return fab.isNotEmpty ? fab : mod;
+  }
+
+  List<MultaVeiculo> get multasAtivas =>
+      multas.where((m) => !m.excluido).toList();
+
+  List<PedagioVeiculo> get pedagiosAtivos =>
+      pedagios.where((p) => !p.excluido).toList();
+
+  List<RevisaoVeiculo> get revisoesAtivas =>
+      revisoes.where((r) => !r.excluido).toList();
+
+  List<PendenciaVeiculo> get pendenciasAtivas =>
+      pendencias.where((p) => !p.excluido).toList();
 
   String get resumoExibicao {
     final partes = [
@@ -103,13 +135,19 @@ class VeiculoMotorista {
     String? placa,
     String? renavam,
     String? cor,
+    String? anoFabricacao,
     String? ano,
+    String? combustivel,
     String? ultimoLicenciamento,
     String? numeroSegurancaCrv,
     String? proprietarioNome,
     String? proprietarioCpfCnpj,
     String? foto,
     String? documentoPdf,
+    List<MultaVeiculo>? multas,
+    List<PedagioVeiculo>? pedagios,
+    List<RevisaoVeiculo>? revisoes,
+    List<PendenciaVeiculo>? pendencias,
     DateTime? atualizadaEm,
     bool? excluido,
   }) {
@@ -120,13 +158,19 @@ class VeiculoMotorista {
       placa: placa ?? this.placa,
       renavam: renavam ?? this.renavam,
       cor: cor ?? this.cor,
+      anoFabricacao: anoFabricacao ?? this.anoFabricacao,
       ano: ano ?? this.ano,
+      combustivel: combustivel ?? this.combustivel,
       ultimoLicenciamento: ultimoLicenciamento ?? this.ultimoLicenciamento,
       numeroSegurancaCrv: numeroSegurancaCrv ?? this.numeroSegurancaCrv,
       proprietarioNome: proprietarioNome ?? this.proprietarioNome,
       proprietarioCpfCnpj: proprietarioCpfCnpj ?? this.proprietarioCpfCnpj,
       foto: foto ?? this.foto,
       documentoPdf: documentoPdf ?? this.documentoPdf,
+      multas: multas ?? this.multas,
+      pedagios: pedagios ?? this.pedagios,
+      revisoes: revisoes ?? this.revisoes,
+      pendencias: pendencias ?? this.pendencias,
       atualizadaEm: atualizadaEm ?? this.atualizadaEm,
       excluido: excluido ?? this.excluido,
     );
@@ -140,13 +184,19 @@ class VeiculoMotorista {
       'placa': placa,
       'renavam': renavam,
       'cor': cor,
+      'anoFabricacao': anoFabricacao,
       'ano': ano,
+      'combustivel': combustivel,
       'ultimoLicenciamento': ultimoLicenciamento,
       'numeroSegurancaCrv': numeroSegurancaCrv,
       'proprietarioNome': proprietarioNome,
       'proprietarioCpfCnpj': proprietarioCpfCnpj,
       'foto': foto,
       'documentoPdf': documentoPdf,
+      'multas': multas.map((m) => m.toJson()).toList(),
+      'pedagios': pedagios.map((p) => p.toJson()).toList(),
+      'revisoes': revisoes.map((r) => r.toJson()).toList(),
+      'pendencias': pendencias.map((p) => p.toJson()).toList(),
       if (atualizadaEm != null)
         'atualizadaEm': atualizadaEm!.toIso8601String(),
       'excluido': excluido,
@@ -164,13 +214,31 @@ class VeiculoMotorista {
       placa: json['placa'] as String? ?? '',
       renavam: json['renavam'] as String? ?? '',
       cor: json['cor'] as String? ?? '',
+      anoFabricacao: json['anoFabricacao'] as String? ?? '',
       ano: json['ano'] as String? ?? '',
+      combustivel: json['combustivel'] as String? ?? '',
       ultimoLicenciamento: json['ultimoLicenciamento'] as String? ?? '',
       numeroSegurancaCrv: json['numeroSegurancaCrv'] as String? ?? '',
       proprietarioNome: json['proprietarioNome'] as String? ?? '',
       proprietarioCpfCnpj: json['proprietarioCpfCnpj'] as String? ?? '',
       foto: json['foto'] as String? ?? '',
       documentoPdf: json['documentoPdf'] as String? ?? '',
+      multas: (json['multas'] as List<dynamic>? ?? const [])
+          .whereType<Map>()
+          .map((e) => MultaVeiculo.fromJson(Map<String, dynamic>.from(e)))
+          .toList(),
+      pedagios: (json['pedagios'] as List<dynamic>? ?? const [])
+          .whereType<Map>()
+          .map((e) => PedagioVeiculo.fromJson(Map<String, dynamic>.from(e)))
+          .toList(),
+      revisoes: (json['revisoes'] as List<dynamic>? ?? const [])
+          .whereType<Map>()
+          .map((e) => RevisaoVeiculo.fromJson(Map<String, dynamic>.from(e)))
+          .toList(),
+      pendencias: (json['pendencias'] as List<dynamic>? ?? const [])
+          .whereType<Map>()
+          .map((e) => PendenciaVeiculo.fromJson(Map<String, dynamic>.from(e)))
+          .toList(),
       atualizadaEm: json['atualizadaEm'] != null
           ? DateTime.tryParse(json['atualizadaEm'] as String)
           : null,

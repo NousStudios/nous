@@ -1,3 +1,6 @@
+import 'package:nous/src/features/delivery/models/configuracao_motorista.dart';
+import 'package:nous/src/features/delivery/models/veiculo_motorista.dart';
+
 class UsuarioNous {
   final String cpf;
   final String nome;
@@ -12,6 +15,7 @@ class UsuarioNous {
   final String localNascimento;
   final String tipoSanguineo;
   final String estadoCivil;
+  final String sexo;
   final String cepResidencial;
   final String enderecoResidencial;
   final String numeroResidencial;
@@ -46,6 +50,8 @@ class UsuarioNous {
   final String notaPensamentoMusica;
   final List<String> possesExtras;
   final List<String> documentosExtras;
+  final ConfiguracaoMotorista? cnhCondutor;
+  final List<VeiculoMotorista> veiculos;
 
   /// Chaves ocultas por padrão ao criar/carregar uma Conta Nous:
   /// apenas Dados Pessoais da Identidade do Usuário, CPF, Nome Próprio e dados trabalhistas.
@@ -60,6 +66,7 @@ class UsuarioNous {
     'localNascimento',
     'tipoSanguineo',
     'estadoCivil',
+    'sexo',
     'telefone',
     'endereco',
     'emails',
@@ -85,6 +92,7 @@ class UsuarioNous {
     this.localNascimento = '',
     this.tipoSanguineo = '',
     this.estadoCivil = '',
+    this.sexo = '',
     this.cepResidencial = '',
     this.enderecoResidencial = '',
     this.numeroResidencial = '',
@@ -119,7 +127,12 @@ class UsuarioNous {
     this.notaPensamentoMusica = '',
     this.possesExtras = const [],
     this.documentosExtras = const [],
+    this.cnhCondutor,
+    this.veiculos = const [],
   });
+
+  List<VeiculoMotorista> get veiculosAtivos =>
+      veiculos.where((v) => !v.excluido).toList();
 
   bool get temNotaPensamentoAtiva {
     if (notaPensamento.trim().isEmpty) return false;
@@ -228,10 +241,12 @@ class UsuarioNous {
   }
 
   String get criadoEmFormatado {
-    final dt = criadoEm.trim().isEmpty
-        ? DateTime.now()
-        : DateTime.tryParse(criadoEm);
-    if (dt == null) return criadoEm;
+    final dt = DateTime.tryParse(criadoEm.trim()) ??
+        DateTime.tryParse(validadoEm.trim()) ??
+        DateTime.tryParse(termosAceitosEm.trim());
+    if (dt == null) {
+      return criadoEm.trim().isNotEmpty ? criadoEm.trim() : 'Não registrado';
+    }
     final d = dt.day.toString().padLeft(2, '0');
     final m = dt.month.toString().padLeft(2, '0');
     return '$d/$m/${dt.year}';
@@ -311,6 +326,7 @@ class UsuarioNous {
     String? localNascimento,
     String? tipoSanguineo,
     String? estadoCivil,
+    String? sexo,
     String? cepResidencial,
     String? enderecoResidencial,
     String? numeroResidencial,
@@ -345,6 +361,8 @@ class UsuarioNous {
     String? notaPensamentoMusica,
     List<String>? possesExtras,
     List<String>? documentosExtras,
+    ConfiguracaoMotorista? cnhCondutor,
+    List<VeiculoMotorista>? veiculos,
   }) {
     return UsuarioNous(
       cpf: cpf,
@@ -360,6 +378,7 @@ class UsuarioNous {
       localNascimento: localNascimento ?? this.localNascimento,
       tipoSanguineo: tipoSanguineo ?? this.tipoSanguineo,
       estadoCivil: estadoCivil ?? this.estadoCivil,
+      sexo: sexo ?? this.sexo,
       cepResidencial: cepResidencial ?? this.cepResidencial,
       enderecoResidencial: enderecoResidencial ?? this.enderecoResidencial,
       numeroResidencial: numeroResidencial ?? this.numeroResidencial,
@@ -397,6 +416,8 @@ class UsuarioNous {
       notaPensamentoMusica: notaPensamentoMusica ?? this.notaPensamentoMusica,
       possesExtras: possesExtras ?? this.possesExtras,
       documentosExtras: documentosExtras ?? this.documentosExtras,
+      cnhCondutor: cnhCondutor ?? this.cnhCondutor,
+      veiculos: veiculos ?? this.veiculos,
     );
   }
 
@@ -415,6 +436,7 @@ class UsuarioNous {
       'localNascimento': localNascimento,
       'tipoSanguineo': tipoSanguineo,
       'estadoCivil': estadoCivil,
+      'sexo': sexo,
       'cepResidencial': cepResidencial,
       'enderecoResidencial': enderecoResidencial,
       'numeroResidencial': numeroResidencial,
@@ -449,6 +471,8 @@ class UsuarioNous {
       'notaPensamentoMusica': notaPensamentoMusica,
       'possesExtras': possesExtras,
       'documentosExtras': documentosExtras,
+      if (cnhCondutor != null) 'cnhCondutor': cnhCondutor!.toJson(),
+      'veiculos': veiculos.map((v) => v.toJson()).toList(),
     };
   }
 
@@ -472,6 +496,7 @@ class UsuarioNous {
       localNascimento: json['localNascimento'] as String? ?? '',
       tipoSanguineo: json['tipoSanguineo'] as String? ?? '',
       estadoCivil: json['estadoCivil'] as String? ?? '',
+      sexo: json['sexo'] as String? ?? '',
       cepResidencial: json['cepResidencial'] as String? ?? '',
       enderecoResidencial: json['enderecoResidencial'] as String? ?? '',
       numeroResidencial: json['numeroResidencial'] as String? ?? '',
@@ -557,6 +582,15 @@ class UsuarioNous {
               .map((e) => e.toString())
               .where((e) => e.trim().isNotEmpty)
               .toList(),
+      cnhCondutor: json['cnhCondutor'] is Map
+          ? ConfiguracaoMotorista.fromJson(
+              Map<String, dynamic>.from(json['cnhCondutor'] as Map),
+            )
+          : null,
+      veiculos: (json['veiculos'] as List<dynamic>? ?? const [])
+          .whereType<Map>()
+          .map((e) => VeiculoMotorista.fromJson(Map<String, dynamic>.from(e)))
+          .toList(),
     );
   }
 
@@ -668,6 +702,7 @@ class UsuarioNous {
       localNascimento: escolher(localNascimento, outro.localNascimento),
       tipoSanguineo: escolher(tipoSanguineo, outro.tipoSanguineo),
       estadoCivil: escolher(estadoCivil, outro.estadoCivil),
+      sexo: escolher(sexo, outro.sexo),
       cepResidencial: escolher(
         cepResidencial,
         outro.cepResidencial,
@@ -709,7 +744,7 @@ class UsuarioNous {
         quemPodeEnviarMensagens,
         outro.quemPodeEnviarMensagens,
       ),
-      criadoEm: criadoEm.isNotEmpty ? criadoEm : outro.criadoEm,
+      criadoEm: _escolherCriadoEmMaisAntigo(criadoEm, outro.criadoEm),
       atualizadoEm: usarOutro
           ? (outro.atualizadoEm.isNotEmpty ? outro.atualizadoEm : atualizadoEm)
           : (atualizadoEm.isNotEmpty ? atualizadoEm : outro.atualizadoEm),
@@ -751,6 +786,68 @@ class UsuarioNous {
           : (documentosExtras.isNotEmpty
               ? documentosExtras
               : outro.documentosExtras),
+      cnhCondutor: _mesclarCnh(cnhCondutor, outro.cnhCondutor, usarOutro),
+      veiculos: _mesclarVeiculos(veiculos, outro.veiculos, usarOutro),
     );
+  }
+
+  static String _escolherCriadoEmMaisAntigo(String localVal, String outroVal) {
+    final l = localVal.trim();
+    final o = outroVal.trim();
+    if (l.isEmpty) return o;
+    if (o.isEmpty) return l;
+    final dtL = DateTime.tryParse(l);
+    final dtO = DateTime.tryParse(o);
+    if (dtL != null && dtO != null) {
+      return dtO.isBefore(dtL) ? o : l;
+    }
+    return l;
+  }
+
+  static ConfiguracaoMotorista? _mesclarCnh(
+    ConfiguracaoMotorista? local,
+    ConfiguracaoMotorista? outro,
+    bool usarOutro,
+  ) {
+    if (local == null) return outro;
+    if (outro == null) return local;
+    final dtL = local.atualizadaEm;
+    final dtO = outro.atualizadaEm;
+    if (dtO != null && dtL != null) {
+      if (dtO.isAfter(dtL)) return outro;
+      if (dtL.isAfter(dtO)) return local;
+    }
+    return usarOutro ? outro : local;
+  }
+
+  static List<VeiculoMotorista> _mesclarVeiculos(
+    List<VeiculoMotorista> locais,
+    List<VeiculoMotorista> outros,
+    bool usarOutro,
+  ) {
+    final mapa = <String, VeiculoMotorista>{};
+    for (final v in locais) {
+      if (v.id.isNotEmpty) mapa[v.id] = v;
+    }
+    for (final v in outros) {
+      if (v.id.isEmpty) continue;
+      final anterior = mapa[v.id];
+      if (anterior == null) {
+        mapa[v.id] = v;
+      } else {
+        final dtA = anterior.atualizadaEm;
+        final dtV = v.atualizadaEm;
+        if (dtV != null && dtA != null) {
+          if (dtV.isAfter(dtA) || (dtV == dtA && usarOutro)) {
+            mapa[v.id] = v;
+          }
+        } else if (dtV != null && dtA == null) {
+          mapa[v.id] = v;
+        } else if (usarOutro && dtA == null) {
+          mapa[v.id] = v;
+        }
+      }
+    }
+    return mapa.values.toList();
   }
 }

@@ -4,6 +4,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:nous/src/core/services/preferencias_soberanas_service.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/features/auth/models/usuario_nous.dart';
+import 'package:nous/src/features/busca/services/mapa_espelhamento_service.dart';
+import 'package:nous/src/features/busca/services/notificacao_rotas_android_service.dart';
+import 'package:nous/src/features/delivery/models/configuracao_motorista.dart';
+import 'package:nous/src/features/delivery/models/veiculo_motorista.dart';
+import 'package:nous/src/features/delivery/services/delivery_service.dart';
 import 'package:nous/src/features/auth/providers/helpers/auth_conta_sincronizacao_helper.dart';
 import 'package:nous/src/features/auth/providers/helpers/auth_emails_helper.dart';
 import 'package:nous/src/features/auth/providers/helpers/auth_perfil_operacoes_helper.dart';
@@ -245,6 +250,7 @@ class AuthProvider extends ChangeNotifier {
       nome: nome.trim(),
       apelido: nome.trim(),
       dataNascimento: dataNascimento.trim(),
+      criadoEm: DateTime.now().toIso8601String(),
     );
     await _finalizarAssociacaoConta(conta, atualizarCache: true);
   }
@@ -264,6 +270,7 @@ class AuthProvider extends ChangeNotifier {
       apelido: apelidoLimpo,
       nomeDeUsuario: usernameLimpo,
       dataNascimento: '',
+      criadoEm: DateTime.now().toIso8601String(),
     );
     await _finalizarAssociacaoConta(conta);
   }
@@ -594,11 +601,14 @@ class AuthProvider extends ChangeNotifier {
     String? localNascimento,
     String? tipoSanguineo,
     String? estadoCivil,
+    String? sexo,
     String? cepResidencial,
     String? enderecoResidencial,
     String? numeroResidencial,
     List<String>? possesExtras,
     List<String>? documentosExtras,
+    ConfiguracaoMotorista? cnhCondutor,
+    List<VeiculoMotorista>? veiculos,
   }) async {
     final conta = _contaAtual;
     if (conta == null) return;
@@ -610,11 +620,14 @@ class AuthProvider extends ChangeNotifier {
       localNascimento: localNascimento,
       tipoSanguineo: tipoSanguineo,
       estadoCivil: estadoCivil,
+      sexo: sexo,
       cepResidencial: cepResidencial,
       enderecoResidencial: enderecoResidencial,
       numeroResidencial: numeroResidencial,
       possesExtras: possesExtras,
       documentosExtras: documentosExtras,
+      cnhCondutor: cnhCondutor,
+      veiculos: veiculos,
       propagarUsuarioAtualizado: _propagarUsuarioAtualizado,
     );
     notifyListeners();
@@ -660,6 +673,12 @@ class AuthProvider extends ChangeNotifier {
     _dadosReveladosDono = {};
     _modoVisitante = false;
     ThemeController.desvincularUsuario();
+    DeliveryService.corridaAtivaNotifier.value = null;
+    DeliveryService.corridaSolicitadaAtivaNotifier.value = null;
+    DeliveryService.novaOfertaNotifier.value = null;
+    MapaEspelhamentoService.instancia.limparSessaoCompleta();
+    unawaited(NotificacaoRotasAndroidService.atualizarCorridaSolicitada(null));
+    unawaited(NotificacaoRotasAndroidService.atualizarRotaPropria(ativa: false));
     ClienteRedeLocal().notificarLogout();
     unawaited(ClienteRedeLocal().desconectar(manual: true));
     ClienteRedeLocal().pararDescoberta();

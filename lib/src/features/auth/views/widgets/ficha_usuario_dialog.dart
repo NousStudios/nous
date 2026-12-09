@@ -16,6 +16,8 @@ import 'package:nous/src/features/auth/views/widgets/ficha_usuario/bloco_emails_
 import 'package:nous/src/features/auth/views/widgets/ficha_usuario/bloco_lojas_usuario.dart';
 import 'package:nous/src/features/auth/views/widgets/ficha_usuario/bloco_registro_conta_usuario.dart';
 import 'package:nous/src/features/auth/views/widgets/ficha_usuario/bloco_registros_identidade_usuario.dart';
+import 'package:nous/src/features/pdv/models/loja.dart';
+import 'package:nous/src/features/pdv/models/membro_loja.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:nous/src/features/pdv/services/imagem_service.dart';
 import 'package:nous/src/features/pdv/views/widgets/opcoes_imagem_dialog.dart';
@@ -82,6 +84,7 @@ class _FichaUsuarioConteudoState extends State<_FichaUsuarioConteudo> {
   late final TextEditingController _localNascController;
   late final TextEditingController _tipoSanguineoController;
   late final TextEditingController _estadoCivilController;
+  late final TextEditingController _sexoController;
   late final TextEditingController _cepResidencialController;
   late final TextEditingController _enderecoResidencialController;
   late final TextEditingController _numeroResidencialController;
@@ -110,6 +113,8 @@ class _FichaUsuarioConteudoState extends State<_FichaUsuarioConteudo> {
         TextEditingController(text: widget.usuarioInicial.tipoSanguineo);
     _estadoCivilController =
         TextEditingController(text: widget.usuarioInicial.estadoCivil);
+    _sexoController =
+        TextEditingController(text: widget.usuarioInicial.sexo);
     _cepResidencialController =
         TextEditingController(text: widget.usuarioInicial.cepResidencial);
     _enderecoResidencialController =
@@ -130,6 +135,7 @@ class _FichaUsuarioConteudoState extends State<_FichaUsuarioConteudo> {
     _localNascController.dispose();
     _tipoSanguineoController.dispose();
     _estadoCivilController.dispose();
+    _sexoController.dispose();
     _cepResidencialController.dispose();
     _enderecoResidencialController.dispose();
     _numeroResidencialController.dispose();
@@ -159,6 +165,7 @@ class _FichaUsuarioConteudoState extends State<_FichaUsuarioConteudo> {
     _localNascController.text = atual.localNascimento;
     _tipoSanguineoController.text = atual.tipoSanguineo;
     _estadoCivilController.text = atual.estadoCivil;
+    _sexoController.text = atual.sexo;
     _cepResidencialController.text = atual.cepResidencial;
     _enderecoResidencialController.text = atual.enderecoResidencial;
     _numeroResidencialController.text = atual.numeroResidencial;
@@ -200,6 +207,7 @@ class _FichaUsuarioConteudoState extends State<_FichaUsuarioConteudo> {
     final local = _localNascController.text.trim();
     final sangue = _tipoSanguineoController.text.trim();
     final estadoCiv = _estadoCivilController.text.trim();
+    final sexo = _sexoController.text.trim();
     final cepRes = _cepResidencialController.text.trim();
     final enderecoRes = _enderecoResidencialController.text.trim();
     final numeroRes = _numeroResidencialController.text.trim();
@@ -211,6 +219,7 @@ class _FichaUsuarioConteudoState extends State<_FichaUsuarioConteudo> {
       localNascimento: local,
       tipoSanguineo: sangue,
       estadoCivil: estadoCiv,
+      sexo: sexo,
       cepResidencial: cepRes,
       enderecoResidencial: enderecoRes,
       numeroResidencial: numeroRes,
@@ -225,6 +234,7 @@ class _FichaUsuarioConteudoState extends State<_FichaUsuarioConteudo> {
         localNascimento: local,
         tipoSanguineo: sangue,
         estadoCivil: estadoCiv,
+        sexo: sexo,
         cepResidencial: cepRes,
         enderecoResidencial: enderecoRes,
         numeroResidencial: numeroRes,
@@ -310,8 +320,34 @@ class _FichaUsuarioConteudoState extends State<_FichaUsuarioConteudo> {
         ImagemService.resolverCaminhoExistente(contaAtualizada.foto);
 
     final clienteMesmoCpf = pdv.buscarClientePorCpf(contaAtualizada.cpf);
-    final lojasAdmin = pdv.lojasQueAdministro;
-    final lojasParticipa = pdv.lojasQueParticipo;
+    final cpfAlvoDigitos = CpfValidator.onlyDigits(contaAtualizada.cpf);
+    final List<Loja> lojasAdmin;
+    final List<Loja> lojasParticipa;
+    if (ehProprioUsuario) {
+      lojasAdmin = pdv.lojasQueAdministro;
+      lojasParticipa = pdv.lojasQueParticipo;
+    } else {
+      lojasAdmin = pdv.lojas.where((l) {
+        if (l.excluido) return false;
+        if (CpfValidator.onlyDigits(l.cpfDonoOriginal) == cpfAlvoDigitos) {
+          return true;
+        }
+        return l.membros.any(
+          (m) =>
+              CpfValidator.onlyDigits(m.cpf) == cpfAlvoDigitos &&
+              (m.papel == PapelMembro.dono ||
+                  m.papel == PapelMembro.socio ||
+                  m.papel == PapelMembro.admin),
+        );
+      }).toList();
+      final idsAdmin = lojasAdmin.map((l) => l.id).toSet();
+      lojasParticipa = pdv.lojas.where((l) {
+        if (l.excluido || idsAdmin.contains(l.id)) return false;
+        return l.membros.any(
+          (m) => CpfValidator.onlyDigits(m.cpf) == cpfAlvoDigitos,
+        );
+      }).toList();
+    }
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(20),
@@ -366,6 +402,7 @@ class _FichaUsuarioConteudoState extends State<_FichaUsuarioConteudo> {
             localNascController: _localNascController,
             tipoSanguineoController: _tipoSanguineoController,
             estadoCivilController: _estadoCivilController,
+            sexoController: _sexoController,
             cepResidencialController: _cepResidencialController,
             enderecoResidencialController: _enderecoResidencialController,
             numeroResidencialController: _numeroResidencialController,
@@ -404,7 +441,21 @@ class _FichaUsuarioConteudoState extends State<_FichaUsuarioConteudo> {
                     await auth.atualizarDadosPessoais(
                       possesExtras: atualizado.possesExtras,
                       documentosExtras: atualizado.documentosExtras,
+                      cnhCondutor: atualizado.cnhCondutor,
+                      veiculos: atualizado.veiculos,
                     );
+                    for (final loja in lojasAdmin.where((l) => l.ehFretesEViagens)) {
+                      final cfg = loja.configuracaoMotorista;
+                      if (cfg != null) {
+                        await pdv.atualizarConfiguracaoMotorista(
+                          loja.id,
+                          cfg.copyWith(
+                            veiculos: atualizado.veiculos,
+                            atualizadaEm: DateTime.now().toUtc(),
+                          ),
+                        );
+                      }
+                    }
                     if (mounted) {
                       setState(() => _usuario = auth.contaAtual ?? atualizado);
                     }

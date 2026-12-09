@@ -8,6 +8,7 @@ import 'package:nous/src/core/services/banco_dados_service.dart';
 import 'package:nous/src/core/services/criptografia_service.dart';
 import 'package:nous/src/core/services/navigator_key_service.dart';
 import 'package:nous/src/features/auth/services/contas_nous_service.dart';
+import 'package:nous/src/features/busca/views/busca_mapa_view.dart';
 import 'package:nous/src/features/chat/models/mensagem_chat.dart';
 import 'package:nous/src/features/chat/services/chat_media_service.dart';
 import 'package:nous/src/features/chat/services/chat_service.dart';
@@ -42,6 +43,7 @@ class NotificacaoAndroidService {
 
   static final FlutterLocalNotificationsPlugin _notificationsPlugin =
       FlutterLocalNotificationsPlugin();
+  static FlutterLocalNotificationsPlugin get plugin => _notificationsPlugin;
   static bool _inicializado = false;
 
   static const String canalId = 'nous_chat_mensagens_v9';
@@ -124,6 +126,17 @@ class NotificacaoAndroidService {
       if (payloadStr == null || payloadStr.isEmpty) return;
 
       final payload = jsonDecode(payloadStr) as Map<String, dynamic>;
+      final tipo = payload['tipo'] as String? ?? '';
+      if (tipo == 'abrir_mapa_corrida' || tipo == 'abrir_mapa_rota') {
+        if (!BuscaMapaView.telaAberta) {
+          final nav = NavigatorKeyService.navigatorKey.currentState;
+          nav?.push(
+            MaterialPageRoute(builder: (_) => const BuscaMapaView()),
+          );
+        }
+        return;
+      }
+
       final conversaId = payload['conversaId'] as String? ?? '';
       final destinatarioId = payload['destinatarioId'] as String? ?? '';
       final remetenteOriginalId = payload['remetenteId'] as String? ?? '';

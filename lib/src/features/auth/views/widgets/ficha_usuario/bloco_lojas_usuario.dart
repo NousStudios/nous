@@ -1,10 +1,15 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/core/widgets/texto_rolante.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/membro_loja.dart';
+import 'package:nous/src/features/pdv/services/imagem_service.dart';
+import 'package:nous/src/features/pdv/views/vitrine_loja_view.dart';
 
-/// Bloco que lista as lojas e coletivos que o usuário administra ou participa.
+/// Bloco que exibe em scroll horizontal as logos das lojas e coletivos que o
+/// usuário administra ou participa, abrindo o perfil público ao clicar.
 class BlocoLojasUsuario extends StatelessWidget {
   final AppTheme theme;
   final String cpfUsuario;
@@ -52,42 +57,95 @@ class BlocoLojasUsuario extends StatelessWidget {
     return 'Membro';
   }
 
-  Widget _linhaLoja(String nomeLoja, String cargo) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Expanded(
-            flex: 6,
-            child: TextoRolante(
-              texto: nomeLoja,
-              style: theme.getTextStyle(
-                fontSize: 12,
-                color: theme.secondaryTextColor,
-              ),
+  List<Loja> get _todasLojasUnicas {
+    final mapa = <String, Loja>{};
+    for (final l in lojasAdmin) {
+      mapa[l.id] = l;
+    }
+    for (final l in lojasParticipa) {
+      mapa.putIfAbsent(l.id, () => l);
+    }
+    return mapa.values.toList();
+  }
+
+  void _abrirPerfilPublico(BuildContext context, Loja loja) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => VitrineLojaView(
+          lojaId: loja.id,
+          lojaFallback: loja,
+        ),
+      ),
+    );
+  }
+
+  Widget _cardLojaHorizontal(BuildContext context, Loja loja) {
+    final cargo = _obterCargoUsuarioNaLoja(loja, cpfUsuario);
+    final logoResolvida = ImagemService.resolverCaminhoExistente(loja.logo);
+    final inicial =
+        loja.nome.trim().isNotEmpty ? loja.nome.trim()[0].toUpperCase() : '?';
+
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: () => _abrirPerfilPublico(context, loja),
+      child: Container(
+        width: 102,
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+        decoration: BoxDecoration(
+          color: theme.cardBackgroundColor.withValues(alpha: 0.7),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: theme.borderColor.withValues(alpha: 0.6)),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            CircleAvatar(
+              radius: 24,
+              backgroundColor: theme.borderColor.withValues(alpha: 0.25),
+              backgroundImage: logoResolvida != null
+                  ? FileImage(File(logoResolvida))
+                  : null,
+              child: logoResolvida == null
+                  ? Text(
+                      inicial,
+                      style: theme.getTextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: theme.textColor,
+                      ),
+                    )
+                  : null,
             ),
-          ),
-          const SizedBox(width: 8),
-          Flexible(
-            flex: 4,
-            child: TextoRolante(
-              texto: cargo,
-              textAlign: TextAlign.right,
+            const SizedBox(height: 6),
+            TextoRolante(
+              texto: loja.nome,
+              textAlign: TextAlign.center,
               style: theme.getTextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
                 color: theme.textColor,
               ),
             ),
-          ),
-        ],
+            const SizedBox(height: 2),
+            Text(
+              cargo,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: theme.getTextStyle(
+                fontSize: 10,
+                color: theme.secondaryTextColor,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final lojas = _todasLojasUnicas;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(vertical: 12),
@@ -96,9 +154,9 @@ class BlocoLojasUsuario extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.only(bottom: 10, left: 16, right: 16),
             child: Text(
-              'Lojas e Coletivos',
+              'Lojas e Coletivos (${lojas.length})',
               textAlign: TextAlign.center,
               style: theme.getTextStyle(
                 fontSize: 13,
@@ -107,7 +165,7 @@ class BlocoLojasUsuario extends StatelessWidget {
               ),
             ),
           ),
-          if (lojasAdmin.isEmpty && lojasParticipa.isEmpty)
+          if (lojas.isEmpty)
             Padding(
               padding: const EdgeInsets.all(8),
               child: Text(
@@ -119,45 +177,17 @@ class BlocoLojasUsuario extends StatelessWidget {
                 ),
               ),
             )
-          else ...[
-            if (lojasAdmin.isNotEmpty) ...[
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 2,
-                ),
-                child: Text(
-                  'Administra:',
-                  style: theme.getTextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: theme.textColor,
-                  ),
-                ),
+          else
+            SizedBox(
+              height: 114,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                itemCount: lojas.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 10),
+                itemBuilder: (ctx, i) => _cardLojaHorizontal(ctx, lojas[i]),
               ),
-              for (final l in lojasAdmin)
-                _linhaLoja(l.nome, _obterCargoUsuarioNaLoja(l, cpfUsuario)),
-            ],
-            if (lojasParticipa.isNotEmpty) ...[
-              const SizedBox(height: 6),
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 2,
-                ),
-                child: Text(
-                  'Participa:',
-                  style: theme.getTextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: theme.textColor,
-                  ),
-                ),
-              ),
-              for (final l in lojasParticipa)
-                _linhaLoja(l.nome, _obterCargoUsuarioNaLoja(l, cpfUsuario)),
-            ],
-          ],
+            ),
         ],
       ),
     );

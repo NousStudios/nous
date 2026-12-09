@@ -34,12 +34,20 @@ class BuscaMapaSessaoHelper {
 
     c.carregando = false;
     c.compartilharLocalizacaoTempoReal =
-        await BuscaMapaHistoricoHelper.carregarCompartilharLocalizacao();
+        await BuscaMapaHistoricoHelper.carregarCompartilharLocalizacao(
+      cpf: c.cpfAtivo,
+    );
     c.exibirLocalUsuario =
-        await BuscaMapaHistoricoHelper.carregarExibirLocalUsuario();
-    c.historicoBusca = await BuscaMapaHistoricoHelper.carregarHistorico();
+        await BuscaMapaHistoricoHelper.carregarExibirLocalUsuario(
+      cpf: c.cpfAtivo,
+    );
+    c.historicoBusca = await BuscaMapaHistoricoHelper.carregarHistorico(
+      cpf: c.cpfAtivo,
+    );
 
-    final ultimaPos = await BuscaMapaHistoricoHelper.carregarUltimaPosicao();
+    final ultimaPos = await BuscaMapaHistoricoHelper.carregarUltimaPosicao(
+      cpf: c.cpfAtivo,
+    );
     if (ultimaPos != null && c.posicaoUsuario == null) {
       c.posicaoUsuario = ultimaPos.coordenada;
       c.origemRota = ultimaPos.coordenada;
@@ -72,6 +80,7 @@ class BuscaMapaSessaoHelper {
         BuscaMapaHistoricoHelper.salvarUltimaPosicao(
           posEfetiva,
           c.enderecoUsuarioResumo,
+          cpf: c.cpfAtivo,
         ),
       );
       if (pos != null) {

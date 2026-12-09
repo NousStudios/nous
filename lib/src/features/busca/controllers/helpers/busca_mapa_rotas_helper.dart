@@ -9,6 +9,7 @@ import 'package:nous/src/features/busca/controllers/helpers/busca_mapa_projetos_
 import 'package:nous/src/features/busca/models/projeto_comunitario.dart';
 import 'package:nous/src/features/busca/services/mapa_espelhamento_service.dart';
 import 'package:nous/src/features/busca/services/mapa_geo_service.dart';
+import 'package:nous/src/features/busca/services/notificacao_rotas_android_service.dart';
 
 class BuscaMapaRotasHelper {
   const BuscaMapaRotasHelper._();
@@ -149,8 +150,23 @@ class BuscaMapaRotasHelper {
         estaDisposto: estaDisposto,
       );
       _publicarEspelhamento(c, ativo: true);
+      final passos = c.rotaAtual?.passos ?? const [];
+      final passo = (c.indicePassoAtual >= 0 && c.indicePassoAtual < passos.length)
+          ? passos[c.indicePassoAtual]
+          : null;
+      unawaited(
+        NotificacaoRotasAndroidService.atualizarRotaPropria(
+          ativa: true,
+          destinoLabel: c.destinoRotaLabel,
+          instrucaoAtual: passo?.instrucao ?? '',
+          duracaoFormatada: c.rotaAtual?.duracaoFormatada ?? '',
+          distanciaFormatada: c.rotaAtual?.distanciaFormatada ?? '',
+          horarioChegada: c.rotaAtual?.horarioChegadaFormatado ?? '',
+        ),
+      );
     } else {
       _publicarEspelhamento(c, ativo: false);
+      unawaited(NotificacaoRotasAndroidService.atualizarRotaPropria(ativa: false));
       _moverCameraSuave(
         c,
         c.posicaoUsuario ?? c.centroReferencia,
@@ -235,6 +251,7 @@ class BuscaMapaRotasHelper {
     if (estavaNavegando) {
       _publicarEspelhamento(c, ativo: false);
     }
+    unawaited(NotificacaoRotasAndroidService.atualizarRotaPropria(ativa: false));
     notificar();
   }
 

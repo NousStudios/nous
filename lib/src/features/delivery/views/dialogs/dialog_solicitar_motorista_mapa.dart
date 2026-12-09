@@ -7,6 +7,7 @@ import 'package:nous/src/features/auth/providers/auth_provider.dart';
 import 'package:nous/src/features/delivery/models/configuracao_motorista.dart';
 import 'package:nous/src/features/delivery/models/corrida_frete.dart';
 import 'package:nous/src/features/delivery/models/veiculo_motorista.dart';
+import 'package:nous/src/features/delivery/services/calculo_tarifa_frete_helper.dart';
 import 'package:nous/src/features/delivery/services/delivery_service.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
@@ -92,32 +93,51 @@ class _DialogSolicitarMotoristaMapaState
     extends State<DialogSolicitarMotoristaMapa> {
   late final TextEditingController _valorCtrl;
   late final TextEditingController _obsCtrl;
+  late final TextEditingController _itemDescCtrl;
+  bool _ehPassageiros = true;
+  int _qtdPassageiros = 1;
+  String _porteItem = 'Pequeno';
+  bool _itemFragil = false;
   bool _precisaBag = false;
   bool _precisaCapaceteExtra = false;
   bool _enviando = false;
+  double _mediaKmSugerida = CalculoTarifaFreteHelper.valorPorKmFallback;
 
   @override
   void initState() {
     super.initState();
-    _precisaBag = widget.tipoCorrida != TipoCorridaFrete.viagemPassageiro;
+    _ehPassageiros = widget.tipoCorrida == TipoCorridaFrete.viagemPassageiro;
+    _precisaBag = !_ehPassageiros;
     _precisaCapaceteExtra =
-        widget.tipoCorrida == TipoCorridaFrete.viagemPassageiro &&
-            widget.modalidadePreferida == TipoVeiculo.moto;
-    final sugestao = (widget.distanciaKm * 2.5).clamp(8.0, 250.0);
+        _ehPassageiros && widget.modalidadePreferida == TipoVeiculo.moto;
+    final pdv = context.read<PdvProvider>();
+    _mediaKmSugerida = CalculoTarifaFreteHelper.calcularMediaValorPorKm(
+      _todosPerfisDisponiveis(pdv),
+      modalidade: widget.modalidadePreferida,
+    );
+    final resumoInicial = CalculoTarifaFreteHelper.calcularTarifa(
+      distanciaViagemKm: widget.distanciaKm,
+      valorPorKm: _mediaKmSugerida,
+      valorMinimo: 8.0,
+    );
     _valorCtrl = TextEditingController(
-      text: sugestao.toStringAsFixed(2).replaceAll('.', ','),
+      text: resumoInicial.valorTotalCliente
+          .toStringAsFixed(2)
+          .replaceAll('.', ','),
     );
     _obsCtrl = TextEditingController();
+    _itemDescCtrl = TextEditingController();
   }
 
   @override
   void dispose() {
     _valorCtrl.dispose();
     _obsCtrl.dispose();
+    _itemDescCtrl.dispose();
     super.dispose();
   }
 
-  List<Loja> _motoristasCompativeis(PdvProvider pdv) {
+  List<Loja> _todosPerfisDisponiveis(PdvProvider pdv) {
     final todas = <Loja>[
       ...pdv.lojas,
       if (ClienteRedeLocal().lojaSincronizada != null)
@@ -135,6 +155,8 @@ class _DialogSolicitarMotoristaMapaState
           email: '',
           categorias: 'Fretes e Viagens',
           tags: '',
+          latitude: m.coord?.latitude,
+          longitude: m.coord?.longitude,
           configuracaoMotorista: ConfiguracaoMotorista(
             online: m.online,
             temBag: m.temBag,
@@ -156,8 +178,11 @@ class _DialogSolicitarMotoristaMapaState
       }),
     ];
     final vistos = <String>{};
-    return todas.where((l) {
-      if (l.id.isEmpty || !vistos.add(l.id)) return false;
+    return todas.where((l) => l.id.isNotEmpty && vistos.add(l.id)).toList();
+  }
+
+  List<Loja> _motoristasCompativeis(PdvProvider pdv) {
+    return _todosPerfisDisponiveis(pdv).where((l) {
       if (!l.ehFretesEViagens) return false;
       final cfg = l.configuracaoMotorista;
       if (cfg == null || !cfg.online) return false;
@@ -171,20 +196,48 @@ class _DialogSolicitarMotoristaMapaState
     }).toList();
   }
 
-  double _estimarParaMotorista(Loja motorista) {
-    final cfg = motorista.configuracaoMotorista;
-    if (cfg == null) return 0.0;
-    var calc = widget.distanciaKm * cfg.valorPorKm;
-    if (calc < cfg.valorMinimoCorrida) calc = cfg.valorMinimoCorrida;
+  double _distanciaDeslocamentoParaMotorista(Loja motorista) {
+    final origem = widget.origemCoord;
+    if (origem == null) return 0.0;
+    final cpfNorm = motorista.cpfDonoOriginal.replaceAll(RegExp(r'\D'), '');
+    final coordGps =
+        DeliveryService.motoristasOnlineGpsNotifier.value[cpfNorm]?.coord;
+    final coordLoja =
+        (motorista.latitude != null && motorista.longitude != null)
+            ? LatLng(motorista.latitude!, motorista.longitude!)
+            : null;
+    final coordMotorista = coordGps ?? coordLoja;
+    if (coordMotorista == null) return 0.0;
+    return CalculoTarifaFreteHelper.calcularDistanciaKm(coordMotorista, origem);
+  }
 
+  ResumoTarifaFrete _calcularResumoParaMotorista(Loja motorista) {
+    final cfg = motorista.configuracaoMotorista;
+    if (cfg == null) {
+      return const ResumoTarifaFrete(
+        distanciaDeslocamentoKm: 0.0,
+        distanciaViagemKm: 0.0,
+        valorMotoristaLiquido: 0.0,
+        taxaPlataformaValor: 0.0,
+        valorTotalCliente: 0.0,
+      );
+    }
+    var taxasCond = 0.0;
     final destLower = widget.destinoLabel.toLowerCase();
     for (final cond in cfg.taxasCondominios) {
       final nome = cond.nomeCondominio.trim().toLowerCase();
       if (nome.isNotEmpty && destLower.contains(nome)) {
-        calc += cond.valor;
+        taxasCond += cond.valor;
       }
     }
-    return calc;
+    final deslocKm = _distanciaDeslocamentoParaMotorista(motorista);
+    return CalculoTarifaFreteHelper.calcularTarifa(
+      distanciaViagemKm: widget.distanciaKm,
+      distanciaDeslocamentoKm: deslocKm,
+      valorPorKm: cfg.valorPorKm > 0 ? cfg.valorPorKm : _mediaKmSugerida,
+      valorMinimo: cfg.valorMinimoCorrida,
+      taxasExtras: taxasCond,
+    );
   }
 
   Future<void> _enviarSolicitacao({Loja? motoristaDirecionado}) async {
@@ -197,19 +250,31 @@ class _DialogSolicitarMotoristaMapaState
           _valorCtrl.text.trim().replaceAll(',', '.'),
         ) ??
         0.0;
-    final valorMotorista = motoristaDirecionado != null
-        ? _estimarParaMotorista(motoristaDirecionado)
-        : 0.0;
-    final valorFinal = valorMotorista > 0 ? valorMotorista : valorDigitado;
+    final resumo = motoristaDirecionado != null
+        ? _calcularResumoParaMotorista(motoristaDirecionado)
+        : CalculoTarifaFreteHelper.decomporValorTotal(
+            valorTotalCliente: valorDigitado,
+            distanciaViagemKm: widget.distanciaKm,
+          );
+    final valorFinal =
+        resumo.valorTotalCliente > 0 ? resumo.valorTotalCliente : valorDigitado;
 
     final corrida = CorridaFrete(
       id: 'corr_${agora.millisecondsSinceEpoch}',
       codigoExibicao: '#${agora.millisecondsSinceEpoch % 10000}',
-      tipo: widget.tipoCorrida,
+      tipo: _ehPassageiros
+          ? TipoCorridaFrete.viagemPassageiro
+          : TipoCorridaFrete.freteAvulso,
       status: StatusCorridaFrete.aguardando,
       modalidadeSolicitada: widget.modalidadePreferida,
       precisaBag: _precisaBag,
       precisaCapaceteExtra: _precisaCapaceteExtra,
+      ehTransportePassageiros: _ehPassageiros,
+      quantidadePassageiros: _ehPassageiros ? _qtdPassageiros : 0,
+      descricaoItemTransportado:
+          _ehPassageiros ? '' : _itemDescCtrl.text.trim(),
+      porteItem: _ehPassageiros ? '' : _porteItem,
+      itemFragil: _ehPassageiros ? false : _itemFragil,
       solicitanteCpf: auth.cpf,
       solicitanteNome: auth.contaAtual?.nome ?? 'Usuário Nous',
       solicitanteTelefone: '',
@@ -226,8 +291,12 @@ class _DialogSolicitarMotoristaMapaState
       destinoLat: widget.destinoCoord?.latitude,
       destinoLng: widget.destinoCoord?.longitude,
       distanciaKm: widget.distanciaKm,
+      distanciaDeslocamentoKm: resumo.distanciaDeslocamentoKm,
       duracaoMinutos: widget.duracaoMinutos,
       valorProposto: valorFinal,
+      taxaPlataformaPercentual: resumo.taxaPlataformaPercentual,
+      taxaPlataformaValor: resumo.taxaPlataformaValor,
+      valorMotoristaLiquido: resumo.valorMotoristaLiquido,
       observacoes: _obsCtrl.text.trim(),
       criadaEm: agora,
       atualizadaEm: agora,
@@ -316,22 +385,189 @@ class _DialogSolicitarMotoristaMapaState
                 ),
               ),
               const SizedBox(height: 12),
+              Text(
+                'O que será transportado?',
+                style: theme.getTextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: theme.secondaryTextColor,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  Expanded(
+                    child: _botaoSegmentado(
+                      theme,
+                      icone: Icons.person_rounded,
+                      label: 'Passageiros',
+                      ativo: _ehPassageiros,
+                      onTap: () => setState(() {
+                        _ehPassageiros = true;
+                        _precisaBag = false;
+                        _precisaCapaceteExtra =
+                            widget.modalidadePreferida == TipoVeiculo.moto;
+                      }),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _botaoSegmentado(
+                      theme,
+                      icone: Icons.inventory_2_outlined,
+                      label: 'Itens / Frete',
+                      ativo: !_ehPassageiros,
+                      onTap: () => setState(() {
+                        _ehPassageiros = false;
+                        _precisaBag = true;
+                        _precisaCapaceteExtra = false;
+                      }),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              if (_ehPassageiros) ...[
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: theme.backgroundColor.withValues(alpha: 0.45),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: theme.borderColor.withValues(alpha: 0.6),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.groups_rounded,
+                        size: 18,
+                        color: theme.textColor,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Passageiros',
+                          style: theme.getTextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: theme.textColor,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        onPressed: _qtdPassageiros > 1
+                            ? () => setState(() => _qtdPassageiros--)
+                            : null,
+                        icon: Icon(
+                          Icons.remove_circle_outline_rounded,
+                          size: 20,
+                          color: _qtdPassageiros > 1
+                              ? theme.textColor
+                              : theme.secondaryTextColor,
+                        ),
+                      ),
+                      Text(
+                        '$_qtdPassageiros',
+                        style: theme.getTextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color: theme.textColor,
+                        ),
+                      ),
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        onPressed: _qtdPassageiros <
+                                (widget.modalidadePreferida == TipoVeiculo.moto
+                                    ? 2
+                                    : 6)
+                            ? () => setState(() => _qtdPassageiros++)
+                            : null,
+                        icon: Icon(
+                          Icons.add_circle_outline_rounded,
+                          size: 20,
+                          color: theme.textColor,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ] else ...[
+                ThemedTextField(
+                  theme: theme,
+                  controller: _itemDescCtrl,
+                  label: 'O que será transportado?',
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    for (final porte in const ['Pequeno', 'Médio', 'Grande'])
+                      Expanded(
+                        child: Padding(
+                          padding: EdgeInsets.only(
+                            right: porte == 'Grande' ? 0 : 6,
+                          ),
+                          child: ChoiceChip(
+                            selected: _porteItem == porte,
+                            onSelected: (_) =>
+                                setState(() => _porteItem = porte),
+                            label: Center(
+                              child: Text(
+                                porte,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.getTextStyle(fontSize: 11),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 10),
               ThemedTextField(
                 theme: theme,
                 controller: _valorCtrl,
-                label: 'Valor proposto da rota (R\$)',
+                label: 'Valor total proposto (R\$)',
                 tipoDeTeclado:
                     const TextInputType.numberWithOptions(decimal: true),
+              ),
+              const SizedBox(height: 6),
+              ValueListenableBuilder<TextEditingValue>(
+                valueListenable: _valorCtrl,
+                builder: (_, _, _) {
+                  final val = double.tryParse(
+                        _valorCtrl.text.trim().replaceAll(',', '.'),
+                      ) ??
+                      0.0;
+                  final dec = CalculoTarifaFreteHelper.decomporValorTotal(
+                    valorTotalCliente: val,
+                    distanciaViagemKm: widget.distanciaKm,
+                  );
+                  return Text(
+                    'Média da categoria: R\$ ${_mediaKmSugerida.toStringAsFixed(2).replaceAll('.', ',')}/km • Motorista: R\$ ${dec.valorMotoristaLiquido.toStringAsFixed(2).replaceAll('.', ',')} • Taxa Nous (1%): R\$ ${dec.taxaPlataformaValor.toStringAsFixed(2).replaceAll('.', ',')}',
+                    style: theme.getTextStyle(
+                      fontSize: 10.5,
+                      color: theme.secondaryTextColor,
+                    ),
+                  );
+                },
               ),
               const SizedBox(height: 10),
               ThemedTextField(
                 theme: theme,
                 controller: _obsCtrl,
-                label: 'Observações / referência (opcional)',
+                label: 'Observações / referência',
               ),
               const SizedBox(height: 10),
               Wrap(
                 spacing: 8,
+                runSpacing: 6,
                 children: [
                   FilterChip(
                     selected: _precisaBag,
@@ -341,14 +577,25 @@ class _DialogSolicitarMotoristaMapaState
                       style: theme.getTextStyle(fontSize: 11),
                     ),
                   ),
-                  if (widget.modalidadePreferida == TipoVeiculo.moto ||
-                      widget.tipoCorrida == TipoCorridaFrete.viagemPassageiro)
+                  if (_ehPassageiros &&
+                      (widget.modalidadePreferida == TipoVeiculo.moto ||
+                          widget.tipoCorrida ==
+                              TipoCorridaFrete.viagemPassageiro))
                     FilterChip(
                       selected: _precisaCapaceteExtra,
                       onSelected: (v) =>
                           setState(() => _precisaCapaceteExtra = v),
                       label: Text(
                         'Capacete Extra',
+                        style: theme.getTextStyle(fontSize: 11),
+                      ),
+                    ),
+                  if (!_ehPassageiros)
+                    FilterChip(
+                      selected: _itemFragil,
+                      onSelected: (v) => setState(() => _itemFragil = v),
+                      label: Text(
+                        'Item Frágil',
                         style: theme.getTextStyle(fontSize: 11),
                       ),
                     ),
@@ -373,7 +620,8 @@ class _DialogSolicitarMotoristaMapaState
               else
                 ...motoristas.map((m) {
                   final cfg = m.configuracaoMotorista!;
-                  final est = _estimarParaMotorista(m);
+                  final resumo = _calcularResumoParaMotorista(m);
+                  final est = resumo.valorTotalCliente;
                   return Container(
                     margin: const EdgeInsets.only(bottom: 8),
                     padding: const EdgeInsets.all(10),
@@ -406,6 +654,21 @@ class _DialogSolicitarMotoristaMapaState
                                 '${cfg.veiculoAtivo?.resumoExibicao ?? 'Veículo'} • R\$ ${cfg.valorPorKm.toStringAsFixed(2).replaceAll('.', ',')}/km',
                                 style: theme.getTextStyle(
                                   fontSize: 11,
+                                  color: theme.secondaryTextColor,
+                                ),
+                              ),
+                              if (resumo.distanciaDeslocamentoKm > 0)
+                                Text(
+                                  'Deslocamento: ${resumo.distanciaDeslocamentoKm.toStringAsFixed(1)} km + Viagem: ${resumo.distanciaViagemKm.toStringAsFixed(1)} km',
+                                  style: theme.getTextStyle(
+                                    fontSize: 10.5,
+                                    color: theme.secondaryTextColor,
+                                  ),
+                                ),
+                              Text(
+                                'Profissional: R\$ ${resumo.valorMotoristaLiquido.toStringAsFixed(2).replaceAll('.', ',')} • Taxa Nous (1%): R\$ ${resumo.taxaPlataformaValor.toStringAsFixed(2).replaceAll('.', ',')}',
+                                style: theme.getTextStyle(
+                                  fontSize: 10.5,
                                   color: theme.secondaryTextColor,
                                 ),
                               ),
@@ -442,36 +705,49 @@ class _DialogSolicitarMotoristaMapaState
               Row(
                 children: [
                   Expanded(
-                    child: OutlinedButton(
-                      onPressed:
-                          _enviando ? null : () => Navigator.of(context).pop(),
-                      style: OutlinedButton.styleFrom(
-                        side: BorderSide(color: theme.borderColor),
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                      ),
-                      child: Text(
-                        'Cancelar',
-                        style: theme.getTextStyle(
-                          color: theme.secondaryTextColor,
+                    child: SizedBox(
+                      height: 44,
+                      child: OutlinedButton(
+                        onPressed:
+                            _enviando ? null : () => Navigator.of(context).pop(),
+                        style: OutlinedButton.styleFrom(
+                          side: BorderSide(color: theme.borderColor),
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                        ),
+                        child: Text(
+                          'Cancelar',
+                          maxLines: 1,
+                          softWrap: false,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.getTextStyle(
+                            color: theme.secondaryTextColor,
+                          ),
                         ),
                       ),
                     ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: OutlinedButton(
-                      onPressed: _enviando ? null : () => _enviarSolicitacao(),
-                      style: OutlinedButton.styleFrom(
-                        backgroundColor: theme.buttonColor,
-                        foregroundColor: theme.buttonTextColor,
-                        side: BorderSide(color: theme.borderColor),
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                      ),
-                      child: Text(
-                        'Publicar Solicitação',
-                        style: theme.getTextStyle(
-                          color: theme.buttonTextColor,
-                          fontWeight: FontWeight.bold,
+                    child: SizedBox(
+                      height: 44,
+                      child: OutlinedButton(
+                        onPressed:
+                            _enviando ? null : () => _enviarSolicitacao(),
+                        style: OutlinedButton.styleFrom(
+                          backgroundColor: theme.buttonColor,
+                          foregroundColor: theme.buttonTextColor,
+                          side: BorderSide(color: theme.borderColor),
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                        ),
+                        child: Text(
+                          'Publicar',
+                          maxLines: 1,
+                          softWrap: false,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.getTextStyle(
+                            color: theme.buttonTextColor,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ),
                     ),
@@ -480,6 +756,56 @@ class _DialogSolicitarMotoristaMapaState
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _botaoSegmentado(
+    AppTheme theme, {
+    required IconData icone,
+    required String label,
+    required bool ativo,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        height: 40,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        decoration: BoxDecoration(
+          color: ativo
+              ? theme.buttonColor
+              : theme.backgroundColor.withValues(alpha: 0.45),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: ativo ? theme.buttonColor : theme.borderColor,
+          ),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              icone,
+              size: 16,
+              color: ativo ? theme.buttonTextColor : theme.textColor,
+            ),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                softWrap: false,
+                overflow: TextOverflow.ellipsis,
+                style: theme.getTextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: ativo ? theme.buttonTextColor : theme.textColor,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

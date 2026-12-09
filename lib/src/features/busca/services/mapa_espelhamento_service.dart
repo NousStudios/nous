@@ -252,4 +252,11 @@ class MapaEspelhamentoService extends ChangeNotifier {
   void limparEstadoRemoto() {
     _estadoRemoto = null;
   }
+
+  void limparSessaoCompleta() {
+    _estadoRemoto = null;
+    _ultimaPosicaoGpsRede = null;
+    _resumoGpsRede = '';
+    notifyListeners();
+  }
 }

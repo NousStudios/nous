@@ -68,6 +68,20 @@ class CardCorridaAtivaMapa extends StatelessWidget {
                     color: theme.textColor,
                   ),
                 ),
+                if (corrida.valorEfetivo > 0) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    corrida.valorMotoristaLiquido > 0
+                        ? 'Você recebe R\$ ${corrida.valorMotoristaLiquido.toStringAsFixed(2).replaceAll('.', ',')} • Taxa Nous (${corrida.taxaPlataformaPercentual.toStringAsFixed(0)}%): R\$ ${corrida.taxaPlataformaValor.toStringAsFixed(2).replaceAll('.', ',')}'
+                        : 'Valor: R\$ ${corrida.valorEfetivo.toStringAsFixed(2).replaceAll('.', ',')}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.getTextStyle(
+                      fontSize: 10.5,
+                      color: theme.secondaryTextColor,
+                    ),
+                  ),
+                ],
               ],
             ),
           ),

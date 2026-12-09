@@ -52,6 +52,11 @@ class CorridaFrete {
   final TipoVeiculo? modalidadeSolicitada;
   final bool precisaBag;
   final bool precisaCapaceteExtra;
+  final bool ehTransportePassageiros;
+  final int quantidadePassageiros;
+  final String descricaoItemTransportado;
+  final String porteItem;
+  final bool itemFragil;
 
   final String solicitanteCpf;
   final String solicitanteNome;
@@ -80,10 +85,14 @@ class CorridaFrete {
   final String destinoReferencia;
 
   final double distanciaKm;
+  final double distanciaDeslocamentoKm;
   final int duracaoMinutos;
   final double valorProposto;
   final double? valorNegociado;
   final double valorFinal;
+  final double taxaPlataformaPercentual;
+  final double taxaPlataformaValor;
+  final double valorMotoristaLiquido;
   final bool pagoOnline;
   final String formaPagamento;
   final String codigoConfirmacaoEntrega;
@@ -109,6 +118,11 @@ class CorridaFrete {
     this.modalidadeSolicitada,
     this.precisaBag = false,
     this.precisaCapaceteExtra = false,
+    this.ehTransportePassageiros = true,
+    this.quantidadePassageiros = 1,
+    this.descricaoItemTransportado = '',
+    this.porteItem = '',
+    this.itemFragil = false,
     this.solicitanteCpf = '',
     this.solicitanteNome = '',
     this.solicitanteTelefone = '',
@@ -132,10 +146,14 @@ class CorridaFrete {
     this.destinoLng,
     this.destinoReferencia = '',
     this.distanciaKm = 0.0,
+    this.distanciaDeslocamentoKm = 0.0,
     this.duracaoMinutos = 0,
     this.valorProposto = 0.0,
     this.valorNegociado,
     this.valorFinal = 0.0,
+    this.taxaPlataformaPercentual = 1.0,
+    this.taxaPlataformaValor = 0.0,
+    this.valorMotoristaLiquido = 0.0,
     this.pagoOnline = false,
     this.formaPagamento = '',
     this.codigoConfirmacaoEntrega = '',
@@ -158,6 +176,11 @@ class CorridaFrete {
     TipoVeiculo? modalidadeSolicitada,
     bool? precisaBag,
     bool? precisaCapaceteExtra,
+    bool? ehTransportePassageiros,
+    int? quantidadePassageiros,
+    String? descricaoItemTransportado,
+    String? porteItem,
+    bool? itemFragil,
     String? solicitanteCpf,
     String? solicitanteNome,
     String? solicitanteTelefone,
@@ -181,10 +204,14 @@ class CorridaFrete {
     double? destinoLng,
     String? destinoReferencia,
     double? distanciaKm,
+    double? distanciaDeslocamentoKm,
     int? duracaoMinutos,
     double? valorProposto,
     double? valorNegociado,
     double? valorFinal,
+    double? taxaPlataformaPercentual,
+    double? taxaPlataformaValor,
+    double? valorMotoristaLiquido,
     bool? pagoOnline,
     String? formaPagamento,
     String? codigoConfirmacaoEntrega,
@@ -203,6 +230,14 @@ class CorridaFrete {
       modalidadeSolicitada: modalidadeSolicitada ?? this.modalidadeSolicitada,
       precisaBag: precisaBag ?? this.precisaBag,
       precisaCapaceteExtra: precisaCapaceteExtra ?? this.precisaCapaceteExtra,
+      ehTransportePassageiros:
+          ehTransportePassageiros ?? this.ehTransportePassageiros,
+      quantidadePassageiros:
+          quantidadePassageiros ?? this.quantidadePassageiros,
+      descricaoItemTransportado:
+          descricaoItemTransportado ?? this.descricaoItemTransportado,
+      porteItem: porteItem ?? this.porteItem,
+      itemFragil: itemFragil ?? this.itemFragil,
       solicitanteCpf: solicitanteCpf ?? this.solicitanteCpf,
       solicitanteNome: solicitanteNome ?? this.solicitanteNome,
       solicitanteTelefone: solicitanteTelefone ?? this.solicitanteTelefone,
@@ -226,10 +261,17 @@ class CorridaFrete {
       destinoLng: destinoLng ?? this.destinoLng,
       destinoReferencia: destinoReferencia ?? this.destinoReferencia,
       distanciaKm: distanciaKm ?? this.distanciaKm,
+      distanciaDeslocamentoKm:
+          distanciaDeslocamentoKm ?? this.distanciaDeslocamentoKm,
       duracaoMinutos: duracaoMinutos ?? this.duracaoMinutos,
       valorProposto: valorProposto ?? this.valorProposto,
       valorNegociado: valorNegociado ?? this.valorNegociado,
       valorFinal: valorFinal ?? this.valorFinal,
+      taxaPlataformaPercentual:
+          taxaPlataformaPercentual ?? this.taxaPlataformaPercentual,
+      taxaPlataformaValor: taxaPlataformaValor ?? this.taxaPlataformaValor,
+      valorMotoristaLiquido:
+          valorMotoristaLiquido ?? this.valorMotoristaLiquido,
       pagoOnline: pagoOnline ?? this.pagoOnline,
       formaPagamento: formaPagamento ?? this.formaPagamento,
       codigoConfirmacaoEntrega:
@@ -254,6 +296,11 @@ class CorridaFrete {
         'modalidadeSolicitada': modalidadeSolicitada!.name,
       'precisaBag': precisaBag,
       'precisaCapaceteExtra': precisaCapaceteExtra,
+      'ehTransportePassageiros': ehTransportePassageiros,
+      'quantidadePassageiros': quantidadePassageiros,
+      'descricaoItemTransportado': descricaoItemTransportado,
+      'porteItem': porteItem,
+      'itemFragil': itemFragil,
       'solicitanteCpf': solicitanteCpf,
       'solicitanteNome': solicitanteNome,
       'solicitanteTelefone': solicitanteTelefone,
@@ -277,10 +324,14 @@ class CorridaFrete {
       if (destinoLng != null) 'destinoLng': destinoLng,
       'destinoReferencia': destinoReferencia,
       'distanciaKm': distanciaKm,
+      'distanciaDeslocamentoKm': distanciaDeslocamentoKm,
       'duracaoMinutos': duracaoMinutos,
       'valorProposto': valorProposto,
       if (valorNegociado != null) 'valorNegociado': valorNegociado,
       'valorFinal': valorFinal,
+      'taxaPlataformaPercentual': taxaPlataformaPercentual,
+      'taxaPlataformaValor': taxaPlataformaValor,
+      'valorMotoristaLiquido': valorMotoristaLiquido,
       'pagoOnline': pagoOnline,
       'formaPagamento': formaPagamento,
       'codigoConfirmacaoEntrega': codigoConfirmacaoEntrega,
@@ -315,6 +366,14 @@ class CorridaFrete {
             ),
       precisaBag: json['precisaBag'] as bool? ?? false,
       precisaCapaceteExtra: json['precisaCapaceteExtra'] as bool? ?? false,
+      ehTransportePassageiros:
+          json['ehTransportePassageiros'] as bool? ?? true,
+      quantidadePassageiros:
+          (json['quantidadePassageiros'] as num?)?.toInt() ?? 1,
+      descricaoItemTransportado:
+          json['descricaoItemTransportado'] as String? ?? '',
+      porteItem: json['porteItem'] as String? ?? '',
+      itemFragil: json['itemFragil'] as bool? ?? false,
       solicitanteCpf: json['solicitanteCpf'] as String? ?? '',
       solicitanteNome: json['solicitanteNome'] as String? ?? '',
       solicitanteTelefone: json['solicitanteTelefone'] as String? ?? '',
@@ -338,10 +397,18 @@ class CorridaFrete {
       destinoLng: (json['destinoLng'] as num?)?.toDouble(),
       destinoReferencia: json['destinoReferencia'] as String? ?? '',
       distanciaKm: (json['distanciaKm'] as num?)?.toDouble() ?? 0.0,
+      distanciaDeslocamentoKm:
+          (json['distanciaDeslocamentoKm'] as num?)?.toDouble() ?? 0.0,
       duracaoMinutos: (json['duracaoMinutos'] as num?)?.toInt() ?? 0,
       valorProposto: (json['valorProposto'] as num?)?.toDouble() ?? 0.0,
       valorNegociado: (json['valorNegociado'] as num?)?.toDouble(),
       valorFinal: (json['valorFinal'] as num?)?.toDouble() ?? 0.0,
+      taxaPlataformaPercentual:
+          (json['taxaPlataformaPercentual'] as num?)?.toDouble() ?? 1.0,
+      taxaPlataformaValor:
+          (json['taxaPlataformaValor'] as num?)?.toDouble() ?? 0.0,
+      valorMotoristaLiquido:
+          (json['valorMotoristaLiquido'] as num?)?.toDouble() ?? 0.0,
       pagoOnline: json['pagoOnline'] as bool? ?? false,
       formaPagamento: json['formaPagamento'] as String? ?? '',
       codigoConfirmacaoEntrega:

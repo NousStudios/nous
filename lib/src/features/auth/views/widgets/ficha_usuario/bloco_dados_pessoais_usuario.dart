@@ -21,6 +21,7 @@ class BlocoDadosPessoaisUsuario extends StatelessWidget {
   final TextEditingController localNascController;
   final TextEditingController tipoSanguineoController;
   final TextEditingController estadoCivilController;
+  final TextEditingController sexoController;
   final TextEditingController cepResidencialController;
   final TextEditingController enderecoResidencialController;
   final TextEditingController numeroResidencialController;
@@ -48,6 +49,7 @@ class BlocoDadosPessoaisUsuario extends StatelessWidget {
     required this.localNascController,
     required this.tipoSanguineoController,
     required this.estadoCivilController,
+    required this.sexoController,
     required this.cepResidencialController,
     required this.enderecoResidencialController,
     required this.numeroResidencialController,
@@ -168,6 +170,8 @@ class BlocoDadosPessoaisUsuario extends StatelessWidget {
                   dica: 'Ex: O+, A-, AB+'),
               _campoEdicao('Estado Civil', estadoCivilController,
                   dica: 'Ex: Solteiro(a), Casado(a)'),
+              _campoEdicao('Sexo', sexoController,
+                  dica: 'Ex: Masculino, Feminino, Outro'),
               _campoEdicao(
                 'CEP',
                 cepResidencialController,
@@ -288,6 +292,16 @@ class BlocoDadosPessoaisUsuario extends StatelessWidget {
                 rotulo: 'Estado civil',
                 valor: usuario.estadoCivil,
                 chavePrivacidade: 'estadoCivil',
+                ehProprioUsuario: ehProprioUsuario,
+                cpfVisualizador: cpfVisualizador,
+                usuario: usuario,
+                onSolicitarAcesso: onSolicitarAcesso,
+              ),
+              LinhaInfoUsuario(
+                theme: theme,
+                rotulo: 'Sexo',
+                valor: usuario.sexo,
+                chavePrivacidade: 'sexo',
                 ehProprioUsuario: ehProprioUsuario,
                 cpfVisualizador: cpfVisualizador,
                 usuario: usuario,

@@ -124,12 +124,19 @@ class BuscaMapaController extends ChangeNotifier {
     _inscricaoPrefsMapa ??=
         PreferenciasSoberanasService.aoAtualizarRemotas.listen((chaves) async {
       if (_disposed) return;
-      if (chaves.any((c) => c.startsWith('mapa_'))) {
+      final cpfNorm = cpfAtivo.replaceAll(RegExp(r'\D'), '');
+      if (chaves.any((c) => c.startsWith('mapa_') && (cpfNorm.isEmpty || c.contains(cpfNorm)))) {
         compartilharLocalizacaoTempoReal =
-            await BuscaMapaHistoricoHelper.carregarCompartilharLocalizacao();
+            await BuscaMapaHistoricoHelper.carregarCompartilharLocalizacao(
+          cpf: cpfAtivo,
+        );
         exibirLocalUsuario =
-            await BuscaMapaHistoricoHelper.carregarExibirLocalUsuario();
-        historicoBusca = await BuscaMapaHistoricoHelper.carregarHistorico();
+            await BuscaMapaHistoricoHelper.carregarExibirLocalUsuario(
+          cpf: cpfAtivo,
+        );
+        historicoBusca = await BuscaMapaHistoricoHelper.carregarHistorico(
+          cpf: cpfAtivo,
+        );
         _notificar();
       }
     });
@@ -174,27 +181,34 @@ class BuscaMapaController extends ChangeNotifier {
   }
 
   Future<void> registrarHistoricoBusca(ItemHistoricoBuscaMapa item) async {
-    historicoBusca =
-        await BuscaMapaHistoricoHelper.registrarItem(historicoBusca, item);
+    historicoBusca = await BuscaMapaHistoricoHelper.registrarItem(
+      historicoBusca,
+      item,
+      cpf: cpfAtivo,
+    );
     _notificar();
   }
 
   Future<void> removerHistoricoBusca(String titulo) async {
-    historicoBusca =
-        await BuscaMapaHistoricoHelper.removerPorTitulo(historicoBusca, titulo);
+    historicoBusca = await BuscaMapaHistoricoHelper.removerPorTitulo(
+      historicoBusca,
+      titulo,
+      cpf: cpfAtivo,
+    );
     _notificar();
   }
 
   Future<void> limparHistoricoBusca() async {
     historicoBusca.clear();
     _notificar();
-    await BuscaMapaHistoricoHelper.limparHistorico();
+    await BuscaMapaHistoricoHelper.limparHistorico(cpf: cpfAtivo);
   }
 
   Future<void> alternarCompartilhamentoLocalizacao() async {
     compartilharLocalizacaoTempoReal = !compartilharLocalizacaoTempoReal;
     await BuscaMapaHistoricoHelper.salvarCompartilharLocalizacao(
       compartilharLocalizacaoTempoReal,
+      cpf: cpfAtivo,
     );
     _notificar();
   }
@@ -203,6 +217,7 @@ class BuscaMapaController extends ChangeNotifier {
     exibirLocalUsuario = !exibirLocalUsuario;
     await BuscaMapaHistoricoHelper.salvarExibirLocalUsuario(
       exibirLocalUsuario,
+      cpf: cpfAtivo,
     );
     _notificar();
   }

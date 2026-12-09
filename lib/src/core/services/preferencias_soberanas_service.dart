@@ -237,9 +237,7 @@ class PreferenciasSoberanasService {
         final chave = item['chave']?.toString() ?? '';
         if (!ehChaveSincronizavel(chave)) return false;
         return chave.contains(cpfLimpo) ||
-            chave.startsWith('vitrine_carrinho_pendente_') ||
-            chave.startsWith('mapa_') ||
-            chave == 'nous_conversas_silenciadas';
+            chave.startsWith('vitrine_carrinho_pendente_');
       }).map((e) => Map<String, dynamic>.from(e)).toList();
     } catch (_) {
       return const [];

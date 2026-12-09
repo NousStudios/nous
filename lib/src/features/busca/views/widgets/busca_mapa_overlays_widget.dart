@@ -60,6 +60,13 @@ class BuscaMapaOverlaysWidget extends StatelessWidget {
         final temCardRotaInferior = controller.modoRota &&
             controller.rotaAtual != null &&
             !controller.navegandoAoVivo;
+        final baseNav = 98.0 + MediaQuery.paddingOf(context).bottom;
+        final botoesBottom = (temCardRotaInferior || temCardEntidade)
+            ? baseNav + 114
+            : baseNav + 6;
+        final cardCorridaBottom = (temCardRotaInferior || temCardEntidade)
+            ? baseNav + 118
+            : baseNav;
 
         return Stack(
           children: [
@@ -156,9 +163,7 @@ class BuscaMapaOverlaysWidget extends StatelessWidget {
                 !controller.navegandoAoVivo)
               Positioned(
                 left: 14,
-                bottom: temCardRotaInferior
-                    ? 186
-                    : (temCardEntidade ? 190 : 94),
+                bottom: botoesBottom,
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -185,9 +190,7 @@ class BuscaMapaOverlaysWidget extends StatelessWidget {
                 !controller.navegandoAoVivo)
               Positioned(
                 right: 14,
-                bottom: temCardRotaInferior
-                    ? 186
-                    : (temCardEntidade ? 190 : 94),
+                bottom: botoesBottom,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -246,7 +249,7 @@ class BuscaMapaOverlaysWidget extends StatelessWidget {
                 return Positioned(
                   left: 14,
                   right: 14,
-                  bottom: temCardRotaInferior || temCardEntidade ? 200 : 84,
+                  bottom: cardCorridaBottom,
                   child: CardCorridaAtivaMapa(
                     theme: theme,
                     corrida: corridaAtiva,
@@ -269,7 +272,7 @@ class BuscaMapaOverlaysWidget extends StatelessWidget {
                 return Positioned(
                   left: 14,
                   right: 14,
-                  bottom: temCardRotaInferior || temCardEntidade ? 200 : 84,
+                  bottom: cardCorridaBottom,
                   child: CardAcompanhamentoSolicitanteMapa(
                     theme: theme,
                     corrida: corridaSolicitada,
@@ -292,7 +295,7 @@ class BuscaMapaOverlaysWidget extends StatelessWidget {
               Positioned(
                 left: 14,
                 right: 14,
-                bottom: 84,
+                bottom: baseNav,
                 child: CardResumoRotaMapa(controller: controller, theme: theme),
               )
             else if (temCardEntidade &&
@@ -301,7 +304,7 @@ class BuscaMapaOverlaysWidget extends StatelessWidget {
               Positioned(
                 left: 14,
                 right: 14,
-                bottom: 84,
+                bottom: baseNav,
                 child: CardResumoEntidadeMapa(
                   controller: controller,
                   theme: theme,

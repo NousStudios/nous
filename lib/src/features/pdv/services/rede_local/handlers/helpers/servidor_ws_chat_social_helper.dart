@@ -59,7 +59,17 @@ class ServidorWsChatSocialHelper {
       final ids = (dados['ids'] as List<dynamic>? ?? const [])
           .map((e) => e.toString())
           .toList();
-      if (lojaId.isNotEmpty && ids.isNotEmpty) {
+      final cpfBalcao =
+          (ctx.authProvider?.cpf ?? '').replaceAll(RegExp(r'\D'), '');
+      final lojaLocal = ctx.pdvProvider?.buscarPorId(lojaId);
+      final pertenceLoja = lojaLocal != null &&
+          cpfBalcao.isNotEmpty &&
+          (lojaLocal.cpfDonoOriginal.replaceAll(RegExp(r'\D'), '') ==
+                  cpfBalcao ||
+              lojaLocal.membros.any(
+                (m) => m.cpf.replaceAll(RegExp(r'\D'), '') == cpfBalcao,
+              ));
+      if (lojaId.isNotEmpty && ids.isNotEmpty && pertenceLoja) {
         NotificacoesProvider.instanciaAtiva?.dispensarNotificacoesLoja(
           lojaId,
           ids,

@@ -19,9 +19,18 @@ class BuscaMapaHistoricoHelper {
   static const String _chaveExibirLocal = 'mapa_exibir_local_usuario';
   static const String _chaveUltimaPosicao = 'mapa_ultima_posicao';
 
-  static Future<List<ItemHistoricoBuscaMapa>> carregarHistorico() async {
+  static String _chave(String base, String cpf) {
+    final norm = cpf.replaceAll(RegExp(r'\D'), '');
+    return norm.isEmpty ? base : '${base}_$norm';
+  }
+
+  static Future<List<ItemHistoricoBuscaMapa>> carregarHistorico({
+    String cpf = '',
+  }) async {
     try {
-      final raw = await PreferenciasSoberanasService.obterTexto(_chaveHistorico);
+      final raw = await PreferenciasSoberanasService.obterTexto(
+        _chave(_chaveHistorico, cpf),
+      );
       if (raw == null || raw.trim().isEmpty) return [];
       final list = jsonDecode(raw) as List<dynamic>;
       return list
@@ -37,8 +46,9 @@ class BuscaMapaHistoricoHelper {
 
   static Future<List<ItemHistoricoBuscaMapa>> registrarItem(
     List<ItemHistoricoBuscaMapa> atual,
-    ItemHistoricoBuscaMapa item,
-  ) async {
+    ItemHistoricoBuscaMapa item, {
+    String cpf = '',
+  }) async {
     final tituloLimpo = item.titulo.trim();
     if (tituloLimpo.isEmpty) return atual;
     final novaLista = List<ItemHistoricoBuscaMapa>.from(atual)
@@ -46,66 +56,80 @@ class BuscaMapaHistoricoHelper {
       ..insert(0, item);
     final limitada =
         novaLista.length > 10 ? novaLista.take(10).toList() : novaLista;
-    await _salvarHistorico(limitada);
+    await _salvarHistorico(limitada, cpf: cpf);
     return limitada;
   }
 
   static Future<List<ItemHistoricoBuscaMapa>> removerPorTitulo(
     List<ItemHistoricoBuscaMapa> atual,
-    String titulo,
-  ) async {
+    String titulo, {
+    String cpf = '',
+  }) async {
     final novaLista = List<ItemHistoricoBuscaMapa>.from(atual)
       ..removeWhere((e) => e.titulo == titulo);
-    await _salvarHistorico(novaLista);
+    await _salvarHistorico(novaLista, cpf: cpf);
     return novaLista;
   }
 
-  static Future<void> limparHistorico() async {
-    await PreferenciasSoberanasService.salvarTexto(_chaveHistorico, '[]');
+  static Future<void> limparHistorico({String cpf = ''}) async {
+    await PreferenciasSoberanasService.salvarTexto(
+      _chave(_chaveHistorico, cpf),
+      '[]',
+    );
   }
 
   static Future<void> _salvarHistorico(
-    List<ItemHistoricoBuscaMapa> itens,
-  ) async {
+    List<ItemHistoricoBuscaMapa> itens, {
+    String cpf = '',
+  }) async {
     await PreferenciasSoberanasService.salvarTexto(
-      _chaveHistorico,
+      _chave(_chaveHistorico, cpf),
       jsonEncode(itens.map((e) => e.toJson()).toList()),
     );
   }
 
-  static Future<bool> carregarCompartilharLocalizacao() async {
+  static Future<bool> carregarCompartilharLocalizacao({String cpf = ''}) async {
     final prefComp = await PreferenciasSoberanasService.obterTexto(
-      _chaveCompartilharLoc,
+      _chave(_chaveCompartilharLoc, cpf),
     );
     return prefComp == '1';
   }
 
-  static Future<void> salvarCompartilharLocalizacao(bool valor) async {
+  static Future<void> salvarCompartilharLocalizacao(
+    bool valor, {
+    String cpf = '',
+  }) async {
     await PreferenciasSoberanasService.salvarTexto(
-      _chaveCompartilharLoc,
+      _chave(_chaveCompartilharLoc, cpf),
       valor ? '1' : '0',
     );
   }
 
-  static Future<bool> carregarExibirLocalUsuario() async {
+  static Future<bool> carregarExibirLocalUsuario({String cpf = ''}) async {
     final pref = await PreferenciasSoberanasService.obterTexto(
-      _chaveExibirLocal,
+      _chave(_chaveExibirLocal, cpf),
     );
     if (pref == null) return true;
     return pref == '1';
   }
 
-  static Future<void> salvarExibirLocalUsuario(bool valor) async {
+  static Future<void> salvarExibirLocalUsuario(
+    bool valor, {
+    String cpf = '',
+  }) async {
     await PreferenciasSoberanasService.salvarTexto(
-      _chaveExibirLocal,
+      _chave(_chaveExibirLocal, cpf),
       valor ? '1' : '0',
     );
   }
 
-  static Future<UltimaPosicaoSalva?> carregarUltimaPosicao() async {
+  static Future<UltimaPosicaoSalva?> carregarUltimaPosicao({
+    String cpf = '',
+  }) async {
     try {
-      final raw =
-          await PreferenciasSoberanasService.obterTexto(_chaveUltimaPosicao);
+      final raw = await PreferenciasSoberanasService.obterTexto(
+        _chave(_chaveUltimaPosicao, cpf),
+      );
       if (raw == null || raw.trim().isEmpty) return null;
       final map = jsonDecode(raw) as Map<String, dynamic>;
       final lat = (map['lat'] as num?)?.toDouble();
@@ -121,9 +145,13 @@ class BuscaMapaHistoricoHelper {
     }
   }
 
-  static Future<void> salvarUltimaPosicao(LatLng pos, String resumo) async {
+  static Future<void> salvarUltimaPosicao(
+    LatLng pos,
+    String resumo, {
+    String cpf = '',
+  }) async {
     await PreferenciasSoberanasService.salvarTexto(
-      _chaveUltimaPosicao,
+      _chave(_chaveUltimaPosicao, cpf),
       jsonEncode({
         'lat': pos.latitude,
         'lng': pos.longitude,

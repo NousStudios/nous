@@ -151,16 +151,30 @@ class MarcadoresMapaWidget {
       zoomAtual = controller.mapController.camera.zoom;
     } catch (_) {}
 
-    final lojasComCoord = <(Loja loja, LatLng coord)>[];
+    final lojasComCoord = <(Loja loja, LatLng coord, bool offlineProprio)>[];
     for (final loja in controller.lojas) {
       final coord = controller.coordenadasLojas[loja.id];
-      if (coord != null) lojasComCoord.add((loja, coord));
+      if (coord == null) continue;
+      var offlineProprio = false;
+      if (loja.ehFretesEViagens) {
+        final cpfDonoNorm =
+            loja.cpfDonoOriginal.replaceAll(RegExp(r'\D'), '');
+        final ehDono = meuCpfNorm.isNotEmpty && cpfDonoNorm == meuCpfNorm;
+        final onlineLocal = loja.configuracaoMotorista?.online ?? false;
+        final onlineGps = motoristasGps.containsKey(cpfDonoNorm);
+        final estaOnline = onlineLocal || onlineGps;
+        if (!estaOnline && !ehDono) continue;
+        if (estaOnline && !ehDono && onlineGps) continue;
+        if (estaOnline && ehDono && veiculoOnlineUsuario != null) continue;
+        offlineProprio = !estaOnline && ehDono;
+      }
+      lojasComCoord.add((loja, coord, offlineProprio));
     }
 
     final usarCluster = zoomAtual < 13.2 && lojasComCoord.length > 2;
     if (usarCluster) {
       final celula = zoomAtual < 10.5 ? 0.06 : 0.018;
-      final grupos = <String, List<(Loja, LatLng)>>{};
+      final grupos = <String, List<(Loja, LatLng, bool)>>{};
       for (final par in lojasComCoord) {
         final gx = (par.$2.latitude / celula).floor();
         final gy = (par.$2.longitude / celula).floor();
@@ -173,6 +187,7 @@ class MarcadoresMapaWidget {
             theme: theme,
             loja: grupo.first.$1,
             coord: grupo.first.$2,
+            offlineProprio: grupo.first.$3,
           ));
           continue;
         }
@@ -228,6 +243,7 @@ class MarcadoresMapaWidget {
           theme: theme,
           loja: par.$1,
           coord: par.$2,
+          offlineProprio: par.$3,
         ));
       }
     }
@@ -496,6 +512,7 @@ class MarcadoresMapaWidget {
     required AppTheme theme,
     required Loja loja,
     required LatLng coord,
+    bool offlineProprio = false,
   }) {
     final selecionada = controller.lojaSelecionada?.id == loja.id;
     final logoResolvida = ImagemService.resolverCaminhoExistente(loja.logo);
@@ -507,48 +524,54 @@ class MarcadoresMapaWidget {
       height: 64,
       child: GestureDetector(
         onTap: () => controller.selecionarLoja(loja),
-        child: AnimatedScale(
-          scale: selecionada ? 1.12 : 1.0,
-          duration: const Duration(milliseconds: 160),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: theme.cardBackgroundColor,
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: selecionada
-                        ? theme.buttonColor
-                        : theme.textColor.withValues(alpha: 0.85),
-                    width: selecionada ? 2.4 : 1.6,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.4),
-                      blurRadius: 8,
-                      offset: const Offset(0, 3),
+        child: Opacity(
+          opacity: offlineProprio ? 0.42 : 1.0,
+          child: AnimatedScale(
+            scale: selecionada ? 1.12 : 1.0,
+            duration: const Duration(milliseconds: 160),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: theme.cardBackgroundColor,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: selecionada
+                          ? theme.buttonColor
+                          : theme.textColor.withValues(alpha: 0.85),
+                      width: selecionada ? 2.4 : 1.6,
                     ),
-                  ],
-                ),
-                child: temLogo
-                    ? ClipOval(
-                        child: Image.file(
-                          File(logoResolvida),
-                          fit: BoxFit.cover,
-                          cacheWidth: 96,
-                          cacheHeight: 96,
-                          filterQuality: FilterQuality.low,
-                        ),
-                      )
-                    : Icon(
-                        Icons.storefront_rounded,
-                        size: 20,
-                        color: theme.textColor,
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.4),
+                        blurRadius: 8,
+                        offset: const Offset(0, 3),
                       ),
-              ),
+                    ],
+                  ),
+                  child: temLogo
+                      ? ClipOval(
+                          child: Image.file(
+                            File(logoResolvida),
+                            fit: BoxFit.cover,
+                            cacheWidth: 96,
+                            cacheHeight: 96,
+                            filterQuality: FilterQuality.low,
+                          ),
+                        )
+                      : Icon(
+                          loja.ehFretesEViagens
+                              ? (loja.configuracaoMotorista?.veiculoAtivo?.tipo
+                                      .icone ??
+                                  Icons.directions_car_rounded)
+                              : Icons.storefront_rounded,
+                          size: 20,
+                          color: theme.textColor,
+                        ),
+                ),
               const SizedBox(height: 3),
               Container(
                 padding: const EdgeInsets.symmetric(
@@ -575,6 +598,7 @@ class MarcadoresMapaWidget {
               ),
             ],
           ),
+        ),
         ),
       ),
     );

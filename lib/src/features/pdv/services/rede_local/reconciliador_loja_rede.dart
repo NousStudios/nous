@@ -4,6 +4,8 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:nous/src/core/services/assinatura_rede_service.dart';
+import 'package:nous/src/features/delivery/models/registros_veiculo.dart';
+import 'package:nous/src/features/delivery/models/veiculo_motorista.dart';
 import 'package:nous/src/features/pdv/models/categoria_loja.dart';
 import 'package:nous/src/features/pdv/models/cliente.dart';
 import 'package:nous/src/features/pdv/models/fornecedor.dart';
@@ -209,7 +211,68 @@ class ReconciliadorLojaRede {
         arquivosAjustados.add(arq);
       }
     }
-    return lojaParaEnvio.copyWith(arquivos: arquivosAjustados);
+    lojaParaEnvio = lojaParaEnvio.copyWith(arquivos: arquivosAjustados);
+
+    final cfgMot = lojaParaEnvio.configuracaoMotorista;
+    if (cfgMot != null) {
+      var novaCnhFoto = cfgMot.cnhFoto;
+      if (novaCnhFoto.isNotEmpty && !ImagemService.ehAsset(novaCnhFoto)) {
+        novaCnhFoto = await garantirUpload(novaCnhFoto);
+      }
+      var novoCnhPdf = cfgMot.cnhDocumentoPdf;
+      if (novoCnhPdf.isNotEmpty) {
+        novoCnhPdf =
+            await garantirUploadAnexo(novoCnhPdf, 'documentos_motorista');
+      }
+      final veiculosAjustados = <VeiculoMotorista>[];
+      for (final v in cfgMot.veiculos) {
+        var novaFoto = v.foto;
+        if (novaFoto.isNotEmpty && !ImagemService.ehAsset(novaFoto)) {
+          novaFoto = await garantirUpload(novaFoto);
+        }
+        var novoPdf = v.documentoPdf;
+        if (novoPdf.isNotEmpty) {
+          novoPdf =
+              await garantirUploadAnexo(novoPdf, 'documentos_motorista');
+        }
+        final revisoesAjustadas = <RevisaoVeiculo>[];
+        for (final rev in v.revisoes) {
+          final fotosRev = <String>[];
+          for (final f in rev.fotos) {
+            if (f.isNotEmpty && !ImagemService.ehAsset(f)) {
+              fotosRev.add(await garantirUpload(f));
+            } else {
+              fotosRev.add(f);
+            }
+          }
+          revisoesAjustadas.add(rev.copyWith(fotos: fotosRev));
+        }
+        final pendenciasAjustadas = <PendenciaVeiculo>[];
+        for (final pend in v.pendencias) {
+          var comp = pend.comprovantePdf;
+          if (comp.isNotEmpty) {
+            comp = await garantirUploadAnexo(comp, 'documentos_motorista');
+          }
+          pendenciasAjustadas.add(pend.copyWith(comprovantePdf: comp));
+        }
+        veiculosAjustados.add(
+          v.copyWith(
+            foto: novaFoto,
+            documentoPdf: novoPdf,
+            revisoes: revisoesAjustadas,
+            pendencias: pendenciasAjustadas,
+          ),
+        );
+      }
+      lojaParaEnvio = lojaParaEnvio.copyWith(
+        configuracaoMotorista: cfgMot.copyWith(
+          cnhFoto: novaCnhFoto,
+          cnhDocumentoPdf: novoCnhPdf,
+          veiculos: veiculosAjustados,
+        ),
+      );
+    }
+    return lojaParaEnvio;
   }
 
   /// Realiza a reconciliação mútua e bidirecional de dados e imagens entre o Servidor e este Cliente

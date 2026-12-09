@@ -3,10 +3,12 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:nous/src/core/services/banco_dados_service.dart';
+import 'package:nous/src/features/busca/services/notificacao_rotas_android_service.dart';
 import 'package:nous/src/features/chat/models/mensagem_chat.dart';
 import 'package:nous/src/features/chat/services/chat_service.dart';
 import 'package:nous/src/features/delivery/models/corrida_frete.dart';
 import 'package:nous/src/features/delivery/models/veiculo_motorista.dart';
+import 'package:nous/src/features/delivery/services/calculo_tarifa_frete_helper.dart';
 import 'package:nous/src/features/delivery/services/corridas_repositorio.dart';
 import 'package:nous/src/features/pdv/models/cliente.dart';
 import 'package:nous/src/features/pdv/models/gasto_diario.dart';
@@ -196,6 +198,11 @@ class DeliveryService {
     corridaAtivaNotifier.value = ativas.firstOrNull;
   }
 
+  static void _definirCorridaSolicitadaAtiva(CorridaFrete? corrida) {
+    corridaSolicitadaAtivaNotifier.value = corrida;
+    unawaited(NotificacaoRotasAndroidService.atualizarCorridaSolicitada(corrida));
+  }
+
   static Future<void> carregarCorridaSolicitadaDoUsuario(String cpf) async {
     final solicitadas = await CorridasRepositorio.listarPaginado(
       solicitanteCpf: cpf,
@@ -208,7 +215,7 @@ class DeliveryService {
       ],
       limit: 1,
     );
-    corridaSolicitadaAtivaNotifier.value = solicitadas.firstOrNull;
+    _definirCorridaSolicitadaAtiva(solicitadas.firstOrNull);
   }
 
   static Future<CorridaFrete> criarSolicitacao(CorridaFrete corrida) async {
@@ -222,7 +229,7 @@ class DeliveryService {
       atualizadaEm: agora,
     );
     await CorridasRepositorio.salvar(pronta);
-    corridaSolicitadaAtivaNotifier.value = pronta;
+    _definirCorridaSolicitadaAtiva(pronta);
     _despacharEventoRede('corrida_frete_atualizada', pronta.toJson());
     notificarMudanca();
     return pronta;
@@ -236,7 +243,7 @@ class DeliveryService {
     );
     await CorridasRepositorio.salvar(cancelada);
     if (corridaSolicitadaAtivaNotifier.value?.id == cancelada.id) {
-      corridaSolicitadaAtivaNotifier.value = null;
+      _definirCorridaSolicitadaAtiva(null);
     }
     _despacharEventoRede('corrida_frete_atualizada', cancelada.toJson());
     notificarMudanca();
@@ -250,13 +257,28 @@ class DeliveryService {
   }) async {
     final agora = DateTime.now().toUtc();
     final veiculo = lojaMotorista.configuracaoMotorista?.veiculoAtivo;
+    final valorEfetivo = corrida.valorEfetivo;
+    final decomposicao = (corrida.valorMotoristaLiquido > 0 &&
+            corrida.taxaPlataformaValor > 0)
+        ? null
+        : CalculoTarifaFreteHelper.decomporValorTotal(
+            valorTotalCliente: valorEfetivo,
+            distanciaViagemKm: corrida.distanciaKm,
+            distanciaDeslocamentoKm: corrida.distanciaDeslocamentoKm,
+          );
     final atualizada = corrida.copyWith(
       status: StatusCorridaFrete.coletando,
       motoristaLojaId: lojaMotorista.id,
       motoristaCpf: motoristaCpf,
       motoristaNome: motoristaNome,
       veiculoResumo: veiculo?.resumoExibicao ?? '',
-      valorFinal: corrida.valorEfetivo,
+      valorFinal: valorEfetivo,
+      taxaPlataformaPercentual: decomposicao?.taxaPlataformaPercentual ??
+          corrida.taxaPlataformaPercentual,
+      taxaPlataformaValor:
+          decomposicao?.taxaPlataformaValor ?? corrida.taxaPlataformaValor,
+      valorMotoristaLiquido:
+          decomposicao?.valorMotoristaLiquido ?? corrida.valorMotoristaLiquido,
       aceitaEm: agora,
       atualizadaEm: agora,
     );
@@ -284,9 +306,17 @@ class DeliveryService {
     required String motoristaNome,
   }) async {
     final agora = DateTime.now().toUtc();
+    final decomposicao = CalculoTarifaFreteHelper.decomporValorTotal(
+      valorTotalCliente: novoValor,
+      distanciaViagemKm: corrida.distanciaKm,
+      distanciaDeslocamentoKm: corrida.distanciaDeslocamentoKm,
+    );
     final atualizada = corrida.copyWith(
       status: StatusCorridaFrete.negociando,
       valorNegociado: novoValor,
+      taxaPlataformaPercentual: decomposicao.taxaPlataformaPercentual,
+      taxaPlataformaValor: decomposicao.taxaPlataformaValor,
+      valorMotoristaLiquido: decomposicao.valorMotoristaLiquido,
       motoristaLojaId: lojaMotorista.id,
       motoristaCpf: motoristaCpf,
       motoristaNome: motoristaNome,
@@ -635,8 +665,9 @@ class DeliveryService {
         final ativaParaSolicitante =
             recebida.status != StatusCorridaFrete.concluida &&
                 recebida.status != StatusCorridaFrete.cancelada;
-        corridaSolicitadaAtivaNotifier.value =
-            ativaParaSolicitante ? recebida : null;
+        _definirCorridaSolicitadaAtiva(
+          ativaParaSolicitante ? recebida : null,
+        );
       }
       if (local == null &&
           recebida.status == StatusCorridaFrete.aguardando) {

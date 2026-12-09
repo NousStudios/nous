@@ -49,9 +49,25 @@ class ServidorWsIdentificacaoUsuariosHelper {
     }
 
     if (tipo == 'preferencias_cpf_sync') {
-      final itens = dados['itens'] as List<dynamic>? ?? const [];
-      await PreferenciasSoberanasService.mesclarRemotas(itens);
-      ctx.retransmitirParaOutros(jsonEncode(dados), exceto: ws);
+      final cpfPacote =
+          (dados['cpf']?.toString() ?? '').replaceAll(RegExp(r'\D'), '');
+      if (cpfPacote.isEmpty) return true;
+      final itensFiltrados =
+          (dados['itens'] as List<dynamic>? ?? const []).where((item) {
+        if (item is! Map) return false;
+        final chave = item['chave']?.toString() ?? '';
+        return chave.contains(cpfPacote);
+      }).toList();
+      if (itensFiltrados.isEmpty) return true;
+      await PreferenciasSoberanasService.mesclarRemotas(itensFiltrados);
+      ctx.retransmitirParaOutros(
+        jsonEncode({
+          'tipo': 'preferencias_cpf_sync',
+          'cpf': cpfPacote,
+          'itens': itensFiltrados,
+        }),
+        exceto: ws,
+      );
       return true;
     }
 
