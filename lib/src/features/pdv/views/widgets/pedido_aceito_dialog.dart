@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
@@ -10,16 +8,8 @@ import 'package:nous/src/features/pdv/models/cliente.dart';
 import 'package:nous/src/features/pdv/models/configuracoes_impressora.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
-import 'package:nous/src/features/pdv/services/imagem_service.dart';
 import 'package:nous/src/features/pdv/services/impressao_service.dart';
-
-String _doisDigitos(int n) => n.toString().padLeft(2, '0');
-
-String _dataHora(DateTime d) =>
-    '${_doisDigitos(d.day)}/${_doisDigitos(d.month)}/${d.year} '
-    '${_doisDigitos(d.hour)}:${_doisDigitos(d.minute)}';
-
-String _valor(double v) => 'R\$ ${v.toStringAsFixed(2).replaceAll('.', ',')}';
+import 'package:nous/src/features/pdv/views/widgets/comanda_pedido.dart';
 
 String _numero(int n) => '#${n.toString().padLeft(4, '0')}';
 
@@ -81,272 +71,41 @@ class _PedidoAceitoConteudo extends StatelessWidget {
     this.aoCancelar,
   });
 
-  BoxDecoration get _decoracaoDoBloco => BoxDecoration(
-        color: theme.backgroundColor.withValues(alpha: 0.4),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: theme.borderColor.withValues(alpha: 0.6)),
-      );
-
-  Widget _tituloDoBloco(String texto) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Text(
-        texto,
-        textAlign: TextAlign.center,
-        style: theme.getTextStyle(
-          fontSize: 15,
-          fontWeight: FontWeight.w600,
-          color: theme.textColor,
-        ),
-      ),
-    );
-  }
-
-  double get _subtotalDosItens {
-    var soma = 0.0;
-    for (final item in pedido.itens) {
-      soma += item.subtotal;
+  Widget _blocoComanda(BuildContext context) {
+    final loja = lojaId != null
+        ? context.read<PdvProvider>().buscarPorId(lojaId!)
+        : null;
+    final config =
+        loja?.configuracoesImpressora ?? const ConfiguracoesImpressora();
+    Cliente? cliente;
+    if (pedido.clienteId != null && loja != null) {
+      for (final c in loja.clientesLoja) {
+        if (c.id == pedido.clienteId) {
+          cliente = c;
+          break;
+        }
+      }
     }
-    return soma;
-  }
+    final dividaCliente = (cliente != null && loja != null)
+        ? PedidoLoja.calcularDividaCliente(
+            loja.pedidosLoja,
+            clienteId: cliente.id,
+            clienteNome: cliente.nome,
+            pedidoAtual: pedido,
+          )
+        : null;
 
-  Widget _linhaComanda(String esquerda, String direita,
-      {bool destaque = false}) {
-    final ehPreco = direita.trim().startsWith('R\$');
-    final estilo = theme.getTextStyle(
-      fontSize: 13,
-      color: destaque ? theme.textColor : theme.secondaryTextColor,
-      fontWeight: destaque ? FontWeight.bold : FontWeight.normal,
-    );
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (ehPreco)
-            Expanded(
-              child: Text(esquerda, style: estilo),
-            )
-          else
-            Text(esquerda, style: estilo),
-          const SizedBox(width: 12),
-          if (ehPreco)
-            Text(
-              direita,
-              textAlign: TextAlign.right,
-              softWrap: false,
-              style: estilo,
-            )
-          else
-            Expanded(
-              child: Text(
-                direita,
-                textAlign: TextAlign.right,
-                softWrap: true,
-                style: estilo,
-              ),
-            ),
-        ],
-      ),
+    return ComandaPedido(
+      theme: theme,
+      pedido: pedido,
+      largura: 360,
+      cliente: cliente,
+      camposClienteComanda: config.camposClienteComanda,
+      configuracoesImpressora: config,
+      dividaCliente: dividaCliente,
     );
   }
 
-  Widget _blocoComanda() {
-    final totalLinhas = pedido.itens.length;
-    final isDinheiro = pedido.formaPagamento == 'Dinheiro';
-
-    return Center(
-      child: Container(
-        width: 360,
-        padding: const EdgeInsets.all(16),
-        decoration: _decoracaoDoBloco,
-        child: Column(
-          children: [
-            _tituloDoBloco('Comanda'),
-            Center(
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 24, vertical: 20),
-                decoration: BoxDecoration(
-                  color: theme.backgroundColor.withValues(alpha: 0.4),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(
-                    color: theme.borderColor.withValues(alpha: 0.6),
-                  ),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (pedido.nomeVendedor.isNotEmpty)
-                      Center(
-                        child: Text(
-                          pedido.nomeVendedor,
-                          textAlign: TextAlign.center,
-                          style: theme.getTextStyle(
-                              fontSize: 14, color: theme.textColor),
-                        ),
-                      ),
-                    if (pedido.cnpjVendedor.isNotEmpty)
-                      Center(
-                        child: Text(
-                          'CNPJ: ${pedido.cnpjVendedor}',
-                          textAlign: TextAlign.center,
-                          style: theme.getTextStyle(
-                              fontSize: 12,
-                              color: theme.secondaryTextColor),
-                        ),
-                      ),
-                    const SizedBox(height: 10),
-                    Center(
-                      child: Text(
-                        'Pedido ${_numero(pedido.numero)}',
-                        textAlign: TextAlign.center,
-                        style: theme.getTextStyle(
-                            fontSize: 14, color: theme.textColor),
-                      ),
-                    ),
-                    Center(
-                      child: Text(
-                        'Data: ${_dataHora(pedido.dataHora)}',
-                        textAlign: TextAlign.center,
-                        style: theme.getTextStyle(
-                            fontSize: 12, color: theme.secondaryTextColor),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    _linhaComanda('Cliente', pedido.clienteNome),
-                    const SizedBox(height: 10),
-                    Center(
-                      child: Text(
-                        'ITENS',
-                        style: theme.getTextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: theme.textColor),
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    if (totalLinhas == 0)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        child: Text(
-                          'Nenhum item registrado.',
-                          textAlign: TextAlign.center,
-                          style: theme.getTextStyle(
-                              fontSize: 12,
-                              color: theme.secondaryTextColor),
-                        ),
-                      )
-                    else
-                      for (final item in pedido.itens)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 10),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Row(
-                                crossAxisAlignment: CrossAxisAlignment.center,
-                                children: [
-                                  if (ImagemService.resolverCaminhoExistente(item.foto) != null) ...[
-                                    ClipRRect(
-                                      borderRadius: BorderRadius.circular(4),
-                                      child: Image.file(
-                                        File(ImagemService.resolverCaminhoExistente(item.foto)!),
-                                        width: 20,
-                                        height: 20,
-                                        fit: BoxFit.cover,
-                                        errorBuilder:
-                                            (context, error, stackTrace) =>
-                                                const SizedBox.shrink(),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 6),
-                                  ],
-                                  Expanded(
-                                    child: _linhaComanda(
-                                      '${item.quantidade}x ${item.nomeExibicao}',
-                                      _valor(item.subtotal),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              for (final a in item.acompanhamentos)
-                                _linhaComanda(
-                                  '   ${a.quantidadePorUnidade}x ${a.nomeItem} por unidade',
-                                  _valor(a.precoItem *
-                                      a.quantidadePorUnidade *
-                                      item.quantidade),
-                                ),
-                              if (item.observacao.trim().isNotEmpty)
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 4),
-                                  child: Text(
-                                    'Obs: ${item.observacao.trim()}',
-                                    style: theme.getTextStyle(
-                                        fontSize: 12,
-                                        color: theme.secondaryTextColor),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                    const SizedBox(height: 8),
-                    Divider(color: theme.borderColor.withValues(alpha: 0.6)),
-                    _linhaComanda('Subtotal', _valor(_subtotalDosItens)),
-                    _linhaComanda('Frete', _valor(pedido.frete)),
-                    if (pedido.desconto > 0)
-                      _linhaComanda('Desconto', '-${_valor(pedido.desconto)}'),
-                    if (pedido.acrescimo > 0)
-                      _linhaComanda('Acréscimo', _valor(pedido.acrescimo)),
-                    _linhaComanda('TOTAL', _valor(pedido.valor),
-                        destaque: true),
-                    const SizedBox(height: 4),
-                    _linhaComanda(
-                      'Pagamento',
-                      pedido.formaPagamento.isEmpty
-                          ? '-'
-                          : pedido.formaPagamento,
-                    ),
-                    if (isDinheiro) ...[
-                      _linhaComanda('Valor recebido', '-'),
-                      _linhaComanda('Troco', '-', destaque: true),
-                    ],
-                    if (pedido.comentario.trim().isNotEmpty) ...[
-                      const SizedBox(height: 8),
-                      Divider(color: theme.borderColor.withValues(alpha: 0.6)),
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2, bottom: 2),
-                        child: Text(
-                          'Obs Pedido: ${pedido.comentario.trim()}',
-                          style: theme.getTextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: theme.textColor,
-                          ),
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 14),
-                    Center(
-                      child: Text(
-                        'linktr.ee/nous72',
-                        textAlign: TextAlign.center,
-                        style: theme.getTextStyle(
-                            fontSize: 12,
-                            color: theme.secondaryTextColor),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 
   Future<void> _imprimir(BuildContext context) async {
     final pdv = context.read<PdvProvider>();
@@ -433,7 +192,7 @@ class _PedidoAceitoConteudo extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
             child: Column(
               children: [
-                _blocoComanda(),
+                _blocoComanda(context),
                 const SizedBox(height: 6),
                 Align(
                   alignment: Alignment.centerRight,

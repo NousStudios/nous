@@ -10,10 +10,12 @@ import 'package:nous/src/features/busca/views/dialogs/dialog_comentarios_produto
 import 'package:nous/src/features/chat/services/chat_service.dart';
 import 'package:nous/src/features/chat/views/mensageria_view.dart';
 import 'package:nous/src/features/compras/services/carrinho_compras_service.dart';
+import 'package:nous/src/features/pdv/models/configuracoes_impressora.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:nous/src/features/pdv/services/compras_usuario_service.dart';
 import 'package:nous/src/features/pdv/views/vitrine_loja_view.dart';
+import 'package:nous/src/features/pdv/views/widgets/comanda_pedido.dart';
 import 'package:nous/src/features/pdv/views/widgets/compras/secao_carrinho_compras_widget.dart';
 import 'package:nous/src/features/pdv/views/widgets/compras/secao_carteira_carcaca_widget.dart';
 import 'package:nous/src/features/pdv/views/widgets/compras/secao_historico_compras_widget.dart';
@@ -191,51 +193,15 @@ class _ComprasUsuarioViewState extends State<ComprasUsuarioView> {
             maxHeight: MediaQuery.sizeOf(ctx).height * 0.65,
           ),
           child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (p.itens.isNotEmpty)
-                  ...p.itens.map(
-                    (it) => Padding(
-                      padding: const EdgeInsets.only(bottom: 4),
-                      child: Text(
-                        '${it.quantidade}x ${it.nomeItem}${it.varianteNome.isNotEmpty ? ' (${it.varianteNome})' : ''} — R\$ ${it.subtotal.toStringAsFixed(2).replaceAll('.', ',')}',
-                        style: theme.getTextStyle(
-                          fontSize: 12.5,
-                          color: theme.textColor,
-                        ),
-                      ),
-                    ),
-                  )
-                else if (p.produtoNome.isNotEmpty)
-                  Text(
-                    p.produtoNome,
-                    style: theme.getTextStyle(
-                      fontSize: 12.5,
-                      color: theme.textColor,
-                    ),
-                  ),
-                const SizedBox(height: 10),
-                Divider(color: theme.borderColor.withValues(alpha: 0.5)),
-                const SizedBox(height: 6),
-                Text(
-                  'Total: R\$ ${p.valor.toStringAsFixed(2).replaceAll('.', ',')}',
-                  style: theme.getTextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                    color: theme.textColor,
-                  ),
-                ),
-                if (p.formaPagamento.trim().isNotEmpty)
-                  Text(
-                    'Pagamento: ${p.formaPagamento}',
-                    style: theme.getTextStyle(
-                      fontSize: 12,
-                      color: theme.secondaryTextColor,
-                    ),
-                  ),
-              ],
+            child: ComandaPedido(
+              theme: theme,
+              pedido: p,
+              largura: 360,
+              mostrarTitulo: false,
+              camposClienteComanda:
+                  loja?.configuracoesImpressora.camposClienteComanda ??
+                      kCamposClienteComandaPadrao,
+              configuracoesImpressora: loja?.configuracoesImpressora,
             ),
           ),
         ),

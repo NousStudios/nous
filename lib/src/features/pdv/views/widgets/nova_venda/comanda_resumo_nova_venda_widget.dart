@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import '../../../../../core/theme/fontes_app.dart';
 import '../../../../../core/theme/theme_controller.dart';
 import '../../../models/cliente.dart';
+import '../../../models/configuracoes_impressora.dart';
 import '../../../models/item_loja.dart';
 import '../../../models/modelos_nova_venda.dart';
 
@@ -31,6 +33,8 @@ class ComandaResumoNovaVendaWidget extends StatelessWidget {
   final double total;
   final List<LinhaPagamento> pagamentos;
   final double troco;
+  final ConfiguracoesImpressora? configuracoesImpressora;
+  final double? dividaCliente;
   final BoxDecoration decoracaoDoBloco;
   final Widget Function(String) tituloDoBloco;
   final bool expandirAltura;
@@ -62,10 +66,44 @@ class ComandaResumoNovaVendaWidget extends StatelessWidget {
     required this.total,
     required this.pagamentos,
     required this.troco,
+    this.configuracoesImpressora,
+    this.dividaCliente,
     required this.decoracaoDoBloco,
     required this.tituloDoBloco,
     this.expandirAltura = false,
   });
+
+  double get _escalaFonte {
+    final tamanho = configuracoesImpressora?.tamanhoFonte ?? 'normal';
+    if (tamanho == 'pequena') return 0.88;
+    if (tamanho == 'grande') return 1.15;
+    return 1.0;
+  }
+
+  String get _rodapeEfetivo =>
+      configuracoesImpressora?.rodape ?? 'linktr.ee/nous72';
+
+  TextStyle _estilo({
+    required double fontSize,
+    Color? color,
+    FontWeight fontWeight = FontWeight.normal,
+  }) {
+    final config = configuracoesImpressora;
+    if (config == null) {
+      return theme.getTextStyle(
+        fontSize: fontSize,
+        color: color,
+        fontWeight: fontWeight,
+      );
+    }
+    final opcaoFonte = FontesApp.obterPorIdOuNome(config.modeloFonte);
+    return FontesApp.criarTextStyle(
+      fontName: opcaoFonte.familiaFlutter,
+      fontSize: fontSize * _escalaFonte,
+      color: color ?? theme.textColor,
+      fontWeight: fontWeight,
+    );
+  }
 
   Widget _linhaComanda(String esquerda, String direita, {bool destaque = false}) {
     final ehPreco = direita.trim().startsWith('R\$') ||
@@ -82,7 +120,7 @@ class ComandaResumoNovaVendaWidget extends StatelessWidget {
               child: Text(
                 esquerda,
                 softWrap: true,
-                style: theme.getTextStyle(
+                style: _estilo(
                   fontSize: 12,
                   color: destaque ? theme.textColor : theme.secondaryTextColor,
                   fontWeight: destaque ? FontWeight.bold : FontWeight.normal,
@@ -90,12 +128,15 @@ class ComandaResumoNovaVendaWidget extends StatelessWidget {
               ),
             )
           else
-            Text(
-              esquerda,
-              style: theme.getTextStyle(
-                fontSize: 12,
-                color: destaque ? theme.textColor : theme.secondaryTextColor,
-                fontWeight: destaque ? FontWeight.bold : FontWeight.normal,
+            Flexible(
+              child: Text(
+                esquerda,
+                softWrap: true,
+                style: _estilo(
+                  fontSize: 12,
+                  color: destaque ? theme.textColor : theme.secondaryTextColor,
+                  fontWeight: destaque ? FontWeight.bold : FontWeight.normal,
+                ),
               ),
             ),
           const SizedBox(width: 8),
@@ -104,7 +145,7 @@ class ComandaResumoNovaVendaWidget extends StatelessWidget {
               direita,
               textAlign: TextAlign.right,
               softWrap: false,
-              style: theme.getTextStyle(
+              style: _estilo(
                 fontSize: 12,
                 color: destaque ? theme.textColor : theme.secondaryTextColor,
                 fontWeight: destaque ? FontWeight.bold : FontWeight.normal,
@@ -112,11 +153,12 @@ class ComandaResumoNovaVendaWidget extends StatelessWidget {
             )
           else
             Expanded(
+              flex: 2,
               child: Text(
                 direita,
                 textAlign: TextAlign.right,
                 softWrap: true,
-                style: theme.getTextStyle(
+                style: _estilo(
                   fontSize: 12,
                   color: destaque ? theme.textColor : theme.secondaryTextColor,
                   fontWeight: destaque ? FontWeight.bold : FontWeight.normal,
@@ -133,53 +175,62 @@ class ComandaResumoNovaVendaWidget extends StatelessWidget {
     final totalLinhas = carrinho.length;
 
     final papelComanda = Center(
-      child: Container(
-        width: larguraComanda,
-        constraints: const BoxConstraints(maxWidth: 340, minHeight: 160),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-        decoration: BoxDecoration(
-          color: theme.backgroundColor.withValues(alpha: 0.4),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: theme.borderColor.withValues(alpha: 0.6),
-          ),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: larguraComanda > 340 ? 340 : larguraComanda,
+          minHeight: 160,
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+          decoration: BoxDecoration(
+            color: theme.backgroundColor.withValues(alpha: 0.4),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: theme.borderColor.withValues(alpha: 0.6),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
                       Center(
                         child: Text(
                           nomeVendedor.isEmpty
                               ? 'Nome do vendedor'
                               : nomeVendedor,
                           textAlign: TextAlign.center,
-                          style: theme.getTextStyle(
-                              fontSize: 12, color: theme.textColor),
+                          style: _estilo(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: theme.textColor),
                         ),
                       ),
-                      Center(
-                        child: Text(
-                          'CNPJ: $cnpjVendedor',
-                          textAlign: TextAlign.center,
-                          style: theme.getTextStyle(
-                              fontSize: 11,
-                              color: theme.secondaryTextColor),
+                      if (cnpjVendedor.trim().isNotEmpty)
+                        Center(
+                          child: Text(
+                            'CNPJ: $cnpjVendedor',
+                            textAlign: TextAlign.center,
+                            style: _estilo(
+                                fontSize: 11,
+                                color: theme.secondaryTextColor),
+                          ),
                         ),
-                      ),
                       const SizedBox(height: 8),
                       Center(
                         child: Text(
                           'Pedido #${proximoNumero.toString().padLeft(4, '0')}',
                           textAlign: TextAlign.center,
-                          style: theme.getTextStyle(
-                              fontSize: 12, color: theme.textColor),
+                          style: _estilo(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: theme.textColor),
                         ),
                       ),
                       Center(
                         child: Text(
                           'Data: $dataHoraFormatada',
                           textAlign: TextAlign.center,
-                          style: theme.getTextStyle(
+                          style: _estilo(
                               fontSize: 11,
                               color: theme.secondaryTextColor),
                         ),
@@ -227,6 +278,11 @@ class ComandaResumoNovaVendaWidget extends StatelessWidget {
                             clienteSelecionado!.descricao.trim().isNotEmpty)
                           _linhaComanda('Descrição',
                               clienteSelecionado!.descricao.trim()),
+                        if (deveMostrarCampoCliente('divida') &&
+                            dividaCliente != null &&
+                            dividaCliente! > 0.005)
+                          _linhaComanda('Saldo devedor',
+                              'R\$ ${valorComVirgula(dividaCliente!)}'),
                       ],
                       const SizedBox(height: 8),
                       Center(
@@ -321,20 +377,25 @@ class ComandaResumoNovaVendaWidget extends StatelessWidget {
                         _linhaComanda('Troco',
                             'R\$ ${valorComVirgula(troco)}',
                             destaque: true),
-                      const SizedBox(height: 12),
-                      Center(
-                        child: Text(
-                          'linktr.ee/nous72',
-                          textAlign: TextAlign.center,
-                          style: theme.getTextStyle(
-                              fontSize: 11,
-                              color: theme.secondaryTextColor),
-                        ),
-                      ),
+                      if (_rodapeEfetivo.trim().isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        for (final linhaRodape
+                            in _rodapeEfetivo.trim().split('\n'))
+                          Center(
+                            child: Text(
+                              linhaRodape.trim(),
+                              textAlign: TextAlign.center,
+                              style: _estilo(
+                                  fontSize: 11,
+                                  color: theme.secondaryTextColor),
+                            ),
+                          ),
+                      ],
                     ],
                   ),
                 ),
-              );
+              ),
+            );
 
     return Container(
       width: double.infinity,
@@ -342,7 +403,7 @@ class ComandaResumoNovaVendaWidget extends StatelessWidget {
       decoration: decoracaoDoBloco,
       child: Column(
         children: [
-          tituloDoBloco('Comanda'),
+          tituloDoBloco('Pedido'),
           if (expandirAltura)
             papelComanda
           else

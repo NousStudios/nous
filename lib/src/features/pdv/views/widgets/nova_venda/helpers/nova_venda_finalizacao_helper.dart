@@ -32,6 +32,7 @@ class NovaVendaFinalizacaoHelper {
       total: c.total,
       pagamentos: c.pagamentos,
       troco: c.troco,
+      rodape: c.configuracoesImpressora.rodape,
     );
   }
 

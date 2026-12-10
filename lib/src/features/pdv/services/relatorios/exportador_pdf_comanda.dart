@@ -220,9 +220,7 @@ class ExportadorPdfComanda {
           blocos.add(pw.Text('Resumo', style: estiloSecao));
           blocos.add(pw.SizedBox(height: 6));
           blocos.add(linhaDupla('Subtotal', PdfFormatacaoUtil.valor(subtotalItens)));
-          if (pedido.frete > 0) {
-            blocos.add(linhaDupla('Frete', PdfFormatacaoUtil.valor(pedido.frete)));
-          }
+          blocos.add(linhaDupla('Frete', PdfFormatacaoUtil.valor(pedido.frete)));
           if (pedido.desconto > 0) {
             blocos.add(
               linhaDupla('Desconto', '-${PdfFormatacaoUtil.valor(pedido.desconto)}'),

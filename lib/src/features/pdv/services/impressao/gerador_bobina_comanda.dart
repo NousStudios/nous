@@ -109,129 +109,55 @@ class GeradorBobinaComanda {
     required String pagamento,
     String? rodape,
   }) async {
-    final doc = pw.Document();
-    final tamanho = ImpressaoUtils.tamanhoEmPontos(config.tamanhoFonte);
-    final pageFormat = ImpressaoUtils.formatoPapel(config);
-    final fonteNormal = await ImpressaoUtils.resolverFonte(config.modeloFonte);
-    final fonteNegrito =
-        await ImpressaoUtils.resolverFonteNegrito(config.modeloFonte);
-
-    pw.TextStyle estilo({bool negrito = false, double? tamanhoCustom}) {
-      return pw.TextStyle(
-        font: negrito ? fonteNegrito : fonteNormal,
-        fontSize: tamanhoCustom ?? tamanho,
-        fontWeight: negrito ? pw.FontWeight.bold : pw.FontWeight.normal,
-      );
-    }
-
-    pw.Widget linhaDupla(String esquerda, String direita,
-        {bool negrito = false}) {
-      return ImpressaoUtils.linhaDupla(esquerda, direita,
-          estilo: estilo, negrito: negrito);
-    }
-
-    pw.Widget linhaDado(String rotulo, String valor) {
-      return pw.Padding(
-        padding: const pw.EdgeInsets.symmetric(vertical: 1),
-        child: pw.Row(
-          crossAxisAlignment: pw.CrossAxisAlignment.start,
-          children: [
-            pw.Text('$rotulo: ', style: estilo(negrito: true)),
-            pw.Expanded(
-              child: pw.Text(
-                valor,
-                textAlign: pw.TextAlign.right,
-                style: estilo(negrito: false),
-              ),
-            ),
-          ],
+    final itensPedido = <ItemVendido>[];
+    double total = 0;
+    for (var i = 0; i < itens.length; i++) {
+      final item = itens[i];
+      total += item.value;
+      itensPedido.add(
+        ItemVendido(
+          itemId: 'exemplo-$i',
+          nomeItem: item.key,
+          precoItem: item.value,
+          quantidade: 1,
         ),
       );
     }
 
-    double total = 0;
-    for (final item in itens) {
-      total += item.value;
-    }
-
-    doc.addPage(
-      pw.Page(
-        pageFormat: pageFormat,
-        build: (context) {
-          return pw.Column(
-            mainAxisSize: pw.MainAxisSize.min,
-            crossAxisAlignment: pw.CrossAxisAlignment.stretch,
-            children: [
-              pw.Center(
-                child: pw.Text(
-                  'Comanda #0042',
-                  style: estilo(negrito: true, tamanhoCustom: tamanho + 2),
-                ),
-              ),
-              pw.SizedBox(height: 2),
-              pw.Center(
-                child: pw.Text(
-                  ImpressaoUtils.dataHora(DateTime.now()),
-                  style: estilo(tamanhoCustom: tamanho - 2),
-                ),
-              ),
-              pw.SizedBox(height: 6),
-              pw.Divider(height: 6, thickness: 0.5),
-              pw.Center(
-                child: pw.Text(
-                  'CLIENTE',
-                  style: estilo(negrito: true, tamanhoCustom: tamanho - 1),
-                ),
-              ),
-              pw.SizedBox(height: 2),
-              linhaDado('Nome', cliente),
-              if (cnpj != null && cnpj.isNotEmpty) linhaDado('CNPJ', cnpj),
-              if (telefone != null && telefone.isNotEmpty)
-                linhaDado('Telefone', telefone),
-              if (endereco != null && endereco.isNotEmpty)
-                linhaDado('Endereço', endereco),
-              if (email != null && email.isNotEmpty) linhaDado('Email', email),
-              if (redesSociais != null && redesSociais.isNotEmpty)
-                linhaDado('Redes', redesSociais),
-              if (descricao != null && descricao.isNotEmpty)
-                linhaDado('Descrição', descricao),
-              pw.Divider(height: 6, thickness: 0.5),
-              pw.SizedBox(height: 4),
-              pw.Center(
-                child: pw.Text(
-                  'ITENS',
-                  style: estilo(negrito: true, tamanhoCustom: tamanho - 1),
-                ),
-              ),
-              pw.SizedBox(height: 2),
-              for (final item in itens)
-                linhaDupla(item.key, ImpressaoUtils.valor(item.value)),
-              pw.Divider(height: 6, thickness: 0.5),
-              pw.SizedBox(height: 2),
-              linhaDupla('TOTAL', ImpressaoUtils.valor(total), negrito: true),
-              pw.SizedBox(height: 2),
-              linhaDupla('Pagamento', pagamento),
-              if (rodape != null && rodape.isNotEmpty) ...[
-                pw.SizedBox(height: 8),
-                pw.Center(
-                  child: pw.Text(
-                    rodape,
-                    style: estilo(tamanhoCustom: tamanho - 2),
-                  ),
-                ),
-              ],
-            ],
-          );
-        },
-      ),
+    final pedidoExemplo = PedidoLoja(
+      id: 'exemplo-0042',
+      numero: 42,
+      clienteId: 'cli-exemplo',
+      clienteNome: cliente,
+      produtoNome: itensPedido.isNotEmpty ? itensPedido.first.nomeItem : 'Item',
+      dataHora: DateTime.now(),
+      valor: total,
+      formaPagamento: pagamento,
+      itens: itensPedido,
+      nomeVendedor: 'NOUS COMÉRCIO & SERVIÇOS',
+      cnpjVendedor: '12.345.678/0001-90',
     );
 
-    final bytes = await doc.save();
-    await ImpressaoUtils.enviarParaImpressora(
-      bytes: bytes,
-      nomeImpressora: config.nomeImpressora,
-      jobName: 'ExemploComandaNous',
-      format: ImpressaoUtils.formatoResolvidoDoDocumento(doc, pageFormat),
+    final clienteExemplo = Cliente(
+      id: 'cli-exemplo',
+      nome: cliente,
+      cnpj: cnpj ?? '',
+      telefone: telefone ?? '',
+      endereco: endereco ?? '',
+      email: email ?? '',
+      redesSociais: redesSociais ?? '',
+      descricao: descricao ?? '',
+    );
+
+    final configEfetiva = rodape != null
+        ? config.copyWith(rodape: rodape)
+        : config;
+
+    await imprimirComandaPedido(
+      config: configEfetiva,
+      pedido: pedidoExemplo,
+      cliente: clienteExemplo,
+      dividaCliente: 45.0,
     );
   }
 
@@ -296,13 +222,13 @@ class GeradorBobinaComanda {
               pw.SizedBox(height: 4),
               pw.Center(
                 child: pw.Text(
-                  'Comanda ${ImpressaoUtils.numero(pedido.numero)}',
+                  'Pedido ${ImpressaoUtils.numero(pedido.numero)}',
                   style: estilo(negrito: true, tamanhoCustom: tamanho + 2),
                 ),
               ),
               pw.Center(
                 child: pw.Text(
-                  ImpressaoUtils.dataHora(pedido.dataHora),
+                  'Data: ${ImpressaoUtils.dataHora(pedido.dataHora)}',
                   style: estilo(tamanhoCustom: tamanho - 2),
                 ),
               ),

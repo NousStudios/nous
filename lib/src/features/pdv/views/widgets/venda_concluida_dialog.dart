@@ -438,6 +438,9 @@ class _VendaConcluidaConteudoState extends State<_VendaConcluidaConteudo> {
                 mostrarTitulo: false,
                 cliente: widget.cliente,
                 camposClienteComanda: _camposClienteComanda,
+                configuracoesImpressora: widget.configuracoesImpressora.copyWith(
+                  camposClienteComanda: _camposClienteComanda,
+                ),
                 dividaCliente: (pedido.lojaId.isNotEmpty &&
                         widget.cliente != null)
                     ? (() {

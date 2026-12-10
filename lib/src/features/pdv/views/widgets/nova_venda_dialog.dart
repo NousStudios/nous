@@ -293,6 +293,7 @@ class _NovaVendaConteudoState extends State<_NovaVendaConteudo> {
       },
       onAlterarQuantidade: _c.alterarQuantidade,
       onEditarAcompanhamentos: (chave) => _c.editarAcompanhamentosDaLinha(chave, context),
+      onObservacaoAlterada: _c.notificarAlteracaoObservacao,
       decoracaoDoBloco: _decoracaoDoBloco,
       decoracaoCampo: _decoracaoCampo,
       tituloDoBloco: _tituloDoBloco,
@@ -329,6 +330,10 @@ class _NovaVendaConteudoState extends State<_NovaVendaConteudo> {
       total: _c.total,
       pagamentos: _c.pagamentos,
       troco: _c.troco,
+      configuracoesImpressora: widget.configuracoesImpressora,
+      dividaCliente: _c.clienteSelecionado != null
+          ? _c.dividaDoCliente(_c.clienteSelecionado!)
+          : null,
       decoracaoDoBloco: _decoracaoDoBloco,
       tituloDoBloco: _tituloDoBloco,
       expandirAltura: expandirAltura,

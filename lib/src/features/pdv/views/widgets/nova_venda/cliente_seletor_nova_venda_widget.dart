@@ -78,7 +78,10 @@ class ClienteSeletorNovaVendaWidget extends StatelessWidget {
       borderRadius: BorderRadius.circular(8),
       focusColor: theme.buttonColor.withValues(alpha: 0.16),
       hoverColor: theme.borderColor.withValues(alpha: 0.12),
-      onTap: () => onSelecionarCliente(cliente),
+      onTap: () {
+        onSelecionarCliente(cliente);
+        onAvancarParaProduto?.call();
+      },
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
         child: Row(

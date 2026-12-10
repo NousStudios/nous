@@ -93,6 +93,18 @@ class PdfFormatacaoUtil {
           linhas.add(MapEntry('Número', numero));
         }
       }
+      if (camposSelecionados.contains('email') &&
+          cliente.email.trim().isNotEmpty) {
+        linhas.add(MapEntry('Email', cliente.email.trim()));
+      }
+      if (camposSelecionados.contains('redesSociais') &&
+          cliente.redesSociais.trim().isNotEmpty) {
+        linhas.add(MapEntry('Redes sociais', cliente.redesSociais.trim()));
+      }
+      if (camposSelecionados.contains('descricao') &&
+          cliente.descricao.trim().isNotEmpty) {
+        linhas.add(MapEntry('Descrição', cliente.descricao.trim()));
+      }
     }
     if (camposSelecionados.contains('divida') &&
         dividaCliente != null &&

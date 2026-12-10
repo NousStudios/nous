@@ -161,6 +161,7 @@ class CardMensagemComanda extends StatelessWidget {
                 camposClienteComanda:
                     lojaViva?.configuracoesImpressora.camposClienteComanda ??
                     kCamposClienteComandaPadrao,
+                configuracoesImpressora: lojaViva?.configuracoesImpressora,
               ),
             )
           else

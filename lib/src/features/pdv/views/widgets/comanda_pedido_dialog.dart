@@ -377,6 +377,7 @@ class ComandaPedidoDialog extends StatelessWidget {
                         camposClienteComanda:
                             configImpressora?.camposClienteComanda ??
                             kCamposClienteComandaPadrao,
+                        configuracoesImpressora: configImpressora,
                         dividaCliente: dividaCliente,
                       ),
                     ),

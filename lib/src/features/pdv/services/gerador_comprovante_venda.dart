@@ -32,6 +32,7 @@ class GeradorComprovanteVenda {
     required double total,
     required List<LinhaPagamento> pagamentos,
     required double troco,
+    String rodape = 'linktr.ee/nous72',
   }) {
     const colunas = 40;
     const duplo = '========================================';
@@ -146,8 +147,10 @@ class GeradorComprovanteVenda {
         buffer.writeln(linhaFormatada('Troco', valorComVirgula(troco)));
       }
     }
-    buffer.writeln(duplo);
-    buffer.writeln('linktr.ee/nous72');
+    if (rodape.trim().isNotEmpty) {
+      buffer.writeln(duplo);
+      buffer.writeln(rodape.trim());
+    }
     buffer.write(duplo);
 
     return buffer.toString();

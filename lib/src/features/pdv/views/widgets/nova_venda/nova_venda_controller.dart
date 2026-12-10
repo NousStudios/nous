@@ -390,6 +390,8 @@ class NovaVendaController extends ChangeNotifier {
     notifyListeners();
   }
 
+  void notificarAlteracaoObservacao() => notifyListeners();
+
   void removerFormaERecalcular(String forma) {
     removerForma(forma);
     recalcularPrazo();
@@ -478,7 +480,10 @@ class NovaVendaController extends ChangeNotifier {
       onRemoverForma: removerForma,
       formaAPrazo: formaAPrazo,
     );
-    if (anterior != null) notifyListeners();
+    if (anterior != null || clienteSelecionado != null) notifyListeners();
+    if (clienteSelecionado != null && clienteSelecionado != anterior) {
+      buscaFocusNode.requestFocus();
+    }
   }
 
   void removerForma(String forma) => NovaVendaPagamentoHelper.removerForma(

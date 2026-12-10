@@ -161,6 +161,7 @@ class _VendaConteudoState extends State<_VendaConteudo> {
                   largura: _larguraBloco,
                   cliente: cliente,
                   camposClienteComanda: config.camposClienteComanda,
+                  configuracoesImpressora: config,
                   dividaCliente: cliente != null
                       ? (() {
                           final lj = context

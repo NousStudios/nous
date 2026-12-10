@@ -31,6 +31,7 @@ class BlocoProdutosNovaVendaWidget extends StatelessWidget {
   final void Function(ItemLoja item) onSelecionarItemNaBusca;
   final void Function(String chave, int variacao) onAlterarQuantidade;
   final void Function(String chave) onEditarAcompanhamentos;
+  final VoidCallback? onObservacaoAlterada;
   final BoxDecoration decoracaoDoBloco;
   final InputDecoration Function(String dica) decoracaoCampo;
   final Widget Function(String texto) tituloDoBloco;
@@ -63,6 +64,7 @@ class BlocoProdutosNovaVendaWidget extends StatelessWidget {
     required this.onSelecionarItemNaBusca,
     required this.onAlterarQuantidade,
     required this.onEditarAcompanhamentos,
+    this.onObservacaoAlterada,
     required this.decoracaoDoBloco,
     required this.decoracaoCampo,
     required this.tituloDoBloco,
@@ -344,6 +346,7 @@ class BlocoProdutosNovaVendaWidget extends StatelessWidget {
                 cursorColor: theme.textColor,
                 style: theme.getTextStyle(fontSize: 11),
                 decoration: decoracaoCampo('Observação do item'),
+                onChanged: (_) => onObservacaoAlterada?.call(),
                 onSubmitted: (_) => FocusScope.of(obsCtx).nextFocus(),
               ),
             ),

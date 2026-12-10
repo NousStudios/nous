@@ -401,6 +401,7 @@ class _ComandaNovoPedidoDialogState extends State<ComandaNovoPedidoDialog> {
                             camposClienteComanda:
                                 configImpressora?.camposClienteComanda ??
                                     kCamposClienteComandaPadrao,
+                            configuracoesImpressora: configImpressora,
                             dividaCliente: dividaCliente,
                           ),
                         ),
