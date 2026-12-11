@@ -16,6 +16,7 @@ import 'package:nous/src/features/chat/models/mensagem_chat.dart';
 import 'package:nous/src/features/chat/services/chat_service.dart';
 import 'package:nous/src/features/chat/views/dialogs/dialog_compartilhar_comanda.dart';
 import 'package:nous/src/features/chat/views/widgets/visualizador_imagem_chat_dialog.dart';
+import 'package:nous/src/features/chat/views/widgets/visualizador_pdf_chat_dialog.dart';
 import 'package:nous/src/features/notificacoes/models/convite_loja.dart';
 import 'package:nous/src/features/notificacoes/providers/notificacoes_provider.dart';
 import 'package:nous/src/features/pdv/models/membro_loja.dart';
@@ -499,7 +500,12 @@ class MensageriaAcoesDelegate {
     }
   }
 
-  static Future<void> abrirArquivo(BuildContext context, String caminho) async {
+  static Future<void> abrirArquivo(
+    BuildContext context,
+    String caminho, {
+    AppTheme? theme,
+    String nomeArquivo = '',
+  }) async {
     try {
       final resolvido =
           ImagemService.resolverCaminhoExistente(caminho) ?? caminho;
@@ -512,6 +518,20 @@ class MensageriaAcoesDelegate {
             ),
           );
         }
+        return;
+      }
+
+      if (resolvido.toLowerCase().endsWith('.pdf') ||
+          nomeArquivo.toLowerCase().endsWith('.pdf')) {
+        if (!context.mounted) return;
+        final temaEfetivo = theme ?? ThemeController.currentTheme.value;
+        await VisualizadorPdfChatDialog.abrir(
+          context,
+          caminho: resolvido,
+          theme: temaEfetivo,
+          nomeArquivo: nomeArquivo,
+          tamanhoBytes: f.lengthSync(),
+        );
         return;
       }
       if (Platform.isWindows) {

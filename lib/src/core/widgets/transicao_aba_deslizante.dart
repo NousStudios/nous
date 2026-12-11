@@ -225,6 +225,50 @@ class _TransicaoAbaDeslizanteState<T> extends State<TransicaoAbaDeslizante<T>>
     return widget.child!;
   }
 
+  Widget _construirStackTransicao(
+    BuildContext context, {
+    required double offsetAtual,
+    required T? abaSecundaria,
+    required double offsetSecundaria,
+    required bool alturaLimitada,
+  }) {
+    Widget? filhoSecundario;
+    if (abaSecundaria != null) {
+      final itemSecundario = _construirItem(context, abaSecundaria);
+      filhoSecundario = Positioned.fill(
+        child: IgnorePointer(
+          child: Transform.translate(
+            offset: Offset(offsetSecundaria, 0),
+            child: alturaLimitada
+                ? Align(
+                    alignment: Alignment.topCenter,
+                    child: itemSecundario,
+                  )
+                : OverflowBox(
+                    alignment: Alignment.topCenter,
+                    minWidth: _larguraContainer,
+                    maxWidth: _larguraContainer,
+                    minHeight: 0,
+                    maxHeight: double.infinity,
+                    child: itemSecundario,
+                  ),
+          ),
+        ),
+      );
+    }
+
+    return Stack(
+      alignment: Alignment.topCenter,
+      children: [
+        Transform.translate(
+          offset: Offset(offsetAtual, 0),
+          child: _construirItem(context, widget.abaAtual),
+        ),
+        ?filhoSecundario,
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final podeArrastar = widget.habilitarArraste && widget.abas.length > 1;
@@ -237,91 +281,65 @@ class _TransicaoAbaDeslizanteState<T> extends State<TransicaoAbaDeslizante<T>>
       onHorizontalDragCancel: podeArrastar ? _voltarAoCentro : null,
       child: ClipRect(
         child: LayoutBuilder(
-        builder: (context, constraints) {
-          if (constraints.maxWidth.isFinite && constraints.maxWidth > 0) {
-            _larguraContainer = constraints.maxWidth;
-          }
-          return AnimatedBuilder(
-          animation: Listenable.merge([_dragController, _clickController]),
-          builder: (context, _) {
-            final idxAtual = widget.abas.indexOf(widget.abaAtual);
-            final dragVal = _dragController.value;
+          builder: (context, constraints) {
+            if (constraints.maxWidth.isFinite && constraints.maxWidth > 0) {
+              _larguraContainer = constraints.maxWidth;
+            }
+            final alturaLimitada = constraints.hasBoundedHeight;
+            return AnimatedBuilder(
+              animation: Listenable.merge([_dragController, _clickController]),
+              builder: (context, _) {
+                final idxAtual = widget.abas.indexOf(widget.abaAtual);
+                final dragVal = _dragController.value;
 
-            // Caso 1: Transição por clique na barra de abas
-            if (_abaSaindoPorClique != null && _clickController.isAnimating) {
-              final t = Curves.easeOutCubic.transform(_clickController.value);
-              final offsetAtual = _direcaoClique * (1.0 - t) * _larguraContainer;
-              final offsetSaindo = -_direcaoClique * t * _larguraContainer;
-              return Stack(
-                alignment: Alignment.topCenter,
-                children: [
-                  Transform.translate(
-                    offset: Offset(offsetAtual, 0),
+                // Caso 1: Transição por clique na barra de abas
+                if (_abaSaindoPorClique != null &&
+                    _clickController.isAnimating) {
+                  final t =
+                      Curves.easeOutCubic.transform(_clickController.value);
+                  final offsetAtual =
+                      _direcaoClique * (1.0 - t) * _larguraContainer;
+                  final offsetSaindo = -_direcaoClique * t * _larguraContainer;
+                  return _construirStackTransicao(
+                    context,
+                    offsetAtual: offsetAtual,
+                    abaSecundaria: _abaSaindoPorClique as T,
+                    offsetSecundaria: offsetSaindo,
+                    alturaLimitada: alturaLimitada,
+                  );
+                }
+
+                // Caso 2: Parado na aba atual
+                if (dragVal == 0.0 || idxAtual < 0) {
+                  return KeyedSubtree(
+                    key: ValueKey<T>(widget.abaAtual),
                     child: _construirItem(context, widget.abaAtual),
-                  ),
-                  Positioned.fill(
-                    child: IgnorePointer(
-                      child: Transform.translate(
-                        offset: Offset(offsetSaindo, 0),
-                        child: Align(
-                          alignment: Alignment.topCenter,
-                          child: _construirItem(
-                            context,
-                            _abaSaindoPorClique as T,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              );
-            }
+                  );
+                }
 
-            // Caso 2: Parado na aba atual
-            if (dragVal == 0.0 || idxAtual < 0) {
-              return KeyedSubtree(
-                key: ValueKey<T>(widget.abaAtual),
-                child: _construirItem(context, widget.abaAtual),
-              );
-            }
+                // Caso 3: Arrastando ao vivo — aba atual + aba vizinha lado a lado
+                T? abaVizinha;
+                double offsetVizinha = 0.0;
+                if (dragVal < 0 && idxAtual + 1 < widget.abas.length) {
+                  abaVizinha = widget.abas[idxAtual + 1];
+                  offsetVizinha = (dragVal + 1.0) * _larguraContainer;
+                } else if (dragVal > 0 && idxAtual - 1 >= 0) {
+                  abaVizinha = widget.abas[idxAtual - 1];
+                  offsetVizinha = (dragVal - 1.0) * _larguraContainer;
+                }
 
-            // Caso 3: Arrastando ao vivo — aba atual + aba vizinha lado a lado
-            T? abaVizinha;
-            double offsetVizinha = 0.0;
-            if (dragVal < 0 && idxAtual + 1 < widget.abas.length) {
-              abaVizinha = widget.abas[idxAtual + 1];
-              offsetVizinha = (dragVal + 1.0) * _larguraContainer;
-            } else if (dragVal > 0 && idxAtual - 1 >= 0) {
-              abaVizinha = widget.abas[idxAtual - 1];
-              offsetVizinha = (dragVal - 1.0) * _larguraContainer;
-            }
+                final offsetAtual = dragVal * _larguraContainer;
 
-            final offsetAtual = dragVal * _larguraContainer;
-
-            return Stack(
-              alignment: Alignment.topCenter,
-              children: [
-                Transform.translate(
-                  offset: Offset(offsetAtual, 0),
-                  child: _construirItem(context, widget.abaAtual),
-                ),
-                if (abaVizinha != null)
-                  Positioned.fill(
-                    child: IgnorePointer(
-                      child: Transform.translate(
-                        offset: Offset(offsetVizinha, 0),
-                        child: Align(
-                          alignment: Alignment.topCenter,
-                          child: _construirItem(context, abaVizinha),
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
+                return _construirStackTransicao(
+                  context,
+                  offsetAtual: offsetAtual,
+                  abaSecundaria: abaVizinha,
+                  offsetSecundaria: offsetVizinha,
+                  alturaLimitada: alturaLimitada,
+                );
+              },
             );
           },
-        );
-        },
         ),
       ),
     );

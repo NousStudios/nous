@@ -254,8 +254,11 @@ class _MensageriaViewState extends State<MensageriaView>
             theme: theme,
             caminho: caminho,
           ),
-          onAbrirArquivo: (caminho) =>
-              MensageriaAcoesDelegate.abrirArquivo(context, caminho),
+          onAbrirArquivo: (caminho) => MensageriaAcoesDelegate.abrirArquivo(
+            context,
+            caminho,
+            theme: theme,
+          ),
           onRenomearConversa: (conv) => _abrirDialogRenomear(conv, theme),
           onAbrirMinhaFichaLoja: (conv) async {
             final pdv = context.read<PdvProvider>();
@@ -388,8 +391,11 @@ class _MensageriaViewState extends State<MensageriaView>
           msg: msg,
         );
       },
-      onAbrirArquivo: (caminho) =>
-          MensageriaAcoesDelegate.abrirArquivo(context, caminho),
+      onAbrirArquivo: (caminho) => MensageriaAcoesDelegate.abrirArquivo(
+        context,
+        caminho,
+        theme: theme,
+      ),
       onVisualizarFotoAmpliada: (caminho) {
         final galeria =
             (_controller.conversaSelecionada?.mensagens ?? const [])

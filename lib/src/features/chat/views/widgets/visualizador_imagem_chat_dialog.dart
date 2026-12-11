@@ -1,15 +1,21 @@
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:provider/provider.dart';
 
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/core/services/gerador_id.dart';
+import 'package:nous/src/features/auth/providers/auth_provider.dart';
+import 'package:nous/src/features/pdv/services/relatorios/pdf_formatacao_util.dart';
 import '../../../pdv/services/imagem_service.dart';
 import '../../models/conversa_chat.dart';
 import '../../models/mensagem_chat.dart';
+import '../../services/chat_media_service.dart';
 import '../../services/chat_service.dart';
+import '../../services/imagem_para_pdf_service.dart';
 
 class VisualizadorImagemChatDialog extends StatefulWidget {
   final String caminhoImagem;
@@ -86,6 +92,7 @@ class VisualizadorImagemChatDialog extends StatefulWidget {
 class _VisualizadorImagemChatDialogState
     extends State<VisualizadorImagemChatDialog> {
   bool _salvando = false;
+  bool _convertendoPdf = false;
   late final PageController _pageCtrl;
   late List<String> _itens;
   late int _indiceAtual;
@@ -179,6 +186,64 @@ class _VisualizadorImagemChatDialogState
       }
     } finally {
       if (mounted) setState(() => _salvando = false);
+    }
+  }
+
+  Future<void> _converterParaPdfEEnviar() async {
+    if (_convertendoPdf) return;
+    setState(() => _convertendoPdf = true);
+
+    try {
+      final pdfBytes = await ImagemParaPdfService.converterArquivoParaPdf(
+        _caminhoAtual,
+      );
+      final nomePdf = ImagemParaPdfService.gerarNomePdf(_caminhoAtual);
+      final caminhoPdf = await ChatMediaService.salvarBytesAnexo(
+        pdfBytes,
+        nomeSugerido: nomePdf,
+      );
+      if (caminhoPdf == null) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Não foi possível gerar o PDF.')),
+          );
+        }
+        return;
+      }
+
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => Dialog(
+          backgroundColor: widget.theme.cardBackgroundColor,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+            side: BorderSide(color: widget.theme.borderColor),
+          ),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: 460,
+              maxHeight: MediaQuery.sizeOf(ctx).height * 0.85,
+            ),
+            child: _ModalEncaminharImagem(
+              caminhoImagem: caminhoPdf,
+              theme: widget.theme,
+              tipoAnexo: 'arquivo',
+              nomeAnexoCustomizado: nomePdf,
+              tituloModal: 'Enviar PDF no Chat',
+              bytesPdfParaSalvar: pdfBytes,
+            ),
+          ),
+        ),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Erro ao converter para PDF: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _convertendoPdf = false);
     }
   }
 
@@ -323,6 +388,26 @@ class _VisualizadorImagemChatDialogState
                     ),
                   if (widget.permitirEncaminhar)
                     IconButton(
+                      icon: _convertendoPdf
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Icon(
+                              Icons.picture_as_pdf_outlined,
+                              color: Colors.white,
+                              size: 22,
+                            ),
+                      tooltip: 'Transformar em PDF',
+                      onPressed:
+                          _convertendoPdf ? null : _converterParaPdfEEnviar,
+                    ),
+                  if (widget.permitirEncaminhar)
+                    IconButton(
                       icon: const Icon(
                         Icons.reply_rounded,
                         color: Colors.white,
@@ -344,10 +429,18 @@ class _VisualizadorImagemChatDialogState
 class _ModalEncaminharImagem extends StatefulWidget {
   final String caminhoImagem;
   final AppTheme theme;
+  final String tipoAnexo;
+  final String? nomeAnexoCustomizado;
+  final String tituloModal;
+  final Uint8List? bytesPdfParaSalvar;
 
   const _ModalEncaminharImagem({
     required this.caminhoImagem,
     required this.theme,
+    this.tipoAnexo = 'imagem',
+    this.nomeAnexoCustomizado,
+    this.tituloModal = 'Encaminhar para...',
+    this.bytesPdfParaSalvar,
   });
 
   @override
@@ -387,37 +480,50 @@ class _ModalEncaminharImagemState extends State<_ModalEncaminharImagem> {
 
   Future<void> _encaminharPara(ConversaChat conversa) async {
     try {
+      String meuCpf = 'eu';
+      String meuNome = 'Você';
+      String minhaFoto = '';
+      try {
+        final usuario = context.read<AuthProvider>().contaAtual;
+        if (usuario != null) {
+          meuCpf = usuario.cpf;
+          meuNome = usuario.nomeExibicao;
+          minhaFoto = usuario.fotoExibicao;
+        }
+      } catch (_) {}
+
       final tamanho = await File(widget.caminhoImagem).length();
+      final nomeAnexo = widget.nomeAnexoCustomizado ?? p.basename(widget.caminhoImagem);
+
       final novaMsg = MensagemChat(
         id: 'msg_enc_${DateTime.now().millisecondsSinceEpoch}_${gerarIdUnico()}',
         conversaId: conversa.id,
-        remetenteId: 'eu',
-        remetenteNome: 'Você',
+        remetenteId: meuCpf,
+        remetenteNome: meuNome,
+        remetenteFoto: minhaFoto,
         destinatarioId: conversa.identificador,
         texto: '',
-        tipo: 'imagem',
+        tipo: widget.tipoAnexo,
         caminhoAnexo: widget.caminhoImagem,
-        nomeAnexo: p.basename(widget.caminhoImagem),
+        nomeAnexo: nomeAnexo,
         tamanhoAnexo: tamanho,
         dataHora: DateTime.now(),
+        enviadaPorMim: true,
+        lida: true,
         statusEnvio: 'entregue',
         entregue: true,
       );
 
-      await ChatService.salvarMensagem(novaMsg);
-      ChatService.despacharConversaAtualizada(
-        conversa.copyWith(
-          ultimaMensagem: '📷 Foto',
-          dataHoraUltimaMensagem: DateTime.now(),
-        ),
-      );
+      await ChatService.enviarMensagemInstantanea(novaMsg);
 
       if (mounted) {
         Navigator.pop(context); // Fecha modal encaminhar
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Imagem encaminhada para ${conversa.titulo} com sucesso!',
+              widget.tipoAnexo == 'arquivo'
+                  ? 'PDF enviado para ${conversa.titulo} com sucesso!'
+                  : 'Imagem encaminhada para ${conversa.titulo} com sucesso!',
             ),
             backgroundColor: const Color(0xFF4CAF50),
           ),
@@ -426,9 +532,25 @@ class _ModalEncaminharImagemState extends State<_ModalEncaminharImagem> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Erro ao encaminhar imagem: $e')),
+          SnackBar(content: Text('Erro ao encaminhar: $e')),
         );
       }
+    }
+  }
+
+  Future<void> _salvarPdfNoDispositivo() async {
+    final bytes = widget.bytesPdfParaSalvar;
+    if (bytes == null) return;
+    final nome = widget.nomeAnexoCustomizado ?? 'imagem.pdf';
+    final caminho = await PdfFormatacaoUtil.salvarArquivoPdf(
+      bytes: bytes,
+      nomeSugerido: nome,
+    );
+    if (!mounted) return;
+    if (caminho != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('PDF salvo em: $caminho')),
+      );
     }
   }
 
@@ -463,7 +585,7 @@ class _ModalEncaminharImagemState extends State<_ModalEncaminharImagem> {
                 Icon(Icons.reply_rounded, color: theme.textColor, size: 22),
                 const SizedBox(width: 8),
                 Text(
-                  'Encaminhar para...',
+                  widget.tituloModal,
                   style: theme.getTextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
@@ -471,6 +593,16 @@ class _ModalEncaminharImagemState extends State<_ModalEncaminharImagem> {
                   ),
                 ),
                 const Spacer(),
+                if (widget.bytesPdfParaSalvar != null)
+                  IconButton(
+                    icon: Icon(
+                      Icons.file_download_outlined,
+                      color: theme.textColor,
+                      size: 20,
+                    ),
+                    tooltip: 'Salvar PDF no dispositivo',
+                    onPressed: _salvarPdfNoDispositivo,
+                  ),
                 IconButton(
                   icon: Icon(
                     Icons.close,

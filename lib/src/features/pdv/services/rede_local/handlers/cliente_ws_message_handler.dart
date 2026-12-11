@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:nous/src/core/utils/json_isolate_utils.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
+import 'package:nous/src/features/autogestao/models/pasta_social.dart';
+import 'package:nous/src/features/autogestao/services/pastas_sociais_service.dart';
 import 'package:nous/src/features/busca/models/avaliacao_produto.dart';
 import 'package:nous/src/features/busca/models/projeto_comunitario.dart';
 import 'package:nous/src/features/busca/services/avaliacoes_produto_service.dart';
@@ -149,6 +151,27 @@ class ClienteWsMessageHandler {
             .map((e) => ProjetoComunitario.fromJson(Map<String, dynamic>.from(e)))
             .toList();
         await ProjetosComunitariosService.mesclarRemotos(lista);
+        return;
+      }
+
+      if (tipo == 'pasta_social_salva') {
+        final pastaMap = dados['pasta'];
+        if (pastaMap is Map<String, dynamic>) {
+          await PastasSociaisService.salvar(
+            PastaSocial.fromJson(pastaMap),
+            originadoDaRede: true,
+          );
+        }
+        return;
+      }
+
+      if (tipo == 'pastas_sync_lote') {
+        final listaRaw = dados['pastas'] as List<dynamic>? ?? const [];
+        final lista = listaRaw
+            .whereType<Map>()
+            .map((e) => PastaSocial.fromJson(Map<String, dynamic>.from(e)))
+            .toList();
+        await PastasSociaisService.mesclarRemotas(lista);
         return;
       }
 

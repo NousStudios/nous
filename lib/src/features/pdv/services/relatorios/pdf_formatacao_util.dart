@@ -2,6 +2,8 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:printing/printing.dart';
 import 'package:nous/src/features/pdv/models/cliente.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/movimento_estoque.dart';
@@ -114,21 +116,70 @@ class PdfFormatacaoUtil {
     return linhas;
   }
 
-  /// Exibe diálogo para o usuário selecionar onde salvar e grava os bytes do PDF.
+  /// Exibe diálogo para o usuário selecionar onde salvar (Desktop) ou salva no
+  /// armazenamento local e abre o compartilhamento nativo (Android/iOS).
   static Future<String?> salvarArquivoPdf({
     required Uint8List bytes,
     required String nomeSugerido,
   }) async {
-    const grupo = XTypeGroup(label: 'PDF', extensions: ['pdf']);
-    final local = await getSaveLocation(
-      suggestedName: nomeSugerido,
-      acceptedTypeGroups: const [grupo],
+    final nomeFinal = nomeSugerido.toLowerCase().endsWith('.pdf')
+        ? nomeSugerido
+        : '$nomeSugerido.pdf';
+
+    if (!Platform.isAndroid && !Platform.isIOS) {
+      const grupo = XTypeGroup(label: 'PDF', extensions: ['pdf']);
+      final local = await getSaveLocation(
+        suggestedName: nomeFinal,
+        acceptedTypeGroups: const [grupo],
+      );
+      if (local == null) return null;
+
+      final arquivo = File(local.path);
+      await arquivo.writeAsBytes(bytes, flush: true);
+      return local.path;
+    }
+
+    final caminhoSalvo = await _salvarPdfMobile(
+      bytes: bytes,
+      nomeArquivo: nomeFinal,
     );
 
-    if (local == null) return null;
+    try {
+      await Printing.sharePdf(bytes: bytes, filename: nomeFinal);
+    } catch (_) {}
 
-    final arquivo = File(local.path);
-    await arquivo.writeAsBytes(bytes);
-    return local.path;
+    return caminhoSalvo;
+  }
+
+  static Future<String> _salvarPdfMobile({
+    required Uint8List bytes,
+    required String nomeArquivo,
+  }) async {
+    final candidatos = <Directory>[];
+    if (Platform.isAndroid) {
+      candidatos.add(Directory('/storage/emulated/0/Download/Nous_PDFs'));
+      final ext = await getExternalStorageDirectory();
+      if (ext != null) {
+        candidatos.add(Directory('${ext.path}/Nous_PDFs'));
+      }
+    }
+    final docs = await getApplicationDocumentsDirectory();
+    candidatos.add(Directory('${docs.path}/Nous_PDFs'));
+
+    for (final pasta in candidatos) {
+      try {
+        if (!pasta.existsSync()) {
+          await pasta.create(recursive: true);
+        }
+        final arquivo = File('${pasta.path}/$nomeArquivo');
+        await arquivo.writeAsBytes(bytes, flush: true);
+        return arquivo.path;
+      } catch (_) {}
+    }
+
+    final temp = await getTemporaryDirectory();
+    final arquivoTemp = File('${temp.path}/$nomeArquivo');
+    await arquivoTemp.writeAsBytes(bytes, flush: true);
+    return arquivoTemp.path;
   }
 }

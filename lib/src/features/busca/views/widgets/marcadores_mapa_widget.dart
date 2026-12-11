@@ -140,6 +140,7 @@ class MarcadoresMapaWidget {
 
     // 2. Projetos Comunitários (Autogestão Social)
     for (final projeto in controller.projetos) {
+      if (!projeto.temLocalNoMapa) continue;
       final selecionado = controller.projetoSelecionado?.id == projeto.id;
       final icone = projeto.status == StatusProjetoComunitario.concluido
           ? Icons.check_circle_rounded

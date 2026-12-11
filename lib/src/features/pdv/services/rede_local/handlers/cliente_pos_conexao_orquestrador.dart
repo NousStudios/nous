@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:nous/src/core/services/preferencias_soberanas_service.dart';
 import 'package:nous/src/core/services/relogio_rede_service.dart';
+import 'package:nous/src/features/autogestao/services/pastas_sociais_service.dart';
 import 'package:nous/src/features/busca/services/avaliacoes_produto_service.dart';
 import 'package:nous/src/features/busca/services/mapa_espelhamento_service.dart';
 import 'package:nous/src/features/delivery/services/delivery_service.dart';
@@ -167,6 +168,14 @@ class ClientePosConexaoOrquestrador {
         ClienteRedeLocal().enviarEventoWs({
           'tipo': 'projetos_sync_enviar',
           'projetos': projLocais.map((e) => e.toJson()).toList(),
+        });
+      }
+      ClienteRedeLocal().enviarEventoWs({'tipo': 'solicitar_pastas_sync'});
+      final pastasLocais = await PastasSociaisService.listarTodas();
+      if (pastasLocais.isNotEmpty) {
+        ClienteRedeLocal().enviarEventoWs({
+          'tipo': 'pastas_sync_enviar',
+          'pastas': pastasLocais.map((e) => e.toJson()).toList(),
         });
       }
       if (cpfLogado.isNotEmpty) {

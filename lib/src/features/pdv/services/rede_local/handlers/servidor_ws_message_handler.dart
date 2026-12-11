@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:nous/src/core/utils/json_isolate_utils.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
+import 'package:nous/src/features/autogestao/models/pasta_social.dart';
+import 'package:nous/src/features/autogestao/services/pastas_sociais_service.dart';
 import 'package:nous/src/features/busca/models/avaliacao_produto.dart';
 import 'package:nous/src/features/busca/models/projeto_comunitario.dart';
 import 'package:nous/src/features/busca/services/avaliacoes_produto_service.dart';
@@ -306,6 +308,43 @@ class ServidorWsMessageHandler {
           await ProjetosComunitariosService.mesclarRemotos(lista);
           ctx.retransmitirParaOutros(
             jsonEncode({'tipo': 'projetos_sync_lote', 'projetos': listaRaw}),
+            exceto: ws,
+          );
+        }
+        return;
+      }
+
+      if (tipo == 'pasta_social_salva') {
+        final pastaMap = dados['pasta'];
+        if (pastaMap is Map<String, dynamic>) {
+          await PastasSociaisService.salvar(
+            PastaSocial.fromJson(pastaMap),
+            originadoDaRede: true,
+          );
+          ctx.retransmitirParaOutros(msg, exceto: ws);
+        }
+        return;
+      }
+
+      if (tipo == 'solicitar_pastas_sync') {
+        final lista = await PastasSociaisService.listarTodas();
+        ws.add(jsonEncode({
+          'tipo': 'pastas_sync_lote',
+          'pastas': lista.map((e) => e.toJson()).toList(),
+        }));
+        return;
+      }
+
+      if (tipo == 'pastas_sync_enviar') {
+        final listaRaw = dados['pastas'] as List<dynamic>? ?? const [];
+        final lista = listaRaw
+            .whereType<Map>()
+            .map((e) => PastaSocial.fromJson(Map<String, dynamic>.from(e)))
+            .toList();
+        if (lista.isNotEmpty) {
+          await PastasSociaisService.mesclarRemotas(lista);
+          ctx.retransmitirParaOutros(
+            jsonEncode({'tipo': 'pastas_sync_lote', 'pastas': listaRaw}),
             exceto: ws,
           );
         }

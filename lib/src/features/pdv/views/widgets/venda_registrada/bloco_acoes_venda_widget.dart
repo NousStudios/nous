@@ -1,11 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:nous/src/core/services/gerador_id.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
+import 'package:nous/src/features/auth/providers/auth_provider.dart';
+import 'package:nous/src/features/chat/models/mensagem_chat.dart';
+import 'package:nous/src/features/chat/services/chat_service.dart';
 import 'package:nous/src/features/pdv/models/cliente.dart';
 import 'package:nous/src/features/pdv/models/configuracoes_impressora.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
+import 'package:nous/src/features/pdv/services/comanda_imagem_service.dart';
 import 'package:nous/src/features/pdv/services/impressao_service.dart';
+import 'package:nous/src/features/timeline/views/dialogs/dialog_enviar_publicacao_chat.dart';
 
 /// Bloco de botões de ação para a venda registrada: Imprimir, Compartilhar, Exportar PDF e Excluir.
 class BlocoAcoesVendaWidget extends StatefulWidget {
@@ -29,6 +35,7 @@ class BlocoAcoesVendaWidget extends StatefulWidget {
 class _BlocoAcoesVendaWidgetState extends State<BlocoAcoesVendaWidget> {
   bool _imprimindo = false;
   bool _exportando = false;
+  bool _compartilhando = false;
 
   AppTheme get theme => widget.theme;
 
@@ -94,6 +101,81 @@ class _BlocoAcoesVendaWidgetState extends State<BlocoAcoesVendaWidget> {
       _snack('Falha ao imprimir: $e');
     } finally {
       if (mounted) setState(() => _imprimindo = false);
+    }
+  }
+
+  Future<void> _compartilharNoChat() async {
+    if (_compartilhando) return;
+    final usuario = context.read<AuthProvider>().contaAtual;
+    if (usuario == null) {
+      _snack('Faça login em uma conta Nous para compartilhar no chat.');
+      return;
+    }
+
+    setState(() => _compartilhando = true);
+    try {
+      final config = _lerConfiguracoesDaLoja();
+      final loja = context.read<PdvProvider>().buscarPorId(widget.lojaId);
+      final cliente = _buscarClienteDoPedido();
+      final dividaCliente = (loja != null && cliente != null)
+          ? PedidoLoja.calcularDividaCliente(
+              loja.pedidosLoja,
+              clienteId: cliente.id,
+              clienteNome: cliente.nome,
+              pedidoAtual: widget.pedido,
+            )
+          : null;
+
+      final imagemGerada = await ComandaImagemService.gerarImagemComanda(
+        context: context,
+        theme: theme,
+        pedido: widget.pedido,
+        config: config,
+        cliente: cliente,
+        dividaCliente: dividaCliente,
+      );
+      if (!mounted) return;
+      if (imagemGerada == null) {
+        _snack('Não foi possível gerar a imagem do pedido.');
+        return;
+      }
+
+      final enviou = await DialogEnviarPublicacaoChat.mostrar(
+        context,
+        theme: theme,
+        remetente: usuario,
+        tituloDialogo: 'Compartilhar Pedido no Chat',
+        exibirBotaoStory: false,
+        aoEnviarParaDestino: (destino) async {
+          final msg = MensagemChat(
+            id: 'msg_${gerarIdUnico()}',
+            conversaId: destino.conversaId,
+            remetenteId: usuario.cpf,
+            remetenteNome: usuario.nomeExibicao,
+            remetenteFoto: usuario.fotoExibicao,
+            destinatarioId: destino.destinatarioId,
+            texto: '',
+            tipo: 'imagem',
+            caminhoAnexo: imagemGerada.caminho,
+            nomeAnexo: imagemGerada.nomeArquivo,
+            tamanhoAnexo: imagemGerada.tamanhoBytes,
+            dataHora: DateTime.now(),
+            enviadaPorMim: true,
+            lida: true,
+          );
+          await ChatService.enviarMensagemInstantanea(msg);
+        },
+      );
+
+      if (!mounted) return;
+      if (enviou == true) {
+        _snack('Pedido compartilhado no chat!');
+      }
+    } catch (e) {
+      if (!mounted) return;
+      _snack('Falha ao compartilhar: $e');
+    } finally {
+      if (mounted) setState(() => _compartilhando = false);
     }
   }
 
@@ -225,7 +307,11 @@ class _BlocoAcoesVendaWidgetState extends State<BlocoAcoesVendaWidget> {
         carregando: _imprimindo,
         aoPressionar: _imprimir,
       ),
-      _botaoDeAcao('Compartilhar'),
+      _botaoDeAcao(
+        'Compartilhar',
+        carregando: _compartilhando,
+        aoPressionar: _compartilharNoChat,
+      ),
       _botaoDeAcao(
         'Exportar como PDF',
         carregando: _exportando,

@@ -11,42 +11,8 @@ import 'package:nous/src/features/timeline/models/publicacao_social.dart';
 import 'package:nous/src/features/timeline/services/timeline_service.dart';
 import 'package:nous/src/features/timeline/views/widgets/editor_story_view.dart';
 
-/// Seletor de contatos e conversas estilo WhatsApp para encaminhar/compartilhar
-/// uma publicação diretamente no Chat com fotos e nomes reais.
-class DialogEnviarPublicacaoChat extends StatefulWidget {
-  final AppTheme theme;
-  final PublicacaoSocial publicacao;
-  final UsuarioNous remetente;
-
-  const DialogEnviarPublicacaoChat({
-    super.key,
-    required this.theme,
-    required this.publicacao,
-    required this.remetente,
-  });
-
-  static Future<bool?> mostrar(
-    BuildContext context, {
-    required AppTheme theme,
-    required PublicacaoSocial publicacao,
-    required UsuarioNous remetente,
-  }) {
-    return showDialog<bool>(
-      context: context,
-      builder: (_) => DialogEnviarPublicacaoChat(
-        theme: theme,
-        publicacao: publicacao,
-        remetente: remetente,
-      ),
-    );
-  }
-
-  @override
-  State<DialogEnviarPublicacaoChat> createState() =>
-      _DialogEnviarPublicacaoChatState();
-}
-
-class _DestinoChatItem {
+/// Destino selecionado na lista de contatos/grupos do diálogo de envio no chat.
+class DestinoEnvioChat {
   final String conversaId;
   final String destinatarioId;
   final String nome;
@@ -54,7 +20,7 @@ class _DestinoChatItem {
   final String foto;
   final bool ehGrupo;
 
-  const _DestinoChatItem({
+  const DestinoEnvioChat({
     required this.conversaId,
     required this.destinatarioId,
     required this.nome,
@@ -64,11 +30,58 @@ class _DestinoChatItem {
   });
 }
 
+/// Seletor de contatos e conversas estilo WhatsApp para encaminhar/compartilhar
+/// uma publicação (ou conteúdo personalizado, como imagem de pedido) no Chat.
+class DialogEnviarPublicacaoChat extends StatefulWidget {
+  final AppTheme theme;
+  final PublicacaoSocial? publicacao;
+  final UsuarioNous remetente;
+  final String tituloDialogo;
+  final bool exibirBotaoStory;
+  final Future<void> Function(DestinoEnvioChat destino)? aoEnviarParaDestino;
+
+  const DialogEnviarPublicacaoChat({
+    super.key,
+    required this.theme,
+    this.publicacao,
+    required this.remetente,
+    this.tituloDialogo = 'Enviar pelo Chat',
+    this.exibirBotaoStory = true,
+    this.aoEnviarParaDestino,
+  }) : assert(publicacao != null || aoEnviarParaDestino != null);
+
+  static Future<bool?> mostrar(
+    BuildContext context, {
+    required AppTheme theme,
+    PublicacaoSocial? publicacao,
+    required UsuarioNous remetente,
+    String tituloDialogo = 'Enviar pelo Chat',
+    bool exibirBotaoStory = true,
+    Future<void> Function(DestinoEnvioChat destino)? aoEnviarParaDestino,
+  }) {
+    return showDialog<bool>(
+      context: context,
+      builder: (_) => DialogEnviarPublicacaoChat(
+        theme: theme,
+        publicacao: publicacao,
+        remetente: remetente,
+        tituloDialogo: tituloDialogo,
+        exibirBotaoStory: exibirBotaoStory,
+        aoEnviarParaDestino: aoEnviarParaDestino,
+      ),
+    );
+  }
+
+  @override
+  State<DialogEnviarPublicacaoChat> createState() =>
+      _DialogEnviarPublicacaoChatState();
+}
+
 class _DialogEnviarPublicacaoChatState
     extends State<DialogEnviarPublicacaoChat> {
   final TextEditingController _buscaCtrl = TextEditingController();
   final ScrollController _scrollCtrl = ScrollController();
-  List<_DestinoChatItem> _destinos = [];
+  List<DestinoEnvioChat> _destinos = [];
   final Set<String> _enviadosIds = {};
   bool _carregando = true;
 
@@ -90,12 +103,12 @@ class _DialogEnviarPublicacaoChatState
     final conversas = await ChatService.obterTodasConversas(cpfUsuario: meuCpf);
     final contas = await ContasNousService.carregarTodas();
 
-    final mapaPorConversa = <String, _DestinoChatItem>{};
+    final mapaPorConversa = <String, DestinoEnvioChat>{};
 
     for (final ConversaChat c in conversas) {
       if (c.ehGrupo) {
         final titulo = c.nomeGrupo.isNotEmpty ? c.nomeGrupo : c.titulo;
-        mapaPorConversa[c.id] = _DestinoChatItem(
+        mapaPorConversa[c.id] = DestinoEnvioChat(
           conversaId: c.id,
           destinatarioId: c.id,
           nome: titulo.isNotEmpty ? titulo : 'Grupo Nous',
@@ -114,7 +127,7 @@ class _DialogEnviarPublicacaoChatState
               .firstOrNull;
           final idCanonica =
               ChatService.conversaIdEntreUsuarios(meuCpf, outroCpf);
-          mapaPorConversa[idCanonica] = _DestinoChatItem(
+          mapaPorConversa[idCanonica] = DestinoEnvioChat(
             conversaId: idCanonica,
             destinatarioId: outroCpf,
             nome: conta?.nomeExibicao.isNotEmpty == true
@@ -137,7 +150,7 @@ class _DialogEnviarPublicacaoChatState
       final idCanonica = ChatService.conversaIdEntreUsuarios(meuCpf, cpfLimpo);
       mapaPorConversa.putIfAbsent(
         idCanonica,
-        () => _DestinoChatItem(
+        () => DestinoEnvioChat(
           conversaId: idCanonica,
           destinatarioId: cpfLimpo,
           nome: u.nomeExibicao,
@@ -156,12 +169,20 @@ class _DialogEnviarPublicacaoChatState
     });
   }
 
-  Future<void> _enviarPara(_DestinoChatItem item) async {
+  Future<void> _enviarPara(DestinoEnvioChat item) async {
     if (_enviadosIds.contains(item.conversaId)) return;
     setState(() => _enviadosIds.add(item.conversaId));
 
+    if (widget.aoEnviarParaDestino != null) {
+      await widget.aoEnviarParaDestino!(item);
+      return;
+    }
+
+    final pub = widget.publicacao;
+    if (pub == null) return;
+
     await TimelineService.enviarPublicacaoNoChat(
-      pub: widget.publicacao,
+      pub: pub,
       conversaId: item.conversaId,
       meuCpf: widget.remetente.cpf,
       meuNome: widget.remetente.nomeExibicao,
@@ -171,8 +192,9 @@ class _DialogEnviarPublicacaoChatState
   }
 
   Future<void> _postarNoStory() async {
-    final nav = Navigator.of(context);
     final pub = widget.publicacao;
+    if (pub == null) return;
+    final nav = Navigator.of(context);
     String caminho = '';
     var ehVideo = false;
     if (pub.midias.isNotEmpty) {
@@ -230,7 +252,7 @@ class _DialogEnviarPublicacaoChatState
                 children: [
                   Center(
                     child: Text(
-                      'Enviar pelo Chat',
+                      widget.tituloDialogo,
                       textAlign: TextAlign.center,
                       style: theme.getTextStyle(
                         fontSize: 16,
@@ -381,41 +403,43 @@ class _DialogEnviarPublicacaoChatState
                         ),
                       ),
               ),
-              const SizedBox(height: 10),
-              Divider(
-                height: 1,
-                color: theme.borderColor.withValues(alpha: 0.4),
-              ),
-              const SizedBox(height: 10),
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: theme.textColor,
-                    side: BorderSide(
-                      color: theme.borderColor.withValues(alpha: 0.7),
+              if (widget.exibirBotaoStory && widget.publicacao != null) ...[
+                const SizedBox(height: 10),
+                Divider(
+                  height: 1,
+                  color: theme.borderColor.withValues(alpha: 0.4),
+                ),
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: theme.textColor,
+                      side: BorderSide(
+                        color: theme.borderColor.withValues(alpha: 0.7),
+                      ),
+                      padding: const EdgeInsets.symmetric(vertical: 11),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
                     ),
-                    padding: const EdgeInsets.symmetric(vertical: 11),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                  onPressed: _postarNoStory,
-                  icon: Icon(
-                    Icons.add_circle_outline_rounded,
-                    size: 19,
-                    color: theme.textColor,
-                  ),
-                  label: Text(
-                    'Publicar no seu Story',
-                    style: theme.getTextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w600,
+                    onPressed: _postarNoStory,
+                    icon: Icon(
+                      Icons.add_circle_outline_rounded,
+                      size: 19,
                       color: theme.textColor,
+                    ),
+                    label: Text(
+                      'Publicar no seu Story',
+                      style: theme.getTextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        color: theme.textColor,
+                      ),
                     ),
                   ),
                 ),
-              ),
+              ],
             ],
           ),
         ),

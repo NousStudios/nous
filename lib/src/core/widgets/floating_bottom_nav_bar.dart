@@ -6,9 +6,10 @@ import 'package:provider/provider.dart';
 import 'package:nous/src/core/services/guarda_acao_ui.dart';
 import 'package:nous/src/core/services/preferencias_soberanas_service.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
-import 'package:nous/src/core/views/em_construcao_view.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
 import 'package:nous/src/features/auth/views/perfil_social_view.dart';
+import 'package:nous/src/features/autogestao/views/autogestao_social_view.dart';
+import 'package:nous/src/features/autogestao/views/governanca_gestao_view.dart';
 import 'package:nous/src/features/busca/views/busca_mapa_view.dart';
 import 'package:nous/src/features/chat/views/mensageria_view.dart';
 import 'package:nous/src/features/compras/services/carrinho_compras_service.dart';
@@ -93,21 +94,8 @@ class FloatingBottomNavBar extends StatefulWidget {
           : const FeedDescobertaView(apenasAmigos: true);
     } else {
       return subIndice == 0
-          ? const EmConstrucaoView(
-              titulo: 'Autogestão Social',
-              subtitulo:
-                  'Assembleias, deliberações e tomada de decisão coletiva',
-              icone: Icons.hub_outlined,
-              slotSelecionado: 4,
-              subIndiceSelecionado: 0,
-            )
-          : const EmConstrucaoView(
-              titulo: 'Governança & Gestão',
-              subtitulo: 'Ferramentas de coordenação e autogestão popular',
-              icone: Icons.account_tree_outlined,
-              slotSelecionado: 4,
-              subIndiceSelecionado: 1,
-            );
+          ? const AutogestaoSocialView()
+          : const GovernancaGestaoView();
     }
   }
 
@@ -172,7 +160,7 @@ class _FloatingBottomNavBarState extends State<FloatingBottomNavBar> {
       icone0: Icons.hub_outlined,
       icone1: Icons.account_tree_outlined,
       label0: 'Autogestão Social',
-      label1: 'Governança & Gestão',
+      label1: 'Governança e Gestão',
     ),
   ];
 
