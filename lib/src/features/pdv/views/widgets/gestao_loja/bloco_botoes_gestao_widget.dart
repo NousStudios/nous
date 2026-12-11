@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
+import 'package:nous/src/core/widgets/themed_switch.dart';
 
 class BlocoBotoesGestaoWidget extends StatelessWidget {
   final AppTheme theme;
@@ -132,17 +133,10 @@ class BlocoBotoesGestaoWidget extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: 4),
-                      Switch(
+                      ThemedSwitch(
+                        theme: theme,
                         value: lojaOnline,
                         onChanged: aoAlterarOnline,
-                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        activeThumbColor: theme.textColor,
-                        activeTrackColor:
-                            theme.borderColor.withValues(alpha: 0.4),
-                        inactiveThumbColor: theme.secondaryTextColor,
-                        inactiveTrackColor: Colors.transparent,
-                        trackOutlineColor:
-                            WidgetStatePropertyAll(theme.borderColor),
                       ),
                     ],
                   ),

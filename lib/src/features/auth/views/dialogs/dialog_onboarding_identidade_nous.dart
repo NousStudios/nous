@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
+import 'package:nous/src/core/widgets/themed_switch.dart';
 import 'package:nous/src/core/widgets/themed_text_field.dart';
 import 'package:nous/src/features/auth/models/usuario_nous.dart';
 import 'package:nous/src/features/auth/services/cpf_validator.dart';
@@ -612,11 +613,10 @@ class _DialogOnboardingIdentidadeNousState
                 ],
               ),
             ),
-            Switch(
+            ThemedSwitch(
+              theme: theme,
               value: valor,
               onChanged: onChanged,
-              activeTrackColor: theme.textColor,
-              activeThumbColor: theme.backgroundColor,
             ),
           ],
         ),

@@ -118,7 +118,7 @@ lib/
 
 ## Nerd Trivia & Project Stats
 
-- **Production Codebase (`lib/`):** **231,617 lines of Dart** across **843 source files**.
+- **Production Codebase (`lib/`):** **231,851 lines of Dart** across **846 source files**.
 - **Automated Test Suite (`test/`):** **459 automated tests** passing across **72 test files**, covering SQLite WAL persistence, store deletion tombstones, monotonic partial credit (`À Prazo`) and cash drawer closing merging, real-time preference/theme sync, thermal printer hardware/config separation, E2EE/Ed25519 signatures, and concurrent REST/WebSocket stress tests.
 - **Zero-Cloud Runtime:** Runs 100% offline with automatic daily JSON backups, self-healing P2P media mesh, and zero Big Tech API dependencies.
 
@@ -246,6 +246,6 @@ lib/
 
 ## Curiosidades para Nerds (Nerd Trivia)
 
-- **Tamanho do Código em Produção (`lib/`):** **231.617 linhas de código Dart** distribuídas em **843 arquivos** dentro de `lib/`.
+- **Tamanho do Código em Produção (`lib/`):** **231.851 linhas de código Dart** distribuídas em **846 arquivos** dentro de `lib/`.
 - **Suíte de Testes Automatizados (`test/`):** **459 testes automatizados** passando em **72 arquivos de teste**, validando persistência SQLite WAL, tombstones de lojas excluídas, soma monotônica de abatimentos parciais no fiado (`À Prazo`) e fechamento de caixa, sincronização em tempo real de preferências e tema, separação entre hardware local e opções compartilhadas de impressora, assinaturas Ed25519 e estresse concorrente REST/WebSocket.
 - **Execução 100% Soberana:** Zero dependência de nuvem no uso diário, backups JSON automáticos locais, autocura simétrica de mídias entre aparelhos na mesma rede Wi-Fi e zero APIs de Big Techs.

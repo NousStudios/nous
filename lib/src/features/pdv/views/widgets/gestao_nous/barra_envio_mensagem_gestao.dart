@@ -61,8 +61,8 @@ class BarraEnvioMensagemGestao extends StatelessWidget {
                           Container(
                             width: 10,
                             height: 10,
-                            decoration: const BoxDecoration(
-                              color: Colors.red,
+                            decoration: BoxDecoration(
+                              color: theme.dangerColor,
                               shape: BoxShape.circle,
                             ),
                           ),

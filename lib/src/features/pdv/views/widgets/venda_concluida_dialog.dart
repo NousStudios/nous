@@ -189,6 +189,32 @@ class _VendaConcluidaConteudoState extends State<_VendaConcluidaConteudo> {
     }
   }
 
+  double? _calcularDividaCliente(PedidoLoja pedidoAlvo) {
+    if (pedidoAlvo.lojaId.isEmpty || widget.cliente == null) return null;
+    final lj = context.read<PdvProvider>().buscarPorId(pedidoAlvo.lojaId);
+    if (lj == null) return null;
+    return PedidoLoja.calcularDividaCliente(
+      lj.pedidosLoja,
+      clienteId: widget.cliente!.id,
+      clienteNome: widget.cliente!.nome,
+      pedidoAtual: pedidoAlvo,
+    );
+  }
+
+  Widget _construirComanda(PedidoLoja pedidoAlvo) {
+    return ComandaPedido(
+      theme: theme,
+      pedido: pedidoAlvo,
+      mostrarTitulo: false,
+      cliente: widget.cliente,
+      camposClienteComanda: _camposClienteComanda,
+      configuracoesImpressora: widget.configuracoesImpressora.copyWith(
+        camposClienteComanda: _camposClienteComanda,
+      ),
+      dividaCliente: _calcularDividaCliente(pedidoAlvo),
+    );
+  }
+
   Future<void> _imprimir() async {
     if (_imprimindo) return;
 
@@ -197,17 +223,7 @@ class _VendaConcluidaConteudoState extends State<_VendaConcluidaConteudo> {
       final config = widget.configuracoesImpressora.copyWith(
         camposClienteComanda: List.of(_camposClienteComanda),
       );
-      final lojaId = pedido.lojaId;
-      final loja =
-          lojaId.isNotEmpty ? context.read<PdvProvider>().buscarPorId(lojaId) : null;
-      final dividaCliente = (loja != null && widget.cliente != null)
-          ? PedidoLoja.calcularDividaCliente(
-              loja.pedidosLoja,
-              clienteId: widget.cliente!.id,
-              clienteNome: widget.cliente!.nome,
-              pedidoAtual: pedido,
-            )
-          : null;
+      final dividaCliente = _calcularDividaCliente(pedido);
       await ImpressaoService.imprimirComanda(
         config: config,
         pedido: pedido,
@@ -253,6 +269,9 @@ class _VendaConcluidaConteudoState extends State<_VendaConcluidaConteudo> {
       textoBotaoSecundario: 'Voltar',
       textoBotaoPular: 'Sem comentário',
       textoBotaoConfirmar: 'Confirmar',
+      previewBuilder: (textoAtual) => _construirComanda(
+        _pedidoAtual.copyWith(comentario: textoAtual.trim()),
+      ),
     );
     if (texto == null || !mounted) return false;
     final atualizado = _pedidoAtual.copyWith(comentario: texto);
@@ -269,6 +288,8 @@ class _VendaConcluidaConteudoState extends State<_VendaConcluidaConteudo> {
     final prosseguir = await _garantirComentarioFinal();
     if (!prosseguir || !mounted) return;
     await _imprimir();
+    if (!mounted) return;
+    Navigator.of(context).pop(_pedidoAtual);
   }
 
   Future<void> _aoClicarConcluido() async {
@@ -395,7 +416,7 @@ class _VendaConcluidaConteudoState extends State<_VendaConcluidaConteudo> {
                 icon: const Icon(Icons.arrow_back_rounded, size: 20),
                 color: theme.textColor,
                 tooltip: 'Voltar para continuar editando',
-                onPressed: () => Navigator.of(context).pop(false),
+                onPressed: () => Navigator.of(context).pop(null),
               ),
               Expanded(
                 child: Text(
@@ -432,32 +453,7 @@ class _VendaConcluidaConteudoState extends State<_VendaConcluidaConteudo> {
           const SizedBox(height: 16),
           Flexible(
             child: SingleChildScrollView(
-              child: ComandaPedido(
-                theme: theme,
-                pedido: pedido,
-                mostrarTitulo: false,
-                cliente: widget.cliente,
-                camposClienteComanda: _camposClienteComanda,
-                configuracoesImpressora: widget.configuracoesImpressora.copyWith(
-                  camposClienteComanda: _camposClienteComanda,
-                ),
-                dividaCliente: (pedido.lojaId.isNotEmpty &&
-                        widget.cliente != null)
-                    ? (() {
-                        final lj = context
-                            .read<PdvProvider>()
-                            .buscarPorId(pedido.lojaId);
-                        return lj != null
-                            ? PedidoLoja.calcularDividaCliente(
-                                lj.pedidosLoja,
-                                clienteId: widget.cliente!.id,
-                                clienteNome: widget.cliente!.nome,
-                                pedidoAtual: pedido,
-                              )
-                            : null;
-                      })()
-                    : null,
-              ),
+              child: _construirComanda(pedido),
             ),
           ),
           const SizedBox(height: 16),

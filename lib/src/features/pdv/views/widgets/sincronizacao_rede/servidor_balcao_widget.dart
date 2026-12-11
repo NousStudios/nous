@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/core/widgets/texto_rolante.dart';
+import 'package:nous/src/core/widgets/themed_switch.dart';
 import 'package:nous/src/features/pdv/services/rede_local/cliente_rede_local.dart';
 import 'package:nous/src/features/auth/models/usuario_nous.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
@@ -107,16 +108,10 @@ class ServidorBalcaoWidget extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      Switch(
+                      ThemedSwitch(
+                        theme: theme,
                         value: ativo,
                         onChanged: onAlternarServidor,
-                        activeThumbColor: theme.textColor,
-                        activeTrackColor:
-                            theme.borderColor.withValues(alpha: 0.5),
-                        inactiveThumbColor: theme.secondaryTextColor,
-                        inactiveTrackColor: Colors.transparent,
-                        trackOutlineColor:
-                            WidgetStateProperty.all(theme.borderColor),
                       ),
                     ],
                   ),

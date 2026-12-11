@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/core/services/janela_windows_service.dart';
 import 'package:nous/src/core/widgets/custom_app_bar.dart';
+import 'package:nous/src/core/widgets/themed_switch.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
 import 'package:nous/src/features/chat/services/chat_service.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
@@ -172,17 +173,10 @@ class _StatusLojaViewState extends State<StatusLojaView> {
                   ),
                 ),
                 const SizedBox(width: 4),
-                Switch(
+                ThemedSwitch(
+                  theme: theme,
                   value: _online,
                   onChanged: _alternarOnline,
-                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  activeThumbColor: theme.textColor,
-                  activeTrackColor:
-                      theme.borderColor.withValues(alpha: 0.4),
-                  inactiveThumbColor: theme.secondaryTextColor,
-                  inactiveTrackColor: Colors.transparent,
-                  trackOutlineColor:
-                      WidgetStatePropertyAll(theme.borderColor),
                 ),
               ],
             ),
@@ -339,7 +333,8 @@ class _StatusLojaViewState extends State<StatusLojaView> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    Switch(
+                    ThemedSwitch(
+                      theme: theme,
                       value: ativo,
                       onChanged: (ligar) async {
                         final pdv = context.read<PdvProvider>();
@@ -354,11 +349,6 @@ class _StatusLojaViewState extends State<StatusLojaView> {
                           await servidor.parar();
                         }
                       },
-                      activeThumbColor: theme.textColor,
-                      activeTrackColor: theme.borderColor.withValues(alpha: 0.5),
-                      inactiveThumbColor: theme.secondaryTextColor,
-                      inactiveTrackColor: Colors.transparent,
-                      trackOutlineColor: WidgetStateProperty.all(theme.borderColor),
                     ),
                   ],
                 ),

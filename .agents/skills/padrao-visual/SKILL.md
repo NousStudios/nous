@@ -79,8 +79,13 @@ final confirmou = await showDialog<bool>(
 );
 ```
 
-### Componentes Prontos Obrigatórios
+### Componentes Prontos Obrigatórios (`lib/src/core/widgets/`)
+**Proibido reinventar** wrappers manuais de hover, diálogos, campos de texto, switches ou estados vazios. Importe sempre de `package:nous/src/core/widgets/...`:
+- **Card / Bloco com Hover:** `CardHoverNous(theme: theme, onTap: ..., child: ...)` (e `LinhaHoverNous` quando precisar do estado `bool hover` no builder). Nunca use `Material` + `InkWell` com `textColor` no fundo; o hover oficial é `AnimatedContainer` (`140 ms`), fundo `theme.borderColor.withValues(alpha: 0.18)` e borda `theme.textColor` (`width: 1.0`).
+- **Diálogo Centralizado Padrão:** `DialogPadraoNous(theme: theme, child: ...)` (já aplica `cardBackgroundColor`, `borderRadius: 16`, `maxWidth: 500`, `maxHeight: 0.90` e `SingleChildScrollView`).
 - **Lista Vazia:** `EstadoVazioContainer(theme: theme, mensagem: 'Nenhum registro encontrado.')`
-- **Texto Longo / Marquee:** `TextoRolante(texto: item.nome, style: ..., textAlign: TextAlign.start)`
-- **Interruptor:** `ThemedSwitch(value: ativo, onChanged: (v) => ...)`
+- **Campo de Texto:** `ThemedTextField(...)`
+- **Interruptor:** `ThemedSwitch(theme: theme, value: ativo, onChanged: (v) => ...)` (nunca `Switch` nativo).
+- **Texto Longo / Marquee:** `TextoRolante(texto: item.nome, style: ..., textAlign: TextAlign.start)` apenas em cabeçalhos ou cards estáticos fora de listas roláveis; em `ListView`/`GridView` dinâmicas use `Text(..., maxLines: 1, overflow: TextOverflow.ellipsis)` para evitar flickering (`.agents/rules/contrato_rede_local_first.md`).
 - **Itens Reordenáveis:** Sempre `LongPressDraggable` com `ValueKey('id_${item.id}')`, **nunca `GlobalKey`**.
+- **Auditoria rápida:** Rode `powershell -ExecutionPolicy Bypass -File scripts/verificar_padrao_visual.ps1` antes de concluir alterações de UI.

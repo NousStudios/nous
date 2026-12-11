@@ -34,13 +34,13 @@ class _BotaoHoverUnidadeState extends State<BotaoHoverUnidade> {
     final corFundo = ativo
         ? (_hover ? corAtiva.withValues(alpha: 0.35) : corAtiva)
         : (_hover
-            ? theme.borderColor.withValues(alpha: 0.12)
+            ? theme.borderColor.withValues(alpha: 0.18)
             : Colors.transparent);
 
     final corBorda = ativo
         ? theme.textColor
         : (_hover
-            ? theme.borderColor
+            ? theme.textColor
             : theme.borderColor.withValues(alpha: 0.6));
 
     final corTexto = ativo
@@ -121,13 +121,13 @@ class _BotaoHoverTipoItemState extends State<BotaoHoverTipoItem> {
     final corFundo = ativo
         ? (_hover ? corAtiva.withValues(alpha: 0.35) : corAtiva)
         : (_hover
-            ? theme.borderColor.withValues(alpha: 0.12)
+            ? theme.borderColor.withValues(alpha: 0.18)
             : Colors.transparent);
 
     final corBorda = ativo
         ? theme.textColor
         : (_hover
-            ? theme.borderColor
+            ? theme.textColor
             : theme.borderColor.withValues(alpha: 0.6));
 
     final corTexto = ativo

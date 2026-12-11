@@ -454,20 +454,31 @@ class _PerfilCardState extends State<_PerfilCard> {
     final temLogo = ImagemService.existe(widget.logoUrl);
 
     return MouseRegion(
+      cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hovering = true),
       onExit: (_) => setState(() => _hovering = false),
-      child: InkWell(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: widget.onTap,
-        borderRadius: BorderRadius.circular(12),
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
+          duration: const Duration(milliseconds: 140),
+          curve: Curves.easeOut,
           width: 108,
           height: 108,
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
           decoration: BoxDecoration(
-            color: _hovering ? theme.buttonColor : theme.cardBackgroundColor,
+            color: _hovering
+                ? Color.alphaBlend(
+                    theme.borderColor.withValues(alpha: 0.18),
+                    theme.cardBackgroundColor,
+                  )
+                : theme.cardBackgroundColor,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: theme.borderColor),
+            border: Border.all(
+              color: _hovering
+                  ? theme.textColor
+                  : theme.borderColor.withValues(alpha: 0.6),
+            ),
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -483,7 +494,7 @@ class _PerfilCardState extends State<_PerfilCard> {
                     widget.icon,
                     size: 32,
                     color: _hovering
-                        ? theme.buttonTextColor
+                        ? theme.textColor
                         : theme.secondaryTextColor,
                   ),
                 )
@@ -491,9 +502,7 @@ class _PerfilCardState extends State<_PerfilCard> {
                 Icon(
                   widget.icon,
                   size: 32,
-                  color: _hovering
-                      ? theme.buttonTextColor
-                      : theme.secondaryTextColor,
+                  color: _hovering ? theme.textColor : theme.secondaryTextColor,
                 ),
               const SizedBox(height: 8),
               SizedBox(
@@ -503,7 +512,7 @@ class _PerfilCardState extends State<_PerfilCard> {
                   textAlign: TextAlign.center,
                   style: theme.getTextStyle(
                     fontSize: 12,
-                    color: _hovering ? theme.buttonTextColor : null,
+                    color: theme.textColor,
                   ),
                 ),
               ),

@@ -35,13 +35,13 @@ class _BotaoHoverFormaState extends State<BotaoHoverForma> {
     final corFundo = ativo
         ? (_hover ? corAtiva.withValues(alpha: 0.35) : corAtiva)
         : (_hover
-            ? theme.borderColor.withValues(alpha: 0.12)
+            ? theme.borderColor.withValues(alpha: 0.18)
             : Colors.transparent);
 
     final corBorda = ativo
         ? theme.textColor
         : ((_hover || _focado)
-            ? theme.textColor.withValues(alpha: 0.85)
+            ? theme.textColor
             : theme.borderColor.withValues(alpha: 0.6));
 
     final corTexto = ativo

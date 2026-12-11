@@ -267,7 +267,7 @@ class _BarraTrabalhadorWidgetState extends State<BarraTrabalhadorWidget> {
                 tooltip: ehVoce ? 'Sair da loja' : 'Remover',
                 padding: const EdgeInsets.all(4),
                 constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-                icon: const Icon(Icons.delete_outline, size: 15, color: Colors.redAccent),
+                icon: Icon(Icons.delete_outline, size: 15, color: theme.dangerColor),
                 onPressed: widget.onRemoverMembro,
               ),
             ],

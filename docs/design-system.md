@@ -18,15 +18,15 @@
 
 | Elemento | Padrão |
 |---|---|
-| **Bloco / Card** | `BoxDecoration(color: theme.backgroundColor.withValues(alpha: 0.4), borderRadius: 12, border: Border.all(color: theme.borderColor.withValues(alpha: 0.6)))` |
-| **Diálogos** | Sempre centralizados via `showDialog`. Fundo `theme.cardBackgroundColor`, `borderRadius: 16`, título e mensagem centralizados, largura máx. 500 (ou proporcional no desktop). Com `Flexible` + `SingleChildScrollView`: **sempre** `ConstrainedBox(maxHeight: MediaQuery.sizeOf(ctx).height * 0.90)`. **Nunca Bottom Sheet.** |
+| **Bloco / Card com Hover** | `CardHoverNous` (`core/widgets/card_hover_nous.dart`): `MouseRegion` + `GestureDetector` + `AnimatedContainer` (`140 ms`), fundo em hover `theme.borderColor.withValues(alpha: 0.18)` (ou `Color.alphaBlend` sobre `cardBackgroundColor`), borda `theme.textColor` (`width: 1.0`). Para linhas com builder customizado, `LinhaHoverNous`. Hover só ativa quando `onTap != null`. |
+| **Diálogos** | `DialogPadraoNous` (`core/widgets/dialog_padrao_nous.dart`) ou `showDialog` centralizado. Fundo `theme.cardBackgroundColor`, `borderRadius: 16`, título e mensagem centralizados, largura máx. 500 (ou proporcional no desktop). Com `Flexible` + `SingleChildScrollView`: **sempre** `ConstrainedBox(maxHeight: MediaQuery.sizeOf(ctx).height * 0.90)`. **Nunca Bottom Sheet.** |
 | **Ações de exclusão** | Rótulo/ícone em `theme.dangerColor`. Sempre abre `AlertDialog` centralizado de confirmação: "Cancelar" neutro (`theme.secondaryTextColor`) e "Excluir"/"Remover" em `theme.dangerColor`. |
 | **Barras com hover** | Itens de lista (membros, fornecedores, clientes, trabalhadores): borda contrastante e fundo `theme.borderColor.withValues(alpha: 0.18)` ao passar o mouse. |
-| **Listas vazias** | `EstadoVazioContainer(theme: theme, mensagem: '...')` |
+| **Listas vazias** | `EstadoVazioContainer(theme: theme, mensagem: '...')` (`core/widgets/estado_vazio_container.dart`). |
 | **Botões de ação** | Em repouso seguem o tema (`theme.buttonColor` ou transparente com borda 1.0), **nunca nascem com visual de hover**. Em hover: fundo translúcido alpha 0.18, borda 1.4 em `textColor`, cursor pointer. |
 | **Botões/seletores com seleção** (impressora, filtros, abas da loja, períodos, tipo de movimento, unidades, formas de pagamento) | Mantêm destaque quando selecionados; fundo alpha 0.22 (0.35 em hover), borda 1.6 px em `textColor`, `SystemMouseCursors.click`, fallback para temas escuros. |
 | **On/Off (`ThemedSwitch`)** | `activeThumbColor: theme.textColor`, `activeTrackColor: theme.borderColor.withValues(alpha: 0.45)`, `inactiveThumbColor: theme.secondaryTextColor`, `inactiveTrackColor: Colors.transparent`, `trackOutlineColor: theme.borderColor`. |
-| **Texto rolante (`TextoRolante`)** | `TextoRolante(texto:, style:, textAlign: TextAlign.start)`. Se o texto excede a largura, desliza da direita para a esquerda com gradiente nas bordas; se cabe, é um `Text` estático sem custo. Usar em nomes de itens, categorias, grupos, clientes, fornecedores, mesas, comandas, pedidos programados, cabeçalhos, ações de auditoria e detalhes de pagamento. |
+| **Texto rolante (`TextoRolante`)** | `TextoRolante(texto:, style:, textAlign: TextAlign.start)` para cabeçalhos ou títulos estáticos; em itens de `ListView`/`GridView` dinâmicas usar `Text(..., maxLines: 1, overflow: TextOverflow.ellipsis)` para evitar flickering. |
 
 ## 4. Responsividade
 
