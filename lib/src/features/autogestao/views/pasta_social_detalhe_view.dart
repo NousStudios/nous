@@ -2,20 +2,22 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/core/widgets/custom_app_bar.dart';
-import 'package:nous/src/features/pdv/views/widgets/estado_vazio_container.dart';
+import 'package:nous/src/core/widgets/floating_bottom_nav_bar.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
 import 'package:nous/src/features/autogestao/models/pasta_social.dart';
 import 'package:nous/src/features/autogestao/services/pastas_sociais_service.dart';
-import 'package:nous/src/features/autogestao/views/dialogs/dialog_criar_projeto_social.dart';
+import 'package:nous/src/features/autogestao/views/dialogs/dialog_acoes_pasta_widgets.dart';
 import 'package:nous/src/features/autogestao/views/dialogs/dialog_doacao_social.dart';
-import 'package:nous/src/features/autogestao/views/projeto_social_detalhe_view.dart';
-import 'package:nous/src/features/autogestao/views/widgets/card_hover_autogestao.dart';
+import 'package:nous/src/features/autogestao/views/dialogs/dialog_editar_pasta_social.dart';
 import 'package:nous/src/features/busca/models/projeto_comunitario.dart';
 import 'package:nous/src/features/busca/services/projetos_comunitarios_service.dart';
+import 'package:nous/src/features/pdv/views/agora_digital_view.dart';
+import 'package:nous/src/features/pdv/views/widgets/estado_vazio_container.dart';
 
-/// Tela de detalhe de uma Pasta de Gestão Social:
-/// Saldo público transparente, participação (entrar/sair), doações, projetos
-/// solicitando orçamento e livro-caixa auditável.
+/// Tela de Pasta de Gestão Social fiel ao protótipo:
+/// SALDO -> Histórico (Data - ENTRADA/SAÍDA - Usuário - Motivo - Comentário) ->
+/// 4 ícones (Mídias, Comentários, Compartilhar, Denunciar) -> Membros / Depositar ->
+/// Botão Editar (para o criador, contendo também Excluir Pasta).
 class PastaSocialDetalheView extends StatefulWidget {
   final String pastaId;
 
@@ -30,10 +32,9 @@ class PastaSocialDetalheView extends StatefulWidget {
 
 class _PastaSocialDetalheViewState extends State<PastaSocialDetalheView> {
   final ScrollController _scrollController = ScrollController();
+  final ScrollController _historicoScrollController = ScrollController();
   PastaSocial? _pasta;
-  List<PastaSocial> _todasPastas = [];
   List<ProjetoComunitario> _projetos = [];
-  int _abaAtiva = 0; // 0: Projetos, 1: Livro-Caixa Público, 2: Participantes
 
   @override
   void initState() {
@@ -48,27 +49,20 @@ class _PastaSocialDetalheViewState extends State<PastaSocialDetalheView> {
     PastasSociaisService.versaoAtualizacao.removeListener(_carregar);
     ProjetosComunitariosService.versaoAtualizacao.removeListener(_carregar);
     _scrollController.dispose();
+    _historicoScrollController.dispose();
     super.dispose();
   }
 
   Future<void> _carregar() async {
     final res = await Future.wait([
-      PastasSociaisService.listarTodas(),
+      PastasSociaisService.obterPorId(widget.pastaId),
       ProjetosComunitariosService.listarTodos(),
     ]);
     if (!mounted) return;
-    final pastas = res[0] as List<PastaSocial>;
+    final pasta = res[0] as PastaSocial?;
     final projetos = res[1] as List<ProjetoComunitario>;
-    PastaSocial? atual;
-    for (final p in pastas) {
-      if (p.id == widget.pastaId) {
-        atual = p;
-        break;
-      }
-    }
     setState(() {
-      _todasPastas = pastas;
-      _pasta = atual;
+      _pasta = pasta;
       _projetos = projetos.where((p) => p.pastaId == widget.pastaId).toList();
     });
   }
@@ -78,22 +72,13 @@ class _PastaSocialDetalheViewState extends State<PastaSocialDetalheView> {
   String _data(DateTime d) {
     final dia = d.day.toString().padLeft(2, '0');
     final mes = d.month.toString().padLeft(2, '0');
-    final h = d.hour.toString().padLeft(2, '0');
-    final m = d.minute.toString().padLeft(2, '0');
-    return '$dia/$mes/${d.year} $h:$m';
+    return '$dia/$mes/${d.year}';
   }
 
-  Future<void> _alternarParticipacao() async {
-    final pasta = _pasta;
-    if (pasta == null) return;
-    final cpf = context.read<AuthProvider>().contaAtual?.cpf ?? '';
-    await PastasSociaisService.alternarParticipacao(
-      pasta: pasta,
-      cpfUsuario: cpf,
-    );
-  }
-
-  Future<void> _doar(AppTheme theme) async {
+  Future<void> _depositarOuMovimentar(
+    AppTheme theme, {
+    required bool ehCriador,
+  }) async {
     final pasta = _pasta;
     if (pasta == null) return;
     final usuario = context.read<AuthProvider>().contaAtual;
@@ -101,29 +86,42 @@ class _PastaSocialDetalheViewState extends State<PastaSocialDetalheView> {
       context,
       theme: theme,
       tituloAlvo: pasta.nome,
+      permitirSaida: ehCriador,
+      saldoDisponivel: pasta.saldoPublico,
     );
     if (res == null) return;
-    await PastasSociaisService.registrarDoacao(
+    await PastasSociaisService.registrarMovimento(
       pasta: pasta,
+      tipo: res.tipo,
       valor: res.valor,
       autorCpf: usuario?.cpf ?? '',
       autorNome: usuario?.nome ?? 'Cidadão Nous',
-      descricao: res.descricao,
+      motivo: res.motivo,
+      comentario: res.comentario,
     );
   }
 
-  Future<void> _criarProjetoNaPasta(AppTheme theme) async {
+  Future<void> _editarPasta(AppTheme theme) async {
     final pasta = _pasta;
     if (pasta == null) return;
-    final usuario = context.read<AuthProvider>().contaAtual;
-    await DialogCriarProjetoSocial.mostrar(
+    final res = await DialogEditarPastaSocial.mostrar(
       context,
       theme: theme,
-      criadorCpf: usuario?.cpf ?? '',
-      criadorNome: usuario?.nome ?? 'Cidadão Nous',
-      pastasDisponiveis: _todasPastas,
-      pastaIdInicial: pasta.id,
+      pasta: pasta,
+      projetosVinculados: _projetos,
     );
+    if (!mounted) return;
+    if (res == 'excluida') {
+      Navigator.of(context).pop();
+    } else if (res == 'pendente') {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Solicitação de exclusão enviada aos donos de projetos vinculados (aceite automático em 30 dias).',
+          ),
+        ),
+      );
+    }
   }
 
   @override
@@ -145,7 +143,9 @@ class _PastaSocialDetalheViewState extends State<PastaSocialDetalheView> {
           );
         }
 
-        final participa = pasta.contemMembro(cpfLogado);
+        final ehCriador = pasta.ehCriador(cpfLogado) ||
+            (pasta.id == PastasSociaisService.idPastaNous &&
+                cpfLogado.isNotEmpty);
 
         return Scaffold(
           backgroundColor: theme.backgroundColor,
@@ -156,442 +156,351 @@ class _PastaSocialDetalheViewState extends State<PastaSocialDetalheView> {
           body: SafeArea(
             child: Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 780),
+                constraints: const BoxConstraints(maxWidth: 680),
                 child: Scrollbar(
                   controller: _scrollController,
                   child: ListView(
                     controller: _scrollController,
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+                    padding: const EdgeInsets.fromLTRB(18, 12, 18, 108),
                     children: [
-                      // Painel de Saldo Público e Governança da Pasta
-                      Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: theme.cardBackgroundColor,
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(
-                            color: theme.borderColor.withValues(alpha: 0.7),
+                      if (pasta.exclusaoPendente)
+                        Container(
+                          margin: const EdgeInsets.only(bottom: 12),
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: theme.dangerColor.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: theme.dangerColor.withValues(alpha: 0.5),
+                            ),
+                          ),
+                          child: Text(
+                            'Exclusão pendente: aguardando aceite dos donos de projetos vinculados (auto-aceite em 30 dias).',
+                            textAlign: TextAlign.center,
+                            style: theme.getTextStyle(
+                              fontSize: 12,
+                              color: theme.dangerColor,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Icon(
-                                  Icons.folder_outlined,
-                                  size: 28,
+
+                      // Bloco SALDO centralizado
+                      Center(
+                        child: Container(
+                          constraints: const BoxConstraints(minWidth: 230),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 28,
+                            vertical: 16,
+                          ),
+                          decoration: BoxDecoration(
+                            color: theme.cardBackgroundColor,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: theme.borderColor.withValues(alpha: 0.8),
+                            ),
+                          ),
+                          child: Column(
+                            children: [
+                              Text(
+                                'SALDO',
+                                style: theme.getTextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w500,
                                   color: theme.textColor,
                                 ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        pasta.nome,
-                                        style: theme.getTextStyle(
-                                          fontSize: 18,
-                                          fontWeight: FontWeight.bold,
-                                          color: theme.textColor,
-                                        ),
-                                      ),
-                                      Text(
-                                        'Escopo: ${pasta.nivel.rotulo} • ${pasta.membrosCpfs.length} participante(s)',
-                                        style: theme.getTextStyle(
-                                          fontSize: 12,
-                                          color: theme.secondaryTextColor,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                            if (pasta.descricao.isNotEmpty) ...[
-                              const SizedBox(height: 10),
+                              ),
+                              const SizedBox(height: 6),
                               Text(
-                                pasta.descricao,
+                                _moeda(pasta.saldoPublico),
                                 style: theme.getTextStyle(
-                                  fontSize: 13,
-                                  color: theme.secondaryTextColor,
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.bold,
+                                  color: theme.textColor,
                                 ),
                               ),
                             ],
-                            const SizedBox(height: 14),
-                            Container(
-                              width: double.infinity,
-                              padding: const EdgeInsets.all(14),
-                              decoration: BoxDecoration(
-                                color: theme.backgroundColor.withValues(
-                                  alpha: 0.45,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+
+                      // Bloco Histórico
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: theme.cardBackgroundColor,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: theme.borderColor.withValues(alpha: 0.75),
+                          ),
+                        ),
+                        child: Column(
+                          children: [
+                            Text(
+                              'Histórico',
+                              textAlign: TextAlign.center,
+                              style: theme.getTextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                                color: theme.textColor,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            if (pasta.movimentos.isEmpty)
+                              EstadoVazioContainer(
+                                theme: theme,
+                                mensagem:
+                                    'Nenhuma movimentação registrada ainda.',
+                              )
+                            else
+                              ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  maxHeight: 280,
                                 ),
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(
-                                  color: theme.borderColor.withValues(
-                                    alpha: 0.6,
+                                child: Scrollbar(
+                                  controller: _historicoScrollController,
+                                  child: ListView.separated(
+                                    controller: _historicoScrollController,
+                                    shrinkWrap: true,
+                                    itemCount: pasta.movimentos.length,
+                                    separatorBuilder: (_, _) =>
+                                        const SizedBox(height: 8),
+                                    itemBuilder: (_, idx) {
+                                      final mov = pasta.movimentos[idx];
+                                      final tipoStr = mov.ehEntrada
+                                          ? 'ENTRADA'
+                                          : 'SAÍDA';
+                                      final usuarioStr =
+                                          mov.autorNome.trim().isEmpty
+                                              ? 'Cidadão Nous'
+                                              : mov.autorNome.trim();
+                                      final motivoStr = mov.motivoEfetivo;
+                                      final comStr = mov.comentario.trim();
+                                      final linhaCompleta =
+                                          '${_data(mov.dataHora)} - $tipoStr de ${_moeda(mov.valor)} - $usuarioStr'
+                                          '${motivoStr.isNotEmpty ? " - $motivoStr" : ""}'
+                                          '${comStr.isNotEmpty ? " - $comStr" : ""}';
+
+                                      return Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                          vertical: 10,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: theme.backgroundColor
+                                              .withValues(alpha: 0.45),
+                                          borderRadius: BorderRadius.circular(
+                                            8,
+                                          ),
+                                          border: Border.all(
+                                            color: theme.borderColor.withValues(
+                                              alpha: 0.65,
+                                            ),
+                                          ),
+                                        ),
+                                        child: Text(
+                                          linhaCompleta,
+                                          textAlign: TextAlign.center,
+                                          style: theme.getTextStyle(
+                                            fontSize: 12.5,
+                                            color: mov.ehEntrada
+                                                ? theme.textColor
+                                                : theme.dangerColor,
+                                          ),
+                                        ),
+                                      );
+                                    },
                                   ),
                                 ),
                               ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'SALDO PÚBLICO TRANSPARENTE',
-                                    style: theme.getTextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w600,
-                                      color: theme.secondaryTextColor,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    _moeda(pasta.saldoPublico),
-                                    style: theme.getTextStyle(
-                                      fontSize: 24,
-                                      fontWeight: FontWeight.bold,
-                                      color: theme.textColor,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 14),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: [
-                                ElevatedButton.icon(
-                                  onPressed: _alternarParticipacao,
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: participa
-                                        ? theme.backgroundColor
-                                        : theme.textColor,
-                                    foregroundColor: participa
-                                        ? theme.textColor
-                                        : theme.backgroundColor,
-                                    side: BorderSide(color: theme.borderColor),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(10),
-                                    ),
-                                  ),
-                                  icon: Icon(
-                                    participa
-                                        ? Icons.exit_to_app
-                                        : Icons.group_add_outlined,
-                                    size: 16,
-                                  ),
-                                  label: Text(
-                                    participa
-                                        ? 'Sair da Pasta'
-                                        : 'Entrar na Pasta',
-                                    style: theme.getTextStyle(
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.bold,
-                                      color: participa
-                                          ? theme.textColor
-                                          : theme.backgroundColor,
-                                    ),
-                                  ),
-                                ),
-                                OutlinedButton.icon(
-                                  onPressed: () => _doar(theme),
-                                  style: OutlinedButton.styleFrom(
-                                    foregroundColor: theme.textColor,
-                                    side: BorderSide(color: theme.borderColor),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(10),
-                                    ),
-                                  ),
-                                  icon: const Icon(
-                                    Icons.volunteer_activism_outlined,
-                                    size: 16,
-                                  ),
-                                  label: Text(
-                                    'Contribuir / Doar',
-                                    style: theme.getTextStyle(
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w600,
-                                      color: theme.textColor,
-                                    ),
-                                  ),
-                                ),
-                                OutlinedButton.icon(
-                                  onPressed: () => _criarProjetoNaPasta(theme),
-                                  style: OutlinedButton.styleFrom(
-                                    foregroundColor: theme.textColor,
-                                    side: BorderSide(color: theme.borderColor),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(10),
-                                    ),
-                                  ),
-                                  icon: const Icon(Icons.add, size: 16),
-                                  label: Text(
-                                    'Propor Projeto',
-                                    style: theme.getTextStyle(
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w600,
-                                      color: theme.textColor,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
                           ],
                         ),
                       ),
                       const SizedBox(height: 16),
 
-                      // Seletor de Abas internas
+                      // Linha com os 4 ícones: Fotos/Mídias, Comentários, Compartilhar, Denunciar
                       Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                         children: [
-                          _buildBotaoAba(
+                          _buildIconeAcao(
                             theme,
-                            indice: 0,
-                            rotulo: 'Projetos (${_projetos.length})',
+                            icone: Icons.photo_library_outlined,
+                            tooltip: 'Fotos e Mídias',
+                            onTap: () => DialogAcoesPastaHelper.abrirMidias(
+                              context,
+                              theme: theme,
+                              pasta: pasta,
+                              ehCriador: ehCriador,
+                            ),
                           ),
-                          const SizedBox(width: 8),
-                          _buildBotaoAba(
+                          _buildIconeAcao(
                             theme,
-                            indice: 1,
-                            rotulo: 'Livro-Caixa (${pasta.movimentos.length})',
+                            icone: Icons.chat_bubble_outline_rounded,
+                            tooltip: 'Ágora / Chat Público',
+                            onTap: () {
+                              final ehNous =
+                                  pasta.id == PastasSociaisService.idPastaNous;
+                              Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => AgoraDigitalView(
+                                    theme: theme,
+                                    cpfLogado: cpfLogado,
+                                    nomeLogado: usuario?.nomeExibicao
+                                                .isNotEmpty ==
+                                            true
+                                        ? usuario!.nomeExibicao
+                                        : (usuario?.nome ?? 'Cidadão Nous'),
+                                    fotoLogada: usuario?.fotoExibicao ?? '',
+                                    lojaIdContexto: ehNous ? null : pasta.id,
+                                    tituloContexto:
+                                        ehNous ? null : 'Ágora • ${pasta.nome}',
+                                  ),
+                                ),
+                              );
+                            },
                           ),
-                          const SizedBox(width: 8),
-                          _buildBotaoAba(
+                          _buildIconeAcao(
                             theme,
-                            indice: 2,
-                            rotulo: 'Membros (${pasta.membrosCpfs.length})',
+                            icone: Icons.share_outlined,
+                            tooltip: 'Compartilhar',
+                            onTap: () =>
+                                DialogAcoesPastaHelper.abrirCompartilhar(
+                                  context,
+                                  theme: theme,
+                                  pasta: pasta,
+                                ),
+                          ),
+                          _buildIconeAcao(
+                            theme,
+                            icone: Icons.security_outlined,
+                            tooltip: 'Denunciar',
+                            onTap: () => DialogAcoesPastaHelper.abrirDenuncia(
+                              context,
+                              theme: theme,
+                              pasta: pasta,
+                            ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 16),
 
-                      if (_abaAtiva == 0) _buildAbaProjetos(theme),
-                      if (_abaAtiva == 1) _buildAbaLivroCaixa(theme, pasta),
-                      if (_abaAtiva == 2) _buildAbaMembros(theme, pasta),
+                      // Botões Membros e Depositar lado a lado
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton(
+                              onPressed: () =>
+                                  DialogAcoesPastaHelper.abrirMembros(
+                                    context,
+                                    theme: theme,
+                                    pasta: pasta,
+                                    cpfLogado: cpfLogado,
+                                  ),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: theme.textColor,
+                                side: BorderSide(color: theme.borderColor),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 13,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                              ),
+                              child: Text(
+                                pasta.id == PastasSociaisService.idPastaNous
+                                    ? 'Membros'
+                                    : 'Membros (${pasta.membrosCpfs.length})',
+                                style: theme.getTextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: theme.textColor,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: OutlinedButton(
+                              onPressed: () => _depositarOuMovimentar(
+                                theme,
+                                ehCriador: ehCriador,
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: theme.textColor,
+                                side: BorderSide(color: theme.borderColor),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 13,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                              ),
+                              child: Text(
+                                'Depositar',
+                                style: theme.getTextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: theme.textColor,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+
+                      // Botão Editar abaixo de Membros e Depositar (somente criador)
+                      if (ehCriador) ...[
+                        const SizedBox(height: 10),
+                        OutlinedButton.icon(
+                          onPressed: () => _editarPasta(theme),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: theme.textColor,
+                            side: BorderSide(
+                              color: theme.borderColor.withValues(alpha: 0.7),
+                            ),
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
+                          icon: const Icon(Icons.edit_outlined, size: 17),
+                          label: Text(
+                            'Editar Pasta',
+                            style: theme.getTextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: theme.textColor,
+                            ),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
               ),
             ),
+          ),
+          bottomNavigationBar: const FloatingBottomNavBar(
+            maxWidth: 600,
+            slotSelecionado: 4,
+            subIndiceSelecionado: 1,
           ),
         );
       },
     );
   }
 
-  Widget _buildBotaoAba(
+  Widget _buildIconeAcao(
     AppTheme theme, {
-    required int indice,
-    required String rotulo,
+    required IconData icone,
+    required String tooltip,
+    required VoidCallback onTap,
   }) {
-    final ativo = _abaAtiva == indice;
-    return Expanded(
-      child: OutlinedButton(
-        onPressed: () => setState(() => _abaAtiva = indice),
-        style: OutlinedButton.styleFrom(
-          backgroundColor: ativo ? theme.textColor : theme.cardBackgroundColor,
-          foregroundColor: ativo ? theme.backgroundColor : theme.textColor,
-          side: BorderSide(color: theme.borderColor),
-          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
-          ),
-        ),
-        child: Text(
-          rotulo,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: theme.getTextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            color: ativo ? theme.backgroundColor : theme.textColor,
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildAbaProjetos(AppTheme theme) {
-    if (_projetos.isEmpty) {
-      return EstadoVazioContainer(
-        theme: theme,
-        mensagem:
-            'Nenhum projeto vinculado a esta pasta ainda. Proponha um projeto para solicitar orçamento ou resolver um problema coletivo.',
-      );
-    }
-    return Column(
-      children: _projetos.map((proj) {
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: CardHoverAutogestao(
-            theme: theme,
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => ProjetoSocialDetalheView(projetoId: proj.id),
-                ),
-              );
-            },
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        proj.titulo,
-                        style: theme.getTextStyle(
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.bold,
-                          color: theme.textColor,
-                        ),
-                      ),
-                    ),
-                    Text(
-                      _moeda(proj.orcamentoSolicitado),
-                      style: theme.getTextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                        color: theme.textColor,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  proj.descricao,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.getTextStyle(
-                    fontSize: 12.5,
-                    color: theme.secondaryTextColor,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  '+${proj.totalVotosPositivos} positivos • -${proj.totalVotosNegativos} negativos • ${proj.propostasAlternativas.length} alternativa(s)',
-                  style: theme.getTextStyle(
-                    fontSize: 11.5,
-                    color: theme.secondaryTextColor,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      }).toList(),
-    );
-  }
-
-  Widget _buildAbaLivroCaixa(AppTheme theme, PastaSocial pasta) {
-    if (pasta.movimentos.isEmpty) {
-      return EstadoVazioContainer(
-        theme: theme,
-        mensagem:
-            'Nenhuma movimentação registrada ainda. Todas as doações e repasses aprovados aparecerão aqui em tempo real.',
-      );
-    }
-    return Column(
-      children: pasta.movimentos.map((mov) {
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: theme.cardBackgroundColor,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(
-                color: theme.borderColor.withValues(alpha: 0.6),
-              ),
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  mov.ehEntrada ? Icons.arrow_downward : Icons.arrow_upward,
-                  size: 18,
-                  color: mov.ehEntrada ? theme.textColor : theme.dangerColor,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        mov.descricao,
-                        style: theme.getTextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: theme.textColor,
-                        ),
-                      ),
-                      Text(
-                        '${mov.autorNome.isEmpty ? "Cidadão" : mov.autorNome} • ${_data(mov.dataHora)}',
-                        style: theme.getTextStyle(
-                          fontSize: 11.5,
-                          color: theme.secondaryTextColor,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Text(
-                  '${mov.ehEntrada ? "+" : "-"} ${_moeda(mov.valor)}',
-                  style: theme.getTextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.bold,
-                    color: mov.ehEntrada ? theme.textColor : theme.dangerColor,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      }).toList(),
-    );
-  }
-
-  Widget _buildAbaMembros(AppTheme theme, PastaSocial pasta) {
-    if (pasta.membrosCpfs.isEmpty) {
-      return EstadoVazioContainer(
-        theme: theme,
-        mensagem:
-            'Nenhum membro registrado ainda. Toque em "Entrar na Pasta" para participar das deliberações.',
-      );
-    }
-    return Column(
-      children: pasta.membrosCpfs.map((cpf) {
-        final mascarado = cpf.length >= 11
-            ? '${cpf.substring(0, 3)}.***.***-${cpf.substring(cpf.length - 2)}'
-            : cpf;
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: BoxDecoration(
-              color: theme.cardBackgroundColor,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(
-                color: theme.borderColor.withValues(alpha: 0.6),
-              ),
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.person_outline, size: 18, color: theme.textColor),
-                const SizedBox(width: 10),
-                Text(
-                  'Cidadão CPF $mascarado',
-                  style: theme.getTextStyle(
-                    fontSize: 13,
-                    color: theme.textColor,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      }).toList(),
+    return IconButton(
+      tooltip: tooltip,
+      onPressed: onTap,
+      icon: Icon(icone, size: 24, color: theme.textColor),
     );
   }
 }

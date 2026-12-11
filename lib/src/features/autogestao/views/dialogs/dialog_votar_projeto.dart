@@ -400,8 +400,8 @@ class _DialogVotarProjetoState extends State<DialogVotarProjeto> {
               ElevatedButton(
                 onPressed: _confirmar,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: theme.textColor,
-                  foregroundColor: theme.backgroundColor,
+                  backgroundColor: theme.buttonColor,
+                  foregroundColor: theme.buttonTextColor,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(10),
                   ),
@@ -410,7 +410,7 @@ class _DialogVotarProjetoState extends State<DialogVotarProjeto> {
                   editando ? 'Confirmar Alteração' : 'Confirmar Voto Público',
                   style: theme.getTextStyle(
                     fontWeight: FontWeight.bold,
-                    color: theme.backgroundColor,
+                    color: theme.buttonTextColor,
                   ),
                 ),
               ),

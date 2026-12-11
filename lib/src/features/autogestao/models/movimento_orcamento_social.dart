@@ -11,6 +11,8 @@ class MovimentoOrcamentoSocial {
   final double valor;
   final String autorCpf;
   final String autorNome;
+  final String motivo;
+  final String comentario;
   final String descricao;
   final String projetoId;
   final DateTime dataHora;
@@ -21,6 +23,8 @@ class MovimentoOrcamentoSocial {
     required this.valor,
     required this.autorCpf,
     this.autorNome = '',
+    this.motivo = '',
+    this.comentario = '',
     this.descricao = '',
     this.projetoId = '',
     required this.dataHora,
@@ -28,12 +32,17 @@ class MovimentoOrcamentoSocial {
 
   bool get ehEntrada => tipo == TipoMovimentoOrcamentoSocial.doacao;
 
+  String get motivoEfetivo =>
+      motivo.trim().isNotEmpty ? motivo.trim() : descricao.trim();
+
   MovimentoOrcamentoSocial copyWith({
     String? id,
     TipoMovimentoOrcamentoSocial? tipo,
     double? valor,
     String? autorCpf,
     String? autorNome,
+    String? motivo,
+    String? comentario,
     String? descricao,
     String? projetoId,
     DateTime? dataHora,
@@ -44,6 +53,8 @@ class MovimentoOrcamentoSocial {
       valor: valor ?? this.valor,
       autorCpf: autorCpf ?? this.autorCpf,
       autorNome: autorNome ?? this.autorNome,
+      motivo: motivo ?? this.motivo,
+      comentario: comentario ?? this.comentario,
       descricao: descricao ?? this.descricao,
       projetoId: projetoId ?? this.projetoId,
       dataHora: dataHora ?? this.dataHora,
@@ -57,6 +68,8 @@ class MovimentoOrcamentoSocial {
       'valor': valor,
       'autorCpf': autorCpf,
       'autorNome': autorNome,
+      'motivo': motivo,
+      'comentario': comentario,
       'descricao': descricao,
       'projetoId': projetoId,
       'dataHora': dataHora.toIso8601String(),
@@ -74,6 +87,8 @@ class MovimentoOrcamentoSocial {
       valor: (json['valor'] as num?)?.toDouble() ?? 0.0,
       autorCpf: json['autorCpf'] as String? ?? '',
       autorNome: json['autorNome'] as String? ?? '',
+      motivo: json['motivo'] as String? ?? '',
+      comentario: json['comentario'] as String? ?? '',
       descricao: json['descricao'] as String? ?? '',
       projetoId: json['projetoId'] as String? ?? '',
       dataHora:

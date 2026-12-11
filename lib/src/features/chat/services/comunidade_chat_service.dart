@@ -13,20 +13,30 @@ class ComunidadeChatService {
   static const String idLojaColetivaNous = PdvProvider.idLojaColetivaNous;
   static const String idTopicoGeral = 'loja_nous_coletiva_topico_geral';
 
-  /// Retorna todos os tópicos de conversa da Comunidade Nous que o usuário participa (Geral é padrão)
+  /// Retorna todos os tópicos de conversa da Comunidade Nous (ou de uma Pasta)
   static Future<List<ConversaChat>> obterTopicosComunidadeNous({
     String? cpfUsuario,
+    String? lojaIdContexto,
   }) async {
     final db = await ChatService.obterDb();
     final excluidas = await ChatService.obterIdsConversasExcluidas();
+    final lojaAlvo = (lojaIdContexto != null && lojaIdContexto.trim().isNotEmpty)
+        ? lojaIdContexto.trim()
+        : idLojaColetivaNous;
+    final topicoGeralAlvo = lojaAlvo == idLojaColetivaNous
+        ? idTopicoGeral
+        : '${lojaAlvo}_topico_geral';
+    final prefixoLike = lojaAlvo == idLojaColetivaNous
+        ? 'loja_nous_coletiva_topico_%'
+        : '${lojaAlvo}_topico_%';
 
     final rows = await db.query(
       'conversas_chat',
       where: 'loja_id = ? OR id = ? OR id LIKE ?',
       whereArgs: [
-        idLojaColetivaNous,
-        idTopicoGeral,
-        'loja_nous_coletiva_topico_%',
+        lojaAlvo,
+        topicoGeralAlvo,
+        prefixoLike,
       ],
       orderBy: 'criado_em ASC',
     );
@@ -66,7 +76,7 @@ class ComunidadeChatService {
           identificador: criador,
           ehLoja: true,
           ehGrupo: true,
-          lojaId: idLojaColetivaNous,
+          lojaId: r['loja_id'] as String? ?? idLojaColetivaNous,
           participantesIds: participantes,
           ultimaMensagem: msgs.isNotEmpty
               ? ChatService.gerarResumoMensagem(msgs.last)
@@ -85,12 +95,14 @@ class ComunidadeChatService {
       );
     }
 
-    if (resultado.isEmpty || !resultado.any((c) => c.id == idTopicoGeral)) {
+    if (resultado.isEmpty || !resultado.any((c) => c.id == topicoGeralAlvo)) {
       final topicoGeral = await criarOuObterTopicoComunidadeNous(
-        idTopicoGeral,
+        topicoGeralAlvo,
         'Geral',
+        null,
+        lojaAlvo,
       );
-      if (!resultado.any((c) => c.id == idTopicoGeral)) {
+      if (!resultado.any((c) => c.id == topicoGeralAlvo)) {
         resultado.insert(0, topicoGeral);
       }
     }
@@ -128,7 +140,7 @@ class ComunidadeChatService {
           identificador: r['identificador'] as String? ?? 'todos',
           ehLoja: true,
           ehGrupo: true,
-          lojaId: idLojaColetivaNous,
+          lojaId: r['loja_id'] as String? ?? idLojaColetivaNous,
           participantesIds: ChatService.decodificarParticipantes(
             r['participantes_json'] as String?,
           ),
@@ -156,10 +168,18 @@ class ComunidadeChatService {
     String topicoIdOuTitulo, [
     String? nomeTopico,
     String? criadorCpf,
+    String? lojaIdPersonalizado,
   ]) async {
+    final lojaAlvo =
+        (lojaIdPersonalizado != null && lojaIdPersonalizado.trim().isNotEmpty)
+        ? lojaIdPersonalizado.trim()
+        : idLojaColetivaNous;
+    final prefixo = lojaAlvo == idLojaColetivaNous
+        ? 'loja_nous_coletiva_topico_'
+        : '${lojaAlvo}_topico_';
     final topicoId = nomeTopico != null
         ? topicoIdOuTitulo
-        : 'loja_nous_coletiva_topico_${gerarIdUnico()}';
+        : '$prefixo${gerarIdUnico()}';
     final nomeFinal = (nomeTopico ?? topicoIdOuTitulo).trim();
     final criadorFinal = criadorCpf != null && criadorCpf.isNotEmpty
         ? ChatService.normalizarCpf(criadorCpf)
@@ -216,7 +236,7 @@ class ComunidadeChatService {
       await db.update(
         'conversas_chat',
         {
-          'loja_id': idLojaColetivaNous,
+          'loja_id': lojaAlvo,
           'eh_loja': 1,
           'eh_grupo': 1,
           if (idSala.isNotEmpty) 'identificador': idSala,
@@ -233,7 +253,7 @@ class ComunidadeChatService {
         identificador: idSala.isNotEmpty ? idSala : criadorFinal,
         ehLoja: true,
         ehGrupo: true,
-        lojaId: idLojaColetivaNous,
+        lojaId: lojaAlvo,
         participantesIds: participantes,
         ultimaMensagem: msgs.isNotEmpty
               ? ChatService.gerarResumoMensagem(msgs.last)
@@ -256,7 +276,7 @@ class ComunidadeChatService {
       identificador: criadorFinal,
       ehLoja: true,
       ehGrupo: true,
-      lojaId: idLojaColetivaNous,
+      lojaId: lojaAlvo,
       participantesIds: participantesIniciais,
       dataHoraUltimaMensagem: agora,
       atualizadaEm: agora,

@@ -88,6 +88,12 @@ class CardNotificacaoConvite extends StatelessWidget {
             '${c.nomeConvidante} propôs excluir o histórico da conversa "${c.nomeLoja}". Você concorda?';
         ehAvisoInformativo = false;
         break;
+      case TipoNotificacao.solicitacaoExclusaoPasta:
+        titulo = 'Consentimento para excluir pasta';
+        descricao =
+            '${c.nomeConvidante} solicitou a exclusão da pasta "${c.nomeLoja}", onde você possui projeto vinculado. Se não responder em 30 dias, o aceite ocorre automaticamente.';
+        ehAvisoInformativo = false;
+        break;
     }
 
     return Container(

@@ -438,9 +438,11 @@ class ChatService {
 
   static Future<List<ConversaChat>> obterTopicosComunidadeNous({
     String? cpfUsuario,
+    String? lojaIdContexto,
   }) =>
       ComunidadeChatService.obterTopicosComunidadeNous(
         cpfUsuario: cpfUsuario,
+        lojaIdContexto: lojaIdContexto,
       );
 
   static Future<List<ConversaChat>> obterTodasSalasComunitarias() =>
@@ -450,11 +452,13 @@ class ChatService {
     String topicoIdOuTitulo, [
     String? nomeTopico,
     String? criadorCpf,
+    String? lojaIdPersonalizado,
   ]) =>
       ComunidadeChatService.criarOuObterTopicoComunidadeNous(
         topicoIdOuTitulo,
         nomeTopico,
         criadorCpf,
+        lojaIdPersonalizado,
       );
 
   static Future<void> entrarTopicoComunidade({

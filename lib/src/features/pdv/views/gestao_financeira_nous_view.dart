@@ -3,10 +3,10 @@ import 'package:flutter/services.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/core/widgets/custom_app_bar.dart';
 import 'package:nous/src/core/widgets/texto_rolante.dart';
+import 'package:nous/src/features/pdv/views/widgets/gestao_nous/card_pasta_nous_gestao_widget.dart';
 
 /// Tela de Gestão Financeira Coletiva e Transparência Radical do SuperApp Nous.
-/// Expõe custos operacionais reais (IA, Internet, Luz), a Caixinha do Novo Computador,
-/// o Fundo Comunitário de apoio e a Chave Pix Oficial com prestação de contas soberana.
+/// Expõe a Pasta Pública "Nous" e os dados reais de custos e metas do README.md.
 class GestaoFinanceiraNousView extends StatelessWidget {
   final AppTheme theme;
 
@@ -32,6 +32,8 @@ class GestaoFinanceiraNousView extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
               children: [
                 _buildCardApresentacao(context),
+                const SizedBox(height: 18),
+                CardPastaNousGestaoWidget(theme: theme),
                 const SizedBox(height: 18),
                 _buildSecaoCustos(context),
                 const SizedBox(height: 18),
@@ -122,27 +124,27 @@ class GestaoFinanceiraNousView extends StatelessWidget {
 
         final itensCusto = [
           _buildItemCusto(
-            titulo: 'Ferramentas de IA',
-            descricao: 'APIs, agentes e auxílio de código',
-            valorEstimado: 'R\$ 110,00',
-            periodo: '/mês',
+            titulo: 'Agentes de IA & Dev Tools',
+            descricao: 'Ferramentas de desenvolvimento e suporte técnico',
+            valorEstimado: 'R\$ 1.100,00',
+            periodo: '/ano',
             icone: Icons.psychology_rounded,
             corIcone: const Color(0xFF9C27B0),
           ),
           _buildItemCusto(
-            titulo: 'Conta de Internet',
-            descricao: 'Conexão estável e nós de rede',
-            valorEstimado: 'R\$ 275,00',
+            titulo: 'Internet Dedicada',
+            descricao: 'Conexão dedicada para operação e rede',
+            valorEstimado: 'R\$ 280,00',
             periodo: '/mês',
             icone: Icons.wifi_rounded,
             corIcone: const Color(0xFF00BCD4),
           ),
           _buildItemCusto(
-            titulo: 'Conta de Luz',
-            descricao: 'Servidor balcão e máquinas ativas',
-            valorEstimado: 'R\$ 400,00',
-            periodo: '/mês',
-            icone: Icons.bolt_rounded,
+            titulo: 'Proteção Legal (INPI)',
+            descricao: 'Registro de marca (~R\$ 440) + software (R\$ 185)',
+            valorEstimado: 'R\$ 625,00',
+            periodo: 'pontual',
+            icone: Icons.gavel_rounded,
             corIcone: const Color(0xFFFF9800),
           ),
         ];
@@ -154,7 +156,8 @@ class GestaoFinanceiraNousView extends StatelessWidget {
               children: [
                 Expanded(
                   child: TextoRolante(
-                    texto: 'Despesas Mensais de Operação (Total: R\$ 785,00/mês)',
+                    texto:
+                        'Custos Reais de Operação e Proteção Legal (README)',
                     style: theme.getTextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.bold,
@@ -262,7 +265,8 @@ class GestaoFinanceiraNousView extends StatelessWidget {
   }
 
   Widget _buildSecaoFundoComunitario(BuildContext context) {
-    const metaMensal = 785.0;
+    // Média mensal real: R$ 1.100/ano (~R$ 91,67/mês) + R$ 280/mês = R$ 371,67/mês
+    const metaMensal = 371.67;
     const saldoAtual = 113.0;
     const progresso = saldoAtual / metaMensal;
 
@@ -344,7 +348,7 @@ class GestaoFinanceiraNousView extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    'R\$ 785,00',
+                    'R\$ 371,67',
                     style: theme.getTextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
@@ -380,7 +384,7 @@ class GestaoFinanceiraNousView extends StatelessWidget {
   }
 
   Widget _buildSecaoComputador(BuildContext context) {
-    const metaComputador = 12000.0;
+    const metaComputador = 17000.0;
     const saldoComputador = 1500.0;
     const progressoComputador = saldoComputador / metaComputador;
 
@@ -411,7 +415,7 @@ class GestaoFinanceiraNousView extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: TextoRolante(
-                  texto: 'Caixinha do Novo Computador (Nous Studios)',
+                  texto: 'Meta 1ª Estação de Trabalho de Produção (Nous Studios)',
                   style: theme.getTextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.bold,
@@ -438,10 +442,11 @@ class GestaoFinanceiraNousView extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Text(
-            'Nossa máquina atual de desenvolvimento já é antiga e lenta para a escala do aplicativo. '
-            'Como o Nous Studios desenvolve toda a compilação, testes pesados, banco SQLite e IA local '
-            'da rede, precisamos de uma estação de trabalho de máxima qualidade: processador topo de linha, '
-            'placa de vídeo dedicada de última geração e no mínimo 64 GB de RAM.',
+            'Para crescer com 100% de independência política e técnica, o Nous Studios precisa ser dono de seus instrumentos físicos de trabalho:\n'
+            '• CPU multi-core de alto desempenho (compilações desktop e mobile rápidas)\n'
+            '• 64 GB DDR5 RAM (servidores locais, emuladores e testes multi-dispositivo)\n'
+            '• GPU 16 GB VRAM (IA local, mídia e desenvolvimento de jogos)\n'
+            '• SSD 2 TB NVMe + 3x monitores 27" IPS em braço triplo a gás',
             style: theme.getTextStyle(
               fontSize: 12,
               color: theme.secondaryTextColor,
@@ -478,7 +483,7 @@ class GestaoFinanceiraNousView extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text(
-                    'Valor de mercado estimado',
+                    'Meta (~USD 3.000)',
                     style: theme.getTextStyle(
                       fontSize: 11,
                       color: theme.secondaryTextColor,
@@ -486,7 +491,7 @@ class GestaoFinanceiraNousView extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    'R\$ 12.000,00',
+                    'R\$ 17.000,00',
                     style: theme.getTextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
@@ -606,7 +611,7 @@ class GestaoFinanceiraNousView extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Chave Pix Oficial',
+                      'Chave Pix Oficial (Leonardo Tadeu Dalosa)',
                       style: theme.getTextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.bold,

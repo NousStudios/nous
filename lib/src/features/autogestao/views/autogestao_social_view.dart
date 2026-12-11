@@ -165,8 +165,8 @@ class _AutogestaoSocialViewState extends State<AutogestaoSocialView> {
                                 ElevatedButton.icon(
                                   onPressed: () => _criarProjeto(theme),
                                   style: ElevatedButton.styleFrom(
-                                    backgroundColor: theme.textColor,
-                                    foregroundColor: theme.backgroundColor,
+                                    backgroundColor: theme.buttonColor,
+                                    foregroundColor: theme.buttonTextColor,
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(10),
                                     ),
@@ -177,7 +177,7 @@ class _AutogestaoSocialViewState extends State<AutogestaoSocialView> {
                                     style: theme.getTextStyle(
                                       fontSize: 13,
                                       fontWeight: FontWeight.bold,
-                                      color: theme.backgroundColor,
+                                      color: theme.buttonTextColor,
                                     ),
                                   ),
                                 ),

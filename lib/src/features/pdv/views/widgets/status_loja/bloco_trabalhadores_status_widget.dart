@@ -16,6 +16,8 @@ class BlocoTrabalhadoresStatusWidget extends StatefulWidget {
   final List<MembroLoja> membrosFallback;
   final String cpfLogado;
   final AppTheme theme;
+  final bool modoListaUsuarios;
+  final String? tituloCustomizado;
 
   const BlocoTrabalhadoresStatusWidget({
     super.key,
@@ -23,6 +25,8 @@ class BlocoTrabalhadoresStatusWidget extends StatefulWidget {
     required this.membrosFallback,
     required this.cpfLogado,
     required this.theme,
+    this.modoListaUsuarios = false,
+    this.tituloCustomizado,
   });
 
   @override
@@ -37,6 +41,7 @@ class _BlocoTrabalhadoresStatusWidgetState
   Set<String> _cpfsExcluidos = {};
 
   bool get _ehLojaColetivaNous =>
+      widget.modoListaUsuarios ||
       widget.lojaId == PdvProvider.idLojaColetivaNous ||
       widget.lojaId == ChatService.idLojaColetivaNous;
 
@@ -148,8 +153,8 @@ class _BlocoTrabalhadoresStatusWidgetState
       }
       return true;
     }).toList();
-    final titulo =
-        ehLojaColetivaNous ? 'Lista de Usuários' : 'Lista de Trabalhadores';
+    final titulo = widget.tituloCustomizado ??
+        (ehLojaColetivaNous ? 'Lista de Usuários' : 'Lista de Trabalhadores');
     final msgVazia = ehLojaColetivaNous
         ? (_termoBusca.isNotEmpty
             ? 'Nenhum usuário encontrado para "$_termoBusca".'

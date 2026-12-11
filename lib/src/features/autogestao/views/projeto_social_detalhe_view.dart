@@ -7,6 +7,8 @@ import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/core/widgets/custom_app_bar.dart';
 import 'package:nous/src/features/pdv/views/widgets/estado_vazio_container.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
+import 'package:nous/src/features/autogestao/services/pastas_sociais_service.dart';
+import 'package:nous/src/features/autogestao/views/dialogs/dialog_criar_projeto_social.dart';
 import 'package:nous/src/features/autogestao/views/dialogs/dialog_doacao_social.dart';
 import 'package:nous/src/features/autogestao/views/dialogs/dialog_votar_projeto.dart';
 import 'package:nous/src/features/autogestao/views/widgets/card_voto_justificado_widget.dart';
@@ -100,8 +102,75 @@ class _ProjetoSocialDetalheViewState extends State<ProjetoSocialDetalheView> {
       valor: res.valor,
       autorCpf: usuario?.cpf ?? '',
       autorNome: usuario?.nome ?? 'Cidadão Nous',
-      descricao: res.descricao,
+      descricao: res.comentario.isNotEmpty
+          ? '${res.motivo} - ${res.comentario}'
+          : res.motivo,
     );
+  }
+
+  Future<void> _editarProjeto(AppTheme theme) async {
+    final proj = _projeto;
+    if (proj == null) return;
+    final usuario = context.read<AuthProvider>().contaAtual;
+    final pastas = await PastasSociaisService.listarTodas();
+    if (!mounted) return;
+    await DialogCriarProjetoSocial.mostrar(
+      context,
+      theme: theme,
+      criadorCpf: usuario?.cpf ?? proj.criadorCpf,
+      criadorNome: usuario?.nome ?? proj.criadorNome,
+      pastasDisponiveis: pastas,
+      projetoExistente: proj,
+    );
+  }
+
+  Future<void> _excluirProjeto(AppTheme theme) async {
+    final proj = _projeto;
+    if (proj == null) return;
+    final confirmou = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: theme.cardBackgroundColor,
+        title: Text(
+          'Excluir Projeto',
+          style: theme.getTextStyle(
+            fontWeight: FontWeight.bold,
+            color: theme.dangerColor,
+          ),
+        ),
+        content: Text(
+          'Tem certeza que deseja excluir o projeto "${proj.titulo}"?',
+          style: theme.getTextStyle(
+            fontSize: 13,
+            color: theme.secondaryTextColor,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(
+              'Cancelar',
+              style: theme.getTextStyle(color: theme.secondaryTextColor),
+            ),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(
+              'Excluir',
+              style: theme.getTextStyle(
+                color: theme.dangerColor,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirmou != true || !mounted) return;
+    await ProjetosComunitariosService.salvar(
+      proj.copyWith(excluido: true, atualizadoEm: DateTime.now()),
+    );
+    if (mounted) Navigator.of(context).pop();
   }
 
   Future<void> _compartilhar() async {
@@ -310,6 +379,53 @@ class _ProjetoSocialDetalheViewState extends State<ProjetoSocialDetalheView> {
                                   fontSize: 12,
                                   color: theme.secondaryTextColor,
                                 ),
+                              ),
+                            ],
+                            if (cpfLimpo.isNotEmpty &&
+                                proj.criadorCpf.replaceAll(
+                                      RegExp(r'\D'),
+                                      '',
+                                    ) ==
+                                    cpfLimpo) ...[
+                              const SizedBox(height: 12),
+                              Row(
+                                children: [
+                                  OutlinedButton.icon(
+                                    onPressed: () => _editarProjeto(theme),
+                                    style: OutlinedButton.styleFrom(
+                                      foregroundColor: theme.textColor,
+                                      side: BorderSide(color: theme.borderColor),
+                                    ),
+                                    icon: const Icon(
+                                      Icons.edit_outlined,
+                                      size: 16,
+                                    ),
+                                    label: Text(
+                                      'Editar',
+                                      style: theme.getTextStyle(
+                                        fontSize: 12.5,
+                                        color: theme.textColor,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  TextButton.icon(
+                                    onPressed: () => _excluirProjeto(theme),
+                                    icon: Icon(
+                                      Icons.delete_outline,
+                                      size: 16,
+                                      color: theme.dangerColor,
+                                    ),
+                                    label: Text(
+                                      'Excluir',
+                                      style: theme.getTextStyle(
+                                        fontSize: 12.5,
+                                        color: theme.dangerColor,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ],
                           ],
@@ -539,8 +655,8 @@ class _ProjetoSocialDetalheViewState extends State<ProjetoSocialDetalheView> {
                                   onPressed: () =>
                                       _votar(theme, favoravelInicial: true),
                                   style: ElevatedButton.styleFrom(
-                                    backgroundColor: theme.textColor,
-                                    foregroundColor: theme.backgroundColor,
+                                    backgroundColor: theme.buttonColor,
+                                    foregroundColor: theme.buttonTextColor,
                                   ),
                                   icon: const Icon(
                                     Icons.thumb_up_outlined,
@@ -551,7 +667,7 @@ class _ProjetoSocialDetalheViewState extends State<ProjetoSocialDetalheView> {
                                     style: theme.getTextStyle(
                                       fontSize: 12.5,
                                       fontWeight: FontWeight.bold,
-                                      color: theme.backgroundColor,
+                                      color: theme.buttonTextColor,
                                     ),
                                   ),
                                 ),

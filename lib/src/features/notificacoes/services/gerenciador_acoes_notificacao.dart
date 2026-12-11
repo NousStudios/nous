@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
+import 'package:nous/src/features/autogestao/services/pastas_sociais_service.dart';
 import 'package:nous/src/features/chat/services/chat_service.dart';
 import 'package:nous/src/features/notificacoes/models/convite_loja.dart';
 import 'package:nous/src/features/notificacoes/providers/notificacoes_provider.dart';
@@ -87,6 +88,25 @@ class GerenciadorAcoesNotificacao {
           backgroundColor: theme.cardBackgroundColor,
           content: Text(
             'Você concordou com a exclusão da conversa "${convite.nomeLoja}".',
+            style: theme.getTextStyle(color: theme.textColor),
+          ),
+        ),
+      );
+      return;
+    }
+
+    if (convite.tipo == TipoNotificacao.solicitacaoExclusaoPasta) {
+      await PastasSociaisService.registrarAceiteExclusaoPasta(
+        pastaId: convite.lojaId,
+        cpfAceitante: conta.cpf,
+      );
+      await notificacoes.aceitar(convite.id);
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: theme.cardBackgroundColor,
+          content: Text(
+            'Você concordou com a exclusão da pasta "${convite.nomeLoja}".',
             style: theme.getTextStyle(color: theme.textColor),
           ),
         ),

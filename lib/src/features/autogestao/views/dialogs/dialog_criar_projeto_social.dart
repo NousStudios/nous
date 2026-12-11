@@ -8,6 +8,7 @@ import 'package:nous/src/features/autogestao/models/voto_projeto.dart';
 import 'package:nous/src/features/busca/models/projeto_comunitario.dart';
 import 'package:nous/src/features/busca/services/projetos_comunitarios_service.dart';
 import 'package:nous/src/features/pdv/services/imagem_service.dart';
+import 'package:nous/src/features/pdv/views/widgets/loja/seletor_localizacao_mapa_loja_widget.dart';
 
 /// Diálogo completo de criação de Projeto Social / Comunitário:
 /// título, foto (opcional), envolvidos, local (opcional), pasta (opcional),
@@ -19,6 +20,7 @@ class DialogCriarProjetoSocial extends StatefulWidget {
   final List<PastaSocial> pastasDisponiveis;
   final String? pastaIdInicial;
   final String? categoriaInicial;
+  final ProjetoComunitario? projetoExistente;
 
   const DialogCriarProjetoSocial({
     super.key,
@@ -28,6 +30,7 @@ class DialogCriarProjetoSocial extends StatefulWidget {
     required this.pastasDisponiveis,
     this.pastaIdInicial,
     this.categoriaInicial,
+    this.projetoExistente,
   });
 
   static Future<ProjetoComunitario?> mostrar(
@@ -38,6 +41,7 @@ class DialogCriarProjetoSocial extends StatefulWidget {
     required List<PastaSocial> pastasDisponiveis,
     String? pastaIdInicial,
     String? categoriaInicial,
+    ProjetoComunitario? projetoExistente,
   }) {
     return showDialog<ProjetoComunitario>(
       context: context,
@@ -61,6 +65,7 @@ class DialogCriarProjetoSocial extends StatefulWidget {
               pastasDisponiveis: pastasDisponiveis,
               pastaIdInicial: pastaIdInicial,
               categoriaInicial: categoriaInicial,
+              projetoExistente: projetoExistente,
             ),
           ),
         ),
@@ -83,6 +88,8 @@ class _DialogCriarProjetoSocialState extends State<DialogCriarProjetoSocial> {
   String _caminhoFoto = '';
   String _pastaIdSelecionada = '';
   String _categoria = 'Infraestrutura';
+  double? _latitude;
+  double? _longitude;
   final List<String> _envolvidosNomes = [];
   final List<String> _galeria = [];
   final List<DocumentoProjeto> _documentos = [];
@@ -92,6 +99,27 @@ class _DialogCriarProjetoSocialState extends State<DialogCriarProjetoSocial> {
   @override
   void initState() {
     super.initState();
+    final existente = widget.projetoExistente;
+    if (existente != null) {
+      _tituloCtrl.text = existente.titulo;
+      _descricaoCtrl.text = existente.descricao;
+      _localCtrl.text = existente.enderecoResumo;
+      if (existente.orcamentoSolicitado > 0) {
+        _orcamentoCtrl.text =
+            existente.orcamentoSolicitado.toStringAsFixed(2);
+      }
+      _caminhoFoto = existente.caminhoFoto;
+      _pastaIdSelecionada = existente.pastaId;
+      _categoria = existente.categoria;
+      if (existente.temLocalNoMapa) {
+        _latitude = existente.latitude;
+        _longitude = existente.longitude;
+      }
+      _envolvidosNomes.addAll(existente.envolvidosNomes);
+      _galeria.addAll(existente.galeria);
+      _documentos.addAll(existente.documentos);
+      return;
+    }
     _pastaIdSelecionada = widget.pastaIdInicial ?? '';
     if (widget.categoriaInicial != null &&
         widget.categoriaInicial!.trim().isNotEmpty) {
@@ -198,26 +226,46 @@ class _DialogCriarProjetoSocialState extends State<DialogCriarProjetoSocial> {
         }
       }
 
-      final projeto = ProjetoComunitario(
-        id: 'proj_${agora.millisecondsSinceEpoch}',
-        titulo: titulo,
-        descricao: descricao,
-        categoria: _categoria,
-        enderecoResumo: _localCtrl.text.trim(),
-        criadorCpf: cpfLimpo,
-        criadorNome: widget.criadorNome.trim(),
-        status: StatusProjetoComunitario.aberto,
-        caminhoFoto: _caminhoFoto,
-        pastaId: _pastaIdSelecionada,
-        pastaNome: pastaNome,
-        orcamentoSolicitado: orcamento < 0 ? 0.0 : orcamento,
-        envolvidosCpfs: cpfLimpo.isEmpty ? const [] : [cpfLimpo],
-        envolvidosNomes: List<String>.from(_envolvidosNomes),
-        galeria: List<String>.from(_galeria),
-        documentos: List<DocumentoProjeto>.from(_documentos),
-        criadoEm: agora,
-        atualizadoEm: agora,
-      );
+      final existente = widget.projetoExistente;
+      final projeto = existente != null
+          ? existente.copyWith(
+              titulo: titulo,
+              descricao: descricao,
+              categoria: _categoria,
+              latitude: _latitude ?? 0.0,
+              longitude: _longitude ?? 0.0,
+              enderecoResumo: _localCtrl.text.trim(),
+              caminhoFoto: _caminhoFoto,
+              pastaId: _pastaIdSelecionada,
+              pastaNome: pastaNome,
+              orcamentoSolicitado: orcamento < 0 ? 0.0 : orcamento,
+              envolvidosNomes: List<String>.from(_envolvidosNomes),
+              galeria: List<String>.from(_galeria),
+              documentos: List<DocumentoProjeto>.from(_documentos),
+              atualizadoEm: agora,
+            )
+          : ProjetoComunitario(
+              id: 'proj_${agora.millisecondsSinceEpoch}',
+              titulo: titulo,
+              descricao: descricao,
+              categoria: _categoria,
+              latitude: _latitude ?? 0.0,
+              longitude: _longitude ?? 0.0,
+              enderecoResumo: _localCtrl.text.trim(),
+              criadorCpf: cpfLimpo,
+              criadorNome: widget.criadorNome.trim(),
+              status: StatusProjetoComunitario.aberto,
+              caminhoFoto: _caminhoFoto,
+              pastaId: _pastaIdSelecionada,
+              pastaNome: pastaNome,
+              orcamentoSolicitado: orcamento < 0 ? 0.0 : orcamento,
+              envolvidosCpfs: cpfLimpo.isEmpty ? const [] : [cpfLimpo],
+              envolvidosNomes: List<String>.from(_envolvidosNomes),
+              galeria: List<String>.from(_galeria),
+              documentos: List<DocumentoProjeto>.from(_documentos),
+              criadoEm: agora,
+              atualizadoEm: agora,
+            );
 
       await ProjetosComunitariosService.salvar(projeto);
       if (mounted) Navigator.of(context).pop(projeto);
@@ -268,7 +316,9 @@ class _DialogCriarProjetoSocialState extends State<DialogCriarProjetoSocial> {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'Criar Novo Projeto',
+                  widget.projetoExistente != null
+                      ? 'Editar Projeto'
+                      : 'Criar Novo Projeto',
                   style: theme.getTextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
@@ -421,62 +471,80 @@ class _DialogCriarProjetoSocialState extends State<DialogCriarProjetoSocial> {
           ),
           const SizedBox(height: 12),
 
-          // Orçamento + Local
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Orçamento Solicitado (R\$)',
-                      style: theme.getTextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: theme.textColor,
+          // Orçamento Solicitado com centralidade visual
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 320),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Text(
+                    'Orçamento Solicitado (R\$)',
+                    textAlign: TextAlign.center,
+                    style: theme.getTextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      color: theme.textColor,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  TextField(
+                    controller: _orcamentoCtrl,
+                    textAlign: TextAlign.center,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    style: theme.getTextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.bold,
+                      color: theme.textColor,
+                    ),
+                    decoration: _inputDec(theme, '0,00').copyWith(
+                      prefixText: 'R\$ ',
+                      prefixStyle: theme.getTextStyle(
+                        fontSize: 15,
+                        color: theme.secondaryTextColor,
                       ),
                     ),
-                    const SizedBox(height: 5),
-                    TextField(
-                      controller: _orcamentoCtrl,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      style: theme.getTextStyle(
-                        fontSize: 13.5,
-                        color: theme.textColor,
-                      ),
-                      decoration: _inputDec(theme, '0,00'),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Local (opcional)',
-                      style: theme.getTextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: theme.textColor,
-                      ),
-                    ),
-                    const SizedBox(height: 5),
-                    TextField(
-                      controller: _localCtrl,
-                      style: theme.getTextStyle(
-                        fontSize: 13.5,
-                        color: theme.textColor,
-                      ),
-                      decoration: _inputDec(theme, 'Rua, bairro ou referência'),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+            ),
+          ),
+          const SizedBox(height: 14),
+
+          // Local (opcional) com mapa retangular igual ao da loja
+          Text(
+            'Local do Projeto (opcional)',
+            style: theme.getTextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: theme.textColor,
+            ),
+          ),
+          const SizedBox(height: 6),
+          TextField(
+            controller: _localCtrl,
+            onChanged: (_) => setState(() {}),
+            style: theme.getTextStyle(fontSize: 13.5, color: theme.textColor),
+            decoration: _inputDec(theme, 'Rua, bairro ou referência'),
+          ),
+          const SizedBox(height: 8),
+          SeletorLocalizacaoMapaLojaWidget(
+            theme: theme,
+            latitude: _latitude,
+            longitude: _longitude,
+            logoLoja: _caminhoFoto,
+            nomeLoja: _tituloCtrl.text.trim().isEmpty
+                ? 'Projeto'
+                : _tituloCtrl.text.trim(),
+            enderecoConsulta: _localCtrl.text.trim(),
+            onCoordenadaAlterada: (lat, lng) {
+              setState(() {
+                _latitude = lat;
+                _longitude = lng;
+              });
+            },
           ),
           const SizedBox(height: 12),
 
@@ -624,17 +692,21 @@ class _DialogCriarProjetoSocialState extends State<DialogCriarProjetoSocial> {
               ElevatedButton(
                 onPressed: _salvando ? null : _salvar,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: theme.textColor,
-                  foregroundColor: theme.backgroundColor,
+                  backgroundColor: theme.buttonColor,
+                  foregroundColor: theme.buttonTextColor,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(10),
                   ),
                 ),
                 child: Text(
-                  _salvando ? 'Publicando...' : 'Publicar Projeto',
+                  _salvando
+                      ? 'Salvando...'
+                      : (widget.projetoExistente != null
+                          ? 'Salvar'
+                          : 'Publicar Projeto'),
                   style: theme.getTextStyle(
                     fontWeight: FontWeight.bold,
-                    color: theme.backgroundColor,
+                    color: theme.buttonTextColor,
                   ),
                 ),
               ),

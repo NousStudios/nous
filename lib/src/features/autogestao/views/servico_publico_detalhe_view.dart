@@ -173,8 +173,8 @@ class _ServicoPublicoDetalheViewState extends State<ServicoPublicoDetalheView> {
                             ElevatedButton.icon(
                               onPressed: () => _criarProjetoNaArea(theme),
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: theme.textColor,
-                                foregroundColor: theme.backgroundColor,
+                                backgroundColor: theme.buttonColor,
+                                foregroundColor: theme.buttonTextColor,
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(10),
                                 ),
@@ -185,7 +185,7 @@ class _ServicoPublicoDetalheViewState extends State<ServicoPublicoDetalheView> {
                                 style: theme.getTextStyle(
                                   fontSize: 13,
                                   fontWeight: FontWeight.bold,
-                                  color: theme.backgroundColor,
+                                  color: theme.buttonTextColor,
                                 ),
                               ),
                             ),

@@ -5,12 +5,30 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:nous/src/core/services/banco_dados_service.dart';
 import 'package:nous/src/features/autogestao/models/movimento_orcamento_social.dart';
 import 'package:nous/src/features/autogestao/models/pasta_social.dart';
+import 'package:nous/src/features/autogestao/models/voto_projeto.dart';
+import 'package:nous/src/features/busca/models/projeto_comunitario.dart';
+import 'package:nous/src/features/busca/services/projetos_comunitarios_service.dart';
 import 'package:nous/src/features/pdv/services/rede_local/cliente_rede_local.dart';
 import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.dart';
+
+enum ResultadoSolicitacaoExclusaoPasta {
+  excluidaImediatamente,
+  aguardandoConsensoTerceiros,
+  naoPermitidaPastaSistema,
+}
 
 /// Persistência soberana local e sincronização em rede das Pastas de Gestão Social.
 class PastasSociaisService {
   PastasSociaisService._();
+
+  static const String idPastaNous = 'pasta_nous';
+  static const List<String> _idsLegadosRemover = [
+    'pasta_mundo',
+    'pasta_pais',
+    'pasta_estado',
+    'pasta_municipio',
+    'pasta_bairro',
+  ];
 
   static bool _tabelaGarantida = false;
   static bool _seedGarantido = false;
@@ -30,82 +48,45 @@ class PastasSociaisService {
     }
     if (!_seedGarantido) {
       _seedGarantido = true;
-      await _garantirPastasPadrao(db);
+      await _garantirPastaNous(db);
     }
     return db;
   }
 
-  static Future<void> _garantirPastasPadrao(Database db) async {
-    final existentes = await db.query('pastas_sociais', columns: ['id']);
-    final idsExistentes = existentes.map((r) => r['id'] as String).toSet();
-    final baseData = DateTime(2026, 1, 1);
-
-    final padroes = <PastaSocial>[
-      PastaSocial(
-        id: 'pasta_mundo',
-        nome: 'Mundo',
-        nivel: NivelPastaSocial.mundo,
-        descricao:
-            'Pasta global de cooperação internacional, causas ambientais e solidariedade sem fronteiras.',
-        ehPadraoSistema: true,
-        criadaEm: baseData,
-        atualizadaEm: baseData,
-      ),
-      PastaSocial(
-        id: 'pasta_pais',
-        nome: 'País',
-        nivel: NivelPastaSocial.pais,
-        descricao:
-            'Pasta nacional para projetos públicos, infraestrutura e iniciativas de alcance federal.',
-        ehPadraoSistema: true,
-        criadaEm: baseData,
-        atualizadaEm: baseData,
-      ),
-      PastaSocial(
-        id: 'pasta_estado',
-        nome: 'Estado',
-        nivel: NivelPastaSocial.estado,
-        descricao:
-            'Pasta estadual para coordenação regional de saúde, educação, transporte e projetos coletivos.',
-        ehPadraoSistema: true,
-        criadaEm: baseData,
-        atualizadaEm: baseData,
-      ),
-      PastaSocial(
-        id: 'pasta_municipio',
-        nome: 'Município',
-        nivel: NivelPastaSocial.municipio,
-        descricao:
-            'Pasta municipal para administrar a cidade de forma direta, transparente e colaborativa.',
-        ehPadraoSistema: true,
-        criadaEm: baseData,
-        atualizadaEm: baseData,
-      ),
-      PastaSocial(
-        id: 'pasta_bairro',
-        nome: 'Bairro',
-        nivel: NivelPastaSocial.bairro,
-        descricao:
-            'Pasta do bairro para resolver demandas imediatas da vizinhança e obras comunitárias.',
-        ehPadraoSistema: true,
-        criadaEm: baseData,
-        atualizadaEm: baseData,
-      ),
-    ];
-
-    for (final pasta in padroes) {
-      if (!idsExistentes.contains(pasta.id)) {
-        await db.insert(
-          'pastas_sociais',
-          {
-            'id': pasta.id,
-            'dados_json': jsonEncode(pasta.toJson()),
-            'atualizada_em': pasta.atualizadaEm.toIso8601String(),
-          },
-          conflictAlgorithm: ConflictAlgorithm.ignore,
-        );
-      }
+  static Future<void> _garantirPastaNous(Database db) async {
+    for (final legadoId in _idsLegadosRemover) {
+      await db.delete('pastas_sociais', where: 'id = ?', whereArgs: [legadoId]);
     }
+
+    final existente = await db.query(
+      'pastas_sociais',
+      columns: ['id'],
+      where: 'id = ?',
+      whereArgs: [idPastaNous],
+    );
+    if (existente.isNotEmpty) return;
+
+    final baseData = DateTime(2026, 1, 1);
+    final pastaNous = PastaSocial(
+      id: idPastaNous,
+      nome: 'Nous',
+      nivel: NivelPastaSocial.comunitaria,
+      descricao:
+          'Pasta oficial de autossustentação e transparência financeira do SuperApp Nous.',
+      ehPadraoSistema: true,
+      criadaEm: baseData,
+      atualizadaEm: baseData,
+    );
+
+    await db.insert(
+      'pastas_sociais',
+      {
+        'id': pastaNous.id,
+        'dados_json': jsonEncode(pastaNous.toJson()),
+        'atualizada_em': pastaNous.atualizadaEm.toIso8601String(),
+      },
+      conflictAlgorithm: ConflictAlgorithm.ignore,
+    );
   }
 
   static Future<List<PastaSocial>> listarTodas() async {
@@ -119,19 +100,32 @@ class PastasSociaisService {
       try {
         final map =
             jsonDecode(row['dados_json'] as String) as Map<String, dynamic>;
-        final pasta = PastaSocial.fromJson(map);
-        if (!pasta.excluida) {
-          lista.add(pasta);
+        var pasta = PastaSocial.fromJson(map);
+        if (pasta.excluida) continue;
+
+        // Regra de 30 dias: se houver exclusão pendente sem resposta há >= 30 dias,
+        // aceita automaticamente e conclui a exclusão da pasta.
+        if (pasta.exclusaoPendente &&
+            pasta.exclusaoSolicitadaEm != null &&
+            DateTime.now().difference(pasta.exclusaoSolicitadaEm!).inDays >=
+                30) {
+          pasta = pasta.copyWith(
+            excluida: true,
+            exclusaoPendente: false,
+            atualizadaEm: DateTime.now(),
+          );
+          await salvar(pasta);
+          await _desvincularProjetosDaPasta(pasta.id);
+          continue;
         }
+
+        lista.add(pasta);
       } catch (_) {}
     }
+
     lista.sort((a, b) {
-      if (a.ehPadraoSistema != b.ehPadraoSistema) {
-        return a.ehPadraoSistema ? -1 : 1;
-      }
-      if (a.ehPadraoSistema && b.ehPadraoSistema) {
-        return b.nivel.index.compareTo(a.nivel.index);
-      }
+      if (a.id == idPastaNous) return -1;
+      if (b.id == idPastaNous) return 1;
       return b.atualizadaEm.compareTo(a.atualizadaEm);
     });
     return lista;
@@ -203,6 +197,22 @@ class PastasSociaisService {
     return pasta;
   }
 
+  static Future<PastaSocial> atualizarDadosPasta({
+    required PastaSocial pasta,
+    required String nome,
+    required String descricao,
+    String? caminhoFoto,
+  }) async {
+    final atualizada = pasta.copyWith(
+      nome: nome.trim().isNotEmpty ? nome.trim() : pasta.nome,
+      descricao: descricao.trim(),
+      caminhoFoto: caminhoFoto ?? pasta.caminhoFoto,
+      atualizadaEm: DateTime.now(),
+    );
+    await salvar(atualizada);
+    return atualizada;
+  }
+
   static Future<PastaSocial> alternarParticipacao({
     required PastaSocial pasta,
     required String cpfUsuario,
@@ -226,53 +236,27 @@ class PastasSociaisService {
     return atualizada;
   }
 
-  static Future<PastaSocial> registrarDoacao({
+  static Future<PastaSocial> registrarMovimento({
     required PastaSocial pasta,
+    required TipoMovimentoOrcamentoSocial tipo,
     required double valor,
     required String autorCpf,
     required String autorNome,
-    String descricao = '',
+    required String motivo,
+    String comentario = '',
+    String projetoId = '',
   }) async {
     if (valor <= 0) return pasta;
     final agora = DateTime.now();
     final mov = MovimentoOrcamentoSocial(
       id: 'mov_${agora.millisecondsSinceEpoch}_${pasta.movimentos.length}',
-      tipo: TipoMovimentoOrcamentoSocial.doacao,
+      tipo: tipo,
       valor: valor,
       autorCpf: autorCpf.replaceAll(RegExp(r'\D'), ''),
       autorNome: autorNome.trim(),
-      descricao: descricao.trim().isEmpty
-          ? 'Contribuição pública para a pasta ${pasta.nome}'
-          : descricao.trim(),
-      dataHora: agora,
-    );
-    final novaLista = [mov, ...pasta.movimentos];
-    final atualizada = pasta.copyWith(
-      saldoPublico: _recalcularSaldo(novaLista),
-      movimentos: novaLista,
-      atualizadaEm: agora,
-    );
-    await salvar(atualizada);
-    return atualizada;
-  }
-
-  static Future<PastaSocial?> aprovarRepasseParaProjeto({
-    required PastaSocial pasta,
-    required String projetoId,
-    required String projetoTitulo,
-    required double valor,
-    required String autorCpf,
-    required String autorNome,
-  }) async {
-    if (valor <= 0 || valor > pasta.saldoPublico) return null;
-    final agora = DateTime.now();
-    final mov = MovimentoOrcamentoSocial(
-      id: 'rep_${agora.millisecondsSinceEpoch}_${pasta.movimentos.length}',
-      tipo: TipoMovimentoOrcamentoSocial.repasseProjeto,
-      valor: valor,
-      autorCpf: autorCpf.replaceAll(RegExp(r'\D'), ''),
-      autorNome: autorNome.trim(),
-      descricao: 'Repasse aprovado para o projeto "$projetoTitulo"',
+      motivo: motivo.trim(),
+      comentario: comentario.trim(),
+      descricao: motivo.trim(),
       projetoId: projetoId,
       dataHora: agora,
     );
@@ -286,11 +270,190 @@ class PastasSociaisService {
     return atualizada;
   }
 
+  static Future<PastaSocial> adicionarFotoGaleria({
+    required PastaSocial pasta,
+    required String caminho,
+  }) async {
+    if (caminho.trim().isEmpty) return pasta;
+    final atualizada = pasta.copyWith(
+      galeria: [...pasta.galeria, caminho.trim()],
+      atualizadaEm: DateTime.now(),
+    );
+    await salvar(atualizada);
+    return atualizada;
+  }
+
+  static Future<PastaSocial> registrarComentario({
+    required PastaSocial pasta,
+    required String autorCpf,
+    required String autorNome,
+    required String texto,
+  }) async {
+    if (texto.trim().isEmpty) return pasta;
+    final agora = DateTime.now();
+    final comentario = ComentarioPastaSocial(
+      id: 'com_${agora.millisecondsSinceEpoch}',
+      autorCpf: autorCpf.replaceAll(RegExp(r'\D'), ''),
+      autorNome: autorNome.trim(),
+      texto: texto.trim(),
+      dataHora: agora,
+    );
+    final atualizada = pasta.copyWith(
+      comentarios: [comentario, ...pasta.comentarios],
+      atualizadaEm: agora,
+    );
+    await salvar(atualizada);
+    return atualizada;
+  }
+
+  static Future<PastaSocial> registrarDenuncia({
+    required PastaSocial pasta,
+    required String autorCpf,
+    required String autorNome,
+    required String motivo,
+  }) async {
+    if (motivo.trim().isEmpty) return pasta;
+    final agora = DateTime.now();
+    final denuncia = DenunciaProjeto(
+      cpfAutor: autorCpf.replaceAll(RegExp(r'\D'), ''),
+      nomeAutor: autorNome.trim(),
+      motivo: motivo.trim(),
+      dataHora: agora,
+    );
+    final atualizada = pasta.copyWith(
+      denuncias: [denuncia, ...pasta.denuncias],
+      atualizadaEm: agora,
+    );
+    await salvar(atualizada);
+    return atualizada;
+  }
+
+  static Future<PastaSocial> registrarCompartilhamento(PastaSocial pasta) async {
+    final atualizada = pasta.copyWith(
+      compartilhamentos: pasta.compartilhamentos + 1,
+      atualizadaEm: DateTime.now(),
+    );
+    await salvar(atualizada);
+    return atualizada;
+  }
+
+  /// Tenta excluir uma pasta. Se houver projetos de terceiros vinculados,
+  /// inicia o consenso de exclusão (notificando donos; auto-aceite em 30 dias).
+  static Future<ResultadoSolicitacaoExclusaoPasta>
+  solicitarOuExecutarExclusaoPasta({
+    required PastaSocial pasta,
+    required String solicitanteCpf,
+    required List<ProjetoComunitario> projetosVinculados,
+    required Future<void> Function(List<String> cpfsTerceiros)
+    onNotificarTerceiros,
+  }) async {
+    if (pasta.ehPadraoSistema || pasta.id == idPastaNous) {
+      return ResultadoSolicitacaoExclusaoPasta.naoPermitidaPastaSistema;
+    }
+
+    final criadorNorm = pasta.criadorCpf.replaceAll(RegExp(r'\D'), '');
+    final cpfsTerceiros = <String>{};
+    for (final proj in projetosVinculados) {
+      final donoProj = proj.criadorCpf.replaceAll(RegExp(r'\D'), '');
+      if (donoProj.isNotEmpty && donoProj != criadorNorm) {
+        cpfsTerceiros.add(donoProj);
+      }
+    }
+
+    if (cpfsTerceiros.isEmpty) {
+      final excluida = pasta.copyWith(
+        excluida: true,
+        exclusaoPendente: false,
+        atualizadaEm: DateTime.now(),
+      );
+      await salvar(excluida);
+      await _desvincularProjetosDaPasta(pasta.id);
+      return ResultadoSolicitacaoExclusaoPasta.excluidaImediatamente;
+    }
+
+    final pendente = pasta.copyWith(
+      exclusaoPendente: true,
+      exclusaoSolicitadaEm: DateTime.now(),
+      pendentesExclusaoCpfs: cpfsTerceiros.toList(),
+      aprovacoesExclusaoCpfs: const [],
+      atualizadaEm: DateTime.now(),
+    );
+    await salvar(pendente);
+    await onNotificarTerceiros(cpfsTerceiros.toList());
+    return ResultadoSolicitacaoExclusaoPasta.aguardandoConsensoTerceiros;
+  }
+
+  static Future<void> registrarAceiteExclusaoPasta({
+    required String pastaId,
+    required String cpfAceitante,
+  }) async {
+    final pasta = await obterPorId(pastaId);
+    if (pasta == null || !pasta.exclusaoPendente) return;
+    final cpfLimpo = cpfAceitante.replaceAll(RegExp(r'\D'), '');
+    if (cpfLimpo.isEmpty) return;
+
+    final aprovacoes = <String>{
+      ...pasta.aprovacoesExclusaoCpfs.map(
+        (e) => e.replaceAll(RegExp(r'\D'), ''),
+      ),
+      cpfLimpo,
+    };
+    final todosAprovaram = pasta.pendentesExclusaoCpfs.every(
+      (p) => aprovacoes.contains(p.replaceAll(RegExp(r'\D'), '')),
+    );
+
+    if (todosAprovaram) {
+      await salvar(
+        pasta.copyWith(
+          aprovacoesExclusaoCpfs: aprovacoes.toList(),
+          exclusaoPendente: false,
+          excluida: true,
+          atualizadaEm: DateTime.now(),
+        ),
+      );
+      await _desvincularProjetosDaPasta(pasta.id);
+    } else {
+      await salvar(
+        pasta.copyWith(
+          aprovacoesExclusaoCpfs: aprovacoes.toList(),
+          atualizadaEm: DateTime.now(),
+        ),
+      );
+    }
+  }
+
+  static Future<void> _desvincularProjetosDaPasta(String pastaId) async {
+    final projetos = await ProjetosComunitariosService.listarTodos();
+    for (final p in projetos) {
+      if (p.pastaId == pastaId) {
+        await ProjetosComunitariosService.salvar(
+          p.copyWith(
+            pastaId: '',
+            pastaNome: '',
+            atualizadoEm: DateTime.now(),
+          ),
+        );
+      }
+    }
+  }
+
   static Future<void> mesclarRemotas(List<PastaSocial> remotas) async {
     if (remotas.isEmpty) return;
-    final locais = {for (final p in await listarTodas()) p.id: p};
+    final db = await _db();
+    final rows = await db.query('pastas_sociais');
+    final locais = <String, PastaSocial>{};
+    for (final row in rows) {
+      try {
+        final p = PastaSocial.fromJson(
+          jsonDecode(row['dados_json'] as String) as Map<String, dynamic>,
+        );
+        locais[p.id] = p;
+      } catch (_) {}
+    }
+
     var alterou = false;
     for (final r in remotas) {
+      if (_idsLegadosRemover.contains(r.id)) continue;
       final local = locais[r.id];
       if (local == null) {
         await salvar(r, originadoDaRede: true);
@@ -313,11 +476,17 @@ class PastasSociaisService {
         ...r.membrosCpfs,
       }.toList();
 
+      final aprovacoesUnidas = {
+        ...local.aprovacoesExclusaoCpfs,
+        ...r.aprovacoesExclusaoCpfs,
+      }.toList();
+
       final saldoUnido = _recalcularSaldo(movsUnidos);
       final mudouAlgo =
           r.atualizadaEm.isAfter(local.atualizadaEm) ||
           movsUnidos.length != local.movimentos.length ||
-          membrosUnidos.length != local.membrosCpfs.length;
+          membrosUnidos.length != local.membrosCpfs.length ||
+          aprovacoesUnidas.length != local.aprovacoesExclusaoCpfs.length;
 
       if (mudouAlgo) {
         await salvar(
@@ -325,6 +494,8 @@ class PastasSociaisService {
             membrosCpfs: membrosUnidos,
             movimentos: movsUnidos,
             saldoPublico: saldoUnido,
+            aprovacoesExclusaoCpfs: aprovacoesUnidas,
+            excluida: local.excluida || r.excluida,
           ),
           originadoDaRede: true,
         );

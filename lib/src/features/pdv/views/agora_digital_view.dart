@@ -31,6 +31,8 @@ class AgoraDigitalView extends StatefulWidget {
   final String cpfLogado;
   final String nomeLogado;
   final String fotoLogada;
+  final String? lojaIdContexto;
+  final String? tituloContexto;
 
   const AgoraDigitalView({
     super.key,
@@ -38,6 +40,8 @@ class AgoraDigitalView extends StatefulWidget {
     required this.cpfLogado,
     required this.nomeLogado,
     this.fotoLogada = '',
+    this.lojaIdContexto,
+    this.tituloContexto,
   });
 
   @override
@@ -86,23 +90,35 @@ class _AgoraDigitalViewState extends State<AgoraDigitalView> {
     _carregarTopicosEMensagens(manterTopicoAtual: true);
   }
 
+  String get _lojaAlvo =>
+      (widget.lojaIdContexto != null && widget.lojaIdContexto!.trim().isNotEmpty)
+      ? widget.lojaIdContexto!.trim()
+      : ChatService.idLojaColetivaNous;
+
+  String get _topicoGeralAlvo => _lojaAlvo == ChatService.idLojaColetivaNous
+      ? ChatService.idTopicoGeral
+      : '${_lojaAlvo}_topico_geral';
+
   Future<void> _carregarTopicosEMensagens({bool manterTopicoAtual = false}) async {
-    final topicos = await ChatService.obterTopicosComunidadeNous(cpfUsuario: widget.cpfLogado);
+    final topicos = await ChatService.obterTopicosComunidadeNous(
+      cpfUsuario: widget.cpfLogado,
+      lojaIdContexto: _lojaAlvo,
+    );
     if (!mounted) return;
 
     String topicoSelecionado = _conversaIdAtiva;
     if (!manterTopicoAtual || !topicos.any((t) => t.id == topicoSelecionado)) {
-      topicoSelecionado = topicos.isNotEmpty ? topicos.first.id : ChatService.idTopicoGeral;
+      topicoSelecionado = topicos.isNotEmpty ? topicos.first.id : _topicoGeralAlvo;
     }
 
     final topicoAtual = topicos.firstWhere(
       (t) => t.id == topicoSelecionado,
       orElse: () => ConversaChat(
-        id: ChatService.idTopicoGeral,
+        id: _topicoGeralAlvo,
         titulo: 'Geral',
         identificador: 'comunidade_nous_geral',
         dataHoraUltimaMensagem: DateTime.now(),
-        lojaId: ChatService.idLojaColetivaNous,
+        lojaId: _lojaAlvo,
         ehGrupo: true,
       ),
     );
@@ -114,7 +130,7 @@ class _AgoraDigitalViewState extends State<AgoraDigitalView> {
       idVisualizador: widget.cpfLogado,
     );
     await ChatService.marcarMensagensDaLojaComoLidas(
-      ChatService.idLojaColetivaNous,
+      _lojaAlvo,
       widget.cpfLogado,
     );
 
@@ -540,8 +556,8 @@ class _AgoraDigitalViewState extends State<AgoraDigitalView> {
 
     return Scaffold(
       backgroundColor: theme.backgroundColor,
-      appBar: const CustomAppBar(
-        title: 'Ágora Digital',
+      appBar: CustomAppBar(
+        title: widget.tituloContexto ?? 'Ágora Digital',
       ),
       body: SafeArea(
         child: Center(

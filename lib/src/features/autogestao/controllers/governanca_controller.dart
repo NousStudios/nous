@@ -44,8 +44,17 @@ class GovernancaController extends ChangeNotifier {
 
   List<PastaSocial> pastasQueParticipo(String cpfUsuario) {
     final limpo = _limparCpf(cpfUsuario);
-    if (limpo.isEmpty) return const [];
-    return _pastas.where((p) => p.contemMembro(limpo)).toList();
+    if (limpo.isEmpty) {
+      return _pastas
+          .where((p) => p.id == PastasSociaisService.idPastaNous)
+          .toList();
+    }
+    return _pastas
+        .where(
+          (p) =>
+              p.id == PastasSociaisService.idPastaNous || p.contemMembro(limpo),
+        )
+        .toList();
   }
 
   List<ProjetoComunitario> projetosInteragidos(String cpfUsuario) {

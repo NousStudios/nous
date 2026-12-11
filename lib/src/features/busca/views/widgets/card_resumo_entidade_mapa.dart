@@ -7,6 +7,7 @@ import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/features/auth/models/usuario_nous.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
 import 'package:nous/src/features/auth/views/perfil_social_view.dart';
+import 'package:nous/src/features/autogestao/views/projeto_social_detalhe_view.dart';
 import 'package:nous/src/features/busca/controllers/busca_mapa_controller.dart';
 import 'package:nous/src/features/busca/models/projeto_comunitario.dart';
 import 'package:nous/src/features/busca/services/mapa_presenca_ao_vivo_service.dart';
@@ -556,15 +557,6 @@ class CardResumoEntidadeMapa extends StatelessWidget {
   }
 
   Widget _buildCardProjeto(BuildContext context, ProjetoComunitario projeto) {
-    final auth = context.read<AuthProvider>();
-    final cpf = auth.cpf.replaceAll(RegExp(r'\D'), '');
-    final nome = auth.contaAtual?.nomeExibicao.isNotEmpty == true
-        ? auth.contaAtual!.nomeExibicao
-        : (auth.contaAtual?.nome ?? 'Cidadão Nous');
-    final apoiou = projeto.apoiadoresCpfs.contains(cpf);
-    final ehResponsavel =
-        cpf.isNotEmpty && projeto.responsavelCpf.replaceAll(RegExp(r'\D'), '') == cpf;
-
     final statusTexto = projeto.status == StatusProjetoComunitario.concluido
         ? 'Concluído'
         : (projeto.status == StatusProjetoComunitario.emAndamento
@@ -642,103 +634,41 @@ class CardResumoEntidadeMapa extends StatelessWidget {
           Text(
             projeto.temResponsavel
                 ? 'Responsável: ${projeto.responsavelNome}'
-                : 'Aguardando voluntário/responsável • Criado por ${projeto.criadorNome}',
+                : 'Criado por ${projeto.criadorNome.isNotEmpty ? projeto.criadorNome : "Cidadão Nous"} • +${projeto.totalVotosPositivos} / -${projeto.totalVotosNegativos} votos',
             style: theme.getTextStyle(
               fontSize: 11,
               color: theme.secondaryTextColor,
             ),
           ),
           const SizedBox(height: 10),
-          Row(
-            children: [
-              OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  side: BorderSide(color: theme.borderColor),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-                onPressed: () => controller.alternarApoioProjeto(projeto, cpf),
-                icon: Icon(
-                  apoiou ? Icons.thumb_up_rounded : Icons.thumb_up_outlined,
-                  size: 15,
-                  color: theme.textColor,
-                ),
-                label: Text(
-                  '${projeto.apoiadoresCpfs.length}',
-                  style: theme.getTextStyle(
-                    fontSize: 12,
-                    color: theme.textColor,
-                  ),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: theme.buttonColor,
+                foregroundColor: theme.buttonTextColor,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
                 ),
               ),
-              const SizedBox(width: 8),
-              OutlinedButton(
-                style: OutlinedButton.styleFrom(
-                  side: BorderSide(color: theme.borderColor),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        ProjetoSocialDetalheView(projetoId: projeto.id),
                   ),
-                ),
-                onPressed: () => controller.tracarRotaPara(
-                  destino: LatLng(projeto.latitude, projeto.longitude),
-                  destinoLabel: projeto.titulo,
-                ),
-                child: Text(
-                  'Rota',
-                  style: theme.getTextStyle(
-                    fontSize: 12,
-                    color: theme.textColor,
-                  ),
+                );
+              },
+              icon: const Icon(Icons.open_in_new_rounded, size: 16),
+              label: Text(
+                'Ver Projeto',
+                style: theme.getTextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.bold,
+                  color: theme.buttonTextColor,
                 ),
               ),
-              const SizedBox(width: 8),
-              if (!projeto.temResponsavel &&
-                  projeto.status == StatusProjetoComunitario.aberto)
-                Expanded(
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: theme.buttonColor,
-                      foregroundColor: theme.buttonTextColor,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                    ),
-                    onPressed: () =>
-                        controller.assumirProjeto(projeto, cpf, nome),
-                    child: Text(
-                      'Assumir',
-                      style: theme.getTextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: theme.buttonTextColor,
-                      ),
-                    ),
-                  ),
-                )
-              else if (ehResponsavel &&
-                  projeto.status != StatusProjetoComunitario.concluido)
-                Expanded(
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: theme.buttonColor,
-                      foregroundColor: theme.buttonTextColor,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                    ),
-                    onPressed: () => controller.concluirProjeto(projeto),
-                    child: Text(
-                      'Concluir',
-                      style: theme.getTextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: theme.buttonTextColor,
-                      ),
-                    ),
-                  ),
-                ),
-            ],
+            ),
           ),
         ],
       ),

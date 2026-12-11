@@ -9,6 +9,7 @@ enum TipoNotificacao {
   solicitacaoExclusaoDono,
   solicitacaoDadoUsuario,
   solicitacaoExclusaoConversa,
+  solicitacaoExclusaoPasta,
 }
 
 class ConviteLoja {

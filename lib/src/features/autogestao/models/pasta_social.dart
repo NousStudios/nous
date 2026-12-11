@@ -1,4 +1,5 @@
 import 'package:nous/src/features/autogestao/models/movimento_orcamento_social.dart';
+import 'package:nous/src/features/autogestao/models/voto_projeto.dart';
 
 enum NivelPastaSocial {
   mundo,
@@ -28,8 +29,63 @@ extension NivelPastaSocialExt on NivelPastaSocial {
   }
 }
 
+/// Comentário público em uma Pasta Social (pastas não têm votação +/- interna).
+class ComentarioPastaSocial {
+  final String id;
+  final String autorCpf;
+  final String autorNome;
+  final String texto;
+  final DateTime dataHora;
+
+  const ComentarioPastaSocial({
+    required this.id,
+    required this.autorCpf,
+    this.autorNome = '',
+    required this.texto,
+    required this.dataHora,
+  });
+
+  ComentarioPastaSocial copyWith({
+    String? id,
+    String? autorCpf,
+    String? autorNome,
+    String? texto,
+    DateTime? dataHora,
+  }) {
+    return ComentarioPastaSocial(
+      id: id ?? this.id,
+      autorCpf: autorCpf ?? this.autorCpf,
+      autorNome: autorNome ?? this.autorNome,
+      texto: texto ?? this.texto,
+      dataHora: dataHora ?? this.dataHora,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'autorCpf': autorCpf,
+      'autorNome': autorNome,
+      'texto': texto,
+      'dataHora': dataHora.toIso8601String(),
+    };
+  }
+
+  factory ComentarioPastaSocial.fromJson(Map<String, dynamic> json) {
+    return ComentarioPastaSocial(
+      id: json['id'] as String? ?? '',
+      autorCpf: json['autorCpf'] as String? ?? '',
+      autorNome: json['autorNome'] as String? ?? '',
+      texto: json['texto'] as String? ?? '',
+      dataHora:
+          DateTime.tryParse(json['dataHora'] as String? ?? '') ??
+          DateTime.now(),
+    );
+  }
+}
+
 /// Pasta de Gestão Social: funciona como entidade coletiva com saldo público
-/// transparente, membros (entrar/sair) e projetos que solicitam seu orçamento.
+/// transparente, histórico, mídias, comentários e membros.
 class PastaSocial {
   final String id;
   final String nome;
@@ -41,6 +97,14 @@ class PastaSocial {
   final List<String> membrosCpfs;
   final double saldoPublico;
   final List<MovimentoOrcamentoSocial> movimentos;
+  final List<String> galeria;
+  final List<ComentarioPastaSocial> comentarios;
+  final List<DenunciaProjeto> denuncias;
+  final int compartilhamentos;
+  final bool exclusaoPendente;
+  final DateTime? exclusaoSolicitadaEm;
+  final List<String> pendentesExclusaoCpfs;
+  final List<String> aprovacoesExclusaoCpfs;
   final bool ehPadraoSistema;
   final bool excluida;
   final DateTime criadaEm;
@@ -57,6 +121,14 @@ class PastaSocial {
     this.membrosCpfs = const [],
     this.saldoPublico = 0.0,
     this.movimentos = const [],
+    this.galeria = const [],
+    this.comentarios = const [],
+    this.denuncias = const [],
+    this.compartilhamentos = 0,
+    this.exclusaoPendente = false,
+    this.exclusaoSolicitadaEm,
+    this.pendentesExclusaoCpfs = const [],
+    this.aprovacoesExclusaoCpfs = const [],
     this.ehPadraoSistema = false,
     this.excluida = false,
     required this.criadaEm,
@@ -69,6 +141,12 @@ class PastaSocial {
     return membrosCpfs.any((m) => m.replaceAll(RegExp(r'\D'), '') == limpo);
   }
 
+  bool ehCriador(String cpf) {
+    final limpo = cpf.replaceAll(RegExp(r'\D'), '');
+    if (limpo.isEmpty) return false;
+    return criadorCpf.replaceAll(RegExp(r'\D'), '') == limpo;
+  }
+
   PastaSocial copyWith({
     String? nome,
     NivelPastaSocial? nivel,
@@ -79,6 +157,14 @@ class PastaSocial {
     List<String>? membrosCpfs,
     double? saldoPublico,
     List<MovimentoOrcamentoSocial>? movimentos,
+    List<String>? galeria,
+    List<ComentarioPastaSocial>? comentarios,
+    List<DenunciaProjeto>? denuncias,
+    int? compartilhamentos,
+    bool? exclusaoPendente,
+    DateTime? exclusaoSolicitadaEm,
+    List<String>? pendentesExclusaoCpfs,
+    List<String>? aprovacoesExclusaoCpfs,
     bool? ehPadraoSistema,
     bool? excluida,
     DateTime? criadaEm,
@@ -95,6 +181,16 @@ class PastaSocial {
       membrosCpfs: membrosCpfs ?? this.membrosCpfs,
       saldoPublico: saldoPublico ?? this.saldoPublico,
       movimentos: movimentos ?? this.movimentos,
+      galeria: galeria ?? this.galeria,
+      comentarios: comentarios ?? this.comentarios,
+      denuncias: denuncias ?? this.denuncias,
+      compartilhamentos: compartilhamentos ?? this.compartilhamentos,
+      exclusaoPendente: exclusaoPendente ?? this.exclusaoPendente,
+      exclusaoSolicitadaEm: exclusaoSolicitadaEm ?? this.exclusaoSolicitadaEm,
+      pendentesExclusaoCpfs:
+          pendentesExclusaoCpfs ?? this.pendentesExclusaoCpfs,
+      aprovacoesExclusaoCpfs:
+          aprovacoesExclusaoCpfs ?? this.aprovacoesExclusaoCpfs,
       ehPadraoSistema: ehPadraoSistema ?? this.ehPadraoSistema,
       excluida: excluida ?? this.excluida,
       criadaEm: criadaEm ?? this.criadaEm,
@@ -114,6 +210,14 @@ class PastaSocial {
       'membrosCpfs': membrosCpfs,
       'saldoPublico': saldoPublico,
       'movimentos': movimentos.map((m) => m.toJson()).toList(),
+      'galeria': galeria,
+      'comentarios': comentarios.map((c) => c.toJson()).toList(),
+      'denuncias': denuncias.map((d) => d.toJson()).toList(),
+      'compartilhamentos': compartilhamentos,
+      'exclusaoPendente': exclusaoPendente,
+      'exclusaoSolicitadaEm': exclusaoSolicitadaEm?.toIso8601String(),
+      'pendentesExclusaoCpfs': pendentesExclusaoCpfs,
+      'aprovacoesExclusaoCpfs': aprovacoesExclusaoCpfs,
       'ehPadraoSistema': ehPadraoSistema,
       'excluida': excluida,
       'criadaEm': criadaEm.toIso8601String(),
@@ -147,6 +251,36 @@ class PastaSocial {
             ),
           )
           .toList(),
+      galeria: (json['galeria'] as List<dynamic>? ?? const [])
+          .map((e) => e.toString())
+          .where((e) => e.isNotEmpty)
+          .toList(),
+      comentarios: (json['comentarios'] as List<dynamic>? ?? const [])
+          .whereType<Map>()
+          .map(
+            (e) =>
+                ComentarioPastaSocial.fromJson(Map<String, dynamic>.from(e)),
+          )
+          .toList(),
+      denuncias: (json['denuncias'] as List<dynamic>? ?? const [])
+          .whereType<Map>()
+          .map((e) => DenunciaProjeto.fromJson(Map<String, dynamic>.from(e)))
+          .toList(),
+      compartilhamentos: (json['compartilhamentos'] as num?)?.toInt() ?? 0,
+      exclusaoPendente: json['exclusaoPendente'] as bool? ?? false,
+      exclusaoSolicitadaEm: json['exclusaoSolicitadaEm'] != null
+          ? DateTime.tryParse(json['exclusaoSolicitadaEm'] as String)
+          : null,
+      pendentesExclusaoCpfs:
+          (json['pendentesExclusaoCpfs'] as List<dynamic>? ?? const [])
+              .map((e) => e.toString())
+              .where((e) => e.isNotEmpty)
+              .toList(),
+      aprovacoesExclusaoCpfs:
+          (json['aprovacoesExclusaoCpfs'] as List<dynamic>? ?? const [])
+              .map((e) => e.toString())
+              .where((e) => e.isNotEmpty)
+              .toList(),
       ehPadraoSistema: json['ehPadraoSistema'] as bool? ?? false,
       excluida: json['excluida'] as bool? ?? false,
       criadaEm:
