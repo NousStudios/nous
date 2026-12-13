@@ -5,7 +5,7 @@ import 'package:nous/src/features/pdv/models/gasto_fixo.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/membro_loja.dart';
 import 'package:nous/src/features/pdv/models/movimento_estoque.dart';
-import 'package:nous/src/features/pdv/views/widgets/estado_vazio_container.dart';
+import 'package:nous/src/core/widgets/estado_vazio_container.dart';
 import 'package:nous/src/features/pdv/views/widgets/financeiro/item_linha_financeira.dart';
 import 'package:nous/src/features/pdv/views/widgets/financeiro/subcontainer_gastos_do_dia_widget.dart';
 

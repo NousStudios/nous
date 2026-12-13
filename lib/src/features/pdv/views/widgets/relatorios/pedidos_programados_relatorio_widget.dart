@@ -6,7 +6,7 @@ import 'package:nous/src/features/auth/providers/auth_provider.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:nous/src/features/pdv/services/imagem_service.dart';
 import 'package:nous/src/features/pdv/views/widgets/comanda_pedido_dialog.dart';
-import 'package:nous/src/features/pdv/views/widgets/estado_vazio_container.dart';
+import 'package:nous/src/core/widgets/estado_vazio_container.dart';
 
 String _valorCurto(double v) =>
     'R\$ ${v.toStringAsFixed(2).replaceAll('.', ',')}';

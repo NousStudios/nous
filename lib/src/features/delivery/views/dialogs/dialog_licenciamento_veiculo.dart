@@ -4,7 +4,7 @@ import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/core/utils/validadores_documentos_br.dart';
 import 'package:nous/src/core/widgets/themed_text_field.dart';
 import 'package:nous/src/features/delivery/models/registros_veiculo.dart';
-import 'package:nous/src/features/pdv/views/widgets/estado_vazio_container.dart';
+import 'package:nous/src/core/widgets/estado_vazio_container.dart';
 
 class ResultadoLicenciamentoVeiculo {
   final String ultimoLicenciamento;

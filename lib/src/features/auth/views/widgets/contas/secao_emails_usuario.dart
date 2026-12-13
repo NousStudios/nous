@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/features/auth/models/usuario_nous.dart';
 import 'package:nous/src/features/auth/views/widgets/contas/barra_email_usuario.dart';
-import 'package:nous/src/features/pdv/views/widgets/estado_vazio_container.dart';
+import 'package:nous/src/core/widgets/estado_vazio_container.dart';
 
 class SecaoEmailsUsuario extends StatelessWidget {
   final AppTheme theme;

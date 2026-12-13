@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/features/busca/controllers/busca_mapa_controller.dart';
 import 'package:nous/src/features/busca/views/widgets/catalogo_produtos/card_produto_mercado_widget.dart';
-import 'package:nous/src/features/pdv/views/widgets/estado_vazio_container.dart';
+import 'package:nous/src/core/widgets/estado_vazio_container.dart';
 
 class GradeProdutosMercadoWidget extends StatelessWidget {
   final BuscaMapaController controller;

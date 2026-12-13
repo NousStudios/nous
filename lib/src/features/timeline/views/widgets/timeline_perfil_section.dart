@@ -13,6 +13,7 @@ import 'package:nous/src/features/timeline/models/story_social.dart';
 import 'package:nous/src/features/timeline/services/timeline_service.dart';
 import 'package:nous/src/features/timeline/views/dialogs/dialog_adicionar_feed.dart';
 import 'package:nous/src/features/timeline/views/dialogs/dialog_criar_publicacao.dart';
+import 'package:nous/src/features/timeline/views/widgets/perfil_section/opcoes_aba_timeline_dialog.dart';
 import 'package:nous/src/features/timeline/views/widgets/perfil_section/timeline_feed_conteudo_widget.dart';
 import 'package:nous/src/features/timeline/views/widgets/perfil_section/timeline_galeria_grid_widget.dart';
 import 'package:nous/src/features/timeline/views/widgets/perfil_section/timeline_stories_bar_widget.dart';
@@ -158,12 +159,14 @@ class _TimelinePerfilSectionState extends State<TimelinePerfilSection> {
   }
 
   void _aoAtualizarRede() {
-    if (mounted) _carregarTudo();
+    if (mounted) _carregarTudo(notificarInicio: false);
   }
 
   Future<void> _carregarTudo({bool notificarInicio = true}) async {
     if (!mounted) return;
-    if (notificarInicio) setState(() => _carregando = true);
+    if (notificarInicio && _timelinesVisiveis.isEmpty && _publicacoes.isEmpty) {
+      setState(() => _carregando = true);
+    }
 
     final cpf = widget.contaPerfil.cpf;
     List<TipoFeedSocial> visiveis;
@@ -322,91 +325,12 @@ class _TimelinePerfilSectionState extends State<TimelinePerfilSection> {
 
   Future<void> _abrirOpcoesAbaTimeline(TipoFeedSocial tipo) async {
     if (!widget.ehProprioUsuario) return;
-    final theme = widget.theme;
-
-    final acao = await showDialog<String>(
-      context: context,
-      builder: (ctx) => Dialog(
-        backgroundColor: theme.cardBackgroundColor,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
-          side: BorderSide(color: theme.borderColor),
-        ),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 360),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  _nomeTimeline(tipo),
-                  textAlign: TextAlign.center,
-                  style: theme.getTextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: theme.textColor,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Divider(color: theme.borderColor.withValues(alpha: 0.4)),
-                if (_suportaGaleria(tipo)) ...[
-                  Builder(
-                    builder: (_) {
-                      final estaEmGaleria = _estaEmGaleria(tipo);
-                      return ListTile(
-                        leading: Icon(
-                          estaEmGaleria
-                              ? Icons.view_agenda_outlined
-                              : Icons.grid_view_rounded,
-                          color: theme.textColor,
-                        ),
-                        title: Text(
-                          estaEmGaleria
-                              ? 'Exibir em Feed Completo'
-                              : 'Exibir em Galeria (3 por linha)',
-                          style: theme.getTextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w600,
-                            color: theme.textColor,
-                          ),
-                        ),
-                        subtitle: Text(
-                          estaEmGaleria
-                              ? 'Mostra cabeçalho, colaboradores, curtidas e comentários'
-                              : 'Grade compacta (3 itens por linha)',
-                          style: theme.getTextStyle(
-                            fontSize: 11,
-                            color: theme.secondaryTextColor,
-                          ),
-                        ),
-                        onTap: () => Navigator.of(ctx).pop('alternar_modo'),
-                      );
-                    },
-                  ),
-                  Divider(color: theme.borderColor.withValues(alpha: 0.25)),
-                ],
-                ListTile(
-                  leading: Icon(
-                    Icons.visibility_off_outlined,
-                    color: theme.dangerColor,
-                  ),
-                  title: Text(
-                    'Ocultar timeline do perfil',
-                    style: theme.getTextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.bold,
-                      color: theme.dangerColor,
-                    ),
-                  ),
-                  onTap: () => Navigator.of(ctx).pop('ocultar'),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
+    final acao = await OpcoesAbaTimelineDialog.mostrarOpcoes(
+      context,
+      theme: widget.theme,
+      nomeTimeline: _nomeTimeline(tipo),
+      suportaGaleria: _suportaGaleria(tipo),
+      estaEmGaleria: _estaEmGaleria(tipo),
     );
 
     if (!mounted || acao == null) return;
@@ -449,42 +373,10 @@ class _TimelinePerfilSectionState extends State<TimelinePerfilSection> {
 
   Future<void> _confirmarOcultarTimeline(TipoFeedSocial tipo) async {
     if (!widget.ehProprioUsuario) return;
-    final confirmar = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: widget.theme.cardBackgroundColor,
-        title: Text(
-          'Ocultar timeline',
-          style: widget.theme.getTextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.bold,
-            color: widget.theme.textColor,
-          ),
-        ),
-        content: Text(
-          'Deseja ocultar "${_nomeTimeline(tipo)}" do seu perfil público? Você pode adicioná-la novamente no "+".',
-          style: widget.theme.getTextStyle(
-            fontSize: 13,
-            color: widget.theme.secondaryTextColor,
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancelar'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(
-              'Ocultar',
-              style: widget.theme.getTextStyle(
-                color: widget.theme.dangerColor,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
-        ],
-      ),
+    final confirmar = await OpcoesAbaTimelineDialog.confirmarOcultar(
+      context,
+      theme: widget.theme,
+      nomeTimeline: _nomeTimeline(tipo),
     );
     if (confirmar == true) {
       final nova = List<TipoFeedSocial>.from(_timelinesVisiveis)..remove(tipo);

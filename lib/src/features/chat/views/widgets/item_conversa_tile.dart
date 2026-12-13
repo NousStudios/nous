@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
-import 'package:nous/src/core/widgets/texto_rolante.dart';
 import 'package:nous/src/features/chat/models/conversa_chat.dart';
 
 class ItemConversaTile extends StatefulWidget {
@@ -359,8 +358,10 @@ class _ItemConversaTileState extends State<ItemConversaTile> {
                     Row(
                       children: [
                         Expanded(
-                          child: TextoRolante(
-                            texto: tituloExibicao,
+                          child: Text(
+                            tituloExibicao,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: theme.getTextStyle(
                               fontSize: 13,
                               fontWeight: selecionada
@@ -469,8 +470,10 @@ class _ItemConversaTileState extends State<ItemConversaTile> {
                               const SizedBox(width: 4),
                             ],
                             Expanded(
-                              child: TextoRolante(
-                                texto: subtituloExibicao,
+                              child: Text(
+                                subtituloExibicao,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: theme.getTextStyle(
                                   fontSize: 11,
                                   color: theme.secondaryTextColor,

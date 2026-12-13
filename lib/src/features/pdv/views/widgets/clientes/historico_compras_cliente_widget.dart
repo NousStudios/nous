@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
-import 'package:nous/src/core/utils/data_input_formatter.dart';
 import 'package:nous/src/features/pdv/models/cliente.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:nous/src/features/pdv/services/impressao_service.dart';
 import 'package:nous/src/features/pdv/services/loja/consolidador_loja_local.dart';
-import 'package:nous/src/features/pdv/views/widgets/estado_vazio_container.dart';
+import 'package:nous/src/features/pdv/views/widgets/clientes/abate_detalhes_cliente_dialog.dart';
+import 'package:nous/src/features/pdv/views/widgets/clientes/campo_data_historico_widget.dart';
+import 'package:nous/src/core/widgets/estado_vazio_container.dart';
 import 'package:nous/src/features/pdv/views/widgets/venda_registrada_dialog.dart';
 import 'package:provider/provider.dart';
 
@@ -262,26 +263,10 @@ class _HistoricoComprasClienteWidgetState
   Future<void> _abrirDatePickerController(
       BuildContext context, TextEditingController controller) async {
     final atual = _parseData(controller.text) ?? DateTime.now();
-    final selecionada = await showDatePicker(
-      context: context,
-      initialDate: atual,
-      firstDate: DateTime(2000),
-      lastDate: DateTime(2100),
-      builder: (context, child) {
-        return Theme(
-          data: ThemeData.dark().copyWith(
-            colorScheme: ColorScheme.dark(
-              primary: theme.buttonColor != Colors.transparent
-                  ? theme.buttonColor
-                  : theme.textColor,
-              onPrimary: theme.buttonTextColor,
-              surface: theme.cardBackgroundColor,
-              onSurface: theme.textColor,
-            ),
-          ),
-          child: child!,
-        );
-      },
+    final selecionada = await CampoDataHistoricoWidget.abrirSeletorData(
+      context,
+      theme: theme,
+      dataInicial: atual,
     );
     if (selecionada != null) {
       setState(() {
@@ -289,112 +274,6 @@ class _HistoricoComprasClienteWidgetState
         _filtroData = FiltroDataHistorico.personalizado;
       });
     }
-  }
-
-  Widget _campoDataComNavegacao({
-    required BuildContext context,
-    required String rotulo,
-    required TextEditingController controller,
-  }) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        InkWell(
-          borderRadius: BorderRadius.circular(6),
-          onTap: () => _ajustarDiaController(controller, -1),
-          child: Container(
-            padding: const EdgeInsets.all(5),
-            decoration: BoxDecoration(
-              color: theme.cardBackgroundColor,
-              borderRadius: BorderRadius.circular(6),
-              border: Border.all(
-                color: theme.borderColor.withValues(alpha: 0.5),
-              ),
-            ),
-            child: Icon(
-              Icons.chevron_left_rounded,
-              size: 14,
-              color: theme.secondaryTextColor,
-            ),
-          ),
-        ),
-        const SizedBox(width: 3),
-        SizedBox(
-          width: 125,
-          child: TextField(
-            controller: controller,
-            keyboardType: TextInputType.number,
-            inputFormatters: [DataInputFormatterBR()],
-            cursorColor: theme.textColor,
-            style: theme.getTextStyle(fontSize: 11),
-            decoration: InputDecoration(
-              hintText: rotulo,
-              hintStyle: theme.getTextStyle(
-                fontSize: 10.5,
-                color: theme.secondaryTextColor,
-              ),
-              isDense: true,
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
-              filled: true,
-              fillColor: theme.cardBackgroundColor,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
-                borderSide: BorderSide(
-                  color: theme.borderColor.withValues(alpha: 0.5),
-                ),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
-                borderSide: BorderSide(
-                  color: theme.borderColor.withValues(alpha: 0.5),
-                ),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
-                borderSide: BorderSide(
-                  color: theme.textColor,
-                  width: 1.2,
-                ),
-              ),
-              suffixIcon: InkWell(
-                onTap: () => _abrirDatePickerController(context, controller),
-                child: Icon(
-                  Icons.calendar_month_outlined,
-                  size: 14,
-                  color: theme.textColor,
-                ),
-              ),
-            ),
-            onChanged: (_) {
-              setState(() {
-                _filtroData = FiltroDataHistorico.personalizado;
-              });
-            },
-          ),
-        ),
-        const SizedBox(width: 3),
-        InkWell(
-          borderRadius: BorderRadius.circular(6),
-          onTap: () => _ajustarDiaController(controller, 1),
-          child: Container(
-            padding: const EdgeInsets.all(5),
-            decoration: BoxDecoration(
-              color: theme.cardBackgroundColor,
-              borderRadius: BorderRadius.circular(6),
-              border: Border.all(
-                color: theme.borderColor.withValues(alpha: 0.5),
-              ),
-            ),
-            child: Icon(
-              Icons.chevron_right_rounded,
-              size: 14,
-              color: theme.secondaryTextColor,
-            ),
-          ),
-        ),
-      ],
-    );
   }
 
   Future<void> _exportarExtratoPDF(BuildContext context) async {
@@ -665,15 +544,29 @@ class _HistoricoComprasClienteWidgetState
               runSpacing: 6,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                _campoDataComNavegacao(
-                  context: context,
+                CampoDataHistoricoWidget(
+                  theme: theme,
                   rotulo: 'De: DD/MM/AAAA',
                   controller: _dataInicioController,
+                  onAjustarDia: (d) =>
+                      _ajustarDiaController(_dataInicioController, d),
+                  onAbrirDatePicker: () =>
+                      _abrirDatePickerController(context, _dataInicioController),
+                  onAlterado: () => setState(
+                    () => _filtroData = FiltroDataHistorico.personalizado,
+                  ),
                 ),
-                _campoDataComNavegacao(
-                  context: context,
+                CampoDataHistoricoWidget(
+                  theme: theme,
                   rotulo: 'Até: DD/MM/AAAA',
                   controller: _dataFimController,
+                  onAjustarDia: (d) =>
+                      _ajustarDiaController(_dataFimController, d),
+                  onAbrirDatePicker: () =>
+                      _abrirDatePickerController(context, _dataFimController),
+                  onAlterado: () => setState(
+                    () => _filtroData = FiltroDataHistorico.personalizado,
+                  ),
                 ),
               ],
             ),
@@ -762,7 +655,13 @@ class _HistoricoComprasClienteWidgetState
                     color: Colors.transparent,
                     child: InkWell(
                       borderRadius: BorderRadius.circular(8),
-                      onTap: () => _mostrarDetalhesAbate(context, item),
+                      onTap: () => AbateDetalhesClienteDialog.mostrar(
+                        context,
+                        theme: theme,
+                        numeroPedido: item.numeroPedido,
+                        pagamento: pg,
+                        formatarValor: _valor,
+                      ),
                       child: Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 10,
@@ -822,176 +721,6 @@ class _HistoricoComprasClienteWidgetState
           ],
         ],
       ),
-    );
-  }
-
-  void _mostrarDetalhesAbate(
-    BuildContext context,
-    ({int numeroPedido, PagamentoFiado pg}) item,
-  ) {
-    final pg = item.pg;
-    final d = pg.dataHora;
-    final dataStr =
-        '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year} às ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
-    final recebedor = pg.autorNome.trim().isNotEmpty
-        ? pg.autorNome.trim()
-        : 'Não registrado';
-    final comentario = pg.comentario.trim();
-
-    showDialog<void>(
-      context: context,
-      builder: (dialogCtx) => Dialog(
-        backgroundColor: theme.cardBackgroundColor,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: theme.borderColor),
-        ),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth: 440,
-            maxHeight: MediaQuery.sizeOf(dialogCtx).height * 0.90,
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          'Detalhes do Abatimento',
-                          style: theme.getTextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: theme.textColor,
-                          ),
-                        ),
-                      ),
-                      IconButton(
-                        icon: Icon(Icons.close, color: theme.textColor),
-                        onPressed: () => Navigator.of(dialogCtx).pop(),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: theme.backgroundColor.withValues(alpha: 0.4),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: theme.borderColor.withValues(alpha: 0.6),
-                      ),
-                    ),
-                    child: Column(
-                      children: [
-                        _linhaDetalheAbate(
-                          'Pedido',
-                          '#${item.numeroPedido.toString().padLeft(4, '0')}',
-                        ),
-                        const SizedBox(height: 6),
-                        _linhaDetalheAbate('Data e hora', dataStr),
-                        const SizedBox(height: 6),
-                        _linhaDetalheAbate('Valor abatido', _valor(pg.valor),
-                            destaque: true),
-                        const SizedBox(height: 6),
-                        _linhaDetalheAbate('Forma recebida', pg.formaPagamento),
-                        const SizedBox(height: 6),
-                        _linhaDetalheAbate('Recebido por', recebedor),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: theme.backgroundColor.withValues(alpha: 0.4),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: theme.borderColor.withValues(alpha: 0.6),
-                      ),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Comentário',
-                          style: theme.getTextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: theme.secondaryTextColor,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          comentario.isNotEmpty
-                              ? comentario
-                              : 'Sem comentário registrado.',
-                          style: theme.getTextStyle(
-                            fontSize: 13,
-                            color: comentario.isNotEmpty
-                                ? theme.textColor
-                                : theme.secondaryTextColor,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton(
-                      onPressed: () => Navigator.of(dialogCtx).pop(),
-                      child: Text(
-                        'Fechar',
-                        style: theme.getTextStyle(
-                          color: theme.textColor,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _linhaDetalheAbate(
-    String rotulo,
-    String valor, {
-    bool destaque = false,
-  }) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          rotulo,
-          style: theme.getTextStyle(
-            fontSize: 12,
-            color: theme.secondaryTextColor,
-          ),
-        ),
-        const SizedBox(width: 12),
-        Flexible(
-          child: Text(
-            valor,
-            textAlign: TextAlign.end,
-            style: theme.getTextStyle(
-              fontSize: destaque ? 14 : 12,
-              fontWeight: destaque ? FontWeight.bold : FontWeight.w600,
-              color: theme.textColor,
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

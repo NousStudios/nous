@@ -1,3 +1,4 @@
+import 'package:nous/src/features/auth/models/usuario_nous_mesclagem_helper.dart';
 import 'package:nous/src/features/delivery/models/configuracao_motorista.dart';
 import 'package:nous/src/features/delivery/models/veiculo_motorista.dart';
 
@@ -600,24 +601,11 @@ class UsuarioNous {
   /// atualização explícita), edições feitas em [outro] prevalecem nos campos
   /// mutáveis (bio, links, cores, privacidade, seguindo/seguidores).
   UsuarioNous mesclarCom(UsuarioNous outro, {bool priorizarOutro = false}) {
-    final dtLocal = DateTime.tryParse(atualizadoEm);
-    final dtOutro = DateTime.tryParse(outro.atualizadoEm);
-    final bool usarOutro;
-    if (dtOutro != null && dtLocal != null) {
-      if (dtOutro.isAfter(dtLocal)) {
-        usarOutro = true;
-      } else if (dtLocal.isAfter(dtOutro)) {
-        usarOutro = false;
-      } else {
-        usarOutro = priorizarOutro;
-      }
-    } else if (dtOutro != null && dtLocal == null) {
-      usarOutro = true;
-    } else if (dtLocal != null && dtOutro == null) {
-      usarOutro = false;
-    } else {
-      usarOutro = priorizarOutro;
-    }
+    final usarOutro = UsuarioNousMesclagemHelper.deveUsarOutro(
+      atualizadoEm,
+      outro.atualizadoEm,
+      priorizarOutro,
+    );
 
     String escolher(String localVal, String outroVal, {bool permitirVazioNoOutro = false}) {
       if (usarOutro) {
@@ -744,7 +732,10 @@ class UsuarioNous {
         quemPodeEnviarMensagens,
         outro.quemPodeEnviarMensagens,
       ),
-      criadoEm: _escolherCriadoEmMaisAntigo(criadoEm, outro.criadoEm),
+      criadoEm: UsuarioNousMesclagemHelper.escolherCriadoEmMaisAntigo(
+        criadoEm,
+        outro.criadoEm,
+      ),
       atualizadoEm: usarOutro
           ? (outro.atualizadoEm.isNotEmpty ? outro.atualizadoEm : atualizadoEm)
           : (atualizadoEm.isNotEmpty ? atualizadoEm : outro.atualizadoEm),
@@ -786,68 +777,16 @@ class UsuarioNous {
           : (documentosExtras.isNotEmpty
               ? documentosExtras
               : outro.documentosExtras),
-      cnhCondutor: _mesclarCnh(cnhCondutor, outro.cnhCondutor, usarOutro),
-      veiculos: _mesclarVeiculos(veiculos, outro.veiculos, usarOutro),
+      cnhCondutor: UsuarioNousMesclagemHelper.mesclarCnh(
+        cnhCondutor,
+        outro.cnhCondutor,
+        usarOutro,
+      ),
+      veiculos: UsuarioNousMesclagemHelper.mesclarVeiculos(
+        veiculos,
+        outro.veiculos,
+        usarOutro,
+      ),
     );
-  }
-
-  static String _escolherCriadoEmMaisAntigo(String localVal, String outroVal) {
-    final l = localVal.trim();
-    final o = outroVal.trim();
-    if (l.isEmpty) return o;
-    if (o.isEmpty) return l;
-    final dtL = DateTime.tryParse(l);
-    final dtO = DateTime.tryParse(o);
-    if (dtL != null && dtO != null) {
-      return dtO.isBefore(dtL) ? o : l;
-    }
-    return l;
-  }
-
-  static ConfiguracaoMotorista? _mesclarCnh(
-    ConfiguracaoMotorista? local,
-    ConfiguracaoMotorista? outro,
-    bool usarOutro,
-  ) {
-    if (local == null) return outro;
-    if (outro == null) return local;
-    final dtL = local.atualizadaEm;
-    final dtO = outro.atualizadaEm;
-    if (dtO != null && dtL != null) {
-      if (dtO.isAfter(dtL)) return outro;
-      if (dtL.isAfter(dtO)) return local;
-    }
-    return usarOutro ? outro : local;
-  }
-
-  static List<VeiculoMotorista> _mesclarVeiculos(
-    List<VeiculoMotorista> locais,
-    List<VeiculoMotorista> outros,
-    bool usarOutro,
-  ) {
-    final mapa = <String, VeiculoMotorista>{};
-    for (final v in locais) {
-      if (v.id.isNotEmpty) mapa[v.id] = v;
-    }
-    for (final v in outros) {
-      if (v.id.isEmpty) continue;
-      final anterior = mapa[v.id];
-      if (anterior == null) {
-        mapa[v.id] = v;
-      } else {
-        final dtA = anterior.atualizadaEm;
-        final dtV = v.atualizadaEm;
-        if (dtV != null && dtA != null) {
-          if (dtV.isAfter(dtA) || (dtV == dtA && usarOutro)) {
-            mapa[v.id] = v;
-          }
-        } else if (dtV != null && dtA == null) {
-          mapa[v.id] = v;
-        } else if (usarOutro && dtA == null) {
-          mapa[v.id] = v;
-        }
-      }
-    }
-    return mapa.values.toList();
   }
 }

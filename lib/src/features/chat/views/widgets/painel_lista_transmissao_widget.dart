@@ -12,7 +12,7 @@ import 'package:nous/src/features/chat/services/chat_media_service.dart';
 import 'package:nous/src/features/chat/services/chat_recursos_extras_service.dart';
 import 'package:nous/src/features/chat/services/chat_service.dart';
 import 'package:nous/src/features/chat/views/widgets/cabecalho_aba_chat_widget.dart';
-import 'package:nous/src/features/pdv/views/widgets/estado_vazio_container.dart';
+import 'package:nous/src/core/widgets/estado_vazio_container.dart';
 
 /// Painel completo de Listas de Transmissão para envio simultâneo de imagem para vários contatos Nous.
 class PainelListaTransmissaoWidget extends StatefulWidget {

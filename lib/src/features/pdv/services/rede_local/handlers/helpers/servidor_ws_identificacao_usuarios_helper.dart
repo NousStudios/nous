@@ -56,7 +56,10 @@ class ServidorWsIdentificacaoUsuariosHelper {
           (dados['itens'] as List<dynamic>? ?? const []).where((item) {
         if (item is! Map) return false;
         final chave = item['chave']?.toString() ?? '';
-        return chave.contains(cpfPacote);
+        return PreferenciasSoberanasService.ehChaveDoCpfOuGlobal(
+          chave,
+          cpfPacote,
+        );
       }).toList();
       if (itensFiltrados.isEmpty) return true;
       await PreferenciasSoberanasService.mesclarRemotas(itensFiltrados);

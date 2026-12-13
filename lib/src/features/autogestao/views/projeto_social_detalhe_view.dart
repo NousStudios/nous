@@ -1,16 +1,17 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/core/widgets/custom_app_bar.dart';
-import 'package:nous/src/features/pdv/views/widgets/estado_vazio_container.dart';
+import 'package:nous/src/core/widgets/estado_vazio_container.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
 import 'package:nous/src/features/autogestao/services/pastas_sociais_service.dart';
+import 'package:nous/src/features/autogestao/views/dialogs/dialog_compartilhar_projeto.dart';
 import 'package:nous/src/features/autogestao/views/dialogs/dialog_criar_projeto_social.dart';
 import 'package:nous/src/features/autogestao/views/dialogs/dialog_doacao_social.dart';
 import 'package:nous/src/features/autogestao/views/dialogs/dialog_votar_projeto.dart';
+import 'package:nous/src/features/autogestao/views/widgets/barra_deliberacao_projeto_widget.dart';
 import 'package:nous/src/features/autogestao/views/widgets/card_voto_justificado_widget.dart';
 import 'package:nous/src/features/busca/models/projeto_comunitario.dart';
 import 'package:nous/src/features/busca/services/projetos_comunitarios_service.dart';
@@ -173,20 +174,14 @@ class _ProjetoSocialDetalheViewState extends State<ProjetoSocialDetalheView> {
     if (mounted) Navigator.of(context).pop();
   }
 
-  Future<void> _compartilhar() async {
+  Future<void> _compartilhar(AppTheme theme) async {
     final proj = _projeto;
     if (proj == null) return;
-    final resumo =
-        'Projeto Nous: ${proj.titulo}\n${proj.descricao}\nOrçamento solicitado: ${_moeda(proj.orcamentoSolicitado)} | Votos: +${proj.totalVotosPositivos} / -${proj.totalVotosNegativos}';
-    await Clipboard.setData(ClipboardData(text: resumo));
-    await ProjetosComunitariosService.registrarCompartilhamento(proj);
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Resumo do projeto copiado para compartilhar.'),
-        ),
-      );
-    }
+    await DialogCompartilharProjetoHelper.abrir(
+      context,
+      theme: theme,
+      projeto: proj,
+    );
   }
 
   Future<void> _denunciar(AppTheme theme) async {
@@ -624,110 +619,16 @@ class _ProjetoSocialDetalheViewState extends State<ProjetoSocialDetalheView> {
                       ],
 
                       // Barra de Deliberação (Votar Positivo / Negativo / Compartilhar / Denunciar)
-                      Container(
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: theme.cardBackgroundColor,
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(
-                            color: theme.borderColor.withValues(alpha: 0.7),
-                          ),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Text(
-                              meuVoto != null
-                                  ? 'Você já votou neste projeto (${meuVoto.favoravel ? "Positivo" : "Negativo"})'
-                                  : 'Deliberação Pública (comentar exige votar e justificar)',
-                              style: theme.getTextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: theme.textColor,
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: [
-                                ElevatedButton.icon(
-                                  onPressed: () =>
-                                      _votar(theme, favoravelInicial: true),
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: theme.buttonColor,
-                                    foregroundColor: theme.buttonTextColor,
-                                  ),
-                                  icon: const Icon(
-                                    Icons.thumb_up_outlined,
-                                    size: 16,
-                                  ),
-                                  label: Text(
-                                    'Positivo (${proj.totalVotosPositivos})',
-                                    style: theme.getTextStyle(
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.bold,
-                                      color: theme.buttonTextColor,
-                                    ),
-                                  ),
-                                ),
-                                OutlinedButton.icon(
-                                  onPressed: () =>
-                                      _votar(theme, favoravelInicial: false),
-                                  style: OutlinedButton.styleFrom(
-                                    foregroundColor: theme.dangerColor,
-                                    side: BorderSide(color: theme.dangerColor),
-                                  ),
-                                  icon: const Icon(
-                                    Icons.thumb_down_outlined,
-                                    size: 16,
-                                  ),
-                                  label: Text(
-                                    'Negativo (${proj.totalVotosNegativos})',
-                                    style: theme.getTextStyle(
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.bold,
-                                      color: theme.dangerColor,
-                                    ),
-                                  ),
-                                ),
-                                OutlinedButton.icon(
-                                  onPressed: _compartilhar,
-                                  style: OutlinedButton.styleFrom(
-                                    foregroundColor: theme.textColor,
-                                    side: BorderSide(color: theme.borderColor),
-                                  ),
-                                  icon: const Icon(
-                                    Icons.share_outlined,
-                                    size: 16,
-                                  ),
-                                  label: Text(
-                                    'Compartilhar (${proj.compartilhamentos})',
-                                    style: theme.getTextStyle(
-                                      fontSize: 12.5,
-                                      color: theme.textColor,
-                                    ),
-                                  ),
-                                ),
-                                TextButton.icon(
-                                  onPressed: () => _denunciar(theme),
-                                  icon: Icon(
-                                    Icons.flag_outlined,
-                                    size: 16,
-                                    color: theme.dangerColor,
-                                  ),
-                                  label: Text(
-                                    'Denunciar (${proj.denuncias.length})',
-                                    style: theme.getTextStyle(
-                                      fontSize: 12.5,
-                                      color: theme.dangerColor,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
+                      BarraDeliberacaoProjetoWidget(
+                        theme: theme,
+                        projeto: proj,
+                        meuVoto: meuVoto,
+                        onVotarPositivo: () =>
+                            _votar(theme, favoravelInicial: true),
+                        onVotarNegativo: () =>
+                            _votar(theme, favoravelInicial: false),
+                        onCompartilhar: () => _compartilhar(theme),
+                        onDenunciar: () => _denunciar(theme),
                       ),
                       const SizedBox(height: 18),
 

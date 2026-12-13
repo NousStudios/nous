@@ -13,11 +13,11 @@ import 'package:nous/src/features/chat/services/chat_service.dart';
 import 'package:nous/src/features/pdv/models/membro_loja.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:nous/src/features/pdv/services/imagem_service.dart';
-import 'package:nous/src/features/pdv/views/widgets/estado_vazio_container.dart';
+import 'package:nous/src/core/widgets/estado_vazio_container.dart';
 import 'package:nous/src/features/pdv/views/widgets/status_loja/bloco_trabalhadores_status_widget.dart';
-import 'package:nous/src/features/timeline/views/dialogs/dialog_criar_publicacao.dart';
 import 'package:nous/src/features/timeline/views/dialogs/dialog_criar_story.dart';
 import 'package:nous/src/features/timeline/views/dialogs/dialog_enviar_publicacao_chat.dart';
+import 'package:nous/src/features/timeline/views/dialogs/dialog_republicar_entidade_opcoes.dart';
 
 /// Diálogos modulares para os 4 ícones e botão Membros da tela de Pasta.
 class DialogAcoesPastaHelper {
@@ -500,21 +500,25 @@ class DialogAcoesPastaHelper {
                   },
                 ),
                 ListTile(
-                  leading: Icon(Icons.article_outlined, color: theme.textColor),
+                  leading: Icon(Icons.repeat_rounded, color: theme.textColor),
                   title: Text(
-                    'Publicar no Feed',
+                    'Republicar no Feed',
                     style: theme.getTextStyle(color: theme.textColor),
                   ),
                   onTap: () async {
                     Navigator.of(dialogCtx).pop();
                     final conta = context.read<AuthProvider>().contaAtual;
-                    if (conta == null) return;
-                    await PastasSociaisService.registrarCompartilhamento(pasta);
-                    if (!context.mounted) return;
-                    await DialogCriarPublicacao.mostrar(
+                    if (conta == null || !context.mounted) return;
+                    await DialogRepublicarEntidadeOpcoes.mostrar(
                       context,
                       theme: theme,
-                      autor: conta,
+                      usuario: conta,
+                      entidadeTipo: 'pasta',
+                      entidadeId: pasta.id,
+                      titulo: pasta.nome,
+                      subtitulo: 'Saldo público: $saldoTexto',
+                      onAntesPublicar: () =>
+                          PastasSociaisService.registrarCompartilhamento(pasta),
                     );
                   },
                 ),

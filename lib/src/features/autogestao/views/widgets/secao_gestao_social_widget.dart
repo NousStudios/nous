@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
-import 'package:nous/src/core/widgets/texto_rolante.dart';
 import 'package:nous/src/features/autogestao/models/pasta_social.dart';
 import 'package:nous/src/features/autogestao/views/widgets/card_hover_autogestao.dart';
 
@@ -65,8 +64,10 @@ class _SecaoGestaoSocialWidgetState extends State<SecaoGestaoSocialWidget> {
             color: theme.textColor,
           ),
           const SizedBox(height: 8),
-          TextoRolante(
-            texto: pasta.nome,
+          Text(
+            pasta.nome,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
             style: theme.getTextStyle(
               fontSize: 12.5,
@@ -75,8 +76,10 @@ class _SecaoGestaoSocialWidgetState extends State<SecaoGestaoSocialWidget> {
             ),
           ),
           const SizedBox(height: 3),
-          TextoRolante(
-            texto: _formatarMoeda(pasta.saldoPublico),
+          Text(
+            _formatarMoeda(pasta.saldoPublico),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
             style: theme.getTextStyle(
               fontSize: 11,

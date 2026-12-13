@@ -7,7 +7,7 @@ import 'package:nous/src/core/utils/data_input_formatter.dart';
 import 'package:nous/src/core/widgets/themed_text_field.dart';
 import 'package:nous/src/features/delivery/models/registros_veiculo.dart';
 import 'package:nous/src/features/pdv/services/imagem_service.dart';
-import 'package:nous/src/features/pdv/views/widgets/estado_vazio_container.dart';
+import 'package:nous/src/core/widgets/estado_vazio_container.dart';
 
 /// Modal com histórico de revisões, responsável (mecânico/oficina) e galeria de fotos.
 class DialogRevisoesVeiculo {

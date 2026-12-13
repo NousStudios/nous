@@ -101,7 +101,6 @@ class _PerfilSocialViewState extends State<PerfilSocialView> {
         );
       } catch (_) {}
       await _recarregarResumoSocial();
-      TimelineService.notificarAlteracao();
     }
   }
 
@@ -112,7 +111,10 @@ class _PerfilSocialViewState extends State<PerfilSocialView> {
         (oldWidget.usuarioAlvo?.cpf ?? '').replaceAll(RegExp(r'\D'), '');
     final cpfNovo =
         (widget.usuarioAlvo?.cpf ?? '').replaceAll(RegExp(r'\D'), '');
-    if (cpfAntigo != cpfNovo || oldWidget.usuarioAlvo != widget.usuarioAlvo) {
+    final mudouPerfil = cpfAntigo != cpfNovo ||
+        oldWidget.usuarioAlvo?.foto != widget.usuarioAlvo?.foto ||
+        oldWidget.usuarioAlvo?.atualizadoEm != widget.usuarioAlvo?.atualizadoEm;
+    if (mudouPerfil) {
       _contaAlvoAtualizada = widget.usuarioAlvo;
       _fotoLocalResolvida = null;
       _inicializarEAutocurarPerfil(notificarSync: false);
@@ -298,6 +300,9 @@ class _PerfilSocialViewState extends State<PerfilSocialView> {
             child: RefreshIndicator(
               color: theme.textColor,
               backgroundColor: theme.cardBackgroundColor,
+              displacement: 72.0,
+              notificationPredicate: (n) =>
+                  n.depth == 0 && n.metrics.axis == Axis.vertical,
               onRefresh: _aoPuxarParaAtualizar,
               child: SingleChildScrollView(
                 controller: _perfilScrollCtrl,

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/services/compras_usuario_service.dart';
-import 'package:nous/src/features/pdv/views/widgets/estado_vazio_container.dart';
+import 'package:nous/src/core/widgets/estado_vazio_container.dart';
 
 /// Seção "Histórico de Compras" (Print 1 do protótipo) com acesso aos detalhes
 /// do pedido e opção para o comprador avaliar o produto recebido.

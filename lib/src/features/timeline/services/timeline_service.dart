@@ -268,6 +268,23 @@ class TimelineService {
         onNotificar: notificarAlteracao,
       );
 
+  static Future<PublicacaoSocial> republicarEntidade({
+    required String entidadeTipo,
+    required String entidadeId,
+    required String meuCpf,
+    required String meuNome,
+    String minhaFoto = '',
+    String? comentarioCitacao,
+  }) => TimelineInteracoesService.republicarEntidade(
+        entidadeTipo: entidadeTipo,
+        entidadeId: entidadeId,
+        meuCpf: meuCpf,
+        meuNome: meuNome,
+        minhaFoto: minhaFoto,
+        comentarioCitacao: comentarioCitacao,
+        onNotificar: notificarAlteracao,
+      );
+
   static Future<void> enviarPublicacaoNoChat({
     required PublicacaoSocial pub,
     required String conversaId,

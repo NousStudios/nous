@@ -8,7 +8,7 @@ import 'package:nous/src/features/notificacoes/models/convite_loja.dart';
 import 'package:nous/src/features/notificacoes/providers/notificacoes_provider.dart';
 import 'package:nous/src/features/pdv/models/cargo_loja.dart';
 import 'package:nous/src/features/pdv/models/membro_loja.dart';
-import 'package:nous/src/features/pdv/views/widgets/estado_vazio_container.dart';
+import 'package:nous/src/core/widgets/estado_vazio_container.dart';
 import 'package:nous/src/features/pdv/views/widgets/usuarios/card_membro_loja_widget.dart';
 import 'package:nous/src/features/pdv/views/widgets/usuarios/dialog_convite_membro_loja.dart';
 import 'package:nous/src/features/pdv/views/widgets/usuarios/dialog_troca_papel_membro.dart';

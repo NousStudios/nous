@@ -49,6 +49,7 @@ class _FeedDescobertaViewState extends State<FeedDescobertaView> {
   bool _temMais = true;
   late bool _modoApenasAmigos;
   static const int _tamanhoPagina = 30;
+  int _offsetBrutoBanco = 0;
 
   @override
   void initState() {
@@ -81,7 +82,7 @@ class _FeedDescobertaViewState extends State<FeedDescobertaView> {
   }
 
   void _aoAtualizar() {
-    if (mounted) _carregar();
+    if (mounted) _carregar(silencioso: true);
   }
 
   Future<void> _aoPuxarParaAtualizar() async {
@@ -94,13 +95,15 @@ class _FeedDescobertaViewState extends State<FeedDescobertaView> {
       }
     } catch (_) {
     } finally {
-      await _carregar();
+      await _carregar(silencioso: true);
     }
   }
 
-  Future<void> _carregar() async {
+  Future<void> _carregar({bool silencioso = false}) async {
     if (!mounted) return;
-    setState(() => _carregando = true);
+    if (!silencioso || (_publicacoes.isEmpty && _produtosComercio.isEmpty)) {
+      setState(() => _carregando = true);
+    }
 
     final auth = context.read<AuthProvider>();
     final meuCpf = auth.cpf;
@@ -139,6 +142,7 @@ class _FeedDescobertaViewState extends State<FeedDescobertaView> {
       );
     }
     final temMaisInicial = pubs.length >= _tamanhoPagina;
+    _offsetBrutoBanco = pubs.length;
 
     final bloqueadosOuSilenciados = <String>{
       ...(contaAtual?.contasBloqueadas ?? const []),
@@ -265,8 +269,9 @@ class _FeedDescobertaViewState extends State<FeedDescobertaView> {
       tags: tags,
       apenasAutoresCpfs: autoresFiltro,
       limit: _tamanhoPagina,
-      offset: _publicacoes.length,
+      offset: _offsetBrutoBanco,
     );
+    _offsetBrutoBanco += novas.length;
     final temMaisProx = novas.length >= _tamanhoPagina;
 
     final bloqueadosOuSilenciados = <String>{
@@ -346,7 +351,9 @@ class _FeedDescobertaViewState extends State<FeedDescobertaView> {
             child: RefreshIndicator(
               color: theme.buttonColor,
               backgroundColor: theme.cardBackgroundColor,
-              notificationPredicate: (n) => n.depth == 0,
+              displacement: 72.0,
+              notificationPredicate: (n) =>
+                  n.depth == 0 && n.metrics.axis == Axis.vertical,
               onRefresh: _aoPuxarParaAtualizar,
               child: CustomScrollView(
                 controller: _scrollCtrl,

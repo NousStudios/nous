@@ -10,7 +10,7 @@ import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/models/registro_acao.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:nous/src/features/pdv/services/loja/consolidador_loja_local.dart';
-import 'package:nous/src/features/pdv/views/widgets/estado_vazio_container.dart';
+import 'package:nous/src/core/widgets/estado_vazio_container.dart';
 import 'package:nous/src/features/pdv/views/widgets/venda_registrada_dialog.dart';
 import 'package:nous/src/features/pdv/views/widgets/relatorios/filtros_relatorio_widget.dart';
 import 'package:nous/src/features/pdv/views/widgets/relatorios/pendencias_relatorio_widget.dart';

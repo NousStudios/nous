@@ -7,7 +7,7 @@ import 'package:nous/src/features/auth/views/widgets/contas_excluidas_dialog.dar
 import 'package:nous/src/features/chat/services/chat_service.dart';
 import 'package:nous/src/features/pdv/models/membro_loja.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
-import 'package:nous/src/features/pdv/views/widgets/estado_vazio_container.dart';
+import 'package:nous/src/core/widgets/estado_vazio_container.dart';
 import 'package:nous/src/features/pdv/views/widgets/status_loja/widgets/linha_trabalhador_status_widget.dart';
 
 /// Card que exibe a lista de trabalhadores e status dos seus dispositivos na rede local.

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/features/delivery/models/corrida_frete.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
-import 'package:nous/src/features/pdv/views/widgets/estado_vazio_container.dart';
+import 'package:nous/src/core/widgets/estado_vazio_container.dart';
 
 /// Bloco de solicitações de rota disponíveis na rede para o motorista,
 /// destacando automaticamente as corridas em bairros preferenciais.

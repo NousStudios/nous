@@ -7,7 +7,7 @@ import 'package:nous/src/features/auth/providers/auth_provider.dart';
 import 'package:nous/src/features/auth/services/cpf_validator.dart';
 import 'package:nous/src/features/auth/views/widgets/validacao_identidade_dialog.dart';
 import 'package:nous/src/features/pdv/services/imagem_service.dart';
-import 'package:nous/src/features/pdv/views/widgets/estado_vazio_container.dart';
+import 'package:nous/src/core/widgets/estado_vazio_container.dart';
 
 /// Janela "Validação de Identidades" dentro do perfil coletivo do Nous.
 /// Lista todos os usuários que ainda não tiveram sua identidade validada por outro usuário.

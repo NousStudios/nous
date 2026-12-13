@@ -708,7 +708,8 @@ void main() {
     expect(pedido.frete, 25.0);
     expect(pedido.valor, 25.0);
     expect(pedido.formaPagamento, 'À Prazo');
-    expect(pedido.comentario, 'Levar máquina de cartão');
+    expect(pedido.comentario, isEmpty);
+    expect(pedido.itens.first.observacao, contains('Levar máquina de cartão'));
   });
 
   testWidgets(

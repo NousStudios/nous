@@ -239,8 +239,6 @@ void main() {
     test('4. Persistência da nova conta, vínculo de e-mail e exclusão',
         () async {
       final auth = AuthProvider();
-      final notif = NotificacoesProvider();
-      final pdv = PdvProvider();
       auth.updateCpf(cpfNovoUsuario);
 
       await auth.registrarNovaContaCompleta(
@@ -435,8 +433,6 @@ void main() {
         '8. Cenário César: e-mail autenticado via Google não é perdido após atualização/sobrescrita',
         () async {
       final auth = AuthProvider();
-      final notif = NotificacoesProvider();
-      final pdv = PdvProvider();
       auth.updateCpf(cpfNovoUsuario);
       await auth.registrarNovaContaCompleta(
         nome: 'César Augusto',

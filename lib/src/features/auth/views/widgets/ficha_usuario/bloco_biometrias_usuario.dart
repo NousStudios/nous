@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/features/auth/models/biometria_dispositivo.dart';
 import 'package:nous/src/features/auth/services/biometrias_dispositivo_service.dart';
-import 'package:nous/src/features/pdv/views/widgets/estado_vazio_container.dart';
+import 'package:nous/src/core/widgets/estado_vazio_container.dart';
 
 /// Bloco da Identidade do Usuário que exibe os dispositivos biométricos
 /// vinculados ao CPF e permite revogar aparelhos perdidos ou antigos.

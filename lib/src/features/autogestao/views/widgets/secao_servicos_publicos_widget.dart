@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
-import 'package:nous/src/core/widgets/texto_rolante.dart';
 import 'package:nous/src/features/autogestao/models/servico_publico_item.dart';
 import 'package:nous/src/features/autogestao/views/widgets/card_hover_autogestao.dart';
 
@@ -98,8 +97,10 @@ class _SecaoServicosPublicosWidgetState
                           color: theme.textColor,
                         ),
                         const SizedBox(height: 10),
-                        TextoRolante(
-                          texto: servico.titulo,
+                        Text(
+                          servico.titulo,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           textAlign: TextAlign.center,
                           style: theme.getTextStyle(
                             fontSize: 12,

@@ -136,10 +136,9 @@ class ClienteWsMessageHandler {
       if (tipo == 'projeto_comunitario_salvo') {
         final projMap = dados['projeto'];
         if (projMap is Map<String, dynamic>) {
-          await ProjetosComunitariosService.salvar(
+          await ProjetosComunitariosService.mesclarRemotos([
             ProjetoComunitario.fromJson(projMap),
-            originadoDaRede: true,
-          );
+          ]);
         }
         return;
       }
@@ -157,10 +156,9 @@ class ClienteWsMessageHandler {
       if (tipo == 'pasta_social_salva') {
         final pastaMap = dados['pasta'];
         if (pastaMap is Map<String, dynamic>) {
-          await PastasSociaisService.salvar(
+          await PastasSociaisService.mesclarRemotas([
             PastaSocial.fromJson(pastaMap),
-            originadoDaRede: true,
-          );
+          ]);
         }
         return;
       }

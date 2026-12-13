@@ -266,9 +266,11 @@ void main() {
         descricoesAnexos: lojaInicial.descricoesAnexos,
         logoAtual: lojaInicial.logo,
         lojaOnlineAtual: false,
+        perguntarBaixaEstoqueAtual: lojaInicial.perguntarBaixaEstoqueAoVender,
         tempoConclusaoMinutosAtual: lojaInicial.tempoConclusaoMinutos,
         aplicarMudancas: ({
           required bool onlineMudou,
+          required bool perguntarBaixaEstoqueMudou,
           required bool logoMudou,
           required bool galeriaMudou,
           required bool musicasMudaram,

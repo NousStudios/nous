@@ -14,6 +14,7 @@ import 'package:nous/src/features/delivery/views/dialogs/dialog_registrar_rota.d
 import 'package:nous/src/features/delivery/views/dialogs/dialogs_config_motorista.dart';
 import 'package:nous/src/features/delivery/views/widgets/bloco_agendamentos_hoje_fretes_widget.dart';
 import 'package:nous/src/features/delivery/views/widgets/bloco_solicitacoes_rota_widget.dart';
+import 'package:nous/src/features/delivery/views/widgets/lista_valores_preferencias_motorista_widget.dart';
 import 'package:nous/src/features/pdv/models/configuracoes_impressora.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
@@ -274,7 +275,12 @@ class _GestaoFretesViewState extends State<GestaoFretesView> {
         const SizedBox(height: 12),
         _blocoEquipamento(theme, config, ehMoto),
         const SizedBox(height: 16),
-        _listaValoresPreferencias(theme, config),
+        ListaValoresPreferenciasMotoristaWidget(
+          theme: theme,
+          config: config,
+          scrollController: _configValoresScroll,
+          onAtualizarConfig: _atualizarConfig,
+        ),
         const SizedBox(height: 16),
         BlocoAgendamentosHojeFretesWidget(
           theme: theme,
@@ -679,112 +685,6 @@ class _GestaoFretesViewState extends State<GestaoFretesView> {
             ),
           ],
         ],
-      ),
-    );
-  }
-
-  Widget _listaValoresPreferencias(
-    AppTheme theme,
-    ConfiguracaoMotorista config,
-  ) {
-    final valorKmTexto = config.valorPorKm > 0
-        ? 'R\$ ${config.valorPorKm.toStringAsFixed(2).replaceAll('.', ',')}'
-        : 'Definir valor';
-    final condTexto = config.taxasCondominios.isEmpty
-        ? 'Nome dos condomínios...'
-        : '${config.taxasCondominios.length} cadastrado(s)';
-    final bairrosTexto = config.bairrosPreferenciais.isEmpty
-        ? 'Definir bairros...'
-        : config.bairrosPreferenciais.join(', ');
-
-    final cards = [
-      (
-        titulo: 'R\$ por Km',
-        valor: valorKmTexto,
-        onTap: () async {
-          final nova = await DialogsConfigMotorista.editarValorKm(
-            context,
-            theme: theme,
-            atual: config,
-          );
-          if (nova != null) await _atualizarConfig(nova);
-        },
-      ),
-      (
-        titulo: 'Taxa para Condomínios',
-        valor: condTexto,
-        onTap: () async {
-          final nova = await DialogsConfigMotorista.editarTaxasCondominios(
-            context,
-            theme: theme,
-            atual: config,
-          );
-          if (nova != null) await _atualizarConfig(nova);
-        },
-      ),
-      (
-        titulo: 'Bairros Preferenciais',
-        valor: bairrosTexto,
-        onTap: () async {
-          final nova = await DialogsConfigMotorista.editarBairrosPreferenciais(
-            context,
-            theme: theme,
-            atual: config,
-          );
-          if (nova != null) await _atualizarConfig(nova);
-        },
-      ),
-    ];
-
-    return SizedBox(
-      height: 76,
-      child: ListView.separated(
-        controller: _configValoresScroll,
-        scrollDirection: Axis.horizontal,
-        itemCount: cards.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 10),
-        itemBuilder: (context, index) {
-          final c = cards[index];
-          return InkWell(
-            onTap: c.onTap,
-            borderRadius: BorderRadius.circular(10),
-            child: Container(
-              width: 175,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              decoration: BoxDecoration(
-                color: theme.cardBackgroundColor.withValues(alpha: 0.7),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: theme.borderColor),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    c.titulo,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.getTextStyle(
-                      fontSize: 11,
-                      color: theme.secondaryTextColor,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    c.valor,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.getTextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: theme.textColor,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
       ),
     );
   }

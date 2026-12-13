@@ -11,7 +11,7 @@ import 'package:nous/src/features/chat/services/chat_recursos_extras_service.dar
 import 'package:nous/src/features/chat/services/chat_service.dart';
 import 'package:nous/src/features/chat/views/widgets/cabecalho_aba_chat_widget.dart';
 import 'package:nous/src/features/chat/views/chamada_ativa_view.dart';
-import 'package:nous/src/features/pdv/views/widgets/estado_vazio_container.dart';
+import 'package:nous/src/core/widgets/estado_vazio_container.dart';
 
 /// Painel de Comunidades da Mensageria Pessoal (estilo WhatsApp + Discord),
 /// mantendo isolamento estrito da Ágora Digital do Nous e da mensageria das Lojas.

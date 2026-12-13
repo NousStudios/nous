@@ -4,7 +4,7 @@ import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/core/widgets/custom_app_bar.dart';
 import 'package:nous/src/core/widgets/floating_bottom_nav_bar.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
-import 'package:nous/src/features/pdv/views/widgets/estado_vazio_container.dart';
+import 'package:nous/src/core/widgets/estado_vazio_container.dart';
 import 'package:nous/src/features/timeline/controllers/player_universal_controller.dart';
 import 'package:nous/src/features/timeline/models/publicacao_social.dart';
 import 'package:nous/src/features/timeline/services/timeline_repositorio_sqlite.dart';
@@ -48,11 +48,13 @@ class _PlayerUniversalViewState extends State<PlayerUniversalView> {
   }
 
   void _aoAtualizarTimeline() {
-    if (mounted) _carregarMidias();
+    if (mounted) _carregarMidias(silencioso: true);
   }
 
-  Future<void> _carregarMidias() async {
-    setState(() => _carregando = true);
+  Future<void> _carregarMidias({bool silencioso = false}) async {
+    if (!silencioso || (_musicas.isEmpty && _pdfs.isEmpty && _videos.isEmpty)) {
+      setState(() => _carregando = true);
+    }
     try {
       final usuario = context.read<AuthProvider>().contaAtual;
       final todas = await TimelineRepositorioSqlite.listarPublicacoesDescoberta(
@@ -186,7 +188,10 @@ class _PlayerUniversalViewState extends State<PlayerUniversalView> {
                             ),
                           )
                         : RefreshIndicator(
-                            onRefresh: _carregarMidias,
+                            onRefresh: () => _carregarMidias(silencioso: true),
+                            displacement: 72.0,
+                            notificationPredicate: (n) =>
+                                n.depth == 0 && n.metrics.axis == Axis.vertical,
                             color: theme.textColor,
                             backgroundColor: theme.cardBackgroundColor,
                             child: _buildConteudoAba(theme),
@@ -438,6 +443,7 @@ class _PlayerUniversalViewState extends State<PlayerUniversalView> {
   Widget _buildAbaMusica(AppTheme theme) {
     if (_musicas.isEmpty) {
       return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(24),
         children: [
           const SizedBox(height: 40),
@@ -450,6 +456,7 @@ class _PlayerUniversalViewState extends State<PlayerUniversalView> {
     }
 
     return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.only(bottom: 18),
       children: [
         _buildCabecalhoSecao(
@@ -487,6 +494,7 @@ class _PlayerUniversalViewState extends State<PlayerUniversalView> {
   Widget _buildAbaPdf(AppTheme theme) {
     if (_pdfs.isEmpty) {
       return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(24),
         children: [
           const SizedBox(height: 40),
@@ -499,6 +507,7 @@ class _PlayerUniversalViewState extends State<PlayerUniversalView> {
     }
 
     return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.only(bottom: 18),
       children: [
         _buildCabecalhoSecao(
@@ -536,6 +545,7 @@ class _PlayerUniversalViewState extends State<PlayerUniversalView> {
   Widget _buildAbaVideo(AppTheme theme) {
     if (_videos.isEmpty) {
       return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(24),
         children: [
           const SizedBox(height: 40),
@@ -552,6 +562,7 @@ class _PlayerUniversalViewState extends State<PlayerUniversalView> {
         _videos.length > 1 ? _videos.sublist(1) : <PublicacaoSocial>[];
 
     return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.only(bottom: 18),
       children: [
         _buildCabecalhoSecao(

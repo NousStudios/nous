@@ -98,7 +98,8 @@ void main() {
 
   tearDownAll(() async {
     try {
-      await (await BancoDadosService.db).close();
+      final db = await BancoDadosService.db.timeout(const Duration(seconds: 2));
+      await db.close().timeout(const Duration(seconds: 2));
     } catch (_) {}
     BancoDadosService.resetDbInstanciaParaTestes();
     try {
@@ -449,6 +450,11 @@ void main() {
       expect(find.text('Venda concluída'), findsOneWidget);
       await tester.tap(find.text('Concluído'));
       await tester.pump(const Duration(milliseconds: 300));
+
+      if (find.text('Sem comentário').evaluate().isNotEmpty) {
+        await tester.tap(find.text('Sem comentário'));
+        await tester.pump(const Duration(milliseconds: 300));
+      }
 
       expect(pedidoConcluido, isNotNull);
       expect(pedidoConcluido!.valor, closeTo(1.50, 0.001));

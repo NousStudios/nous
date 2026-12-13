@@ -9,10 +9,11 @@ import 'package:nous/src/features/delivery/models/corrida_frete.dart';
 import 'package:nous/src/features/delivery/models/veiculo_motorista.dart';
 import 'package:nous/src/features/delivery/services/calculo_tarifa_frete_helper.dart';
 import 'package:nous/src/features/delivery/services/delivery_service.dart';
+import 'package:nous/src/features/delivery/views/widgets/botao_segmentado_frete_widget.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:nous/src/features/pdv/services/rede_local/cliente_rede_local.dart';
-import 'package:nous/src/features/pdv/views/widgets/estado_vazio_container.dart';
+import 'package:nous/src/core/widgets/estado_vazio_container.dart';
 
 /// Modal para o usuário comum (ou loja) solicitar um carro, moto ou delivery
 /// a partir de uma rota ou endereço.
@@ -397,8 +398,8 @@ class _DialogSolicitarMotoristaMapaState
               Row(
                 children: [
                   Expanded(
-                    child: _botaoSegmentado(
-                      theme,
+                    child: BotaoSegmentadoFreteWidget(
+                      theme: theme,
                       icone: Icons.person_rounded,
                       label: 'Passageiros',
                       ativo: _ehPassageiros,
@@ -412,8 +413,8 @@ class _DialogSolicitarMotoristaMapaState
                   ),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: _botaoSegmentado(
-                      theme,
+                    child: BotaoSegmentadoFreteWidget(
+                      theme: theme,
                       icone: Icons.inventory_2_outlined,
                       label: 'Itens / Frete',
                       ativo: !_ehPassageiros,
@@ -756,56 +757,6 @@ class _DialogSolicitarMotoristaMapaState
               ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _botaoSegmentado(
-    AppTheme theme, {
-    required IconData icone,
-    required String label,
-    required bool ativo,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(10),
-      child: Container(
-        height: 40,
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        decoration: BoxDecoration(
-          color: ativo
-              ? theme.buttonColor
-              : theme.backgroundColor.withValues(alpha: 0.45),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color: ativo ? theme.buttonColor : theme.borderColor,
-          ),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              icone,
-              size: 16,
-              color: ativo ? theme.buttonTextColor : theme.textColor,
-            ),
-            const SizedBox(width: 6),
-            Flexible(
-              child: Text(
-                label,
-                maxLines: 1,
-                softWrap: false,
-                overflow: TextOverflow.ellipsis,
-                style: theme.getTextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: ativo ? theme.buttonTextColor : theme.textColor,
-                ),
-              ),
-            ),
-          ],
         ),
       ),
     );

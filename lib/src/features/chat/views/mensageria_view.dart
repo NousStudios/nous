@@ -31,7 +31,7 @@ import 'package:nous/src/features/chat/views/widgets/painel_conversa_ativa_widge
 import 'package:nous/src/features/chat/views/widgets/painel_ligacoes_widget.dart';
 import 'package:nous/src/features/chat/views/widgets/painel_lista_transmissao_widget.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
-import 'package:nous/src/features/pdv/views/widgets/estado_vazio_container.dart';
+import 'package:nous/src/core/widgets/estado_vazio_container.dart';
 
 class MensageriaView extends StatefulWidget {
   final bool modoLoja;

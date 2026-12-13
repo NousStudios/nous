@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/features/pdv/models/mesa_loja.dart';
-import 'package:nous/src/features/pdv/views/widgets/estado_vazio_container.dart';
+import 'package:nous/src/core/widgets/estado_vazio_container.dart';
 
 String _valorFormatado(double valor) =>
     'R\$ ${valor.toStringAsFixed(2).replaceAll('.', ',')}';

@@ -3,7 +3,7 @@ import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/services/compras_usuario_service.dart';
 import 'package:nous/src/features/pdv/services/imagem_service.dart';
-import 'package:nous/src/features/pdv/views/widgets/estado_vazio_container.dart';
+import 'package:nous/src/core/widgets/estado_vazio_container.dart';
 
 /// Seção "Carrinho" (Print 1 do protótipo) com cards horizontais dos itens por loja,
 /// ajuste rápido de quantidade e botão "Continuar a compra".

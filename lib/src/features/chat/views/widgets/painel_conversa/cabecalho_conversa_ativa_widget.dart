@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
-import 'package:nous/src/core/widgets/texto_rolante.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
 import 'package:nous/src/features/chat/controllers/helpers/mensageria_solicitacoes_helper.dart';
 import 'package:nous/src/features/chat/models/chamada_sessao.dart';
@@ -277,8 +276,10 @@ class CabecalhoConversaAtivaWidget extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          TextoRolante(
-                            texto: tituloTexto,
+                          Text(
+                            tituloTexto,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: theme.getTextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.bold,
@@ -433,8 +434,10 @@ class CabecalhoConversaAtivaWidget extends StatelessWidget {
                                     ),
                                     const SizedBox(width: 4),
                                     Flexible(
-                                      child: TextoRolante(
-                                        texto: subtituloTexto,
+                                      child: Text(
+                                        subtituloTexto,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
                                         style: theme.getTextStyle(
                                           fontSize: 11,
                                           color: theme.secondaryTextColor,

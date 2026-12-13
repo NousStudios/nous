@@ -227,18 +227,28 @@ class PreferenciasSoberanasService {
     } catch (_) {}
   }
 
+  static final RegExp _regexCpfNaChave = RegExp(r'\d{11}');
+
+  /// Verifica se a [chave] pertence ao [cpf] informado ou é uma preferência global sincronizável.
+  static bool ehChaveDoCpfOuGlobal(String chave, String cpf) {
+    if (!ehChaveSincronizavel(chave)) return false;
+    final cpfLimpo = cpf.replaceAll(RegExp(r'\D'), '');
+    if (cpfLimpo.isEmpty) return false;
+    if (chave.contains(cpfLimpo)) return true;
+    final cpfsNaChave = _regexCpfNaChave.allMatches(chave).map((m) => m.group(0)!);
+    return !cpfsNaChave.any((c) => c != cpfLimpo);
+  }
+
   /// Exporta preferências pessoais associadas ao [cpf] (e carrinhos/histórico/silenciamentos) para sync na rede.
   static Future<List<Map<String, dynamic>>> exportarDoCpf(String cpf) async {
     final cpfLimpo = cpf.replaceAll(RegExp(r'\D'), '');
     if (cpfLimpo.isEmpty) return const [];
     try {
       final todas = await exportarTodas();
-      return todas.where((item) {
-        final chave = item['chave']?.toString() ?? '';
-        if (!ehChaveSincronizavel(chave)) return false;
-        return chave.contains(cpfLimpo) ||
-            chave.startsWith('vitrine_carrinho_pendente_');
-      }).map((e) => Map<String, dynamic>.from(e)).toList();
+      return todas
+          .where((item) => ehChaveDoCpfOuGlobal(item['chave']?.toString() ?? '', cpfLimpo))
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
     } catch (_) {
       return const [];
     }

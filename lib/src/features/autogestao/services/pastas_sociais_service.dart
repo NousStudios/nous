@@ -481,12 +481,34 @@ class PastasSociaisService {
         ...r.aprovacoesExclusaoCpfs,
       }.toList();
 
+      final galeriaUnida = {...local.galeria, ...r.galeria}.toList();
+
+      final comentariosMap = <String, ComentarioPastaSocial>{};
+      for (final c in local.comentarios) {
+        comentariosMap[c.id] = c;
+      }
+      for (final c in r.comentarios) {
+        comentariosMap.putIfAbsent(c.id, () => c);
+      }
+      final comentariosUnidos = comentariosMap.values.toList()
+        ..sort((a, b) => a.dataHora.compareTo(b.dataHora));
+
+      final denunciasMap = <String, DenunciaProjeto>{};
+      for (final d in [...local.denuncias, ...r.denuncias]) {
+        final chave = '${d.cpfAutor}|${d.motivo}|${d.dataHora.millisecondsSinceEpoch}';
+        denunciasMap.putIfAbsent(chave, () => d);
+      }
+      final denunciasUnidas = denunciasMap.values.toList();
+
       final saldoUnido = _recalcularSaldo(movsUnidos);
       final mudouAlgo =
           r.atualizadaEm.isAfter(local.atualizadaEm) ||
           movsUnidos.length != local.movimentos.length ||
           membrosUnidos.length != local.membrosCpfs.length ||
-          aprovacoesUnidas.length != local.aprovacoesExclusaoCpfs.length;
+          aprovacoesUnidas.length != local.aprovacoesExclusaoCpfs.length ||
+          galeriaUnida.length != local.galeria.length ||
+          comentariosUnidos.length != local.comentarios.length ||
+          denunciasUnidas.length != local.denuncias.length;
 
       if (mudouAlgo) {
         await salvar(
@@ -495,6 +517,9 @@ class PastasSociaisService {
             movimentos: movsUnidos,
             saldoPublico: saldoUnido,
             aprovacoesExclusaoCpfs: aprovacoesUnidas,
+            galeria: galeriaUnida,
+            comentarios: comentariosUnidos,
+            denuncias: denunciasUnidas,
             excluida: local.excluida || r.excluida,
           ),
           originadoDaRede: true,

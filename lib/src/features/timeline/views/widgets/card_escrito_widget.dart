@@ -14,6 +14,7 @@ import 'package:nous/src/features/timeline/views/dialogs/dialog_detalhes_publica
 import 'package:nous/src/features/timeline/views/dialogs/dialog_editar_publicacao.dart';
 import 'package:nous/src/features/timeline/views/dialogs/dialog_opcoes_publicacao.dart';
 import 'package:nous/src/features/timeline/views/insights_publicacao_view.dart';
+import 'package:nous/src/features/timeline/views/widgets/card_escrito/card_entidade_compartilhada_widget.dart';
 import 'package:nous/src/features/timeline/views/widgets/card_escrito/card_escrito_cabecalho_widget.dart';
 import 'package:nous/src/features/timeline/views/widgets/card_escrito/card_escrito_citacao_widget.dart';
 import 'package:nous/src/features/timeline/views/widgets/card_escrito/card_escrito_rodape_widget.dart';
@@ -339,6 +340,20 @@ class _CardEscritoWidgetState extends State<CardEscritoWidget> {
                     theme: theme,
                     publicacaoCitada: _publicacaoCitada!,
                     usuarioLogado: u,
+                  ),
+                ),
+              ],
+
+              // 2c. Projeto ou Pasta compartilhada no feed de Republicações
+              if (pub.entidadeCompartilhadaTipo.isNotEmpty &&
+                  pub.entidadeCompartilhadaId.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Padding(
+                  padding: const EdgeInsets.only(left: 50),
+                  child: CardEntidadeCompartilhadaWidget(
+                    theme: theme,
+                    entidadeTipo: pub.entidadeCompartilhadaTipo,
+                    entidadeId: pub.entidadeCompartilhadaId,
                   ),
                 ),
               ],

@@ -137,6 +137,8 @@ class PublicacaoSocial {
   final int tempoMedioVisualizacaoSegundos;
   final String capaCaminho;
   final String cifraLetra;
+  final String entidadeCompartilhadaTipo;
+  final String entidadeCompartilhadaId;
   final List<String> visualizadoresCpfs;
   final Map<String, int> tempoPorVisualizador;
 
@@ -174,6 +176,8 @@ class PublicacaoSocial {
     this.tempoMedioVisualizacaoSegundos = 0,
     this.capaCaminho = '',
     this.cifraLetra = '',
+    this.entidadeCompartilhadaTipo = '',
+    this.entidadeCompartilhadaId = '',
     this.visualizadoresCpfs = const [],
     this.tempoPorVisualizador = const {},
   });
@@ -264,6 +268,8 @@ class PublicacaoSocial {
     int? tempoMedioVisualizacaoSegundos,
     String? capaCaminho,
     String? cifraLetra,
+    String? entidadeCompartilhadaTipo,
+    String? entidadeCompartilhadaId,
     List<String>? visualizadoresCpfs,
     Map<String, int>? tempoPorVisualizador,
   }) {
@@ -304,6 +310,10 @@ class PublicacaoSocial {
           tempoMedioVisualizacaoSegundos ?? this.tempoMedioVisualizacaoSegundos,
       capaCaminho: capaCaminho ?? this.capaCaminho,
       cifraLetra: cifraLetra ?? this.cifraLetra,
+      entidadeCompartilhadaTipo:
+          entidadeCompartilhadaTipo ?? this.entidadeCompartilhadaTipo,
+      entidadeCompartilhadaId:
+          entidadeCompartilhadaId ?? this.entidadeCompartilhadaId,
       visualizadoresCpfs: visualizadoresCpfs ?? this.visualizadoresCpfs,
       tempoPorVisualizador: tempoPorVisualizador ?? this.tempoPorVisualizador,
     );
@@ -343,6 +353,8 @@ class PublicacaoSocial {
         'tempoMedioVisualizacaoSegundos': tempoMedioVisualizacaoSegundos,
         'capaCaminho': capaCaminho,
         'cifraLetra': cifraLetra,
+        'entidadeCompartilhadaTipo': entidadeCompartilhadaTipo,
+        'entidadeCompartilhadaId': entidadeCompartilhadaId,
         'visualizadoresCpfs': visualizadoresCpfs,
         'tempoPorVisualizador': tempoPorVisualizador,
       };
@@ -406,6 +418,10 @@ class PublicacaoSocial {
           (json['tempoMedioVisualizacaoSegundos'] as num?)?.toInt() ?? 0,
       capaCaminho: json['capaCaminho'] as String? ?? '',
       cifraLetra: json['cifraLetra'] as String? ?? '',
+      entidadeCompartilhadaTipo:
+          json['entidadeCompartilhadaTipo'] as String? ?? '',
+      entidadeCompartilhadaId:
+          json['entidadeCompartilhadaId'] as String? ?? '',
       visualizadoresCpfs:
           (json['visualizadoresCpfs'] as List<dynamic>? ?? const [])
               .map((e) => e.toString())

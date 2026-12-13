@@ -6,7 +6,7 @@ import 'package:nous/src/features/busca/controllers/helpers/busca_mapa_modelos.d
 import 'package:nous/src/features/busca/models/avaliacao_produto.dart';
 import 'package:nous/src/features/busca/services/avaliacoes_produto_service.dart';
 import 'package:nous/src/features/pdv/services/imagem_service.dart';
-import 'package:nous/src/features/pdv/views/widgets/estado_vazio_container.dart';
+import 'package:nous/src/core/widgets/estado_vazio_container.dart';
 
 /// Diálogo centralizado de Comentários e Avaliações do produto (Print 5),
 /// com cabeçalho de 5 estrelas clicáveis para filtrar por nota (ex: 1 estrela primeiro).

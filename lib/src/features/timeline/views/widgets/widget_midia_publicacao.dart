@@ -141,11 +141,9 @@ class WidgetMidiaPublicacao extends StatelessWidget {
       return construirItem(publicacao.midias.first);
     }
 
-    return SingleChildScrollView(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: publicacao.midias.map(construirItem).toList(),
-      ),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: publicacao.midias.map(construirItem).toList(),
     );
   }
 

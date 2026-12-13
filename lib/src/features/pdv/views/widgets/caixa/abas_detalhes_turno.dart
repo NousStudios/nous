@@ -4,7 +4,7 @@ import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/models/turno_caixa.dart';
 import 'package:nous/src/features/pdv/views/widgets/caixa/card_movimento_turno.dart';
 import 'package:nous/src/features/pdv/views/widgets/caixa/card_venda_turno.dart';
-import 'package:nous/src/features/pdv/views/widgets/estado_vazio_container.dart';
+import 'package:nous/src/core/widgets/estado_vazio_container.dart';
 
 class AbasDetalhesTurno extends StatelessWidget {
   final AppTheme theme;

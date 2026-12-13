@@ -380,6 +380,57 @@ class TimelineInteracoesService {
     return repost;
   }
 
+  static Future<PublicacaoSocial> republicarEntidade({
+    required String entidadeTipo,
+    required String entidadeId,
+    required String meuCpf,
+    required String meuNome,
+    String minhaFoto = '',
+    String? comentarioCitacao,
+    VoidCallback? onNotificar,
+  }) async {
+    final cpfNorm = TimelineRepositorioSqlite.normalizarCpf(meuCpf);
+    final agora = DateTime.now();
+    final citacao = (comentarioCitacao ?? '').trim();
+    final ehCitacao = citacao.isNotEmpty;
+    final repostId = ehCitacao
+        ? 'quote_${entidadeTipo}_${entidadeId}_${cpfNorm}_${agora.millisecondsSinceEpoch}'
+        : 'repost_${entidadeTipo}_${entidadeId}_$cpfNorm';
+
+    final repost = PublicacaoSocial(
+      id: repostId,
+      autorCpf: cpfNorm,
+      autorNome: meuNome,
+      autorFoto: minhaFoto,
+      tipo: TipoFeedSocial.republicacoes,
+      texto: citacao,
+      entidadeCompartilhadaTipo: entidadeTipo,
+      entidadeCompartilhadaId: entidadeId,
+      tags: ehCitacao ? PublicacaoSocial.extrairTags(citacao) : const [],
+      criadaEm: agora,
+      atualizadaEm: agora,
+    );
+
+    await TimelineRepositorioSqlite.salvarPublicacao(repost);
+    onNotificar?.call();
+    TimelineSyncService.despacharEventoRede(
+      'timeline_publicacao',
+      {'publicacao': repost.toJson()},
+    );
+    if (ehCitacao) {
+      unawaited(
+        processarMencoesTexto(
+          texto: citacao,
+          autorCpf: meuCpf,
+          autorNome: meuNome,
+          autorFoto: minhaFoto,
+          publicacaoId: repost.id,
+        ),
+      );
+    }
+    return repost;
+  }
+
   static Future<void> enviarPublicacaoNoChat({
     required PublicacaoSocial pub,
     required String conversaId,

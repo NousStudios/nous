@@ -12,7 +12,7 @@ import 'package:nous/src/features/autogestao/views/dialogs/dialog_editar_pasta_s
 import 'package:nous/src/features/busca/models/projeto_comunitario.dart';
 import 'package:nous/src/features/busca/services/projetos_comunitarios_service.dart';
 import 'package:nous/src/features/pdv/views/agora_digital_view.dart';
-import 'package:nous/src/features/pdv/views/widgets/estado_vazio_container.dart';
+import 'package:nous/src/core/widgets/estado_vazio_container.dart';
 
 /// Tela de Pasta de Gestão Social fiel ao protótipo:
 /// SALDO -> Histórico (Data - ENTRADA/SAÍDA - Usuário - Motivo - Comentário) ->

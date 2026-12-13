@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
-import 'package:nous/src/core/widgets/texto_rolante.dart';
 import 'package:nous/src/features/autogestao/views/widgets/card_hover_autogestao.dart';
 import 'package:nous/src/features/busca/models/projeto_comunitario.dart';
 
@@ -99,8 +98,10 @@ class _SecaoProjetosGovernancaWidgetState
                             color: theme.textColor,
                           ),
                           const SizedBox(height: 8),
-                          TextoRolante(
-                            texto: proj.titulo,
+                          Text(
+                            proj.titulo,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             textAlign: TextAlign.center,
                             style: theme.getTextStyle(
                               fontSize: 12.5,

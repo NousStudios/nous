@@ -15,7 +15,7 @@ import 'package:nous/src/features/delivery/models/configuracao_motorista.dart';
 import 'package:nous/src/features/delivery/models/veiculo_motorista.dart';
 import 'package:nous/src/features/delivery/views/dialogs/dialog_editar_veiculo.dart';
 import 'package:nous/src/features/pdv/services/imagem_service.dart';
-import 'package:nous/src/features/pdv/views/widgets/estado_vazio_container.dart';
+import 'package:nous/src/core/widgets/estado_vazio_container.dart';
 
 /// Seção reutilizável para cadastro e edição de CNH e veículos do motorista
 /// (usada tanto em CadastrarLojaView quanto na aba Dados da loja Fretes e Viagens).

@@ -5,6 +5,16 @@ class ValidadoresDocumentosBr {
   static String apenasDigitos(String valor) =>
       valor.replaceAll(RegExp(r'\D'), '');
 
+  /// Normaliza um CPF removendo pontuações e espaços (apenas dígitos).
+  static String normalizarCpf(String cpf) => apenasDigitos(cpf);
+
+  /// Compara dois CPFs após normalização (ignorando máscara).
+  static bool mesmoCpf(String a, String b) {
+    final na = normalizarCpf(a);
+    final nb = normalizarCpf(b);
+    return na.isNotEmpty && na == nb;
+  }
+
   /// Valida número de registro da CNH brasileira (11 dígitos) usando o algoritmo
   /// oficial dos dois dígitos verificadores (SENATRAN/DENATRAN).
   static bool validarCnh(String valor) {

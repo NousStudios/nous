@@ -4,7 +4,7 @@ import 'package:nous/src/features/auth/models/registro_identidade.dart';
 import 'package:nous/src/features/auth/models/usuario_nous.dart';
 import 'package:nous/src/features/auth/services/registros_identidade_service.dart';
 import 'package:nous/src/features/auth/views/widgets/ficha_usuario/adicionar_registro_identidade_dialog.dart';
-import 'package:nous/src/features/pdv/views/widgets/estado_vazio_container.dart';
+import 'package:nous/src/core/widgets/estado_vazio_container.dart';
 
 /// Bloco modular dos Registros da Identidade do Cidadão (Saúde, Patrimônio,
 /// Jurídico e Documentos) com controle de visibilidade e assinatura Ed25519.

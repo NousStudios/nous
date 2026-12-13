@@ -6,6 +6,7 @@ import 'package:nous/src/features/pdv/models/item_loja.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/services/helpers/item_comanda_montagem_helper.dart';
+import 'package:nous/src/features/pdv/services/pedido_edicao_helper.dart';
 import 'package:nous/src/features/pdv/views/dialogs/dialog_comentario_comanda.dart';
 import 'package:nous/src/features/pdv/views/widgets/programar_pedido/bloco_selecao_item_programado_widget.dart';
 
@@ -261,85 +262,11 @@ class _EditarItensObservacaoPedidoDialogState
     }
 
     final obs = _obsController.text.trim();
-    final novoTotal = _totalCalculado;
-    final resumoItens =
-        _itens.map((i) => '${i.quantidade}x ${i.nomeExibicao}').join(', ');
-
-    bool ehPrazo(String forma) {
-      final f = forma.trim().toLowerCase();
-      return f == 'à prazo' || f == 'a prazo' || f.contains('prazo');
-    }
-
-    final List<PagamentoParcial> pagamentosExtrasAtualizados;
-    if (widget.pedido.pagamentosExtras.length == 1) {
-      pagamentosExtrasAtualizados = [
-        widget.pedido.pagamentosExtras.first.copyWith(valor: novoTotal),
-      ];
-    } else if (widget.pedido.pagamentosExtras.length > 1) {
-      final lista = List<PagamentoParcial>.from(widget.pedido.pagamentosExtras);
-      final idxPrazo = lista.indexWhere((p) => ehPrazo(p.forma));
-      final idxAlvo = idxPrazo != -1 ? idxPrazo : lista.length - 1;
-      var somaOutras = 0.0;
-      for (var i = 0; i < lista.length; i++) {
-        if (i != idxAlvo) somaOutras += lista[i].valor;
-      }
-      final alvoAjustado = novoTotal - somaOutras;
-      if (alvoAjustado >= 0) {
-        lista[idxAlvo] = lista[idxAlvo].copyWith(valor: alvoAjustado);
-        pagamentosExtrasAtualizados = lista;
-      } else {
-        // Pedido diminuiu abaixo da soma das outras parcelas: remove a parcela alvo
-        // e ajusta a última parcela restante para fechar exatamente em novoTotal.
-        lista.removeAt(idxAlvo);
-        var restante = novoTotal;
-        final ajustadas = <PagamentoParcial>[];
-        for (var i = 0; i < lista.length; i++) {
-          if (i == lista.length - 1) {
-            ajustadas.add(
-              lista[i].copyWith(valor: restante < 0 ? 0.0 : restante),
-            );
-          } else {
-            final v = lista[i].valor <= restante ? lista[i].valor : restante;
-            ajustadas.add(lista[i].copyWith(valor: v < 0 ? 0.0 : v));
-            restante -= v;
-          }
-        }
-        pagamentosExtrasAtualizados = ajustadas
-            .where((p) => p.valor > 0.005)
-            .toList();
-      }
-    } else {
-      pagamentosExtrasAtualizados = widget.pedido.pagamentosExtras;
-    }
-
-    final temPrazoAtualizado = pagamentosExtrasAtualizados.isNotEmpty
-        ? pagamentosExtrasAtualizados.any((p) => ehPrazo(p.forma))
-        : widget.pedido.temAPrazo;
-    final pagoEfetivoAnterior = widget.pedido.valorPagoEfetivo;
-    final entradaAtualizada = pagamentosExtrasAtualizados
-        .where((p) => !ehPrazo(p.forma))
-        .fold<double>(0.0, (s, p) => s + p.valor);
-    final basePago = pagoEfetivoAnterior >= entradaAtualizada
-        ? pagoEfetivoAnterior
-        : entradaAtualizada;
-    final novoValorPago = basePago > 0.005
-        ? basePago.clamp(0.0, novoTotal).toDouble()
-        : (temPrazoAtualizado ? 0.0 : widget.pedido.valorPago);
-    final novoQuitado = temPrazoAtualizado
-        ? (novoTotal <= 0.005 || novoValorPago >= novoTotal - 0.005)
-        : (pagoEfetivoAnterior > 0.005
-            ? novoValorPago >= novoTotal - 0.005
-            : widget.pedido.quitado);
-
-    final atualizado = widget.pedido.copyWith(
-      itens: _itens,
-      produtoNome: resumoItens,
-      valor: novoTotal,
-      comentario: obs,
-      pagamentosExtras: pagamentosExtrasAtualizados,
-      valorPago: novoValorPago,
-      quitado: novoQuitado,
-      atualizadaEm: DateTime.now().toUtc(),
+    final atualizado = PedidoEdicaoHelper.aplicarEdicaoItens(
+      pedidoOriginal: widget.pedido,
+      itensAtualizados: _itens,
+      novoTotal: _totalCalculado,
+      observacao: obs,
     );
     Navigator.of(context).pop(atualizado);
   }

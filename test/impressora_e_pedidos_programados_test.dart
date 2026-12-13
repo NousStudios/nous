@@ -114,7 +114,8 @@ void main() {
     test('toPedidoLoja copia observacao para comentario, nao injeta Ref Programado na comanda e resolverCliente preserva endereço/telefone', () {
       final prog = criarProgramado();
       final pedido = prog.toPedidoLoja(numero: 7);
-      expect(pedido.comentario, equals('Entregar na portaria'));
+      expect(pedido.comentario, isEmpty);
+      expect(pedido.itens.first.observacao, contains('Entregar na portaria'));
       expect(pedido.comanda, isEmpty);
       expect(pedido.numero, equals(7));
 
@@ -199,7 +200,11 @@ void main() {
       expect(geracao.alterou, isTrue);
       expect(geracao.pedidosGerados.length, equals(1));
       expect(geracao.loja.pedidosLoja.length, equals(1));
-      expect(geracao.loja.pedidosLoja.first.comentario, equals('Entregar na portaria'));
+      expect(geracao.loja.pedidosLoja.first.comentario, isEmpty);
+      expect(
+        geracao.loja.pedidosLoja.first.itens.first.observacao,
+        contains('Entregar na portaria'),
+      );
 
       // Segunda verificação no mesmo dia não deve duplicar
       final geracao2 = PdvPedidosProgramadosHelper.verificarEGerar(geracao.loja);
@@ -216,7 +221,11 @@ void main() {
         progAtualizado,
       );
       expect(resEdicao.loja.pedidosLoja.first.valor, equals(55.0));
-      expect(resEdicao.loja.pedidosLoja.first.comentario, equals('Troco para 100'));
+      expect(resEdicao.loja.pedidosLoja.first.comentario, isEmpty);
+      expect(
+        resEdicao.loja.pedidosLoja.first.itens.first.observacao,
+        contains('Troco para 100'),
+      );
 
       // Pausar pedido programado remove o pedido ainda não aceito (StatusPedido.novo)
       final resPausa = PdvPedidosProgramadosHelper.alternarAtivoPedidoProgramado(

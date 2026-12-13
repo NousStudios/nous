@@ -4,7 +4,6 @@ import 'package:flutter/foundation.dart';
 import 'package:nous/src/core/services/relogio_rede_service.dart';
 import 'package:nous/src/features/delivery/models/configuracao_motorista.dart';
 import 'package:nous/src/features/auth/models/usuario_nous.dart';
-import 'package:nous/src/features/pdv/models/agendamento_funcionamento.dart';
 import 'package:nous/src/features/pdv/models/cargo_loja.dart';
 import 'package:nous/src/features/pdv/models/categoria_loja.dart';
 import 'package:nous/src/features/pdv/models/cliente.dart';
@@ -18,8 +17,8 @@ import 'package:nous/src/features/pdv/models/mesa_loja.dart';
 import 'package:nous/src/features/pdv/models/movimento_estoque.dart';
 import 'package:nous/src/features/pdv/models/pagamento_funcionario.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
-import 'package:nous/src/features/pdv/models/pedido_programado.dart';
 import 'package:nous/src/features/pdv/models/registro_acao.dart';
+import 'package:nous/src/features/pdv/providers/helpers/pdv_agendamentos_mixin.dart';
 import 'package:nous/src/features/pdv/providers/helpers/pdv_consultas_historico_mixin.dart';
 import 'package:nous/src/features/pdv/providers/helpers/pdv_estoque_financeiro_helper.dart';
 import 'package:nous/src/features/pdv/providers/helpers/pdv_gestao_loja_helper.dart';
@@ -28,17 +27,18 @@ import 'package:nous/src/features/pdv/providers/helpers/pdv_lojas_cofre_helper.d
 import 'package:nous/src/features/pdv/providers/helpers/pdv_membros_cargos_helper.dart';
 import 'package:nous/src/features/pdv/providers/helpers/pdv_operacoes_financeiras_mixin.dart';
 import 'package:nous/src/features/pdv/providers/helpers/pdv_operacoes_pedidos_helper.dart';
-import 'package:nous/src/features/pdv/providers/helpers/pdv_pedidos_programados_helper.dart';
 import 'package:nous/src/features/pdv/providers/helpers/pdv_permissoes_helper.dart';
 import 'package:nous/src/features/pdv/providers/helpers/pdv_sessao_rede_helper.dart';
 import 'package:nous/src/features/pdv/providers/helpers/pdv_sincronizacao_dados_helper.dart';
 import 'package:nous/src/features/pdv/services/loja/consolidador_loja_local.dart';
 import 'package:nous/src/features/pdv/services/loja/lojas_excluidas_service.dart';
 import 'package:nous/src/features/pdv/services/lojas_service.dart';
-import 'package:nous/src/features/pdv/services/rede_local/cliente_rede_local.dart';
 
 class PdvProvider extends ChangeNotifier
-    with PdvOperacoesFinanceirasMixin, PdvConsultasHistoricoMixin {
+    with
+        PdvOperacoesFinanceirasMixin,
+        PdvConsultasHistoricoMixin,
+        PdvAgendamentosMixin {
   final List<Loja> _lojas = [];
   String? _cpfAtual;
   bool _modoVisitante = false;
@@ -61,6 +61,7 @@ class PdvProvider extends ChangeNotifier
 
   String? get cpfAtual => _cpfAtual;
   bool get modoVisitante => _modoVisitante;
+  @override
   List<Loja> get lojas => List.unmodifiable(_lojas);
   bool get layoutDesktopGlobal => _layoutDesktopGlobal;
   String get tipoLayoutDesktopGlobal => _tipoLayoutDesktopGlobal;
@@ -667,68 +668,6 @@ class PdvProvider extends ChangeNotifier
         ),
       );
 
-  Future<void> atualizarAgendamentoLoja(
-    String id,
-    AgendamentoFuncionamento agendamento,
-  ) =>
-      _mutarLojaAsync(
-        id,
-        (l) => l.copyWith(
-          agendamento: agendamento,
-          aberta: agendamento.ativo
-              ? agendamento.estaNoPeriodoAtivo(RelogioRedeService.agora())
-              : l.aberta,
-          dadosAtualizadosEm: RelogioRedeService.agora(),
-        ),
-      );
-
-  /// Avalia e aplica agendamentos automáticos (abertura/fechamento de lojas e
-  /// ativação/desativação de itens) para lojas gerenciadas localmente.
-  Future<void> verificarAgendamentosAutomaticos() async {
-    if (ClienteRedeLocal().conectado) return;
-    final agora = RelogioRedeService.agora();
-    final ids = _lojas
-        .where((l) => l.id != idLojaColetivaNous)
-        .map((l) => l.id)
-        .toList();
-    for (final id in ids) {
-      final loja = buscarPorId(id);
-      if (loja == null) continue;
-
-      bool mudou = false;
-      bool novaAberta = loja.aberta;
-      if (loja.agendamento.ativo) {
-        final deviaAbrir = loja.agendamento.estaNoPeriodoAtivo(agora);
-        if (loja.aberta != deviaAbrir) {
-          novaAberta = deviaAbrir;
-          mudou = true;
-        }
-      }
-
-      bool mudouItens = false;
-      final novosItens = loja.itensLoja.map((item) {
-        if (!item.agendamento.ativo) return item;
-        final deviaAtivar = item.agendamento.estaNoPeriodoAtivo(agora);
-        if (item.ativo != deviaAtivar) {
-          mudouItens = true;
-          return item.copyWith(ativo: deviaAtivar);
-        }
-        return item;
-      }).toList();
-
-      if (mudou || mudouItens) {
-        await _mutarLojaAsync(
-          id,
-          (l) => l.copyWith(
-            aberta: novaAberta,
-            itensLoja: mudouItens ? novosItens : l.itensLoja,
-            dadosAtualizadosEm: RelogioRedeService.agora(),
-          ),
-        );
-      }
-    }
-  }
-
   void atualizarAcoes(String id, List<RegistroAcao> acoes) =>
       _mutarLoja(id, (l) => l.copyWith(acoes: acoes));
 
@@ -744,6 +683,13 @@ class PdvProvider extends ChangeNotifier
   @override
   void mutarLojaInterno(String lojaId, Loja? Function(Loja) mutador) =>
       _mutarLoja(lojaId, mutador);
+
+  @override
+  Future<void> salvarEAtualizarInterno(
+    Loja atualizada, {
+    bool enfileirar = true,
+  }) =>
+      _salvarEAtualizar(atualizada, enfileirar: enfileirar);
 
   @override
   Future<void> mutarLojaAsyncInterno(
@@ -803,49 +749,4 @@ class PdvProvider extends ChangeNotifier
     notifyListeners();
     await PdvLojasCofreHelper.processarSaidaLoja(loja: loja, cpfUsuario: cpf);
   }
-
-  List<PedidoProgramado> pedidosProgramadosDoDia(String lojaId, [DateTime? data]) =>
-      PdvPedidosProgramadosHelper.pedidosProgramadosDoDia(buscarPorId(lojaId), data);
-
-  Future<void> adicionarPedidoProgramado(String lojaId, PedidoProgramado pedido) =>
-      PdvOperacoesPedidosHelper.adicionarPedidoProgramado(
-        lojaId: lojaId, pedido: pedido, mutarLojaAsync: _mutarLojaAsync,
-        verificarEGerar: verificarEGerarPedidosProgramados,
-      );
-
-  Future<void> editarItensEObservacaoPedido(
-    String lojaId,
-    PedidoLoja pedidoAtualizado,
-  ) =>
-      PdvOperacoesPedidosHelper.editarItensEObservacaoPedido(
-        loja: buscarPorId(lojaId),
-        lojaId: lojaId,
-        pedidoAtualizado: pedidoAtualizado,
-        salvarEAtualizar: _salvarEAtualizar,
-      );
-
-  Future<void> atualizarPedidoProgramado(String lojaId, PedidoProgramado pedido) =>
-      PdvOperacoesPedidosHelper.atualizarPedidoProgramado(
-        loja: buscarPorId(lojaId), pedido: pedido,
-        salvarEAtualizar: _salvarEAtualizar,
-        verificarEGerar: verificarEGerarPedidosProgramados,
-      );
-
-  Future<void> removerPedidoProgramado(String lojaId, String pedidoId) =>
-      PdvOperacoesPedidosHelper.removerPedidoProgramado(
-        loja: buscarPorId(lojaId), pedidoId: pedidoId,
-        salvarEAtualizar: _salvarEAtualizar,
-      );
-
-  Future<void> alternarAtivoPedidoProgramado(String lojaId, String pedidoId) =>
-      PdvOperacoesPedidosHelper.alternarAtivoPedidoProgramado(
-        loja: buscarPorId(lojaId), pedidoId: pedidoId,
-        salvarEAtualizar: _salvarEAtualizar,
-        verificarEGerar: verificarEGerarPedidosProgramados,
-      );
-
-  Future<bool> verificarEGerarPedidosProgramados(String lojaId) =>
-      PdvOperacoesPedidosHelper.verificarEGerarPedidosProgramados(
-        loja: buscarPorId(lojaId), salvarEAtualizar: _salvarEAtualizar,
-      );
 }
