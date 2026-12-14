@@ -40,6 +40,8 @@ class TimelinePublicacoesService {
     String itemLojaPrecoTag = '',
     String capaCaminho = '',
     String cifraLetra = '',
+    String entidadeCompartilhadaTipo = '',
+    String entidadeCompartilhadaId = '',
     VoidCallback? onNotificar,
   }) async {
     final agora = DateTime.now();
@@ -74,6 +76,8 @@ class TimelinePublicacoesService {
       itemLojaPrecoTag: itemLojaPrecoTag,
       capaCaminho: capaCaminho,
       cifraLetra: cifraLetra,
+      entidadeCompartilhadaTipo: entidadeCompartilhadaTipo,
+      entidadeCompartilhadaId: entidadeCompartilhadaId,
       criadaEm: agora,
       atualizadaEm: agora,
     );

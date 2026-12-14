@@ -3,7 +3,7 @@ description: "Um novo projeto Flutter."
 
 publish_to: 'none'
 
-version: 1.1.98+200
+version: 1.1.99+201
 
 environment:
   sdk: ^3.11.4
@@ -11,8 +11,6 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  google_fonts: ^6.1.0
-  flex_color_picker: ^3.6.0
   cupertino_icons: ^1.0.8
   flutter_colorpicker: ^1.1.0
   shared_preferences: ^2.2.0

@@ -2,7 +2,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:nous/src/core/services/assinatura_rede_service.dart';
 import 'package:nous/src/core/services/atualizacao_service.dart';
+import 'package:nous/src/core/services/criptografia_service.dart';
 import 'package:nous/src/core/services/preferencias_soberanas_service.dart';
 import 'package:nous/src/features/auth/services/contas_nous_service.dart';
 
@@ -47,18 +49,28 @@ class GerenciadorDispositivoLocal {
     if (ws != null && estaConectado) {
       try {
         String? nomeUsuario;
-        if (cpfLogado != null && cpfLogado.isNotEmpty) {
-          final conta = await ContasNousService.buscarPorCpf(cpfLogado);
+        String? chavePub;
+        final cpfLimpo = (cpfLogado ?? '').replaceAll(RegExp(r'\D'), '');
+        if (cpfLimpo.isNotEmpty) {
+          final conta = await ContasNousService.buscarPorCpf(cpfLimpo);
           nomeUsuario = conta?.nome;
+          chavePub = conta?.chavePublica.isNotEmpty == true
+              ? conta!.chavePublica
+              : await CriptografiaService.obterOuGerarChavePublica(cpfLimpo);
         }
-        ws.add(jsonEncode({
+        final base = <String, dynamic>{
           'tipo': 'identificacao',
           'nomeDispositivo': _nomeDispositivo,
           'cpf': cpfLogado,
           'nomeUsuario': nomeUsuario,
+          if (chavePub != null && chavePub.isNotEmpty) 'chavePublica': chavePub,
           'versaoApp': AtualizacaoService.versaoAtual,
           'buildApp': AtualizacaoService.buildAtual,
-        }));
+        };
+        final payload = cpfLimpo.length == 11
+            ? await AssinaturaRedeService.assinarPayload(base, cpfLimpo)
+            : base;
+        ws.add(jsonEncode(payload));
       } catch (_) {}
     }
   }

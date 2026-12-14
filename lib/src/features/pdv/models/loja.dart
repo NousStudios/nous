@@ -125,6 +125,24 @@ class Loja {
         cat.contains('coletivo');
   }
 
+  /// Rótulo contextual da aba principal da vitrine pública deste perfil.
+  String get rotuloAbaPrincipalVitrine {
+    if (ehEducacao) return 'Cursos';
+    if (ehSaude) return 'Consultas';
+    if (ehFretesEViagens) return 'Fretes';
+    if (ehServicoPublico) return 'Serviços';
+    if (ehRestaurante) return 'Cardápio';
+    return 'Compras';
+  }
+
+  /// Rótulo contextual do contador de ofertas no cabeçalho público.
+  String get rotuloContagemItensVitrine {
+    if (ehEducacao) return 'Cursos';
+    if (ehSaude) return 'Agendas';
+    if (ehRestaurante) return 'Pratos';
+    return 'Itens';
+  }
+
   List<MesaLoja> get mesasAtivas =>
       mesas.where((m) => !m.excluido).toList();
 

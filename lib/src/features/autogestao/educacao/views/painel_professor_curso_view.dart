@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
-import 'package:nous/src/core/utils/formatadores_br.dart';
 import 'package:nous/src/core/widgets/card_hover_nous.dart';
 import 'package:nous/src/core/widgets/custom_app_bar.dart';
 import 'package:nous/src/core/widgets/estado_vazio_container.dart';
@@ -10,13 +9,14 @@ import 'package:nous/src/features/autogestao/educacao/models/curso_autogerido.da
 import 'package:nous/src/features/autogestao/educacao/services/educacao_service.dart';
 import 'package:nous/src/features/autogestao/educacao/views/dialogs/dialog_professor_acoes_curso.dart';
 import 'package:nous/src/features/autogestao/educacao/views/sala_curso_view.dart';
+import 'package:nous/src/features/autogestao/educacao/views/widgets/painel_professor_curso_secoes_widget.dart';
 import 'package:nous/src/features/chat/models/chamada_sessao.dart';
 import 'package:nous/src/features/chat/services/chamada_webrtc_service.dart';
 import 'package:nous/src/features/chat/views/chamada_ativa_view.dart';
 import 'package:nous/src/features/pdv/views/agora_digital_view.dart';
 
 /// Painel de gestão do curso pelo Professor:
-/// módulos, aulas, transmissão de calendário, lançamento de notas sigilosas,
+/// descrições completas, módulos, aulas, remoções, calendário, notas sigilosas,
 /// relatórios públicos da turma e aula ao vivo com tela compartilhada.
 class PainelProfessorCursoView extends StatefulWidget {
   final String cursoId;
@@ -50,6 +50,20 @@ class _PainelProfessorCursoViewState extends State<PainelProfessorCursoView> {
     final c = await EducacaoService.obterPorId(widget.cursoId);
     if (!mounted) return;
     setState(() => _curso = c);
+  }
+
+  Future<void> _excluirCurso(AppTheme theme, CursoAutogerido curso) async {
+    final ok = await PainelProfessorCursoSecoesWidget.confirmarRemocao(
+      context,
+      theme,
+      titulo: 'Excluir Curso',
+      mensagem:
+          'Deseja realmente excluir o curso "${curso.titulo}"? Ele deixará de aparecer para novos alunos.',
+      rotuloBotao: 'Excluir Curso',
+    );
+    if (!ok) return;
+    await EducacaoService.excluirCurso(curso.id);
+    if (mounted) Navigator.of(context).pop();
   }
 
   Future<void> _iniciarAulaAoVivo(CursoAutogerido curso) async {
@@ -110,6 +124,70 @@ class _PainelProfessorCursoViewState extends State<PainelProfessorCursoView> {
                     controller: _scrollController,
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
                     children: [
+                      CardHoverNous(
+                        theme: theme,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        curso.titulo,
+                                        style: theme.getTextStyle(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.bold,
+                                          color: theme.textColor,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 3),
+                                      Text(
+                                        '${curso.tema} • ${curso.rotuloFinanciamento}'
+                                        '${curso.valorCurso > 0 ? ' • R\$ ${curso.valorCurso.toStringAsFixed(2).replaceAll('.', ',')}' : ''}',
+                                        style: theme.getTextStyle(
+                                          fontSize: 12,
+                                          color: theme.secondaryTextColor,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                TextButton.icon(
+                                  onPressed: () => _excluirCurso(theme, curso),
+                                  icon: Icon(
+                                    Icons.delete_outline,
+                                    size: 16,
+                                    color: theme.dangerColor,
+                                  ),
+                                  label: Text(
+                                    'Excluir Curso',
+                                    style: theme.getTextStyle(
+                                      fontSize: 12,
+                                      color: theme.dangerColor,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            if (curso.descricao.trim().isNotEmpty) ...[
+                              const SizedBox(height: 8),
+                              Text(
+                                curso.descricao.trim(),
+                                style: theme.getTextStyle(
+                                  fontSize: 13,
+                                  color: theme.textColor,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 12),
                       Wrap(
                         spacing: 8,
                         runSpacing: 8,
@@ -255,72 +333,11 @@ class _PainelProfessorCursoViewState extends State<PainelProfessorCursoView> {
                         ),
                       ),
                       const SizedBox(height: 8),
-                      if (curso.modulos.isEmpty)
-                        EstadoVazioContainer(
-                          theme: theme,
-                          mensagem: 'Crie o primeiro módulo para estruturar as aulas.',
-                        )
-                      else
-                        ...curso.modulos.map((m) {
-                          return Padding(
-                            padding: const EdgeInsets.only(bottom: 10),
-                            child: CardHoverNous(
-                              theme: theme,
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          '${m.titulo} (${m.aulas.length} aula(s))',
-                                          style: theme.getTextStyle(
-                                            fontSize: 14,
-                                            fontWeight: FontWeight.bold,
-                                            color: theme.textColor,
-                                          ),
-                                        ),
-                                      ),
-                                      TextButton.icon(
-                                        onPressed: () =>
-                                            DialogProfessorAcoesCurso
-                                                .adicionarAula(
-                                          context,
-                                          theme: theme,
-                                          cursoId: curso.id,
-                                          moduloId: m.id,
-                                        ),
-                                        icon: Icon(
-                                          Icons.add,
-                                          size: 15,
-                                          color: theme.textColor,
-                                        ),
-                                        label: Text(
-                                          'Aula',
-                                          style: theme.getTextStyle(
-                                            fontSize: 12,
-                                            color: theme.textColor,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  for (final a in m.aulas)
-                                    Padding(
-                                      padding: const EdgeInsets.only(top: 4),
-                                      child: Text(
-                                        '• ${a.titulo} (${a.tipoMidia.name.toUpperCase()} • ${a.duracaoMinutos} min)',
-                                        style: theme.getTextStyle(
-                                          fontSize: 12,
-                                          color: theme.secondaryTextColor,
-                                        ),
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            ),
-                          );
-                        }),
+                      ...PainelProfessorCursoSecoesWidget.buildModulos(
+                        context: context,
+                        theme: theme,
+                        curso: curso,
+                      ),
                       const SizedBox(height: 16),
                       Text(
                         'Alunos Matriculados e Notas Privadas (${curso.alunosMatriculadosCpfs.length})',
@@ -406,27 +423,26 @@ class _PainelProfessorCursoViewState extends State<PainelProfessorCursoView> {
                         ),
                       ),
                       const SizedBox(height: 8),
-                      if (curso.eventosCalendario.isEmpty)
-                        EstadoVazioContainer(
-                          theme: theme,
-                          mensagem: 'Nenhum evento agendado ainda.',
-                        )
-                      else
-                        ...curso.eventosCalendario.map(
-                          (ev) => Padding(
-                            padding: const EdgeInsets.only(bottom: 6),
-                            child: CardHoverNous(
-                              theme: theme,
-                              child: Text(
-                                '${ev.titulo} • ${FormatadoresBr.dataHora(ev.dataHoraInicio)}',
-                                style: theme.getTextStyle(
-                                  fontSize: 12.5,
-                                  color: theme.textColor,
-                                ),
-                              ),
-                            ),
-                          ),
+                      ...PainelProfessorCursoSecoesWidget.buildCronograma(
+                        context: context,
+                        theme: theme,
+                        curso: curso,
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        'Relatórios Publicados (${curso.relatoriosTurma.length})',
+                        style: theme.getTextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.bold,
+                          color: theme.textColor,
                         ),
+                      ),
+                      const SizedBox(height: 8),
+                      ...PainelProfessorCursoSecoesWidget.buildRelatorios(
+                        context: context,
+                        theme: theme,
+                        curso: curso,
+                      ),
                     ],
                   ),
                 ),

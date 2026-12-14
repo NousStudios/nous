@@ -3,7 +3,9 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nous/src/core/services/assinatura_rede_service.dart';
 import 'package:nous/src/core/services/banco_dados_service.dart';
+import 'package:nous/src/core/services/criptografia_service.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
 import 'package:nous/src/features/pdv/models/cliente.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
@@ -262,8 +264,24 @@ void main() {
       });
 
       try {
-        wsMembro.add(jsonEncode({'tipo': 'identificacao', 'cpf': cpfMembro, 'nomeUsuario': 'Membro WS', 'nomeDispositivo': 'TermMembroWS'}));
-        wsCliente.add(jsonEncode({'tipo': 'identificacao', 'cpf': cpfVisitante, 'nomeUsuario': 'Cliente WS', 'nomeDispositivo': 'TermClienteWS'}));
+        final pubMembro =
+            await CriptografiaService.obterOuGerarChavePublica(cpfMembro);
+        final pubVisitante =
+            await CriptografiaService.obterOuGerarChavePublica(cpfVisitante);
+        wsMembro.add(jsonEncode(await AssinaturaRedeService.assinarPayload({
+          'tipo': 'identificacao',
+          'cpf': cpfMembro,
+          'chavePublica': pubMembro,
+          'nomeUsuario': 'Membro WS',
+          'nomeDispositivo': 'TermMembroWS',
+        }, cpfMembro)));
+        wsCliente.add(jsonEncode(await AssinaturaRedeService.assinarPayload({
+          'tipo': 'identificacao',
+          'cpf': cpfVisitante,
+          'chavePublica': pubVisitante,
+          'nomeUsuario': 'Cliente WS',
+          'nomeDispositivo': 'TermClienteWS',
+        }, cpfVisitante)));
         await Future.delayed(const Duration(milliseconds: 150));
         eventosMembro.clear();
         eventosCliente.clear();

@@ -104,4 +104,82 @@ class ValidadoresDocumentosBr {
     if (d.length != 11) return cpf;
     return '${d.substring(0, 3)}.${d.substring(3, 6)}.${d.substring(6, 9)}-${d.substring(9, 11)}';
   }
+
+  static const Set<String> _ufsBrasil = {
+    'AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO',
+    'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR', 'PE', 'PI',
+    'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO',
+  };
+
+  static const Set<String> _conselhosOficiais = {
+    'CRM', 'CRP', 'COREN', 'CREFITO', 'CRO', 'CRF', 'CRN',
+    'CREF', 'CRMV', 'CRBIO', 'CRESS', 'OAB', 'CREA', 'CAU',
+    'CRC', 'MEC',
+  };
+
+  /// Valida estruturalmente registros profissionais brasileiros (ex.: `CRM/SP 123456`,
+  /// `CRP-06 12345`, `OAB/RJ 123456`, `COREN-MG 654321`).
+  ///
+  /// Não bloqueia registros comunitários ou diplomas sem conselho; apenas
+  /// identifica se o texto segue um padrão oficial reconhecível.
+  static ({
+    bool formatoOficialReconhecido,
+    String conselho,
+    String uf,
+    String resumo,
+  }) validarRegistroConselho(String valor) {
+    final bruto = valor.trim().toUpperCase();
+    if (bruto.isEmpty) {
+      return (
+        formatoOficialReconhecido: false,
+        conselho: '',
+        uf: '',
+        resumo: 'Informe um registro ou comprovante comunitário.',
+      );
+    }
+
+    // Padrão comum: CONSELHO[/ ou - ou espaço]UF[/ ou - ou espaço]NUMERO[letra opcional]
+    final matchUf = RegExp(
+      r'^([A-Z]{2,8})\s*[-/ ]?\s*([A-Z]{2})\s*[-/ :]?\s*(\d{4,8})([A-Z]?)$',
+    ).firstMatch(bruto);
+    if (matchUf != null) {
+      final conselho = matchUf.group(1)!;
+      final uf = matchUf.group(2)!;
+      final numero = matchUf.group(3)!;
+      if (_conselhosOficiais.contains(conselho) && _ufsBrasil.contains(uf)) {
+        return (
+          formatoOficialReconhecido: true,
+          conselho: conselho,
+          uf: uf,
+          resumo: 'Padrão oficial reconhecido: $conselho/$uf $numero',
+        );
+      }
+    }
+
+    // Padrão regional numérico (ex.: CRP 06/12345, CREFITO-3 12345-F)
+    final matchRegional = RegExp(
+      r'^([A-Z]{2,8})\s*[-/ ]?\s*(\d{1,2})\s*[-/ ]\s*(\d{4,8})(?:-?[A-Z])?$',
+    ).firstMatch(bruto);
+    if (matchRegional != null) {
+      final conselho = matchRegional.group(1)!;
+      final regiao = matchRegional.group(2)!;
+      final numero = matchRegional.group(3)!;
+      if (_conselhosOficiais.contains(conselho)) {
+        return (
+          formatoOficialReconhecido: true,
+          conselho: conselho,
+          uf: regiao,
+          resumo: 'Padrão regional reconhecido: $conselho-$regiao $numero',
+        );
+      }
+    }
+
+    return (
+      formatoOficialReconhecido: false,
+      conselho: '',
+      uf: '',
+      resumo:
+          'Registro comunitário/livre. Para conselho oficial, use ex.: CRM/SP 123456',
+    );
+  }
 }

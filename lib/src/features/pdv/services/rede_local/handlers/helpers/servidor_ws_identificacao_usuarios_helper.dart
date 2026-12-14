@@ -110,6 +110,64 @@ class ServidorWsIdentificacaoUsuariosHelper {
     final terminal = ctx.terminaisWs[ws];
     if (terminal == null) return;
 
+    final cpfLimpoIdent = (cpf ?? '').replaceAll(RegExp(r'\D'), '');
+    if (cpfLimpoIdent.length == 11) {
+      final contaLocal = await ContasNousService.buscarPorCpf(cpfLimpoIdent);
+      final exigeChaveLocal =
+          contaLocal != null && contaLocal.chavePublica.trim().isNotEmpty;
+      final okAssinatura = await AssinaturaRedeService.verificarPayload(
+        dados,
+        exigirAssinatura: true,
+        exigirChavePublica: exigeChaveLocal,
+      );
+      if (!okAssinatura) {
+        debugPrint(
+          '[ServidorRedeLocal] Identificação rejeitada (assinatura Ed25519 inválida ou ausente) para CPF $cpfLimpoIdent.',
+        );
+        try {
+          ws.add(jsonEncode({
+            'tipo': 'identificacao_rejeitada',
+            'motivo': 'Assinatura Ed25519 inválida ou ausente para o CPF informado.',
+          }));
+        } catch (_) {}
+        return;
+      }
+
+      // Se a conta ainda não tinha chave pública conhecida no servidor, mas o
+      // cliente enviou sua chavePublica no aperto de mão, verifica o vínculo
+      // criptográfico direto com a assinatura recebida (TOFU verificado).
+      if (!exigeChaveLocal) {
+        final chaveAnunciada = (dados['chavePublica'] as String? ?? '').trim();
+        final assinatura = (dados['assinaturaEd25519'] as String? ?? '').trim();
+        final assinadoEm = (dados['assinadoEm'] as String? ?? '').trim();
+        if (chaveAnunciada.isNotEmpty) {
+          final copia = Map<String, dynamic>.from(dados)
+            ..remove('assinaturaEd25519')
+            ..remove('assinanteCpf')
+            ..remove('assinadoEm');
+          final msgCanonica =
+              '${copia['tipo'] ?? ''}|$cpfLimpoIdent|$assinadoEm|${jsonEncode(copia)}';
+          final okChaveAnunciada = await CriptografiaService.verificarAssinatura(
+            mensagem: msgCanonica,
+            assinaturaHex: assinatura,
+            chavePublicaHex: chaveAnunciada,
+          );
+          if (!okChaveAnunciada) {
+            debugPrint(
+              '[ServidorRedeLocal] Identificação rejeitada: chavePublica anunciada não confere com assinatura ($cpfLimpoIdent).',
+            );
+            try {
+              ws.add(jsonEncode({
+                'tipo': 'identificacao_rejeitada',
+                'motivo': 'Chave pública anunciada incompatível com a assinatura.',
+              }));
+            } catch (_) {}
+            return;
+          }
+        }
+      }
+    }
+
     if (nome != null && nome.trim().isNotEmpty) {
       terminal.nome = nome.trim();
     }

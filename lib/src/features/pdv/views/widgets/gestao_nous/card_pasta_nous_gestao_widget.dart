@@ -153,6 +153,16 @@ class _CardPastaNousGestaoWidgetState extends State<CardPastaNousGestaoWidget> {
               ),
             ),
           ),
+          if ((_pastaNous?.descricao.trim() ?? '').isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Text(
+              _pastaNous!.descricao.trim(),
+              style: theme.getTextStyle(
+                fontSize: 12.5,
+                color: theme.secondaryTextColor,
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
           Row(
             children: [

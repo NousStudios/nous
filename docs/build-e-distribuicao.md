@@ -2,7 +2,7 @@
 
 ## 1. Versão
 
-- Fonte da verdade: `pubspec.yaml` (`version:`). Hoje **v1.1.98+200**.
+- Fonte da verdade: `pubspec.yaml` (`version:`). Hoje **v1.1.99+201**.
 - **Regra de incremento de versão (limite 99 por casa):** cada casa semântica (`MAJOR.MINOR.PATCH`) vai de `0` até `99`. Quando o `PATCH` chega em `99`, o próximo ciclo avança o `MINOR` e reinicia o `PATCH` em `0` (ex.: `1.0.99` → `1.1.0`, `1.1.1`, `1.1.2`... até `1.1.99` → `1.2.0`), mantendo o `+build` sempre crescente.
 - O nome dos arquivos em `dist/` utiliza o padrão versionado `Nous_Instalador_v${versao}_Versao_Teste.exe` e `Nous_Android_v${versao}_Versao_Teste.apk`.
 - Ao subir a versão, o `gerar_instalador.ps1` sincroniza `AtualizacaoService.dart` antes de compilar.
@@ -52,4 +52,4 @@ Ordem: `AtualizacaoService.inicializar()` → `BancoDadosService.inicializar()` 
 
 ## 7. Dependências principais (`pubspec.yaml`)
 
-`provider`, `sqflite_common_ffi`, `sqlite3_flutter_libs`, `shared_preferences`, `path_provider`, `path`, `ffi`, `file_selector`, `printing`, `pdf`, `audioplayers`, `google_fonts`, `flex_color_picker`, `flutter_colorpicker`. Assets: `assets/images/`, `assets/icons/`, `assets/sounds/`, fonte `Belleza`. Não adicionar pacotes sem alinhamento prévio.
+`provider`, `sqflite_common_ffi`, `sqlite3_flutter_libs`, `shared_preferences`, `path_provider`, `path`, `ffi`, `file_selector`, `printing`, `pdf`, `audioplayers`, `flutter_colorpicker`. Assets: `assets/images/`, `assets/icons/`, `assets/sounds/`, fonte `Belleza`. Não adicionar pacotes sem alinhamento prévio.

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -5,6 +7,7 @@ import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/features/autogestao/models/pasta_social.dart';
 import 'package:nous/src/features/autogestao/models/servico_publico_item.dart';
 import 'package:nous/src/features/autogestao/models/voto_projeto.dart';
+import 'package:nous/src/features/autogestao/services/publicacao_entidade_social_helper.dart';
 import 'package:nous/src/features/busca/models/projeto_comunitario.dart';
 import 'package:nous/src/features/busca/services/projetos_comunitarios_service.dart';
 import 'package:nous/src/features/pdv/services/imagem_service.dart';
@@ -284,6 +287,11 @@ class _DialogCriarProjetoSocialState extends State<DialogCriarProjetoSocial> {
             );
 
       await ProjetosComunitariosService.salvar(projeto);
+      if (widget.projetoExistente == null) {
+        unawaited(
+          PublicacaoEntidadeSocialHelper.publicarProjetoAutomaticamente(projeto),
+        );
+      }
       if (mounted) Navigator.of(context).pop(projeto);
     } finally {
       if (mounted) setState(() => _salvando = false);

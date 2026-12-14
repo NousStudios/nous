@@ -179,7 +179,7 @@ class VitrineCabecalhoPublicoWidget extends StatelessWidget {
                       loja.categoriasLoja.expand((c) => c.itemIds).toSet();
                   return '${loja.itensLoja.where((i) => !i.oculto || idsEmCat.contains(i.id)).length}';
                 }(),
-                rotulo: 'Itens',
+                rotulo: loja.rotuloContagemItensVitrine,
               ),
               MetricaPerfilPublico(
                 valor: '$totalPostsLoja',
@@ -474,7 +474,7 @@ class VitrineCabecalhoPublicoWidget extends StatelessWidget {
                         ),
                         onPressed: onSelecionarCompras,
                         child: Text(
-                          'Compras',
+                          loja.rotuloAbaPrincipalVitrine,
                           style: theme.getTextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.bold,

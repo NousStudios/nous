@@ -74,6 +74,8 @@ class TimelineService {
     String itemLojaPrecoTag = '',
     String capaCaminho = '',
     String cifraLetra = '',
+    String entidadeCompartilhadaTipo = '',
+    String entidadeCompartilhadaId = '',
   }) => TimelinePublicacoesService.criarPublicacao(
         autorCpf: autorCpf, autorNome: autorNome, autorFoto: autorFoto,
         tipo: tipo, texto: texto, midias: midias,
@@ -84,6 +86,8 @@ class TimelineService {
         lojaIdTag: lojaIdTag, itemLojaIdTag: itemLojaIdTag,
         itemLojaNomeTag: itemLojaNomeTag, itemLojaPrecoTag: itemLojaPrecoTag,
         capaCaminho: capaCaminho, cifraLetra: cifraLetra,
+        entidadeCompartilhadaTipo: entidadeCompartilhadaTipo,
+        entidadeCompartilhadaId: entidadeCompartilhadaId,
         onNotificar: notificarAlteracao,
       );
 

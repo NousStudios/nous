@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -8,6 +9,8 @@ import 'package:nous/src/features/autogestao/educacao/models/curso_autogerido.da
 import 'package:nous/src/features/autogestao/models/atuacao_cargo_publico.dart';
 import 'package:nous/src/features/autogestao/models/prestador_servico_publico.dart';
 import 'package:nous/src/features/autogestao/services/atuacao_cargos_service.dart';
+import 'package:nous/src/features/autogestao/services/publicacao_entidade_social_helper.dart';
+import 'package:nous/src/features/autogestao/services/sigilo_e2ee_service.dart';
 import 'package:nous/src/features/busca/models/projeto_comunitario.dart';
 import 'package:nous/src/features/busca/services/projetos_comunitarios_service.dart';
 import 'package:nous/src/features/chat/services/comunidade_chat_service.dart';
@@ -62,7 +65,10 @@ class EducacaoService {
     return res;
   }
 
-  static Future<CursoAutogerido?> obterPorId(String id) async {
+  static Future<CursoAutogerido?> obterPorId(
+    String id, {
+    String? cpfVisualizador,
+  }) async {
     final db = await _db();
     final rows = await db.query(
       'cursos_autogeridos',
@@ -72,9 +78,21 @@ class EducacaoService {
     );
     if (rows.isEmpty) return null;
     try {
-      return CursoAutogerido.fromJson(
+      final curso = CursoAutogerido.fromJson(
         jsonDecode(rows.first['dados_json'] as String) as Map<String, dynamic>,
       );
+      if (cpfVisualizador != null &&
+          cpfVisualizador.trim().isNotEmpty &&
+          curso.notasPrivadas.isNotEmpty) {
+        final decifradas =
+            await SigiloE2eeService.decifrarNotasParaVisualizador(
+          curso.notasPrivadas,
+          professorCpf: curso.professorCpf,
+          visualizadorCpf: cpfVisualizador,
+        );
+        return curso.copyWith(notasPrivadas: decifradas);
+      }
+      return curso;
     } catch (_) {
       return null;
     }
@@ -170,7 +188,113 @@ class EducacaoService {
           'Publicou o curso "${curso.titulo}" (${curso.tema}) — ${curso.rotuloFinanciamento}.',
       referenciaEntidadeId: curso.id,
     );
+    unawaited(
+      PublicacaoEntidadeSocialHelper.publicarCursoAutomaticamente(curso),
+    );
     return curso;
+  }
+
+  /// Exclusão lógica de um curso (propagada via rede local).
+  static Future<void> excluirCurso(String cursoId) async {
+    final curso = await obterPorId(cursoId);
+    if (curso == null) return;
+    await salvarCurso(
+      curso.copyWith(excluido: true, atualizadaEm: DateTime.now()),
+    );
+  }
+
+  /// Remove um módulo completo do curso.
+  static Future<CursoAutogerido?> removerModulo({
+    required String cursoId,
+    required String moduloId,
+  }) async {
+    final curso = await obterPorId(cursoId);
+    if (curso == null) return null;
+    final atualizados = curso.modulos.where((m) => m.id != moduloId).toList();
+    final atualizado = curso.copyWith(
+      modulos: atualizados,
+      atualizadaEm: DateTime.now(),
+    );
+    await salvarCurso(atualizado);
+    return atualizado;
+  }
+
+  /// Remove uma aula específica de um módulo.
+  static Future<CursoAutogerido?> removerAula({
+    required String cursoId,
+    required String moduloId,
+    required String aulaId,
+  }) async {
+    final curso = await obterPorId(cursoId);
+    if (curso == null) return null;
+    final modulos = curso.modulos.map((m) {
+      if (m.id != moduloId) return m;
+      return m.copyWith(
+        aulas: m.aulas.where((a) => a.id != aulaId).toList(),
+      );
+    }).toList();
+    final atualizado = curso.copyWith(
+      modulos: modulos,
+      atualizadaEm: DateTime.now(),
+    );
+    await salvarCurso(atualizado);
+    return atualizado;
+  }
+
+  /// Atualiza uma aula (texto/descrição ou remoção do arquivo/mídia anexo).
+  static Future<CursoAutogerido?> atualizarAula({
+    required String cursoId,
+    required String moduloId,
+    required AulaCurso aulaAtualizada,
+  }) async {
+    final curso = await obterPorId(cursoId);
+    if (curso == null) return null;
+    final modulos = curso.modulos.map((m) {
+      if (m.id != moduloId) return m;
+      return m.copyWith(
+        aulas: m.aulas
+            .map((a) => a.id == aulaAtualizada.id ? aulaAtualizada : a)
+            .toList(),
+      );
+    }).toList();
+    final atualizado = curso.copyWith(
+      modulos: modulos,
+      atualizadaEm: DateTime.now(),
+    );
+    await salvarCurso(atualizado);
+    return atualizado;
+  }
+
+  /// Remove um evento do calendário da turma.
+  static Future<CursoAutogerido?> removerEventoCalendario({
+    required String cursoId,
+    required String eventoId,
+  }) async {
+    final curso = await obterPorId(cursoId);
+    if (curso == null) return null;
+    final atualizado = curso.copyWith(
+      eventosCalendario:
+          curso.eventosCalendario.where((e) => e.id != eventoId).toList(),
+      atualizadaEm: DateTime.now(),
+    );
+    await salvarCurso(atualizado);
+    return atualizado;
+  }
+
+  /// Remove um relatório publicado da turma.
+  static Future<CursoAutogerido?> removerRelatorioTurma({
+    required String cursoId,
+    required String relatorioId,
+  }) async {
+    final curso = await obterPorId(cursoId);
+    if (curso == null) return null;
+    final atualizado = curso.copyWith(
+      relatoriosTurma:
+          curso.relatoriosTurma.where((r) => r.id != relatorioId).toList(),
+      atualizadaEm: DateTime.now(),
+    );
+    await salvarCurso(atualizado);
+    return atualizado;
   }
 
   static Future<void> salvarCurso(
@@ -379,6 +503,11 @@ class EducacaoService {
   }) async {
     final curso = await obterPorId(cursoId);
     if (curso == null) return null;
+    final parecerProtegido = await SigiloE2eeService.cifrarParecerNota(
+      parecerProfessor.trim(),
+      meuCpf: curso.professorCpf,
+      outroCpf: alunoCpf,
+    );
     final registro = NotaAvaliacaoAluno(
       id: 'nota_${DateTime.now().microsecondsSinceEpoch}',
       alunoCpf: ValidadoresDocumentosBr.normalizarCpf(alunoCpf),
@@ -386,7 +515,7 @@ class EducacaoService {
       tituloAtividade: tituloAtividade.trim(),
       nota: nota,
       notaMaxima: notaMaxima,
-      parecerProfessor: parecerProfessor.trim(),
+      parecerProfessor: parecerProtegido,
       dataRegistro: DateTime.now(),
     );
     final atualizado = curso.copyWith(
@@ -395,6 +524,19 @@ class EducacaoService {
     );
     await salvarCurso(atualizado);
     return atualizado;
+  }
+
+  /// Decifra as notas visíveis ao [cpfVisualizador] (professor ou aluno).
+  static Future<List<NotaAvaliacaoAluno>> notasDecifradasParaUsuario(
+    CursoAutogerido curso,
+    String cpfVisualizador,
+  ) async {
+    final visiveis = curso.notasVisiveisPara(cpfVisualizador);
+    return SigiloE2eeService.decifrarNotasParaVisualizador(
+      visiveis,
+      professorCpf: curso.professorCpf,
+      visualizadorCpf: cpfVisualizador,
+    );
   }
 
   static Future<CursoAutogerido?> publicarRelatorioTurma({

@@ -364,7 +364,39 @@ class _DialogHabilitarPrestadorState extends State<DialogHabilitarPrestador> {
             controller: _registroCtrl,
             label: widget.servico.rotuloRegistroOficial,
             obrigatorio: true,
+            onChanged: (_) => setState(() {}),
           ),
+          if (_registroCtrl.text.trim().isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Builder(
+              builder: (_) {
+                final check = ValidadoresDocumentosBr.validarRegistroConselho(
+                  _registroCtrl.text,
+                );
+                return Row(
+                  children: [
+                    Icon(
+                      check.formatoOficialReconhecido
+                          ? Icons.verified_outlined
+                          : Icons.info_outline,
+                      size: 13,
+                      color: theme.secondaryTextColor,
+                    ),
+                    const SizedBox(width: 5),
+                    Expanded(
+                      child: Text(
+                        check.resumo,
+                        style: theme.getTextStyle(
+                          fontSize: 11,
+                          color: theme.secondaryTextColor,
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ],
           const SizedBox(height: 10),
           ThemedTextField(
             theme: theme,

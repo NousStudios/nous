@@ -1,18 +1,24 @@
 import 'package:flutter/material.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/core/widgets/card_hover_nous.dart';
+import 'package:nous/src/features/autogestao/educacao/models/curso_autogerido.dart';
+import 'package:nous/src/features/autogestao/educacao/services/educacao_service.dart';
+import 'package:nous/src/features/autogestao/educacao/views/sala_curso_view.dart';
 import 'package:nous/src/features/autogestao/models/pasta_social.dart';
+import 'package:nous/src/features/autogestao/saude/models/consulta_saude.dart';
+import 'package:nous/src/features/autogestao/saude/services/saude_service.dart';
+import 'package:nous/src/features/autogestao/saude/views/saude_paciente_view.dart';
 import 'package:nous/src/features/autogestao/services/pastas_sociais_service.dart';
 import 'package:nous/src/features/autogestao/views/pasta_social_detalhe_view.dart';
 import 'package:nous/src/features/autogestao/views/projeto_social_detalhe_view.dart';
 import 'package:nous/src/features/busca/models/projeto_comunitario.dart';
 import 'package:nous/src/features/busca/services/projetos_comunitarios_service.dart';
 
-/// Card embutido no feed de Republicações para exibir um Projeto Comunitário
-/// ou Pasta Social compartilhada (diretamente ou com comentário/citação).
+/// Card embutido no feed de Republicações e Descoberta para exibir um Projeto
+/// Comunitário, Pasta Social, Curso ou Agenda de Saúde com navegação direta.
 class CardEntidadeCompartilhadaWidget extends StatefulWidget {
   final AppTheme theme;
-  final String entidadeTipo; // 'projeto' ou 'pasta'
+  final String entidadeTipo; // 'projeto', 'pasta', 'curso', 'agenda_saude'
   final String entidadeId;
 
   const CardEntidadeCompartilhadaWidget({
@@ -31,18 +37,18 @@ class _CardEntidadeCompartilhadaWidgetState
     extends State<CardEntidadeCompartilhadaWidget> {
   ProjetoComunitario? _projeto;
   PastaSocial? _pasta;
+  CursoAutogerido? _curso;
+  AgendaDisponibilidadeSaude? _agenda;
   bool _carregando = true;
 
   bool get _ehPasta => widget.entidadeTipo == 'pasta';
+  bool get _ehCurso => widget.entidadeTipo == 'curso';
+  bool get _ehAgenda => widget.entidadeTipo == 'agenda_saude';
 
   @override
   void initState() {
     super.initState();
-    if (_ehPasta) {
-      PastasSociaisService.versaoAtualizacao.addListener(_carregar);
-    } else {
-      ProjetosComunitariosService.versaoAtualizacao.addListener(_carregar);
-    }
+    _vincularListener(widget.entidadeTipo, adicionar: true);
     _carregar();
   }
 
@@ -51,28 +57,30 @@ class _CardEntidadeCompartilhadaWidgetState
     super.didUpdateWidget(oldWidget);
     if (oldWidget.entidadeTipo != widget.entidadeTipo ||
         oldWidget.entidadeId != widget.entidadeId) {
-      if (oldWidget.entidadeTipo == 'pasta') {
-        PastasSociaisService.versaoAtualizacao.removeListener(_carregar);
-      } else {
-        ProjetosComunitariosService.versaoAtualizacao.removeListener(_carregar);
-      }
-      if (_ehPasta) {
-        PastasSociaisService.versaoAtualizacao.addListener(_carregar);
-      } else {
-        ProjetosComunitariosService.versaoAtualizacao.addListener(_carregar);
-      }
+      _vincularListener(oldWidget.entidadeTipo, adicionar: false);
+      _vincularListener(widget.entidadeTipo, adicionar: true);
       _carregar();
     }
   }
 
   @override
   void dispose() {
-    if (_ehPasta) {
-      PastasSociaisService.versaoAtualizacao.removeListener(_carregar);
-    } else {
-      ProjetosComunitariosService.versaoAtualizacao.removeListener(_carregar);
-    }
+    _vincularListener(widget.entidadeTipo, adicionar: false);
     super.dispose();
+  }
+
+  void _vincularListener(String tipo, {required bool adicionar}) {
+    final notifier = switch (tipo) {
+      'pasta' => PastasSociaisService.versaoAtualizacao,
+      'curso' => EducacaoService.versaoAtualizacao,
+      'agenda_saude' => SaudeService.versaoAtualizacao,
+      _ => ProjetosComunitariosService.versaoAtualizacao,
+    };
+    if (adicionar) {
+      notifier.addListener(_carregar);
+    } else {
+      notifier.removeListener(_carregar);
+    }
   }
 
   Future<void> _carregar() async {
@@ -82,18 +90,47 @@ class _CardEntidadeCompartilhadaWidgetState
       setState(() {
         _pasta = pasta;
         _projeto = null;
+        _curso = null;
+        _agenda = null;
         _carregando = false;
       });
-    } else {
-      final proj =
-          await ProjetosComunitariosService.obterPorId(widget.entidadeId);
+      return;
+    }
+    if (_ehCurso) {
+      final curso = await EducacaoService.obterPorId(widget.entidadeId);
       if (!mounted) return;
       setState(() {
-        _projeto = proj;
+        _curso = curso;
         _pasta = null;
+        _projeto = null;
+        _agenda = null;
         _carregando = false;
       });
+      return;
     }
+    if (_ehAgenda) {
+      final agendas = await SaudeService.listarAgendas();
+      final agenda = agendas.where((a) => a.id == widget.entidadeId).firstOrNull;
+      if (!mounted) return;
+      setState(() {
+        _agenda = agenda;
+        _pasta = null;
+        _projeto = null;
+        _curso = null;
+        _carregando = false;
+      });
+      return;
+    }
+
+    final proj = await ProjetosComunitariosService.obterPorId(widget.entidadeId);
+    if (!mounted) return;
+    setState(() {
+      _projeto = proj;
+      _pasta = null;
+      _curso = null;
+      _agenda = null;
+      _carregando = false;
+    });
   }
 
   String _moeda(double v) =>
@@ -104,6 +141,18 @@ class _CardEntidadeCompartilhadaWidgetState
       Navigator.of(context).push(
         MaterialPageRoute(
           builder: (_) => PastaSocialDetalheView(pastaId: widget.entidadeId),
+        ),
+      );
+    } else if (_ehCurso) {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => SalaCursoView(cursoId: widget.entidadeId),
+        ),
+      );
+    } else if (_ehAgenda) {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => const SaudePacienteView(),
         ),
       );
     } else {
@@ -126,7 +175,7 @@ class _CardEntidadeCompartilhadaWidgetState
         destaqueInterno: true,
         padding: const EdgeInsets.all(12),
         child: Text(
-          _ehPasta ? 'Carregando pasta...' : 'Carregando projeto...',
+          'Carregando...',
           style: theme.getTextStyle(
             fontSize: 12,
             color: theme.secondaryTextColor,
@@ -137,7 +186,11 @@ class _CardEntidadeCompartilhadaWidgetState
 
     final disponivel = _ehPasta
         ? (_pasta != null && !_pasta!.excluida)
-        : (_projeto != null && !_projeto!.excluido);
+        : _ehCurso
+            ? (_curso != null && !_curso!.excluido)
+            : _ehAgenda
+                ? (_agenda != null && !_agenda!.excluido)
+                : (_projeto != null && !_projeto!.excluido);
 
     if (!disponivel) {
       return CardHoverNous(
@@ -147,7 +200,11 @@ class _CardEntidadeCompartilhadaWidgetState
         child: Text(
           _ehPasta
               ? 'Pasta não disponível ou excluída.'
-              : 'Projeto não disponível ou excluído.',
+              : _ehCurso
+                  ? 'Curso não disponível ou excluído.'
+                  : _ehAgenda
+                      ? 'Agenda de saúde não disponível.'
+                      : 'Projeto não disponível ou excluído.',
           style: theme.getTextStyle(
             fontSize: 12,
             color: theme.secondaryTextColor,
@@ -156,11 +213,40 @@ class _CardEntidadeCompartilhadaWidgetState
       );
     }
 
-    final titulo = _ehPasta ? _pasta!.nome : _projeto!.titulo;
-    final descricao = _ehPasta ? _pasta!.descricao : _projeto!.descricao;
-    final rodape = _ehPasta
-        ? 'Saldo público: ${_moeda(_pasta!.saldoPublico)}'
-        : 'Orçamento: ${_moeda(_projeto!.orcamentoSolicitado)} • Votos: +${_projeto!.totalVotosPositivos} / -${_projeto!.totalVotosNegativos}';
+    late final IconData icone;
+    late final String rotuloTipo;
+    late final String titulo;
+    late final String descricao;
+    late final String rodape;
+
+    if (_ehPasta) {
+      icone = Icons.folder_shared_outlined;
+      rotuloTipo = 'Pasta Social';
+      titulo = _pasta!.nome;
+      descricao = _pasta!.descricao;
+      rodape = 'Saldo público: ${_moeda(_pasta!.saldoPublico)}';
+    } else if (_ehCurso) {
+      icone = Icons.school_outlined;
+      rotuloTipo = 'Curso Autogerido';
+      titulo = _curso!.titulo;
+      descricao = _curso!.descricao;
+      rodape =
+          '${_curso!.tema} • ${_curso!.rotuloFinanciamento} • ${_curso!.modulos.length} módulo(s)';
+    } else if (_ehAgenda) {
+      icone = Icons.medical_services_outlined;
+      rotuloTipo = 'Saúde • Atendimento';
+      titulo = '${_agenda!.especialidade} (${_agenda!.rotuloModalidade})';
+      descricao = 'Profissional: ${_agenda!.medicoNome}';
+      rodape =
+          '${_agenda!.diasHorariosResumo} • ${_agenda!.rotuloFinanciamento}';
+    } else {
+      icone = Icons.campaign_outlined;
+      rotuloTipo = 'Projeto Comunitário (${_projeto!.categoria})';
+      titulo = _projeto!.titulo;
+      descricao = _projeto!.descricao;
+      rodape =
+          'Orçamento: ${_moeda(_projeto!.orcamentoSolicitado)} • Votos: +${_projeto!.totalVotosPositivos} / -${_projeto!.totalVotosNegativos}';
+    }
 
     return CardHoverNous(
       theme: theme,
@@ -172,23 +258,20 @@ class _CardEntidadeCompartilhadaWidgetState
         children: [
           Row(
             children: [
-              Icon(
-                _ehPasta
-                    ? Icons.folder_shared_outlined
-                    : Icons.campaign_outlined,
-                size: 16,
-                color: theme.buttonColor,
-              ),
+              Icon(icone, size: 16, color: theme.buttonColor),
               const SizedBox(width: 6),
-              Text(
-                _ehPasta ? 'Pasta Social' : 'Projeto Comunitário',
-                style: theme.getTextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: theme.buttonColor,
+              Expanded(
+                child: Text(
+                  rotuloTipo,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.getTextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: theme.buttonColor,
+                  ),
                 ),
               ),
-              const Spacer(),
               Icon(
                 Icons.open_in_new_rounded,
                 size: 14,

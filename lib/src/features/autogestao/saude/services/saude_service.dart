@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -8,6 +9,8 @@ import 'package:nous/src/features/autogestao/models/atuacao_cargo_publico.dart';
 import 'package:nous/src/features/autogestao/models/prestador_servico_publico.dart';
 import 'package:nous/src/features/autogestao/saude/models/consulta_saude.dart';
 import 'package:nous/src/features/autogestao/services/atuacao_cargos_service.dart';
+import 'package:nous/src/features/autogestao/services/publicacao_entidade_social_helper.dart';
+import 'package:nous/src/features/autogestao/services/sigilo_e2ee_service.dart';
 import 'package:nous/src/features/pdv/services/rede_local/cliente_rede_local.dart';
 import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.dart';
 
@@ -113,6 +116,11 @@ class SaudeService {
             'Disponibilizou agenda em ${agenda.especialidade} (${agenda.rotuloModalidade}) — ${agenda.diasHorariosResumo}.',
         referenciaEntidadeId: agenda.id,
       );
+      unawaited(
+        PublicacaoEntidadeSocialHelper.publicarAgendaSaudeAutomaticamente(
+          agenda,
+        ),
+      );
     }
   }
 
@@ -157,12 +165,27 @@ class SaudeService {
     return res;
   }
 
-  /// Lista consultas onde [cpfUsuario] é o paciente OU o médico responsável.
+  /// Lista consultas onde [cpfUsuario] é o paciente OU o médico responsável,
+  /// decifrando automaticamente os dados clínicos E2EE quando aplicável.
   static Future<List<ConsultaSaude>> listarConsultasDoUsuario(
     String cpfUsuario,
   ) async {
     final todas = await listarTodasConsultasInterno();
-    return todas.where((c) => c.podeVerDadosClinicos(cpfUsuario)).toList();
+    final filtradas =
+        todas.where((c) => c.podeVerDadosClinicos(cpfUsuario)).toList();
+    final decifradas = <ConsultaSaude>[];
+    for (final c in filtradas) {
+      final ehMedico =
+          ValidadoresDocumentosBr.mesmoCpf(cpfUsuario, c.medicoCpf);
+      final outroCpf = ehMedico ? c.pacienteCpf : c.medicoCpf;
+      final dadosDecifrados = await SigiloE2eeService.decifrarDadosClinicos(
+        c.dadosClinicos,
+        meuCpf: cpfUsuario,
+        outroCpf: outroCpf,
+      );
+      decifradas.add(c.copyWith(dadosClinicos: dadosDecifrados));
+    }
+    return decifradas;
   }
 
   /// Lista estatísticas anonimizadas para a Gerência (ZERO vazamento clínico).
@@ -180,6 +203,11 @@ class SaudeService {
     required String motivoQueixa,
   }) async {
     final agora = DateTime.now();
+    final dadosCifrados = await SigiloE2eeService.cifrarDadosClinicos(
+      DadosClinicosSigilosos(motivoQueixa: motivoQueixa.trim()),
+      meuCpf: pacienteCpf,
+      outroCpf: agenda.medicoCpf,
+    );
     final consulta = ConsultaSaude(
       id: 'cons_${agora.microsecondsSinceEpoch}',
       pacienteCpf: ValidadoresDocumentosBr.normalizarCpf(pacienteCpf),
@@ -196,7 +224,7 @@ class SaudeService {
       modeloFinanciamento: agenda.modeloFinanciamento,
       pastaFinanciadoraId: agenda.pastaFinanciadoraId,
       valorConsulta: agenda.valorConsulta,
-      dadosClinicos: DadosClinicosSigilosos(motivoQueixa: motivoQueixa.trim()),
+      dadosClinicos: dadosCifrados,
       criadaEm: agora,
       atualizadaEm: agora,
     );
@@ -259,12 +287,17 @@ class SaudeService {
     final atual = todas.where((c) => c.id == consultaId).firstOrNull;
     if (atual == null) return null;
 
-    final prontuario = atual.dadosClinicos.copyWith(
+    final prontuarioBruto = atual.dadosClinicos.copyWith(
       anamnese: anamnese.trim(),
       diagnostico: diagnostico.trim(),
       prescricaoReceita: prescricaoReceita.trim(),
       encaminhamento: encaminhamento.trim(),
       observacoesClinicas: observacoesClinicas.trim(),
+    );
+    final prontuario = await SigiloE2eeService.cifrarDadosClinicos(
+      prontuarioBruto,
+      meuCpf: atual.medicoCpf,
+      outroCpf: atual.pacienteCpf,
     );
     final concluida = atual.copyWith(
       status: StatusConsultaSaude.concluida,

@@ -266,7 +266,80 @@ class _EducacaoProfessorViewState extends State<EducacaoProfessorView> {
                                             color: theme.secondaryTextColor,
                                           ),
                                         ),
+                                        if (c.descricao.trim().isNotEmpty) ...[
+                                          const SizedBox(height: 3),
+                                          Text(
+                                            c.descricao.trim(),
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: theme.getTextStyle(
+                                              fontSize: 12,
+                                              color: theme.textColor,
+                                            ),
+                                          ),
+                                        ],
                                       ],
+                                    ),
+                                  ),
+                                  IconButton(
+                                    tooltip: 'Excluir Curso',
+                                    onPressed: () async {
+                                      final ok = await showDialog<bool>(
+                                        context: context,
+                                        builder: (ctx) => AlertDialog(
+                                          backgroundColor:
+                                              theme.cardBackgroundColor,
+                                          title: Text(
+                                            'Excluir Curso',
+                                            style: theme.getTextStyle(
+                                              fontSize: 16,
+                                              fontWeight: FontWeight.bold,
+                                              color: theme.textColor,
+                                            ),
+                                          ),
+                                          content: Text(
+                                            'Deseja excluir o curso "${c.titulo}"?',
+                                            style: theme.getTextStyle(
+                                              fontSize: 13,
+                                              color: theme.textColor,
+                                            ),
+                                          ),
+                                          actions: [
+                                            TextButton(
+                                              onPressed: () =>
+                                                  Navigator.of(ctx).pop(false),
+                                              child: Text(
+                                                'Cancelar',
+                                                style: theme.getTextStyle(
+                                                  color:
+                                                      theme.secondaryTextColor,
+                                                ),
+                                              ),
+                                            ),
+                                            TextButton(
+                                              onPressed: () =>
+                                                  Navigator.of(ctx).pop(true),
+                                              child: Text(
+                                                'Excluir',
+                                                style: theme.getTextStyle(
+                                                  fontWeight: FontWeight.bold,
+                                                  color: theme.dangerColor,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      );
+                                      if (ok == true) {
+                                        await EducacaoService.excluirCurso(
+                                          c.id,
+                                        );
+                                      }
+                                    },
+                                    icon: Icon(
+                                      Icons.delete_outline,
+                                      size: 18,
+                                      color: theme.dangerColor,
                                     ),
                                   ),
                                   Icon(

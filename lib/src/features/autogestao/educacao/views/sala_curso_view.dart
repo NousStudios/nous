@@ -47,7 +47,14 @@ class _SalaCursoViewState extends State<SalaCursoView> {
   }
 
   Future<void> _carregar() async {
-    final c = await EducacaoService.obterPorId(widget.cursoId);
+    String cpfVisualizador = '';
+    try {
+      cpfVisualizador = context.read<AuthProvider>().contaAtual?.cpf ?? '';
+    } catch (_) {}
+    final c = await EducacaoService.obterPorId(
+      widget.cursoId,
+      cpfVisualizador: cpfVisualizador,
+    );
     if (!mounted) return;
     setState(() => _curso = c);
   }

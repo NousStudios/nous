@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:nous/src/features/autogestao/services/publicacao_entidade_social_helper.dart';
 import 'package:nous/src/features/busca/models/projeto_comunitario.dart';
 import 'package:nous/src/features/busca/services/projetos_comunitarios_service.dart';
 
@@ -9,6 +12,9 @@ class BuscaMapaProjetosHelper {
     ProjetoComunitario projeto,
   ) async {
     await ProjetosComunitariosService.salvar(projeto);
+    unawaited(
+      PublicacaoEntidadeSocialHelper.publicarProjetoAutomaticamente(projeto),
+    );
     return [projeto, ...atuais];
   }
 

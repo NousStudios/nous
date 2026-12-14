@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:nous/src/core/services/assinatura_rede_service.dart';
 import 'package:nous/src/core/services/atualizacao_service.dart';
+import 'package:nous/src/core/services/criptografia_service.dart';
 import 'package:nous/src/core/services/relogio_rede_service.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
 import 'package:nous/src/features/auth/services/contas_nous_service.dart';
@@ -158,6 +159,10 @@ class GerenciadorWsClienteHelper {
       await GerenciadorDispositivoLocal.salvarServidorExterno(ipServidor);
     }
 
+    final cpfLimpoInicial = usuario.cpf.replaceAll(RegExp(r'\D'), '');
+    final chavePubInicial = cpfLimpoInicial.length == 11
+        ? await CriptografiaService.obterOuGerarChavePublica(cpfLimpoInicial)
+        : '';
     final identPayload = await AssinaturaRedeService.assinarPayload(
       {
         'tipo': 'identificacao',
@@ -165,6 +170,7 @@ class GerenciadorWsClienteHelper {
         'cpf': usuario.cpf,
         'nomeUsuario': usuario.nome,
         'apelido': usuario.apelido,
+        if (chavePubInicial.isNotEmpty) 'chavePublica': chavePubInicial,
         'versaoApp': AtualizacaoService.versaoAtual,
         'buildApp': AtualizacaoService.buildAtual,
       },
@@ -337,6 +343,10 @@ class GerenciadorWsClienteHelper {
 
     if (_ws != null && conectado) {
       try {
+        final cpfLimpoFinal = cpfFinal.replaceAll(RegExp(r'\D'), '');
+        final chavePubFinal = cpfLimpoFinal.length == 11
+            ? await CriptografiaService.obterOuGerarChavePublica(cpfLimpoFinal)
+            : '';
         final identAtualizada = await AssinaturaRedeService.assinarPayload(
           {
             'tipo': 'identificacao',
@@ -344,6 +354,7 @@ class GerenciadorWsClienteHelper {
             'cpf': cpfFinal,
             'nomeUsuario': nomeFinal,
             'apelido': apelidoFinal,
+            if (chavePubFinal.isNotEmpty) 'chavePublica': chavePubFinal,
             if (fotoFinal != null && fotoFinal.isNotEmpty) 'foto': fotoFinal,
           },
           cpfFinal,

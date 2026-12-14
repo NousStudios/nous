@@ -23,6 +23,7 @@ import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:nous/src/features/pdv/services/compras_usuario_service.dart';
 import 'package:nous/src/core/widgets/estado_vazio_container.dart';
 import 'package:nous/src/features/pdv/views/widgets/vitrine/vitrine_cabecalho_publico_widget.dart';
+import 'package:nous/src/features/pdv/views/widgets/vitrine/vitrine_contextual_servicos_widget.dart';
 import 'package:nous/src/features/pdv/views/widgets/vitrine/vitrine_dialogs_visitante_helper.dart';
 import 'package:nous/src/features/timeline/models/story_social.dart';
 import 'package:nous/src/features/timeline/services/timeline_service.dart';
@@ -493,6 +494,17 @@ class _VitrineLojaViewState extends State<VitrineLojaView> {
                                     setState(() => _formaPagamento = fp),
                               ),
                             )
+                          else if (loja.ehEducacao ||
+                              loja.ehSaude ||
+                              (loja.ehServicoPublico &&
+                                  loja.itensLoja.isEmpty &&
+                                  loja.categoriasLoja.isEmpty))
+                            SliverToBoxAdapter(
+                              child: VitrineContextualServicosWidget(
+                                theme: theme,
+                                loja: loja,
+                              ),
+                            )
                           else ...[
                             SliverToBoxAdapter(
                               child: BarraCategoriasEPesquisaChatWidget(
@@ -622,18 +634,24 @@ class _VitrineLojaViewState extends State<VitrineLojaView> {
                         ],
                       ),
                     ),
-                    RodapeResumoPedidoChatWidget(
-                      theme: theme,
-                      total: _totalCarrinho,
-                      quantidadeTotal: _quantidadeTotal,
-                      temItens: _carrinho.isNotEmpty,
-                      vendoCarrinho: _vendoCarrinho,
-                      enviando: _enviando,
-                      modoLoja: false,
-                      onAlternarVisaoCarrinho: () =>
-                          setState(() => _vendoCarrinho = !_vendoCarrinho),
-                      onFinalizarPedido: () => _finalizarPedido(loja, theme),
-                    ),
+                    if (_carrinho.isNotEmpty ||
+                        !(loja.ehEducacao ||
+                            loja.ehSaude ||
+                            (loja.ehServicoPublico &&
+                                loja.itensLoja.isEmpty &&
+                                loja.categoriasLoja.isEmpty)))
+                      RodapeResumoPedidoChatWidget(
+                        theme: theme,
+                        total: _totalCarrinho,
+                        quantidadeTotal: _quantidadeTotal,
+                        temItens: _carrinho.isNotEmpty,
+                        vendoCarrinho: _vendoCarrinho,
+                        enviando: _enviando,
+                        modoLoja: false,
+                        onAlternarVisaoCarrinho: () =>
+                            setState(() => _vendoCarrinho = !_vendoCarrinho),
+                        onFinalizarPedido: () => _finalizarPedido(loja, theme),
+                      ),
                   ],
                 ),
               ),
