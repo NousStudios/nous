@@ -9,6 +9,7 @@ class BarraDeAbasDaLojaWidget extends StatelessWidget {
   final double maxWidth;
   final bool ehLojaColetivaNous;
   final bool apenasDadosEGestao;
+  final bool ehEducacao;
 
   const BarraDeAbasDaLojaWidget({
     super.key,
@@ -18,6 +19,7 @@ class BarraDeAbasDaLojaWidget extends StatelessWidget {
     this.maxWidth = 1400.0,
     this.ehLojaColetivaNous = false,
     this.apenasDadosEGestao = false,
+    this.ehEducacao = false,
   });
 
   String _rotulo(AbaLoja aba) {
@@ -27,9 +29,9 @@ class BarraDeAbasDaLojaWidget extends StatelessWidget {
       case AbaLoja.interface:
         return 'Ajustes';
       case AbaLoja.loja:
-        return 'Loja';
+        return ehEducacao ? 'Cursos' : 'Loja';
       case AbaLoja.gestao:
-        return 'Gestão';
+        return ehEducacao ? 'Educação' : 'Gestão';
     }
   }
 

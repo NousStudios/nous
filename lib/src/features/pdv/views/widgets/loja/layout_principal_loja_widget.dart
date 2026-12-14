@@ -171,11 +171,13 @@ class LayoutPrincipalLojaWidget extends StatelessWidget {
                             lojaId == PdvProvider.idLojaColetivaNous,
                         ehFretesEViagens:
                             lojaAtual?.ehFretesEViagens ?? false,
+                        ehEducacao: lojaAtual?.ehEducacao ?? false,
                       ),
                       Expanded(
                         child: Column(
                           children: [
-                            if (abaSelecionada == AbaLoja.loja)
+                            if (abaSelecionada == AbaLoja.loja &&
+                                !(lojaAtual?.ehEducacao ?? false))
                               construtorBarraAcoes(theme, double.infinity),
                             Expanded(
                               child: TransicaoAbaDeslizante<AbaLoja>(
@@ -228,7 +230,8 @@ class LayoutPrincipalLojaWidget extends StatelessWidget {
               bottomNavigationBar: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (abaSelecionada == AbaLoja.loja)
+                  if (abaSelecionada == AbaLoja.loja &&
+                      !(lojaAtual?.ehEducacao ?? false))
                     construtorBarraAcoes(theme, larguraDinamica),
                   BarraDeAbasDaLojaWidget(
                     theme: theme,
@@ -239,6 +242,7 @@ class LayoutPrincipalLojaWidget extends StatelessWidget {
                         lojaId == PdvProvider.idLojaColetivaNous,
                     apenasDadosEGestao:
                         lojaAtual?.ehFretesEViagens ?? false,
+                    ehEducacao: lojaAtual?.ehEducacao ?? false,
                   ),
                   FloatingBottomNavBar(maxWidth: larguraDinamica),
                 ],

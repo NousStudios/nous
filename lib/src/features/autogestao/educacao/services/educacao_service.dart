@@ -417,7 +417,6 @@ class EducacaoService {
     if (curso == null) return null;
     final cpfLimpo = ValidadoresDocumentosBr.normalizarCpf(alunoCpf);
     if (cpfLimpo.isEmpty) return curso;
-    if (cpfLimpo.isEmpty) return curso;
     final ja = curso.alunoEstaMatriculado(cpfLimpo);
     final novosCpfs = ja
         ? curso.alunosMatriculadosCpfs
@@ -439,6 +438,75 @@ class EducacaoService {
         );
       } catch (_) {}
     }
+    return atualizado;
+  }
+
+  /// Remove a matrícula de um aluno do curso e sincroniza na rede local.
+  static Future<CursoAutogerido?> sairDoCurso({
+    required String cursoId,
+    required String alunoCpf,
+  }) async {
+    final curso = await obterPorId(cursoId);
+    if (curso == null) return null;
+    final cpfLimpo = ValidadoresDocumentosBr.normalizarCpf(alunoCpf);
+    if (cpfLimpo.isEmpty) return curso;
+    final novosCpfs = curso.alunosMatriculadosCpfs
+        .where((c) => ValidadoresDocumentosBr.normalizarCpf(c) != cpfLimpo)
+        .toList();
+    final novosNomes = Map<String, String>.from(curso.nomesAlunosPorCpf)
+      ..removeWhere(
+        (k, _) => ValidadoresDocumentosBr.normalizarCpf(k) == cpfLimpo,
+      );
+    final atualizado = curso.copyWith(
+      alunosMatriculadosCpfs: novosCpfs,
+      nomesAlunosPorCpf: novosNomes,
+      atualizadaEm: DateTime.now(),
+    );
+    await salvarCurso(atualizado);
+    return atualizado;
+  }
+
+  /// Garante que um curso existente tenha um Projeto na Ágora vinculado e publicação no Feed.
+  static Future<CursoAutogerido?> publicarProjetoNaAgoraSeFaltar(
+    String cursoId,
+  ) async {
+    final curso = await obterPorId(cursoId);
+    if (curso == null) return null;
+    final agora = DateTime.now();
+    final projId = curso.projetoVinculadoId.isNotEmpty
+        ? curso.projetoVinculadoId
+        : 'proj_${curso.id}';
+    final existente = await ProjetosComunitariosService.obterPorId(projId);
+    if (existente == null) {
+      final projeto = ProjetoComunitario(
+        id: projId,
+        titulo: 'Curso: ${curso.titulo}',
+        descricao:
+            '${curso.descricao}\n\nProfessor(a): ${curso.professorNome} • Modalidade: ${curso.rotuloFinanciamento}.',
+        categoria: 'Educação',
+        latitude: 0.0,
+        longitude: 0.0,
+        criadorCpf: curso.professorCpf,
+        criadorNome: curso.professorNome,
+        pastaId: curso.pastaFinanciadoraId,
+        pastaNome: curso.pastaFinanciadoraNome,
+        orcamentoSolicitado: curso.remuneracaoProfessor,
+        envolvidosCpfs: [curso.professorCpf],
+        envolvidosNomes: [curso.professorNome],
+        criadoEm: curso.criadoEm,
+        atualizadoEm: agora,
+      );
+      await ProjetosComunitariosService.salvar(projeto);
+    }
+    final atualizado = curso.projetoVinculadoId == projId
+        ? curso
+        : curso.copyWith(projetoVinculadoId: projId, atualizadaEm: agora);
+    if (atualizado != curso) {
+      await salvarCurso(atualizado);
+    }
+    unawaited(
+      PublicacaoEntidadeSocialHelper.publicarCursoAutomaticamente(atualizado),
+    );
     return atualizado;
   }
 
@@ -729,11 +797,15 @@ class EducacaoService {
       };
       final eventosOrdenados = eventosMapa.values.toList()
         ..sort((a, b) => a.dataHoraInicio.compareTo(b.dataHoraInicio));
-      final alunos = {
-        ...local.alunosMatriculadosCpfs,
-        ...r.alunosMatriculadosCpfs,
-      }.toList();
-      final nomes = {...local.nomesAlunosPorCpf, ...r.nomesAlunosPorCpf};
+      final alunos = local.atualizadaEm.isAtSameMomentAs(r.atualizadaEm)
+          ? {
+              ...local.alunosMatriculadosCpfs,
+              ...r.alunosMatriculadosCpfs,
+            }.toList()
+          : base.alunosMatriculadosCpfs;
+      final nomes = local.atualizadaEm.isAtSameMomentAs(r.atualizadaEm)
+          ? {...local.nomesAlunosPorCpf, ...r.nomesAlunosPorCpf}
+          : base.nomesAlunosPorCpf;
       final notas = {
         for (final n in local.notasPrivadas) n.id: n,
         for (final n in r.notasPrivadas) n.id: n,

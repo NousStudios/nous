@@ -331,6 +331,78 @@ class _SalaCursoViewState extends State<SalaCursoView> {
                                 ),
                               ],
                             ),
+                            if (curso.alunoEstaMatriculado(cpfLogado)) ...[
+                              const SizedBox(height: 8),
+                              Align(
+                                alignment: Alignment.centerRight,
+                                child: TextButton.icon(
+                                  onPressed: () async {
+                                    final confirmar = await showDialog<bool>(
+                                      context: context,
+                                      builder: (ctx) => AlertDialog(
+                                        backgroundColor:
+                                            theme.cardBackgroundColor,
+                                        title: Text(
+                                          'Sair do curso',
+                                          style: theme.getTextStyle(
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.bold,
+                                            color: theme.textColor,
+                                          ),
+                                        ),
+                                        content: Text(
+                                          'Deseja cancelar sua matrícula em "${curso.titulo}"?',
+                                          style: theme.getTextStyle(
+                                            fontSize: 13.5,
+                                            color: theme.secondaryTextColor,
+                                          ),
+                                        ),
+                                        actions: [
+                                          TextButton(
+                                            onPressed: () =>
+                                                Navigator.pop(ctx, false),
+                                            child: const Text('Voltar'),
+                                          ),
+                                          TextButton(
+                                            onPressed: () =>
+                                                Navigator.pop(ctx, true),
+                                            child: Text(
+                                              'Sair do curso',
+                                              style: TextStyle(
+                                                color: theme.dangerColor,
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    );
+                                    if (confirmar != true) return;
+                                    if (!mounted) return;
+                                    final nav = Navigator.of(context);
+                                    await EducacaoService.sairDoCurso(
+                                      cursoId: curso.id,
+                                      alunoCpf: cpfLogado,
+                                    );
+                                    if (!mounted) return;
+                                    nav.pop();
+                                  },
+                                  icon: Icon(
+                                    Icons.exit_to_app_rounded,
+                                    size: 16,
+                                    color: theme.dangerColor,
+                                  ),
+                                  label: Text(
+                                    'Sair do curso',
+                                    style: theme.getTextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: theme.dangerColor,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
                           ],
                         ),
                       ),

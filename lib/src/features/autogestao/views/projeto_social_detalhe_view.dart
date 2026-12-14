@@ -13,6 +13,7 @@ import 'package:nous/src/features/autogestao/views/dialogs/dialog_doacao_social.
 import 'package:nous/src/features/autogestao/views/dialogs/dialog_votar_projeto.dart';
 import 'package:nous/src/features/autogestao/views/widgets/barra_deliberacao_projeto_widget.dart';
 import 'package:nous/src/features/autogestao/views/widgets/card_voto_justificado_widget.dart';
+import 'package:nous/src/features/autogestao/views/widgets/curso_vinculado_projeto_card_widget.dart';
 import 'package:nous/src/features/busca/models/projeto_comunitario.dart';
 import 'package:nous/src/features/busca/services/projetos_comunitarios_service.dart';
 
@@ -376,6 +377,14 @@ class _ProjetoSocialDetalheViewState extends State<ProjetoSocialDetalheView> {
                                 ),
                               ),
                             ],
+                            CursoVinculadoProjetoCardWidget(
+                              theme: theme,
+                              projetoId: proj.id,
+                              cpfLogado: cpfLimpo,
+                              nomeLogado:
+                                  context.read<AuthProvider>().contaAtual?.nome ??
+                                  '',
+                            ),
                             if (cpfLimpo.isNotEmpty &&
                                 proj.criadorCpf.replaceAll(
                                       RegExp(r'\D'),

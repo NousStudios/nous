@@ -99,6 +99,14 @@ class PublicacaoEntidadeSocialHelper {
     ].join('\n\n');
 
     try {
+      final existentes = await TimelineService.listarPublicacoesDescoberta();
+      final jaExiste = existentes.any(
+        (p) =>
+            p.entidadeCompartilhadaTipo == 'curso' &&
+            p.entidadeCompartilhadaId == curso.id,
+      );
+      if (jaExiste) return;
+
       final foto = await _fotoAutor(cpf);
       await TimelineService.criarPublicacao(
         autorCpf: cpf,

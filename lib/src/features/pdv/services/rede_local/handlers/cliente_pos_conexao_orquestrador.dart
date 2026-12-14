@@ -167,7 +167,9 @@ class ClientePosConexaoOrquestrador {
         });
       }
       ClienteRedeLocal().enviarEventoWs({'tipo': 'solicitar_projetos_sync'});
-      final projLocais = await ProjetosComunitariosService.listarTodos();
+      final projLocais = await ProjetosComunitariosService.listarTodos(
+        incluirExcluidos: true,
+      );
       if (projLocais.isNotEmpty) {
         ClienteRedeLocal().enviarEventoWs({
           'tipo': 'projetos_sync_enviar',
@@ -207,7 +209,9 @@ class ClientePosConexaoOrquestrador {
         });
       }
       ClienteRedeLocal().enviarEventoWs({'tipo': 'solicitar_cursos_sync'});
-      final cursosLocais = await EducacaoService.listarCursos();
+      final cursosLocais = await EducacaoService.listarCursos(
+        incluirExcluidos: true,
+      );
       if (cursosLocais.isNotEmpty) {
         ClienteRedeLocal().enviarEventoWs({
           'tipo': 'cursos_sync_enviar',

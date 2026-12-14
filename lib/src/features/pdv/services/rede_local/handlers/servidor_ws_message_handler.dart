@@ -323,7 +323,9 @@ class ServidorWsMessageHandler {
       }
 
       if (tipo == 'solicitar_projetos_sync') {
-        final lista = await ProjetosComunitariosService.listarTodos();
+        final lista = await ProjetosComunitariosService.listarTodos(
+          incluirExcluidos: true,
+        );
         ws.add(jsonEncode({
           'tipo': 'projetos_sync_lote',
           'projetos': lista.map((e) => e.toJson()).toList(),

@@ -57,7 +57,7 @@ class _DialogCriarCursoState extends State<DialogCriarCurso> {
   ModeloFinanciamentoCurso _modelo =
       ModeloFinanciamentoCurso.gratuitoVoluntario;
   String _pastaId = '';
-  bool _criarNaAgora = false;
+  bool _criarNaAgora = true;
   String? _erro;
   bool _salvando = false;
 

@@ -18,6 +18,7 @@ import 'package:nous/src/features/pdv/views/widgets/aba_gestao_nous_widget.dart'
 import 'package:nous/src/features/pdv/views/widgets/abas_loja/aba_ajustes_loja_widget.dart';
 import 'package:nous/src/features/pdv/views/widgets/abas_loja/aba_catalogo_loja_widget.dart';
 import 'package:nous/src/features/pdv/views/widgets/abas_loja/aba_dados_loja_widget.dart';
+import 'package:nous/src/features/pdv/views/widgets/gestao_loja/gestao_educacao_perfil_view.dart';
 import 'package:nous/src/features/pdv/views/widgets/formulario_dados_loja.dart';
 import 'package:nous/src/features/pdv/views/widgets/galeria_estilo_container.dart';
 import 'package:nous/src/features/pdv/views/widgets/gestao_loja_container.dart';
@@ -286,6 +287,31 @@ class SeletorConteudoAbasLojaWidget extends StatelessWidget {
         );
 
       case AbaLoja.loja:
+        final lojaAba = context.watch<PdvProvider>().buscarPorId(lojaId);
+        if (lojaAba?.ehEducacao ?? false) {
+          return GestaoEducacaoPerfilView(
+            theme: theme,
+            loja: lojaAba!,
+            cpfLogado: cpfLogado,
+            nomeLogado: nomeLogado,
+            mostrarCabecalhoAcoes: true,
+            abaInicial: 0,
+            onMensagens: onMensagens,
+            temNovasMensagens: temNovasMensagensLoja,
+            onRelatorios: onRelatorios,
+            onFinanceiro: onFinanceiro,
+            onPerfilPublico: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => VitrineLojaView(
+                    lojaId: lojaId,
+                    lojaFallback: lojaAba,
+                  ),
+                ),
+              );
+            },
+          );
+        }
         final podeEditarLoja = pdv.possoEditarAbaLoja(lojaId);
         return AbaCatalogoLojaWidget(
           theme: theme,
@@ -340,6 +366,30 @@ class SeletorConteudoAbasLojaWidget extends StatelessWidget {
           );
         }
         final loja = context.watch<PdvProvider>().buscarPorId(lojaId);
+        if (loja?.ehEducacao ?? false) {
+          return GestaoEducacaoPerfilView(
+            theme: theme,
+            loja: loja!,
+            cpfLogado: cpfLogado,
+            nomeLogado: nomeLogado,
+            mostrarCabecalhoAcoes: !expandido,
+            abaInicial: 1,
+            onMensagens: onMensagens,
+            temNovasMensagens: temNovasMensagensLoja,
+            onRelatorios: onRelatorios,
+            onFinanceiro: onFinanceiro,
+            onPerfilPublico: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => VitrineLojaView(
+                    lojaId: lojaId,
+                    lojaFallback: loja,
+                  ),
+                ),
+              );
+            },
+          );
+        }
         if (loja?.ehFretesEViagens ?? false) {
           return GestaoFretesView(
             theme: theme,

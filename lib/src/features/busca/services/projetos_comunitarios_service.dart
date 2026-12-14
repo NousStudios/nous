@@ -31,7 +31,9 @@ class ProjetosComunitariosService {
     return db;
   }
 
-  static Future<List<ProjetoComunitario>> listarTodos() async {
+  static Future<List<ProjetoComunitario>> listarTodos({
+    bool incluirExcluidos = false,
+  }) async {
     final db = await _db();
     final rows = await db.query(
       'projetos_comunitarios',
@@ -43,7 +45,7 @@ class ProjetosComunitariosService {
         final map =
             jsonDecode(row['dados_json'] as String) as Map<String, dynamic>;
         final proj = ProjetoComunitario.fromJson(map);
-        if (!proj.excluido) {
+        if (incluirExcluidos || !proj.excluido) {
           lista.add(proj);
         }
       } catch (_) {}
@@ -90,7 +92,9 @@ class ProjetosComunitariosService {
 
   static Future<void> mesclarRemotos(List<ProjetoComunitario> remotos) async {
     if (remotos.isEmpty) return;
-    final locais = {for (final p in await listarTodos()) p.id: p};
+    final locais = {
+      for (final p in await listarTodos(incluirExcluidos: true)) p.id: p,
+    };
     var alterou = false;
     for (final r in remotos) {
       final local = locais[r.id];

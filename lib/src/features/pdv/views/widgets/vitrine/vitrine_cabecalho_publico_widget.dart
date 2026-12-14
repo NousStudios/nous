@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
+import 'package:nous/src/core/utils/validadores_documentos_br.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
+import 'package:nous/src/features/autogestao/educacao/services/educacao_service.dart';
 import 'package:nous/src/features/auth/views/widgets/cabecalho_perfil_publico_widget.dart';
 import 'package:nous/src/features/busca/views/busca_mapa_view.dart';
 import 'package:nous/src/features/chat/services/chat_service.dart';
@@ -117,19 +119,18 @@ class VitrineCabecalhoPublicoWidget extends StatelessWidget {
     final corDestaqueCustom = parseHexLoja(loja.corDestaquePerfilHex);
     final corBotaoAtivo = corDestaqueCustom ?? theme.buttonColor;
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          CabecalhoPerfilPublicoWidget(
-            theme: theme,
-            providerFoto: provLogo,
-            temFoto: temLogo,
-            temStoryAtivo: storiesLoja24h.isNotEmpty,
-            corDestaqueAnel: theme.buttonColor,
-            iconeFallback: Icons.storefront_rounded,
-            raioAvatar: 44,
+    final iconePadrao =
+        loja.ehEducacao ? Icons.school_rounded : Icons.storefront_rounded;
+
+    Widget construirCabecalho(int? totalCursosEducacao) {
+      return CabecalhoPerfilPublicoWidget(
+        theme: theme,
+        providerFoto: provLogo,
+        temFoto: temLogo,
+        temStoryAtivo: storiesLoja24h.isNotEmpty,
+        corDestaqueAnel: theme.buttonColor,
+        iconeFallback: iconePadrao,
+        raioAvatar: 44,
             tooltipFoto: storiesLoja24h.isNotEmpty
                 ? 'Toque para ver o Story da Loja • Segure para ampliar a logo'
                 : (temLogo ? 'Toque ou segure para ampliar a logo' : ''),
@@ -173,14 +174,20 @@ class VitrineCabecalhoPublicoWidget extends StatelessWidget {
             handleTexto: subtituloHandle,
             nomeTexto: loja.nome,
             metricas: [
-              MetricaPerfilPublico(
-                valor: () {
-                  final idsEmCat =
-                      loja.categoriasLoja.expand((c) => c.itemIds).toSet();
-                  return '${loja.itensLoja.where((i) => !i.oculto || idsEmCat.contains(i.id)).length}';
-                }(),
-                rotulo: loja.rotuloContagemItensVitrine,
-              ),
+              if (loja.ehEducacao)
+                MetricaPerfilPublico(
+                  valor: '${totalCursosEducacao ?? 0}',
+                  rotulo: loja.rotuloContagemItensVitrine,
+                )
+              else
+                MetricaPerfilPublico(
+                  valor: () {
+                    final idsEmCat =
+                        loja.categoriasLoja.expand((c) => c.itemIds).toSet();
+                    return '${loja.itensLoja.where((i) => !i.oculto || idsEmCat.contains(i.id)).length}';
+                  }(),
+                  rotulo: loja.rotuloContagemItensVitrine,
+                ),
               MetricaPerfilPublico(
                 valor: '$totalPostsLoja',
                 rotulo: 'Posts',
@@ -190,7 +197,37 @@ class VitrineCabecalhoPublicoWidget extends StatelessWidget {
                 rotulo: 'Equipe',
               ),
             ],
-          ),
+          );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (loja.ehEducacao)
+            ValueListenableBuilder<int>(
+              valueListenable: EducacaoService.versaoAtualizacao,
+              builder: (_, _, _) => FutureBuilder<int>(
+                future: EducacaoService.listarCursos().then((lista) {
+                  final cpfDono = ValidadoresDocumentosBr.normalizarCpf(
+                    loja.cpfDonoOriginal,
+                  );
+                  return lista.where((c) {
+                    if (c.perfilProfissionalId.isNotEmpty &&
+                        c.perfilProfissionalId == loja.id) {
+                      return true;
+                    }
+                    return cpfDono.isNotEmpty &&
+                        ValidadoresDocumentosBr.normalizarCpf(c.professorCpf) ==
+                            cpfDono;
+                  }).length;
+                }),
+                builder: (_, snap) => construirCabecalho(snap.data),
+              ),
+            )
+          else
+            construirCabecalho(null),
           const SizedBox(height: 10),
           Center(
             child: Wrap(

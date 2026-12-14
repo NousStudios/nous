@@ -18,6 +18,7 @@ class DesktopSidebarWidget extends StatelessWidget {
   final bool temNovasMensagens;
   final bool ehLojaColetivaNous;
   final bool ehFretesEViagens;
+  final bool ehEducacao;
 
   const DesktopSidebarWidget({
     super.key,
@@ -35,6 +36,7 @@ class DesktopSidebarWidget extends StatelessWidget {
     this.temNovasMensagens = false,
     this.ehLojaColetivaNous = false,
     this.ehFretesEViagens = false,
+    this.ehEducacao = false,
   });
 
   String _obterTeclaParaAcao(String acao) {
@@ -176,8 +178,8 @@ class DesktopSidebarWidget extends StatelessWidget {
                   ),
                   _ItemAbaSidebar(
                     theme: theme,
-                    titulo: 'Loja / Catálogo',
-                    icone: Icons.storefront,
+                    titulo: ehEducacao ? 'Cursos Oferecidos' : 'Loja / Catálogo',
+                    icone: ehEducacao ? Icons.school_outlined : Icons.storefront,
                     selecionada: abaSelecionada == AbaLoja.loja,
                     onTap: () => onTrocarAba(AbaLoja.loja),
                   ),
@@ -188,10 +190,14 @@ class DesktopSidebarWidget extends StatelessWidget {
                       ? 'Gestão / Comunidade'
                       : (ehFretesEViagens
                           ? 'Gestão Fretes e Viagens'
-                          : 'Gestão de Pedidos'),
+                          : (ehEducacao
+                              ? 'Gestão Educacional'
+                              : 'Gestão de Pedidos')),
                   icone: ehFretesEViagens
                       ? Icons.two_wheeler_rounded
-                      : Icons.receipt_long,
+                      : (ehEducacao
+                          ? Icons.groups_outlined
+                          : Icons.receipt_long),
                   selecionada: abaSelecionada == AbaLoja.gestao,
                   onTap: () => onTrocarAba(AbaLoja.gestao),
                 ),
@@ -222,20 +228,22 @@ class DesktopSidebarWidget extends StatelessWidget {
                         ).copyWith(letterSpacing: 0.8),
                       ),
                     ),
-                  _BotaoAtalhoSidebar(
-                    theme: theme,
-                    tecla: _obterTeclaParaAcao('Nova Venda'),
-                    rotulo: 'Nova Venda',
-                    icone: Icons.add_shopping_cart,
-                    onTap: () => _executar('Nova Venda'),
-                  ),
-                  _BotaoAtalhoSidebar(
-                    theme: theme,
-                    tecla: _obterTeclaParaAcao('Clientes'),
-                    rotulo: 'Clientes',
-                    icone: Icons.people_outline,
-                    onTap: () => _executar('Clientes'),
-                  ),
+                  if (!ehEducacao) ...[
+                    _BotaoAtalhoSidebar(
+                      theme: theme,
+                      tecla: _obterTeclaParaAcao('Nova Venda'),
+                      rotulo: 'Nova Venda',
+                      icone: Icons.add_shopping_cart,
+                      onTap: () => _executar('Nova Venda'),
+                    ),
+                    _BotaoAtalhoSidebar(
+                      theme: theme,
+                      tecla: _obterTeclaParaAcao('Clientes'),
+                      rotulo: 'Clientes',
+                      icone: Icons.people_outline,
+                      onTap: () => _executar('Clientes'),
+                    ),
+                  ],
                   _BotaoAtalhoSidebar(
                     theme: theme,
                     tecla: _obterTeclaParaAcao('Mensagens'),
@@ -244,13 +252,14 @@ class DesktopSidebarWidget extends StatelessWidget {
                     badgeAtencao: temNovasMensagens,
                     onTap: () => _executar('Mensagens'),
                   ),
-                  _BotaoAtalhoSidebar(
-                    theme: theme,
-                    tecla: _obterTeclaParaAcao('Caixa'),
-                    rotulo: 'Caixa',
-                    icone: Icons.point_of_sale,
-                    onTap: () => _executar('Caixa'),
-                  ),
+                  if (!ehEducacao)
+                    _BotaoAtalhoSidebar(
+                      theme: theme,
+                      tecla: _obterTeclaParaAcao('Caixa'),
+                      rotulo: 'Caixa',
+                      icone: Icons.point_of_sale,
+                      onTap: () => _executar('Caixa'),
+                    ),
                   _BotaoAtalhoSidebar(
                     theme: theme,
                     tecla: _obterTeclaParaAcao('Relatórios'),
