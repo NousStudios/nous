@@ -7,8 +7,8 @@ import 'package:nous/src/features/autogestao/educacao/models/curso_autogerido.da
 import 'package:nous/src/features/autogestao/educacao/services/educacao_service.dart';
 import 'package:nous/src/features/autogestao/educacao/views/dialogs/dialog_professor_acoes_curso.dart';
 
-/// Seções modulares do Painel do Professor (Módulos/Aulas, Cronograma e Relatórios)
-/// com exibição completa de descrições e ações de remoção com confirmação.
+/// Seções modulares e minimalistas do Painel do Professor (Módulos/Aulas,
+/// Cronograma e Relatórios) com edição e remoção agrupadas em menu `⋮`.
 class PainelProfessorCursoSecoesWidget {
   PainelProfessorCursoSecoesWidget._();
 
@@ -59,6 +59,29 @@ class PainelProfessorCursoSecoesWidget {
     return ok == true;
   }
 
+  static PopupMenuItem<String> _itemMenu(
+    AppTheme theme, {
+    required String value,
+    required IconData icon,
+    required String label,
+    bool destrutivo = false,
+  }) {
+    final cor = destrutivo ? theme.dangerColor : theme.textColor;
+    return PopupMenuItem<String>(
+      value: value,
+      child: Row(
+        children: [
+          Icon(icon, size: 17, color: cor),
+          const SizedBox(width: 10),
+          Text(
+            label,
+            style: theme.getTextStyle(fontSize: 13, color: cor),
+          ),
+        ],
+      ),
+    );
+  }
+
   static List<Widget> buildModulos({
     required BuildContext context,
     required AppTheme theme,
@@ -83,13 +106,25 @@ class PainelProfessorCursoSecoesWidget {
               Row(
                 children: [
                   Expanded(
-                    child: Text(
-                      '${m.titulo} (${m.aulas.length} aula(s))',
-                      style: theme.getTextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                        color: theme.textColor,
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          m.titulo,
+                          style: theme.getTextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.bold,
+                            color: theme.textColor,
+                          ),
+                        ),
+                        Text(
+                          '${m.aulas.length} aula(s)',
+                          style: theme.getTextStyle(
+                            fontSize: 11.5,
+                            color: theme.secondaryTextColor,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   TextButton.icon(
@@ -108,34 +143,59 @@ class PainelProfessorCursoSecoesWidget {
                       ),
                     ),
                   ),
-                  IconButton(
-                    tooltip: 'Excluir Módulo',
-                    onPressed: () async {
-                      final ok = await confirmarRemocao(
-                        context,
-                        theme,
-                        titulo: 'Excluir Módulo',
-                        mensagem:
-                            'Remover o módulo "${m.titulo}" e todas as suas aulas?',
-                        rotuloBotao: 'Excluir',
-                      );
-                      if (ok) {
-                        await EducacaoService.removerModulo(
+                  PopupMenuButton<String>(
+                    tooltip: 'Opções do módulo',
+                    icon: Icon(
+                      Icons.more_vert,
+                      size: 18,
+                      color: theme.secondaryTextColor,
+                    ),
+                    color: theme.cardBackgroundColor,
+                    onSelected: (acao) async {
+                      if (acao == 'editar') {
+                        await DialogProfessorAcoesCurso.adicionarModulo(
+                          context,
+                          theme: theme,
                           cursoId: curso.id,
-                          moduloId: m.id,
+                          existente: m,
                         );
+                      } else if (acao == 'excluir') {
+                        final ok = await confirmarRemocao(
+                          context,
+                          theme,
+                          titulo: 'Excluir Módulo',
+                          mensagem:
+                              'Remover o módulo "${m.titulo}" e todas as suas aulas?',
+                          rotuloBotao: 'Excluir',
+                        );
+                        if (ok) {
+                          await EducacaoService.removerModulo(
+                            cursoId: curso.id,
+                            moduloId: m.id,
+                          );
+                        }
                       }
                     },
-                    icon: Icon(
-                      Icons.delete_outline,
-                      size: 18,
-                      color: theme.dangerColor,
-                    ),
+                    itemBuilder: (_) => [
+                      _itemMenu(
+                        theme,
+                        value: 'editar',
+                        icon: Icons.edit_outlined,
+                        label: 'Editar módulo',
+                      ),
+                      _itemMenu(
+                        theme,
+                        value: 'excluir',
+                        icon: Icons.delete_outline,
+                        label: 'Excluir módulo',
+                        destrutivo: true,
+                      ),
+                    ],
                   ),
                 ],
               ),
               if (m.descricao.trim().isNotEmpty) ...[
-                const SizedBox(height: 4),
+                const SizedBox(height: 6),
                 Text(
                   m.descricao.trim(),
                   style: theme.getTextStyle(
@@ -144,6 +204,7 @@ class PainelProfessorCursoSecoesWidget {
                   ),
                 ),
               ],
+              if (m.aulas.isNotEmpty) const SizedBox(height: 6),
               for (final a in m.aulas)
                 _buildCardAula(context, theme, curso, m, a),
             ],
@@ -160,9 +221,11 @@ class PainelProfessorCursoSecoesWidget {
     ModuloCurso m,
     AulaCurso a,
   ) {
+    final temTexto = a.conteudoTexto.trim().isNotEmpty;
+    final temArquivo = a.caminhoMidia.trim().isNotEmpty;
     return Container(
-      margin: const EdgeInsets.only(top: 8),
-      padding: const EdgeInsets.all(10),
+      margin: const EdgeInsets.only(top: 6),
+      padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
       decoration: BoxDecoration(
         color: theme.backgroundColor.withValues(alpha: 0.4),
         borderRadius: BorderRadius.circular(10),
@@ -170,143 +233,163 @@ class PainelProfessorCursoSecoesWidget {
           color: theme.borderColor.withValues(alpha: 0.45),
         ),
       ),
-      child: Column(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  '• ${a.titulo} (${a.tipoMidia.name.toUpperCase()} • ${a.duracaoMinutos} min)',
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  a.titulo,
                   style: theme.getTextStyle(
-                    fontSize: 12.5,
+                    fontSize: 13,
                     fontWeight: FontWeight.w600,
                     color: theme.textColor,
                   ),
                 ),
-              ),
-              IconButton(
-                tooltip: 'Excluir Aula',
-                visualDensity: VisualDensity.compact,
-                onPressed: () async {
-                  final ok = await confirmarRemocao(
-                    context,
-                    theme,
-                    titulo: 'Excluir Aula',
-                    mensagem: 'Remover a aula "${a.titulo}"?',
-                    rotuloBotao: 'Excluir',
-                  );
-                  if (ok) {
-                    await EducacaoService.removerAula(
-                      cursoId: curso.id,
-                      moduloId: m.id,
-                      aulaId: a.id,
-                    );
-                  }
-                },
-                icon: Icon(
-                  Icons.delete_outline,
-                  size: 16,
-                  color: theme.dangerColor,
+                const SizedBox(height: 2),
+                Text(
+                  '${a.tipoMidia.rotulo} • ${a.duracaoMinutos} min',
+                  style: theme.getTextStyle(
+                    fontSize: 11.5,
+                    color: theme.secondaryTextColor,
+                  ),
                 ),
+                if (temTexto) ...[
+                  const SizedBox(height: 5),
+                  Text(
+                    a.conteudoTexto.trim(),
+                    style: theme.getTextStyle(
+                      fontSize: 12,
+                      color: theme.textColor,
+                    ),
+                  ),
+                ],
+                if (temArquivo) ...[
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.attach_file,
+                        size: 13,
+                        color: theme.secondaryTextColor,
+                      ),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          a.caminhoMidia.split(RegExp(r'[/\\]')).last,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.getTextStyle(
+                            fontSize: 11.5,
+                            color: theme.secondaryTextColor,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ],
+            ),
+          ),
+          PopupMenuButton<String>(
+            tooltip: 'Opções da aula',
+            icon: Icon(
+              Icons.more_vert,
+              size: 17,
+              color: theme.secondaryTextColor,
+            ),
+            color: theme.cardBackgroundColor,
+            onSelected: (acao) async {
+              if (acao == 'editar') {
+                await DialogProfessorAcoesCurso.adicionarAula(
+                  context,
+                  theme: theme,
+                  cursoId: curso.id,
+                  moduloId: m.id,
+                  existente: a,
+                );
+              } else if (acao == 'limpar_texto') {
+                final ok = await confirmarRemocao(
+                  context,
+                  theme,
+                  titulo: 'Remover Texto da Aula',
+                  mensagem: 'Limpar o texto/descrição da aula "${a.titulo}"?',
+                );
+                if (ok) {
+                  await EducacaoService.atualizarAula(
+                    cursoId: curso.id,
+                    moduloId: m.id,
+                    aulaAtualizada: a.copyWith(conteudoTexto: ''),
+                  );
+                }
+              } else if (acao == 'remover_arquivo') {
+                final ok = await confirmarRemocao(
+                  context,
+                  theme,
+                  titulo: 'Remover Arquivo da Aula',
+                  mensagem: 'Desvincular o arquivo da aula "${a.titulo}"?',
+                );
+                if (ok) {
+                  await EducacaoService.atualizarAula(
+                    cursoId: curso.id,
+                    moduloId: m.id,
+                    aulaAtualizada: a.copyWith(
+                      caminhoMidia: '',
+                      baixadoLocalmente: false,
+                    ),
+                  );
+                }
+              } else if (acao == 'excluir') {
+                final ok = await confirmarRemocao(
+                  context,
+                  theme,
+                  titulo: 'Excluir Aula',
+                  mensagem: 'Remover a aula "${a.titulo}"?',
+                  rotuloBotao: 'Excluir',
+                );
+                if (ok) {
+                  await EducacaoService.removerAula(
+                    cursoId: curso.id,
+                    moduloId: m.id,
+                    aulaId: a.id,
+                  );
+                }
+              }
+            },
+            itemBuilder: (_) => [
+              _itemMenu(
+                theme,
+                value: 'editar',
+                icon: Icons.edit_outlined,
+                label: 'Editar aula',
+              ),
+              if (temTexto)
+                _itemMenu(
+                  theme,
+                  value: 'limpar_texto',
+                  icon: Icons.text_fields,
+                  label: 'Limpar texto',
+                  destrutivo: true,
+                ),
+              if (temArquivo)
+                _itemMenu(
+                  theme,
+                  value: 'remover_arquivo',
+                  icon: Icons.link_off,
+                  label: 'Remover arquivo',
+                  destrutivo: true,
+                ),
+              _itemMenu(
+                theme,
+                value: 'excluir',
+                icon: Icons.delete_outline,
+                label: 'Excluir aula',
+                destrutivo: true,
               ),
             ],
           ),
-          if (a.conteudoTexto.trim().isNotEmpty) ...[
-            const SizedBox(height: 4),
-            Text(
-              a.conteudoTexto.trim(),
-              style: theme.getTextStyle(
-                fontSize: 12,
-                color: theme.textColor,
-              ),
-            ),
-          ],
-          if (a.caminhoMidia.trim().isNotEmpty) ...[
-            const SizedBox(height: 4),
-            Text(
-              'Arquivo/Mídia: ${a.caminhoMidia.split(RegExp(r'[/\\]')).last}',
-              style: theme.getTextStyle(
-                fontSize: 11.5,
-                color: theme.secondaryTextColor,
-              ),
-            ),
-          ],
-          if (a.conteudoTexto.trim().isNotEmpty ||
-              a.caminhoMidia.trim().isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              children: [
-                if (a.conteudoTexto.trim().isNotEmpty)
-                  TextButton.icon(
-                    onPressed: () async {
-                      final ok = await confirmarRemocao(
-                        context,
-                        theme,
-                        titulo: 'Remover Texto da Aula',
-                        mensagem:
-                            'Limpar o texto/descrição da aula "${a.titulo}"?',
-                      );
-                      if (ok) {
-                        await EducacaoService.atualizarAula(
-                          cursoId: curso.id,
-                          moduloId: m.id,
-                          aulaAtualizada: a.copyWith(conteudoTexto: ''),
-                        );
-                      }
-                    },
-                    icon: Icon(
-                      Icons.text_fields,
-                      size: 14,
-                      color: theme.dangerColor,
-                    ),
-                    label: Text(
-                      'Remover Texto',
-                      style: theme.getTextStyle(
-                        fontSize: 11,
-                        color: theme.dangerColor,
-                      ),
-                    ),
-                  ),
-                if (a.caminhoMidia.trim().isNotEmpty)
-                  TextButton.icon(
-                    onPressed: () async {
-                      final ok = await confirmarRemocao(
-                        context,
-                        theme,
-                        titulo: 'Remover Arquivo da Aula',
-                        mensagem:
-                            'Desvincular o arquivo/mídia da aula "${a.titulo}"?',
-                      );
-                      if (ok) {
-                        await EducacaoService.atualizarAula(
-                          cursoId: curso.id,
-                          moduloId: m.id,
-                          aulaAtualizada: a.copyWith(
-                            caminhoMidia: '',
-                            baixadoLocalmente: false,
-                          ),
-                        );
-                      }
-                    },
-                    icon: Icon(
-                      Icons.attach_file,
-                      size: 14,
-                      color: theme.dangerColor,
-                    ),
-                    label: Text(
-                      'Remover Arquivo',
-                      style: theme.getTextStyle(
-                        fontSize: 11,
-                        color: theme.dangerColor,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ],
         ],
       ),
     );
@@ -357,27 +440,52 @@ class PainelProfessorCursoSecoesWidget {
                   ],
                 ),
               ),
-              IconButton(
-                tooltip: 'Remover Evento',
-                onPressed: () async {
-                  final ok = await confirmarRemocao(
-                    context,
-                    theme,
-                    titulo: 'Remover Evento',
-                    mensagem: 'Remover "${ev.titulo}" do calendário?',
-                  );
-                  if (ok) {
-                    await EducacaoService.removerEventoCalendario(
+              PopupMenuButton<String>(
+                tooltip: 'Opções do evento',
+                icon: Icon(
+                  Icons.more_vert,
+                  size: 17,
+                  color: theme.secondaryTextColor,
+                ),
+                color: theme.cardBackgroundColor,
+                onSelected: (acao) async {
+                  if (acao == 'editar') {
+                    await DialogProfessorAcoesCurso.agendarEvento(
+                      context,
+                      theme: theme,
                       cursoId: curso.id,
-                      eventoId: ev.id,
+                      existente: ev,
                     );
+                  } else if (acao == 'excluir') {
+                    final ok = await confirmarRemocao(
+                      context,
+                      theme,
+                      titulo: 'Remover Evento',
+                      mensagem: 'Remover "${ev.titulo}" do calendário?',
+                    );
+                    if (ok) {
+                      await EducacaoService.removerEventoCalendario(
+                        cursoId: curso.id,
+                        eventoId: ev.id,
+                      );
+                    }
                   }
                 },
-                icon: Icon(
-                  Icons.delete_outline,
-                  size: 16,
-                  color: theme.dangerColor,
-                ),
+                itemBuilder: (_) => [
+                  _itemMenu(
+                    theme,
+                    value: 'editar',
+                    icon: Icons.edit_outlined,
+                    label: 'Editar evento',
+                  ),
+                  _itemMenu(
+                    theme,
+                    value: 'excluir',
+                    icon: Icons.delete_outline,
+                    label: 'Remover evento',
+                    destrutivo: true,
+                  ),
+                ],
               ),
             ],
           ),
@@ -430,27 +538,52 @@ class PainelProfessorCursoSecoesWidget {
                   ],
                 ),
               ),
-              IconButton(
-                tooltip: 'Remover Relatório',
-                onPressed: () async {
-                  final ok = await confirmarRemocao(
-                    context,
-                    theme,
-                    titulo: 'Remover Relatório',
-                    mensagem: 'Remover o relatório "${rel.titulo}"?',
-                  );
-                  if (ok) {
-                    await EducacaoService.removerRelatorioTurma(
+              PopupMenuButton<String>(
+                tooltip: 'Opções do relatório',
+                icon: Icon(
+                  Icons.more_vert,
+                  size: 17,
+                  color: theme.secondaryTextColor,
+                ),
+                color: theme.cardBackgroundColor,
+                onSelected: (acao) async {
+                  if (acao == 'editar') {
+                    await DialogProfessorAcoesCurso.publicarRelatorio(
+                      context,
+                      theme: theme,
                       cursoId: curso.id,
-                      relatorioId: rel.id,
+                      existente: rel,
                     );
+                  } else if (acao == 'excluir') {
+                    final ok = await confirmarRemocao(
+                      context,
+                      theme,
+                      titulo: 'Remover Relatório',
+                      mensagem: 'Remover o relatório "${rel.titulo}"?',
+                    );
+                    if (ok) {
+                      await EducacaoService.removerRelatorioTurma(
+                        cursoId: curso.id,
+                        relatorioId: rel.id,
+                      );
+                    }
                   }
                 },
-                icon: Icon(
-                  Icons.delete_outline,
-                  size: 16,
-                  color: theme.dangerColor,
-                ),
+                itemBuilder: (_) => [
+                  _itemMenu(
+                    theme,
+                    value: 'editar',
+                    icon: Icons.edit_outlined,
+                    label: 'Editar relatório',
+                  ),
+                  _itemMenu(
+                    theme,
+                    value: 'excluir',
+                    icon: Icons.delete_outline,
+                    label: 'Remover relatório',
+                    destrutivo: true,
+                  ),
+                ],
               ),
             ],
           ),

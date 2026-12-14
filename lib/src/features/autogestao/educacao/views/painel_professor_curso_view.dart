@@ -7,17 +7,21 @@ import 'package:nous/src/core/widgets/estado_vazio_container.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
 import 'package:nous/src/features/autogestao/educacao/models/curso_autogerido.dart';
 import 'package:nous/src/features/autogestao/educacao/services/educacao_service.dart';
+import 'package:nous/src/features/autogestao/educacao/views/dialogs/dialog_criar_curso.dart';
 import 'package:nous/src/features/autogestao/educacao/views/dialogs/dialog_professor_acoes_curso.dart';
 import 'package:nous/src/features/autogestao/educacao/views/sala_curso_view.dart';
 import 'package:nous/src/features/autogestao/educacao/views/widgets/painel_professor_curso_secoes_widget.dart';
+import 'package:nous/src/features/autogestao/models/prestador_servico_publico.dart';
+import 'package:nous/src/features/autogestao/services/pastas_sociais_service.dart';
+import 'package:nous/src/features/autogestao/services/servicos_publicos_service.dart';
 import 'package:nous/src/features/chat/models/chamada_sessao.dart';
 import 'package:nous/src/features/chat/services/chamada_webrtc_service.dart';
 import 'package:nous/src/features/chat/views/chamada_ativa_view.dart';
 import 'package:nous/src/features/pdv/views/agora_digital_view.dart';
 
-/// Painel de gestão do curso pelo Professor:
-/// descrições completas, módulos, aulas, remoções, calendário, notas sigilosas,
-/// relatórios públicos da turma e aula ao vivo com tela compartilhada.
+/// Painel minimalista do Professor:
+/// cabeçalho do curso com menu de edição/exclusão, barra limpa de ações
+/// responsiva (celular e PC), módulos, aulas, calendário, notas e relatórios.
 class PainelProfessorCursoView extends StatefulWidget {
   final String cursoId;
 
@@ -50,6 +54,33 @@ class _PainelProfessorCursoViewState extends State<PainelProfessorCursoView> {
     final c = await EducacaoService.obterPorId(widget.cursoId);
     if (!mounted) return;
     setState(() => _curso = c);
+  }
+
+  Future<void> _editarCurso(AppTheme theme, CursoAutogerido curso) async {
+    final prof = (await ServicosPublicosService.obterPrestadorDoUsuario(
+          servicoPublicoId: 'educacao',
+          cpf: curso.professorCpf,
+        )) ??
+        PrestadorServicoPublico(
+          id: 'prof_${curso.professorCpf}',
+          servicoPublicoId: 'educacao',
+          cpf: curso.professorCpf,
+          nome: curso.professorNome,
+          perfilProfissionalId: curso.perfilProfissionalId,
+          perfilProfissionalNome: curso.perfilProfissionalNome,
+          cargo: 'Professor',
+          criadoEm: curso.criadoEm,
+          atualizadaEm: curso.atualizadaEm,
+        );
+    final pastas = await PastasSociaisService.listarTodas();
+    if (!mounted) return;
+    await DialogCriarCurso.mostrar(
+      context,
+      theme: theme,
+      professor: prof,
+      pastasDisponiveis: pastas,
+      cursoExistente: curso,
+    );
   }
 
   Future<void> _excluirCurso(AppTheme theme, CursoAutogerido curso) async {
@@ -88,6 +119,35 @@ class _PainelProfessorCursoViewState extends State<PainelProfessorCursoView> {
     if (sessao != null && mounted) {
       await ChamadaAtivaView.abrir(context, sessao);
     }
+  }
+
+  Widget _acaoCompacta(
+    AppTheme theme, {
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    return CardHoverNous(
+      theme: theme,
+      borderRadius: 12,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      onTap: onTap,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 15, color: theme.textColor),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: theme.getTextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              color: theme.textColor,
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -157,20 +217,63 @@ class _PainelProfessorCursoViewState extends State<PainelProfessorCursoView> {
                                     ],
                                   ),
                                 ),
-                                TextButton.icon(
-                                  onPressed: () => _excluirCurso(theme, curso),
+                                PopupMenuButton<String>(
+                                  tooltip: 'Opções do curso',
                                   icon: Icon(
-                                    Icons.delete_outline,
-                                    size: 16,
-                                    color: theme.dangerColor,
+                                    Icons.more_vert,
+                                    size: 19,
+                                    color: theme.secondaryTextColor,
                                   ),
-                                  label: Text(
-                                    'Excluir Curso',
-                                    style: theme.getTextStyle(
-                                      fontSize: 12,
-                                      color: theme.dangerColor,
+                                  color: theme.cardBackgroundColor,
+                                  onSelected: (acao) {
+                                    if (acao == 'editar') {
+                                      _editarCurso(theme, curso);
+                                    } else if (acao == 'excluir') {
+                                      _excluirCurso(theme, curso);
+                                    }
+                                  },
+                                  itemBuilder: (_) => [
+                                    PopupMenuItem<String>(
+                                      value: 'editar',
+                                      child: Row(
+                                        children: [
+                                          Icon(
+                                            Icons.edit_outlined,
+                                            size: 17,
+                                            color: theme.textColor,
+                                          ),
+                                          const SizedBox(width: 10),
+                                          Text(
+                                            'Editar curso',
+                                            style: theme.getTextStyle(
+                                              fontSize: 13,
+                                              color: theme.textColor,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                                     ),
-                                  ),
+                                    PopupMenuItem<String>(
+                                      value: 'excluir',
+                                      child: Row(
+                                        children: [
+                                          Icon(
+                                            Icons.delete_outline,
+                                            size: 17,
+                                            color: theme.dangerColor,
+                                          ),
+                                          const SizedBox(width: 10),
+                                          Text(
+                                            'Excluir curso',
+                                            style: theme.getTextStyle(
+                                              fontSize: 13,
+                                              color: theme.dangerColor,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ],
                             ),
@@ -188,140 +291,102 @@ class _PainelProfessorCursoViewState extends State<PainelProfessorCursoView> {
                         ),
                       ),
                       const SizedBox(height: 12),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          ElevatedButton.icon(
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: theme.buttonColor,
-                              foregroundColor: theme.buttonTextColor,
-                            ),
-                            onPressed: () =>
-                                DialogProfessorAcoesCurso.adicionarModulo(
-                              context,
-                              theme: theme,
-                              cursoId: curso.id,
-                            ),
-                            icon: const Icon(Icons.add, size: 16),
-                            label: Text(
-                              'Novo Módulo',
-                              style: theme.getTextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                                color: theme.buttonTextColor,
-                              ),
+                      SizedBox(
+                        width: double.infinity,
+                        height: 42,
+                        child: ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: theme.buttonColor,
+                            foregroundColor: theme.buttonTextColor,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
                             ),
                           ),
-                          OutlinedButton.icon(
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: theme.textColor,
-                              side: BorderSide(color: theme.borderColor),
-                            ),
-                            onPressed: () =>
-                                DialogProfessorAcoesCurso.agendarEvento(
-                              context,
-                              theme: theme,
-                              cursoId: curso.id,
-                            ),
-                            icon: const Icon(Icons.event_outlined, size: 16),
-                            label: Text(
-                              'Agendar no Calendário',
-                              style: theme.getTextStyle(
-                                fontSize: 12,
-                                color: theme.textColor,
-                              ),
+                          onPressed: () =>
+                              DialogProfessorAcoesCurso.adicionarModulo(
+                            context,
+                            theme: theme,
+                            cursoId: curso.id,
+                          ),
+                          icon: const Icon(Icons.add, size: 17),
+                          label: Text(
+                            'Novo Módulo',
+                            style: theme.getTextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                              color: theme.buttonTextColor,
                             ),
                           ),
-                          OutlinedButton.icon(
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: theme.textColor,
-                              side: BorderSide(color: theme.borderColor),
-                            ),
-                            onPressed: () =>
-                                DialogProfessorAcoesCurso.publicarRelatorio(
-                              context,
-                              theme: theme,
-                              cursoId: curso.id,
-                            ),
-                            icon: const Icon(Icons.assignment_outlined, size: 16),
-                            label: Text(
-                              'Publicar Relatório',
-                              style: theme.getTextStyle(
-                                fontSize: 12,
-                                color: theme.textColor,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            _acaoCompacta(
+                              theme,
+                              icon: Icons.event_outlined,
+                              label: 'Calendário',
+                              onTap: () =>
+                                  DialogProfessorAcoesCurso.agendarEvento(
+                                context,
+                                theme: theme,
+                                cursoId: curso.id,
                               ),
                             ),
-                          ),
-                          OutlinedButton.icon(
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: theme.textColor,
-                              side: BorderSide(color: theme.borderColor),
-                            ),
-                            onPressed: () => _iniciarAulaAoVivo(curso),
-                            icon: const Icon(
-                              Icons.screen_share_outlined,
-                              size: 16,
-                            ),
-                            label: Text(
-                              'Iniciar Aula ao Vivo',
-                              style: theme.getTextStyle(
-                                fontSize: 12,
-                                color: theme.textColor,
+                            const SizedBox(width: 8),
+                            _acaoCompacta(
+                              theme,
+                              icon: Icons.assignment_outlined,
+                              label: 'Relatório',
+                              onTap: () =>
+                                  DialogProfessorAcoesCurso.publicarRelatorio(
+                                context,
+                                theme: theme,
+                                cursoId: curso.id,
                               ),
                             ),
-                          ),
-                          OutlinedButton.icon(
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: theme.textColor,
-                              side: BorderSide(color: theme.borderColor),
+                            const SizedBox(width: 8),
+                            _acaoCompacta(
+                              theme,
+                              icon: Icons.screen_share_outlined,
+                              label: 'Ao Vivo',
+                              onTap: () => _iniciarAulaAoVivo(curso),
                             ),
-                            onPressed: () => Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => AgoraDigitalView(
-                                  theme: theme,
-                                  cpfLogado: usuario?.cpf ?? '',
-                                  nomeLogado:
-                                      usuario?.nomeExibicao ?? 'Professor',
-                                  fotoLogada: usuario?.foto ?? '',
-                                  lojaIdContexto: curso.id,
-                                  tituloContexto: 'Fórum • ${curso.titulo}',
+                            const SizedBox(width: 8),
+                            _acaoCompacta(
+                              theme,
+                              icon: Icons.forum_outlined,
+                              label: 'Fórum',
+                              onTap: () => Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => AgoraDigitalView(
+                                    theme: theme,
+                                    cpfLogado: usuario?.cpf ?? '',
+                                    nomeLogado:
+                                        usuario?.nomeExibicao ?? 'Professor',
+                                    fotoLogada: usuario?.foto ?? '',
+                                    lojaIdContexto: curso.id,
+                                    tituloContexto: 'Fórum • ${curso.titulo}',
+                                  ),
                                 ),
                               ),
                             ),
-                            icon: const Icon(Icons.forum_outlined, size: 16),
-                            label: Text(
-                              'Fórum',
-                              style: theme.getTextStyle(
-                                fontSize: 12,
-                                color: theme.textColor,
+                            const SizedBox(width: 8),
+                            _acaoCompacta(
+                              theme,
+                              icon: Icons.visibility_outlined,
+                              label: 'Ver Aluno',
+                              onTap: () => Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) =>
+                                      SalaCursoView(cursoId: curso.id),
+                                ),
                               ),
                             ),
-                          ),
-                          OutlinedButton.icon(
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: theme.textColor,
-                              side: BorderSide(color: theme.borderColor),
-                            ),
-                            onPressed: () => Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) =>
-                                    SalaCursoView(cursoId: curso.id),
-                              ),
-                            ),
-                            icon: const Icon(
-                              Icons.visibility_outlined,
-                              size: 16,
-                            ),
-                            label: Text(
-                              'Ver como Aluno',
-                              style: theme.getTextStyle(
-                                fontSize: 12,
-                                color: theme.textColor,
-                              ),
-                            ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                       const SizedBox(height: 18),
                       Text(

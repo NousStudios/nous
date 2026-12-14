@@ -281,70 +281,122 @@ class _EducacaoProfessorViewState extends State<EducacaoProfessorView> {
                                       ],
                                     ),
                                   ),
-                                  IconButton(
-                                    tooltip: 'Excluir Curso',
-                                    onPressed: () async {
-                                      final ok = await showDialog<bool>(
-                                        context: context,
-                                        builder: (ctx) => AlertDialog(
-                                          backgroundColor:
-                                              theme.cardBackgroundColor,
-                                          title: Text(
-                                            'Excluir Curso',
-                                            style: theme.getTextStyle(
-                                              fontSize: 16,
-                                              fontWeight: FontWeight.bold,
-                                              color: theme.textColor,
-                                            ),
-                                          ),
-                                          content: Text(
-                                            'Deseja excluir o curso "${c.titulo}"?',
-                                            style: theme.getTextStyle(
-                                              fontSize: 13,
-                                              color: theme.textColor,
-                                            ),
-                                          ),
-                                          actions: [
-                                            TextButton(
-                                              onPressed: () =>
-                                                  Navigator.of(ctx).pop(false),
-                                              child: Text(
-                                                'Cancelar',
-                                                style: theme.getTextStyle(
-                                                  color:
-                                                      theme.secondaryTextColor,
-                                                ),
+                                  PopupMenuButton<String>(
+                                    tooltip: 'Opções do curso',
+                                    icon: Icon(
+                                      Icons.more_vert,
+                                      size: 18,
+                                      color: theme.secondaryTextColor,
+                                    ),
+                                    color: theme.cardBackgroundColor,
+                                    onSelected: (acao) async {
+                                      if (acao == 'editar' && prof != null) {
+                                        await DialogCriarCurso.mostrar(
+                                          context,
+                                          theme: theme,
+                                          professor: prof,
+                                          pastasDisponiveis: _pastas,
+                                          cursoExistente: c,
+                                        );
+                                      } else if (acao == 'excluir') {
+                                        final ok = await showDialog<bool>(
+                                          context: context,
+                                          builder: (ctx) => AlertDialog(
+                                            backgroundColor:
+                                                theme.cardBackgroundColor,
+                                            title: Text(
+                                              'Excluir Curso',
+                                              style: theme.getTextStyle(
+                                                fontSize: 16,
+                                                fontWeight: FontWeight.bold,
+                                                color: theme.textColor,
                                               ),
                                             ),
-                                            TextButton(
-                                              onPressed: () =>
-                                                  Navigator.of(ctx).pop(true),
-                                              child: Text(
-                                                'Excluir',
-                                                style: theme.getTextStyle(
-                                                  fontWeight: FontWeight.bold,
-                                                  color: theme.dangerColor,
+                                            content: Text(
+                                              'Deseja excluir o curso "${c.titulo}"?',
+                                              style: theme.getTextStyle(
+                                                fontSize: 13,
+                                                color: theme.textColor,
+                                              ),
+                                            ),
+                                            actions: [
+                                              TextButton(
+                                                onPressed: () =>
+                                                    Navigator.of(ctx)
+                                                        .pop(false),
+                                                child: Text(
+                                                  'Cancelar',
+                                                  style: theme.getTextStyle(
+                                                    color: theme
+                                                        .secondaryTextColor,
+                                                  ),
                                                 ),
+                                              ),
+                                              TextButton(
+                                                onPressed: () =>
+                                                    Navigator.of(ctx)
+                                                        .pop(true),
+                                                child: Text(
+                                                  'Excluir',
+                                                  style: theme.getTextStyle(
+                                                    fontWeight: FontWeight.bold,
+                                                    color: theme.dangerColor,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        );
+                                        if (ok == true) {
+                                          await EducacaoService.excluirCurso(
+                                            c.id,
+                                          );
+                                        }
+                                      }
+                                    },
+                                    itemBuilder: (_) => [
+                                      if (prof != null)
+                                        PopupMenuItem<String>(
+                                          value: 'editar',
+                                          child: Row(
+                                            children: [
+                                              Icon(
+                                                Icons.edit_outlined,
+                                                size: 17,
+                                                color: theme.textColor,
+                                              ),
+                                              const SizedBox(width: 10),
+                                              Text(
+                                                'Editar curso',
+                                                style: theme.getTextStyle(
+                                                  fontSize: 13,
+                                                  color: theme.textColor,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      PopupMenuItem<String>(
+                                        value: 'excluir',
+                                        child: Row(
+                                          children: [
+                                            Icon(
+                                              Icons.delete_outline,
+                                              size: 17,
+                                              color: theme.dangerColor,
+                                            ),
+                                            const SizedBox(width: 10),
+                                            Text(
+                                              'Excluir curso',
+                                              style: theme.getTextStyle(
+                                                fontSize: 13,
+                                                color: theme.dangerColor,
                                               ),
                                             ),
                                           ],
                                         ),
-                                      );
-                                      if (ok == true) {
-                                        await EducacaoService.excluirCurso(
-                                          c.id,
-                                        );
-                                      }
-                                    },
-                                    icon: Icon(
-                                      Icons.delete_outline,
-                                      size: 18,
-                                      color: theme.dangerColor,
-                                    ),
-                                  ),
-                                  Icon(
-                                    Icons.chevron_right,
-                                    color: theme.secondaryTextColor,
+                                      ),
+                                    ],
                                   ),
                                 ],
                               ),

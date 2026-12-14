@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
@@ -15,7 +14,6 @@ import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:nous/src/features/pdv/services/imagem_service.dart';
 import 'package:nous/src/core/widgets/estado_vazio_container.dart';
 import 'package:nous/src/features/pdv/views/widgets/status_loja/bloco_trabalhadores_status_widget.dart';
-import 'package:nous/src/features/timeline/views/dialogs/dialog_criar_story.dart';
 import 'package:nous/src/features/timeline/views/dialogs/dialog_enviar_publicacao_chat.dart';
 import 'package:nous/src/features/timeline/views/dialogs/dialog_republicar_entidade_opcoes.dart';
 
@@ -437,130 +435,49 @@ class DialogAcoesPastaHelper {
     final resumo =
         'Pasta Nous: ${pasta.nome} • Saldo público: $saldoTexto\n${pasta.descricao}';
 
-    return showDialog<void>(
-      context: context,
-      builder: (dialogCtx) => Dialog(
-        backgroundColor: theme.cardBackgroundColor,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: theme.borderColor),
-        ),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420),
-          child: Padding(
-            padding: const EdgeInsets.all(18),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  'Compartilhar Pasta',
-                  style: theme.getTextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: theme.textColor,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                ListTile(
-                  leading: Icon(Icons.chat_outlined, color: theme.textColor),
-                  title: Text(
-                    'Enviar no Chat',
-                    style: theme.getTextStyle(color: theme.textColor),
-                  ),
-                  onTap: () async {
-                    Navigator.of(dialogCtx).pop();
-                    final conta = context.read<AuthProvider>().contaAtual;
-                    if (conta == null) return;
-                    await PastasSociaisService.registrarCompartilhamento(pasta);
-                    if (!context.mounted) return;
-                    await DialogEnviarPublicacaoChat.mostrar(
-                      context,
-                      theme: theme,
-                      remetente: conta,
-                      tituloDialogo: 'Compartilhar Pasta no Chat',
-                      exibirBotaoStory: false,
-                      aoEnviarParaDestino: (destino) async {
-                        final msg = MensagemChat(
-                          id: 'msg_${DateTime.now().millisecondsSinceEpoch}',
-                          conversaId: destino.conversaId,
-                          remetenteId: conta.cpf,
-                          remetenteNome: conta.nomeExibicao,
-                          remetenteFoto: conta.fotoExibicao,
-                          destinatarioId: destino.destinatarioId,
-                          texto: resumo,
-                          tipo: 'texto',
-                          dataHora: DateTime.now(),
-                          enviadaPorMim: true,
-                          lida: true,
-                        );
-                        await ChatService.enviarMensagemInstantanea(msg);
-                      },
-                    );
-                  },
-                ),
-                ListTile(
-                  leading: Icon(Icons.repeat_rounded, color: theme.textColor),
-                  title: Text(
-                    'Republicar no Feed',
-                    style: theme.getTextStyle(color: theme.textColor),
-                  ),
-                  onTap: () async {
-                    Navigator.of(dialogCtx).pop();
-                    final conta = context.read<AuthProvider>().contaAtual;
-                    if (conta == null || !context.mounted) return;
-                    await DialogRepublicarEntidadeOpcoes.mostrar(
-                      context,
-                      theme: theme,
-                      usuario: conta,
-                      entidadeTipo: 'pasta',
-                      entidadeId: pasta.id,
-                      titulo: pasta.nome,
-                      subtitulo: 'Saldo público: $saldoTexto',
-                      onAntesPublicar: () =>
-                          PastasSociaisService.registrarCompartilhamento(pasta),
-                    );
-                  },
-                ),
-                ListTile(
-                  leading: Icon(
-                    Icons.auto_stories_outlined,
-                    color: theme.textColor,
-                  ),
-                  title: Text(
-                    'Compartilhar no Story',
-                    style: theme.getTextStyle(color: theme.textColor),
-                  ),
-                  onTap: () async {
-                    Navigator.of(dialogCtx).pop();
-                    final conta = context.read<AuthProvider>().contaAtual;
-                    if (conta == null) return;
-                    await PastasSociaisService.registrarCompartilhamento(pasta);
-                    if (!context.mounted) return;
-                    await DialogCriarStory.mostrar(
-                      context,
-                      theme: theme,
-                      autor: conta,
-                    );
-                  },
-                ),
-                ListTile(
-                  leading: Icon(Icons.copy_outlined, color: theme.textColor),
-                  title: Text(
-                    'Copiar Resumo',
-                    style: theme.getTextStyle(color: theme.textColor),
-                  ),
-                  onTap: () async {
-                    await Clipboard.setData(ClipboardData(text: resumo));
-                    await PastasSociaisService.registrarCompartilhamento(pasta);
-                    if (dialogCtx.mounted) Navigator.of(dialogCtx).pop();
-                  },
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
+    final conta = context.read<AuthProvider>().contaAtual;
+    if (conta == null) return Future<void>.value();
+    final textoStory = '📁 Pasta Social: ${pasta.nome}\n\nSaldo público: $saldoTexto';
+
+    return DialogEnviarPublicacaoChat.mostrar(
+      context,
+      theme: theme,
+      remetente: conta,
+      tituloDialogo: 'Compartilhar Pasta',
+      exibirBotaoStory: true,
+      textoInicialStory: textoStory,
+      textoParaCopiar: resumo,
+      onRepublicarFeed: () {
+        if (!context.mounted) return;
+        DialogRepublicarEntidadeOpcoes.mostrar(
+          context,
+          theme: theme,
+          usuario: conta,
+          entidadeTipo: 'pasta',
+          entidadeId: pasta.id,
+          titulo: pasta.nome,
+          subtitulo: 'Saldo público: $saldoTexto',
+          onAntesPublicar: () =>
+              PastasSociaisService.registrarCompartilhamento(pasta),
+        );
+      },
+      aoEnviarParaDestino: (destino) async {
+        await PastasSociaisService.registrarCompartilhamento(pasta);
+        final msg = MensagemChat(
+          id: 'msg_${DateTime.now().millisecondsSinceEpoch}',
+          conversaId: destino.conversaId,
+          remetenteId: conta.cpf,
+          remetenteNome: conta.nomeExibicao,
+          remetenteFoto: conta.fotoExibicao,
+          destinatarioId: destino.destinatarioId,
+          texto: resumo,
+          tipo: 'texto',
+          dataHora: DateTime.now(),
+          enviadaPorMim: true,
+          lida: true,
+        );
+        await ChatService.enviarMensagemInstantanea(msg);
+      },
     );
   }
 

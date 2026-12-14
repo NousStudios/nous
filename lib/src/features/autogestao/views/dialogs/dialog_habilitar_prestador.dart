@@ -286,14 +286,39 @@ class _DialogHabilitarPrestadorState extends State<DialogHabilitarPrestador> {
                 ),
               ),
               TextButton.icon(
-                onPressed: () {
-                  Navigator.of(context).push(
+                onPressed: () async {
+                  final antesIds = meusPerfis.map((p) => p.id).toSet();
+                  await Navigator.of(context).push(
                     MaterialPageRoute(
                       builder: (_) => CadastrarLojaView(
                         categoriaInicial: _categoriaPadraoParaPerfil(),
                       ),
                     ),
                   );
+                  if (!context.mounted) return;
+                  final depois = context.read<PdvProvider>().lojas.where((l) {
+                    if (l.excluido || l.id == 'loja_nous_coletiva') {
+                      return false;
+                    }
+                    final norm = ValidadoresDocumentosBr.normalizarCpf(
+                      widget.cpfUsuario,
+                    );
+                    return ValidadoresDocumentosBr.normalizarCpf(
+                                l.cpfDonoOriginal) ==
+                            norm ||
+                        l.membros.any(
+                          (m) =>
+                              !m.ehPerfilProfissional &&
+                              ValidadoresDocumentosBr.normalizarCpf(m.cpf) ==
+                                  norm,
+                        );
+                  }).toList();
+                  final novo = depois
+                      .where((p) => !antesIds.contains(p.id))
+                      .firstOrNull;
+                  if (novo != null) {
+                    setState(() => _perfilId = novo.id);
+                  }
                 },
                 icon: Icon(Icons.add, size: 15, color: theme.textColor),
                 label: Text(

@@ -24,9 +24,10 @@ class DialogProfessorAcoesCurso {
     BuildContext context, {
     required AppTheme theme,
     required String cursoId,
+    ModuloCurso? existente,
   }) async {
-    final tituloCtrl = TextEditingController();
-    final descCtrl = TextEditingController();
+    final tituloCtrl = TextEditingController(text: existente?.titulo ?? '');
+    final descCtrl = TextEditingController(text: existente?.descricao ?? '');
     String? erro;
     final ok = await showDialog<bool>(
       context: context,
@@ -39,7 +40,7 @@ class DialogProfessorAcoesCurso {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'Novo Módulo',
+                existente == null ? 'Novo Módulo' : 'Editar Módulo',
                 textAlign: TextAlign.center,
                 style: theme.getTextStyle(
                   fontSize: 15.5,
@@ -99,7 +100,7 @@ class DialogProfessorAcoesCurso {
                       Navigator.of(ctx).pop(true);
                     },
                     child: Text(
-                      'Adicionar',
+                      existente == null ? 'Adicionar' : 'Salvar',
                       style: theme.getTextStyle(color: theme.buttonTextColor),
                     ),
                   ),
@@ -111,11 +112,20 @@ class DialogProfessorAcoesCurso {
       ),
     );
     if (ok == true && tituloCtrl.text.trim().isNotEmpty) {
-      await EducacaoService.adicionarModulo(
-        cursoId: cursoId,
-        titulo: tituloCtrl.text.trim(),
-        descricao: descCtrl.text.trim(),
-      );
+      if (existente != null) {
+        await EducacaoService.atualizarModulo(
+          cursoId: cursoId,
+          moduloId: existente.id,
+          titulo: tituloCtrl.text.trim(),
+          descricao: descCtrl.text.trim(),
+        );
+      } else {
+        await EducacaoService.adicionarModulo(
+          cursoId: cursoId,
+          titulo: tituloCtrl.text.trim(),
+          descricao: descCtrl.text.trim(),
+        );
+      }
     }
     tituloCtrl.dispose();
     descCtrl.dispose();
@@ -126,12 +136,16 @@ class DialogProfessorAcoesCurso {
     required AppTheme theme,
     required String cursoId,
     required String moduloId,
+    AulaCurso? existente,
   }) async {
-    final tituloCtrl = TextEditingController();
-    final conteudoCtrl = TextEditingController();
-    final duracaoCtrl = TextEditingController(text: '25');
-    var tipo = TipoMidiaAula.texto;
-    String caminhoMidia = '';
+    final tituloCtrl = TextEditingController(text: existente?.titulo ?? '');
+    final conteudoCtrl =
+        TextEditingController(text: existente?.conteudoTexto ?? '');
+    final duracaoCtrl = TextEditingController(
+      text: (existente?.duracaoMinutos ?? 25).toString(),
+    );
+    var tipo = existente?.tipoMidia ?? TipoMidiaAula.texto;
+    String caminhoMidia = existente?.caminhoMidia ?? '';
     String? erro;
 
     final ok = await showDialog<bool>(
@@ -145,7 +159,7 @@ class DialogProfessorAcoesCurso {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'Nova Aula',
+                existente == null ? 'Nova Aula' : 'Editar Aula',
                 textAlign: TextAlign.center,
                 style: theme.getTextStyle(
                   fontSize: 15.5,
@@ -174,7 +188,7 @@ class DialogProfessorAcoesCurso {
                         const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                     onTap: () => setStateDialog(() => tipo = t),
                     child: Text(
-                      t.name.toUpperCase(),
+                      t.rotulo,
                       style: theme.getTextStyle(
                         fontSize: 11,
                         fontWeight: sel ? FontWeight.bold : FontWeight.normal,
@@ -216,7 +230,7 @@ class DialogProfessorAcoesCurso {
                   icon: const Icon(Icons.upload_file_outlined, size: 16),
                   label: Text(
                     caminhoMidia.isEmpty
-                        ? 'Anexar arquivo (${tipo.name.toUpperCase()})'
+                        ? 'Anexar arquivo (${tipo.rotulo})'
                         : 'Arquivo anexado ✓',
                     style: theme.getTextStyle(
                       fontSize: 12,
@@ -289,15 +303,30 @@ class DialogProfessorAcoesCurso {
       ),
     );
     if (ok == true && tituloCtrl.text.trim().isNotEmpty) {
-      await EducacaoService.adicionarAula(
-        cursoId: cursoId,
-        moduloId: moduloId,
-        titulo: tituloCtrl.text.trim(),
-        tipoMidia: tipo,
-        conteudoTexto: conteudoCtrl.text.trim(),
-        caminhoMidia: caminhoMidia,
-        duracaoMinutos: int.tryParse(duracaoCtrl.text.trim()) ?? 25,
-      );
+      final duracao = int.tryParse(duracaoCtrl.text.trim()) ?? 25;
+      if (existente != null) {
+        await EducacaoService.atualizarAula(
+          cursoId: cursoId,
+          moduloId: moduloId,
+          aulaAtualizada: existente.copyWith(
+            titulo: tituloCtrl.text.trim(),
+            tipoMidia: tipo,
+            conteudoTexto: conteudoCtrl.text.trim(),
+            caminhoMidia: caminhoMidia,
+            duracaoMinutos: duracao,
+          ),
+        );
+      } else {
+        await EducacaoService.adicionarAula(
+          cursoId: cursoId,
+          moduloId: moduloId,
+          titulo: tituloCtrl.text.trim(),
+          tipoMidia: tipo,
+          conteudoTexto: conteudoCtrl.text.trim(),
+          caminhoMidia: caminhoMidia,
+          duracaoMinutos: duracao,
+        );
+      }
     }
     tituloCtrl.dispose();
     conteudoCtrl.dispose();
@@ -308,11 +337,13 @@ class DialogProfessorAcoesCurso {
     BuildContext context, {
     required AppTheme theme,
     required String cursoId,
+    EventoCalendarioCurso? existente,
   }) async {
-    final tituloCtrl = TextEditingController();
-    final descCtrl = TextEditingController();
-    var tipo = TipoEventoCalendarioCurso.aulaAoVivo;
-    var data = DateTime.now().add(const Duration(days: 1));
+    final tituloCtrl = TextEditingController(text: existente?.titulo ?? '');
+    final descCtrl = TextEditingController(text: existente?.descricao ?? '');
+    var tipo = existente?.tipo ?? TipoEventoCalendarioCurso.aulaAoVivo;
+    var data = existente?.dataHoraInicio ??
+        DateTime.now().add(const Duration(days: 1));
     String? erro;
 
     final ok = await showDialog<bool>(
@@ -444,7 +475,7 @@ class DialogProfessorAcoesCurso {
                       Navigator.of(ctx).pop(true);
                     },
                     child: Text(
-                      'Publicar na Agenda',
+                      existente == null ? 'Publicar na Agenda' : 'Salvar Evento',
                       style: theme.getTextStyle(color: theme.buttonTextColor),
                     ),
                   ),
@@ -456,13 +487,27 @@ class DialogProfessorAcoesCurso {
       ),
     );
     if (ok == true && tituloCtrl.text.trim().isNotEmpty) {
-      await EducacaoService.adicionarEventoCalendario(
-        cursoId: cursoId,
-        titulo: tituloCtrl.text.trim(),
-        descricao: descCtrl.text.trim(),
-        dataHoraInicio: data,
-        tipo: tipo,
-      );
+      if (existente != null) {
+        await EducacaoService.atualizarEventoCalendario(
+          cursoId: cursoId,
+          eventoAtualizado: EventoCalendarioCurso(
+            id: existente.id,
+            titulo: tituloCtrl.text.trim(),
+            descricao: descCtrl.text.trim(),
+            dataHoraInicio: data,
+            duracaoMinutos: existente.duracaoMinutos,
+            tipo: tipo,
+          ),
+        );
+      } else {
+        await EducacaoService.adicionarEventoCalendario(
+          cursoId: cursoId,
+          titulo: tituloCtrl.text.trim(),
+          descricao: descCtrl.text.trim(),
+          dataHoraInicio: data,
+          tipo: tipo,
+        );
+      }
     }
     tituloCtrl.dispose();
     descCtrl.dispose();
@@ -610,9 +655,10 @@ class DialogProfessorAcoesCurso {
     BuildContext context, {
     required AppTheme theme,
     required String cursoId,
+    RelatorioTurmaCurso? existente,
   }) async {
-    final tituloCtrl = TextEditingController();
-    final resumoCtrl = TextEditingController();
+    final tituloCtrl = TextEditingController(text: existente?.titulo ?? '');
+    final resumoCtrl = TextEditingController(text: existente?.resumo ?? '');
     String? erro;
     final ok = await showDialog<bool>(
       context: context,
@@ -625,7 +671,9 @@ class DialogProfessorAcoesCurso {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'Publicar Relatório da Turma',
+                existente == null
+                    ? 'Publicar Relatório da Turma'
+                    : 'Editar Relatório da Turma',
                 textAlign: TextAlign.center,
                 style: theme.getTextStyle(
                   fontSize: 15.5,
@@ -689,7 +737,7 @@ class DialogProfessorAcoesCurso {
                       Navigator.of(ctx).pop(true);
                     },
                     child: Text(
-                      'Publicar',
+                      existente == null ? 'Publicar' : 'Salvar',
                       style: theme.getTextStyle(color: theme.buttonTextColor),
                     ),
                   ),
@@ -701,11 +749,24 @@ class DialogProfessorAcoesCurso {
       ),
     );
     if (ok == true) {
-      await EducacaoService.publicarRelatorioTurma(
-        cursoId: cursoId,
-        titulo: tituloCtrl.text.trim(),
-        resumo: resumoCtrl.text.trim(),
-      );
+      if (existente != null) {
+        await EducacaoService.atualizarRelatorioTurma(
+          cursoId: cursoId,
+          relatorioAtualizado: RelatorioTurmaCurso(
+            id: existente.id,
+            titulo: tituloCtrl.text.trim(),
+            resumo: resumoCtrl.text.trim(),
+            autorNome: existente.autorNome,
+            data: existente.data,
+          ),
+        );
+      } else {
+        await EducacaoService.publicarRelatorioTurma(
+          cursoId: cursoId,
+          titulo: tituloCtrl.text.trim(),
+          resumo: resumoCtrl.text.trim(),
+        );
+      }
     }
     tituloCtrl.dispose();
     resumoCtrl.dispose();

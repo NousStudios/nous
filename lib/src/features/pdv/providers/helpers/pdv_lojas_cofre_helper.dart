@@ -36,11 +36,34 @@ class PdvLojasCofreHelper {
         ? ServidorRedeLocal().lojaAtiva?.id
         : null;
     bool algumaTinhaAberta = false;
+    bool algumaAutocurada = false;
+    final contaAtual = await ContasNousService.buscarPorCpf(cpf);
+    final nomeDonoAutocura =
+        (contaAtual != null && contaAtual.nome.trim().isNotEmpty)
+            ? contaAtual.nome.trim()
+            : 'Dono';
     final minhasLojas = minhasLojasDesduplicadas
         .map((l) {
           var lojaNorm = l.cpfDonoOriginal.isEmpty
               ? l.copyWith(cpfDonoOriginal: cpf)
               : l;
+          if (mesmoCpf(lojaNorm.cpfDonoOriginal, cpf) &&
+              !lojaNorm.membros.any(
+                (m) => !m.ehPerfilProfissional && mesmoCpf(m.cpf, cpf),
+              )) {
+            algumaAutocurada = true;
+            lojaNorm = lojaNorm.copyWith(
+              membros: [
+                MembroLoja(
+                  cpf: cpf,
+                  nome: nomeDonoAutocura,
+                  papel: PapelMembro.dono,
+                  desde: DateTime.now(),
+                ),
+                ...lojaNorm.membros,
+              ],
+            );
+          }
           if (lojaNorm.aberta && lojaNorm.id != idHospedadaAtiva) {
             algumaTinhaAberta = true;
             lojaNorm = lojaNorm.copyWith(aberta: false);
@@ -51,7 +74,9 @@ class PdvLojasCofreHelper {
             mesmoCpf(l.cpfDonoOriginal, cpf) ||
             l.membros.any((m) => mesmoCpf(m.cpf, cpf)))
         .toList();
-    if (minhasLojas.length != minhasLojasBrutas.length || algumaTinhaAberta) {
+    if (minhasLojas.length != minhasLojasBrutas.length ||
+        algumaTinhaAberta ||
+        algumaAutocurada) {
       await LojasService.salvar(cpf, minhasLojas);
     }
 

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/core/widgets/themed_text_field.dart';
 import 'package:nous/src/features/auth/models/usuario_nous.dart';
@@ -38,6 +39,10 @@ class DialogEnviarPublicacaoChat extends StatefulWidget {
   final UsuarioNous remetente;
   final String tituloDialogo;
   final bool exibirBotaoStory;
+  final String? textoInicialStory;
+  final String? textoParaCopiar;
+  final VoidCallback? onRepublicarFeed;
+  final VoidCallback? onEnviarTransmissao;
   final Future<void> Function(DestinoEnvioChat destino)? aoEnviarParaDestino;
 
   const DialogEnviarPublicacaoChat({
@@ -45,8 +50,12 @@ class DialogEnviarPublicacaoChat extends StatefulWidget {
     required this.theme,
     this.publicacao,
     required this.remetente,
-    this.tituloDialogo = 'Enviar pelo Chat',
+    this.tituloDialogo = 'Compartilhar',
     this.exibirBotaoStory = true,
+    this.textoInicialStory,
+    this.textoParaCopiar,
+    this.onRepublicarFeed,
+    this.onEnviarTransmissao,
     this.aoEnviarParaDestino,
   }) : assert(publicacao != null || aoEnviarParaDestino != null);
 
@@ -55,8 +64,12 @@ class DialogEnviarPublicacaoChat extends StatefulWidget {
     required AppTheme theme,
     PublicacaoSocial? publicacao,
     required UsuarioNous remetente,
-    String tituloDialogo = 'Enviar pelo Chat',
+    String tituloDialogo = 'Compartilhar',
     bool exibirBotaoStory = true,
+    String? textoInicialStory,
+    String? textoParaCopiar,
+    VoidCallback? onRepublicarFeed,
+    VoidCallback? onEnviarTransmissao,
     Future<void> Function(DestinoEnvioChat destino)? aoEnviarParaDestino,
   }) {
     return showDialog<bool>(
@@ -67,6 +80,10 @@ class DialogEnviarPublicacaoChat extends StatefulWidget {
         remetente: remetente,
         tituloDialogo: tituloDialogo,
         exibirBotaoStory: exibirBotaoStory,
+        textoInicialStory: textoInicialStory,
+        textoParaCopiar: textoParaCopiar,
+        onRepublicarFeed: onRepublicarFeed,
+        onEnviarTransmissao: onEnviarTransmissao,
         aoEnviarParaDestino: aoEnviarParaDestino,
       ),
     );
@@ -193,11 +210,13 @@ class _DialogEnviarPublicacaoChatState
 
   Future<void> _postarNoStory() async {
     final pub = widget.publicacao;
-    if (pub == null) return;
+    final txtStory = widget.textoInicialStory?.trim() ?? '';
+    if (pub == null && txtStory.isEmpty) return;
+
     final nav = Navigator.of(context);
     String caminho = '';
     var ehVideo = false;
-    if (pub.midias.isNotEmpty) {
+    if (pub != null && pub.midias.isNotEmpty) {
       final primeira = pub.midias.first;
       ehVideo = PlayerUniversalController.possuiVideo(pub);
       caminho =
@@ -212,7 +231,71 @@ class _DialogEnviarPublicacaoChatState
       autor: widget.remetente,
       caminhoArquivo: caminho,
       ehVideo: ehVideo,
-      abrirTextoAoEntrar: caminho.isEmpty,
+      abrirTextoAoEntrar: caminho.isEmpty && txtStory.isEmpty,
+      textoInicial: txtStory.isNotEmpty ? txtStory : null,
+    );
+  }
+
+  Future<void> _enviarParaGruposOuTodos() async {
+    final grupos = _destinos.where((d) => d.ehGrupo).toList();
+    final alvos = grupos.isNotEmpty ? grupos : _destinos.take(10).toList();
+    for (final d in alvos) {
+      if (!_enviadosIds.contains(d.conversaId)) {
+        await _enviarPara(d);
+      }
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          grupos.isNotEmpty
+              ? 'Enviado para ${alvos.length} grupo(s)/transmissão.'
+              : 'Enviado em transmissão para ${alvos.length} contato(s).',
+        ),
+      ),
+    );
+  }
+
+  Widget _bolinhaAcao(
+    AppTheme theme, {
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: onTap,
+      child: SizedBox(
+        width: 72,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: theme.backgroundColor.withValues(alpha: 0.5),
+                border: Border.all(
+                  color: theme.borderColor.withValues(alpha: 0.7),
+                ),
+              ),
+              child: Icon(icon, size: 21, color: theme.textColor),
+            ),
+            const SizedBox(height: 5),
+            Text(
+              label,
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: theme.getTextStyle(
+                fontSize: 11,
+                color: theme.textColor,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -403,40 +486,78 @@ class _DialogEnviarPublicacaoChatState
                         ),
                       ),
               ),
-              if (widget.exibirBotaoStory && widget.publicacao != null) ...[
+              if ((widget.exibirBotaoStory &&
+                      (widget.publicacao != null ||
+                          (widget.textoInicialStory?.trim().isNotEmpty ??
+                              false))) ||
+                  widget.onRepublicarFeed != null ||
+                  widget.textoParaCopiar != null ||
+                  _destinos.isNotEmpty) ...[
                 const SizedBox(height: 10),
                 Divider(
                   height: 1,
                   color: theme.borderColor.withValues(alpha: 0.4),
                 ),
-                const SizedBox(height: 10),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: theme.textColor,
-                      side: BorderSide(
-                        color: theme.borderColor.withValues(alpha: 0.7),
-                      ),
-                      padding: const EdgeInsets.symmetric(vertical: 11),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                    onPressed: _postarNoStory,
-                    icon: Icon(
-                      Icons.add_circle_outline_rounded,
-                      size: 19,
-                      color: theme.textColor,
-                    ),
-                    label: Text(
-                      'Publicar no seu Story',
-                      style: theme.getTextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w600,
-                        color: theme.textColor,
-                      ),
-                    ),
+                const SizedBox(height: 12),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      if (widget.exibirBotaoStory &&
+                          (widget.publicacao != null ||
+                              (widget.textoInicialStory?.trim().isNotEmpty ??
+                                  false))) ...[
+                        _bolinhaAcao(
+                          theme,
+                          icon: Icons.add_circle_outline_rounded,
+                          label: 'Seu Story',
+                          onTap: _postarNoStory,
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                      if (widget.onRepublicarFeed != null) ...[
+                        _bolinhaAcao(
+                          theme,
+                          icon: Icons.repeat_rounded,
+                          label: 'Feed',
+                          onTap: () {
+                            Navigator.of(context).pop(true);
+                            widget.onRepublicarFeed!();
+                          },
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                      if (_destinos.isNotEmpty) ...[
+                        _bolinhaAcao(
+                          theme,
+                          icon: Icons.campaign_outlined,
+                          label: 'Transmissão',
+                          onTap: widget.onEnviarTransmissao ??
+                              _enviarParaGruposOuTodos,
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                      if (widget.textoParaCopiar != null &&
+                          widget.textoParaCopiar!.trim().isNotEmpty)
+                        _bolinhaAcao(
+                          theme,
+                          icon: Icons.copy_outlined,
+                          label: 'Copiar',
+                          onTap: () async {
+                            await Clipboard.setData(
+                              ClipboardData(text: widget.textoParaCopiar!),
+                            );
+                            if (!context.mounted) return;
+                            Navigator.of(context).pop(true);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Resumo copiado.'),
+                              ),
+                            );
+                          },
+                        ),
+                    ],
                   ),
                 ),
               ],

@@ -126,7 +126,7 @@ class _CadastrarLojaViewState extends State<CadastrarLojaView> {
     setState(() => _logo = salvo);
   }
 
-  void _handleCadastrar() {
+  Future<void> _handleCadastrar() async {
     final valido = _formKey.currentState?.validate() ?? false;
     if (!valido) return;
 
@@ -196,7 +196,8 @@ class _CadastrarLojaViewState extends State<CadastrarLojaView> {
           );
     }
 
-    pdvProvider.salvarLoja(
+    final auth = context.read<AuthProvider>();
+    final lojaRecemCriada = await pdvProvider.salvarLoja(
       nome: _controllers.nome.text,
       cnpj: _controllers.cnpj.text,
       telefone: _controllers.telefone.text,
@@ -208,10 +209,10 @@ class _CadastrarLojaViewState extends State<CadastrarLojaView> {
       categorias: _controllers.categorias.text,
       tags: _controllers.tags.text,
       logo: _logo,
+      nomeDono: auth.contaAtual?.nomeExibicao ?? '',
       configuracaoMotorista: configMotorista,
     );
-
-    final lojaRecemCriada = pdvProvider.lojas.last;
+    if (!mounted) return;
 
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(

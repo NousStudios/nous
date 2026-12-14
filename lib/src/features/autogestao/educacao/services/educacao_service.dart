@@ -126,7 +126,7 @@ class EducacaoService {
         id: 'proj_$cursoId',
         titulo: 'Curso: ${titulo.trim()}',
         descricao:
-            '${descricao.trim()}\n\nProfessor(a): $professorNome • Modalidade: ${modeloFinanciamento.name}.',
+            '${descricao.trim()}\n\nProfessor(a): $professorNome • Modalidade: ${modeloFinanciamento.rotulo}.',
         categoria: 'Educação',
         latitude: 0.0,
         longitude: 0.0,
@@ -192,6 +192,87 @@ class EducacaoService {
       PublicacaoEntidadeSocialHelper.publicarCursoAutomaticamente(curso),
     );
     return curso;
+  }
+
+  /// Atualiza os dados principais de um curso existente.
+  static Future<CursoAutogerido?> atualizarCurso({
+    required String cursoId,
+    required String titulo,
+    required String tema,
+    required String descricao,
+    required ModeloFinanciamentoCurso modeloFinanciamento,
+    double valorCurso = 0.0,
+  }) async {
+    final curso = await obterPorId(cursoId);
+    if (curso == null) return null;
+    final atualizado = curso.copyWith(
+      titulo: titulo.trim(),
+      tema: tema.trim().isEmpty ? 'Geral' : tema.trim(),
+      descricao: descricao.trim(),
+      modeloFinanciamento: modeloFinanciamento,
+      valorCurso: valorCurso,
+      atualizadaEm: DateTime.now(),
+    );
+    await salvarCurso(atualizado);
+    return atualizado;
+  }
+
+  /// Atualiza título e descrição de um módulo.
+  static Future<CursoAutogerido?> atualizarModulo({
+    required String cursoId,
+    required String moduloId,
+    required String titulo,
+    required String descricao,
+  }) async {
+    final curso = await obterPorId(cursoId);
+    if (curso == null) return null;
+    final modulos = curso.modulos.map((m) {
+      if (m.id != moduloId) return m;
+      return m.copyWith(
+        titulo: titulo.trim(),
+        descricao: descricao.trim(),
+      );
+    }).toList();
+    final atualizado = curso.copyWith(
+      modulos: modulos,
+      atualizadaEm: DateTime.now(),
+    );
+    await salvarCurso(atualizado);
+    return atualizado;
+  }
+
+  /// Atualiza um evento do calendário da turma.
+  static Future<CursoAutogerido?> atualizarEventoCalendario({
+    required String cursoId,
+    required EventoCalendarioCurso eventoAtualizado,
+  }) async {
+    final curso = await obterPorId(cursoId);
+    if (curso == null) return null;
+    final atualizado = curso.copyWith(
+      eventosCalendario: curso.eventosCalendario
+          .map((e) => e.id == eventoAtualizado.id ? eventoAtualizado : e)
+          .toList(),
+      atualizadaEm: DateTime.now(),
+    );
+    await salvarCurso(atualizado);
+    return atualizado;
+  }
+
+  /// Atualiza um relatório publicado da turma.
+  static Future<CursoAutogerido?> atualizarRelatorioTurma({
+    required String cursoId,
+    required RelatorioTurmaCurso relatorioAtualizado,
+  }) async {
+    final curso = await obterPorId(cursoId);
+    if (curso == null) return null;
+    final atualizado = curso.copyWith(
+      relatoriosTurma: curso.relatoriosTurma
+          .map((r) => r.id == relatorioAtualizado.id ? relatorioAtualizado : r)
+          .toList(),
+      atualizadaEm: DateTime.now(),
+    );
+    await salvarCurso(atualizado);
+    return atualizado;
   }
 
   /// Exclusão lógica de um curso (propagada via rede local).

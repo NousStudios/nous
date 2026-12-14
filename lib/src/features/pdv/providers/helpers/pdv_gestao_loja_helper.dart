@@ -37,9 +37,16 @@ class PdvGestaoLojaHelper {
     if (cpf == null) return [];
     return lojas.where((l) {
       if (l.id == idLojaColetivaNous) return false;
-      return l.membros.any((m) =>
+      final ehMembroAdmin = l.membros.any((m) =>
+          !m.ehPerfilProfissional &&
           mesmoCpf(m.cpf, cpf) &&
           (m.papel == PapelMembro.dono || m.papel == PapelMembro.socio));
+      if (ehMembroAdmin) return true;
+      // Fallback soberano: se a loja foi criada com cpfDonoOriginal igual ao CPF
+      // atual e ainda não possui o dono listado em `membros`, garante visibilidade.
+      final ehDonoOriginalSemMembro = mesmoCpf(l.cpfDonoOriginal, cpf) &&
+          !l.membros.any((m) => !m.ehPerfilProfissional && mesmoCpf(m.cpf, cpf));
+      return ehDonoOriginalSemMembro;
     }).toList();
   }
 
@@ -131,6 +138,7 @@ class PdvGestaoLojaHelper {
 
   static Loja criarNovaLoja({
     required String cpf,
+    String nomeDono = '',
     required String nome,
     required String cnpj,
     required String telefone,
@@ -145,9 +153,21 @@ class PdvGestaoLojaHelper {
     String logo = '',
     ConfiguracaoMotorista? configuracaoMotorista,
   }) {
+    final agora = DateTime.now();
+    final cpfLimpo = cpf.trim();
+    final membrosIniciais = cpfLimpo.isEmpty
+        ? const <MembroLoja>[]
+        : [
+            MembroLoja(
+              cpf: cpfLimpo,
+              nome: nomeDono.trim().isNotEmpty ? nomeDono.trim() : 'Dono',
+              papel: PapelMembro.dono,
+              desde: agora,
+            ),
+          ];
     return Loja(
       id: gerarIdUnico(),
-      cpfDonoOriginal: cpf,
+      cpfDonoOriginal: cpfLimpo,
       nome: nome,
       cnpj: cnpj,
       telefone: telefone,
@@ -160,8 +180,9 @@ class PdvGestaoLojaHelper {
       categorias: categorias,
       tags: tags,
       logo: logo,
+      membros: membrosIniciais,
       configuracaoMotorista: configuracaoMotorista,
-      dadosAtualizadosEm: DateTime.now(),
+      dadosAtualizadosEm: agora,
     );
   }
 

@@ -313,24 +313,26 @@ class PdvProvider extends ChangeNotifier
     });
   }
 
-  void salvarLoja({
+  Future<Loja> salvarLoja({
     required String nome, required String cnpj, required String telefone,
     required String endereco, required String numero, String cidade = '',
     String cep = '', required String email, String redesSociais = '',
     required String categorias, required String tags, String logo = '',
+    String nomeDono = '',
     ConfiguracaoMotorista? configuracaoMotorista,
-  }) {
+  }) async {
     final novaLoja = PdvGestaoLojaHelper.criarNovaLoja(
-      cpf: _cpfAtual ?? '', nome: nome, cnpj: cnpj, telefone: telefone,
-      endereco: endereco, numero: numero, cidade: cidade, cep: cep,
-      email: email, redesSociais: redesSociais, categorias: categorias,
+      cpf: _cpfAtual ?? '', nomeDono: nomeDono, nome: nome, cnpj: cnpj,
+      telefone: telefone, endereco: endereco, numero: numero, cidade: cidade,
+      cep: cep, email: email, redesSociais: redesSociais, categorias: categorias,
       tags: tags, logo: logo, configuracaoMotorista: configuracaoMotorista,
     );
     _lojas.add(novaLoja);
     _herdarCalibracaoImpressoraEntreLojasLocais();
     notifyListeners();
-    _salvarLojaNoCofreCorreto(_lojas.last);
-    unawaited(_geocodificarESalvarCoordenadasLoja(_lojas.last));
+    await _salvarLojaNoCofreCorreto(novaLoja);
+    unawaited(_geocodificarESalvarCoordenadasLoja(novaLoja));
+    return novaLoja;
   }
 
   /// Retorna a loja de Fretes e Viagens que está online para o usuário atual, se houver.

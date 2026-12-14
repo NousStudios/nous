@@ -5,7 +5,14 @@ enum ModeloFinanciamentoCurso {
   gratuitoVoluntario,
   financiadoPasta,
   pagoDireto,
-  misto,
+  misto;
+
+  String get rotulo => switch (this) {
+        ModeloFinanciamentoCurso.gratuitoVoluntario => 'Gratuito / Voluntário',
+        ModeloFinanciamentoCurso.financiadoPasta => 'Financiado por Pasta',
+        ModeloFinanciamentoCurso.pagoDireto => 'Pago Diretamente',
+        ModeloFinanciamentoCurso.misto => 'Misto (Pasta + Direto)',
+      };
 }
 
 enum TipoMidiaAula {
@@ -13,7 +20,15 @@ enum TipoMidiaAula {
   video,
   pdf,
   audio,
-  aoVivo,
+  aoVivo;
+
+  String get rotulo => switch (this) {
+        TipoMidiaAula.texto => 'Texto',
+        TipoMidiaAula.video => 'Vídeo',
+        TipoMidiaAula.pdf => 'PDF',
+        TipoMidiaAula.audio => 'Áudio',
+        TipoMidiaAula.aoVivo => 'Ao Vivo',
+      };
 }
 
 enum TipoEventoCalendarioCurso {

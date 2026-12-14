@@ -9,17 +9,19 @@ import 'package:nous/src/features/autogestao/educacao/services/educacao_service.
 import 'package:nous/src/features/autogestao/models/pasta_social.dart';
 import 'package:nous/src/features/autogestao/models/prestador_servico_publico.dart';
 
-/// Modal para o Professor criar um novo curso livre/autogerido.
+/// Modal para o Professor criar ou editar um curso livre/autogerido.
 class DialogCriarCurso extends StatefulWidget {
   final AppTheme theme;
   final PrestadorServicoPublico professor;
   final List<PastaSocial> pastasDisponiveis;
+  final CursoAutogerido? cursoExistente;
 
   const DialogCriarCurso({
     super.key,
     required this.theme,
     required this.professor,
     required this.pastasDisponiveis,
+    this.cursoExistente,
   });
 
   static Future<CursoAutogerido?> mostrar(
@@ -27,6 +29,7 @@ class DialogCriarCurso extends StatefulWidget {
     required AppTheme theme,
     required PrestadorServicoPublico professor,
     required List<PastaSocial> pastasDisponiveis,
+    CursoAutogerido? cursoExistente,
   }) {
     return showDialog<CursoAutogerido>(
       context: context,
@@ -34,6 +37,7 @@ class DialogCriarCurso extends StatefulWidget {
         theme: theme,
         professor: professor,
         pastasDisponiveis: pastasDisponiveis,
+        cursoExistente: cursoExistente,
       ),
     );
   }
@@ -60,6 +64,22 @@ class _DialogCriarCursoState extends State<DialogCriarCurso> {
   @override
   void initState() {
     super.initState();
+    final ex = widget.cursoExistente;
+    if (ex != null) {
+      _tituloCtrl.text = ex.titulo;
+      _temaCtrl.text = ex.tema;
+      _descCtrl.text = ex.descricao;
+      _modelo = ex.modeloFinanciamento;
+      _pastaId = ex.pastaFinanciadoraId;
+      if (ex.valorCurso > 0) {
+        _valorCursoCtrl.text = ex.valorCurso.toStringAsFixed(2);
+      }
+      if (ex.remuneracaoProfessor > 0) {
+        _remuneracaoCtrl.text = ex.remuneracaoProfessor.toStringAsFixed(2);
+      }
+      _contratoCtrl.text = ex.contratoProfessorResumo;
+      return;
+    }
     _pastaId = widget.professor.pastaFinanciadoraId;
     if (widget.professor.valorRemuneracaoMensal > 0) {
       _remuneracaoCtrl.text =
@@ -113,30 +133,41 @@ class _DialogCriarCursoState extends State<DialogCriarCurso> {
       final pasta =
           widget.pastasDisponiveis.where((p) => p.id == _pastaId).firstOrNull;
 
-      final criado = await EducacaoService.criarCurso(
-        titulo: titulo,
-        tema: _temaCtrl.text.trim(),
-        descricao: desc,
-        professorCpf: widget.professor.cpf,
-        professorNome: widget.professor.nome,
-        perfilProfissionalId: widget.professor.perfilProfissionalId,
-        perfilProfissionalNome: widget.professor.perfilProfissionalNome,
-        modeloFinanciamento: _modelo,
-        pastaFinanciadoraId: pasta?.id ?? '',
-        pastaFinanciadoraNome: pasta?.nome ?? '',
-        valorCurso: _modelo == ModeloFinanciamentoCurso.pagoDireto ||
-                _modelo == ModeloFinanciamentoCurso.misto
-            ? valorCurso
-            : 0.0,
-        remuneracaoProfessor:
-            _modelo == ModeloFinanciamentoCurso.gratuitoVoluntario
-                ? 0.0
-                : remun,
-        contratoProfessorResumo: _contratoCtrl.text.trim(),
-        criarProjetoNaAgora: _criarNaAgora,
-      );
+      final ex = widget.cursoExistente;
+      final valorFinal = _modelo == ModeloFinanciamentoCurso.pagoDireto ||
+              _modelo == ModeloFinanciamentoCurso.misto
+          ? valorCurso
+          : 0.0;
+      final CursoAutogerido? resultado = ex != null
+          ? await EducacaoService.atualizarCurso(
+              cursoId: ex.id,
+              titulo: titulo,
+              tema: _temaCtrl.text.trim(),
+              descricao: desc,
+              modeloFinanciamento: _modelo,
+              valorCurso: valorFinal,
+            )
+          : await EducacaoService.criarCurso(
+              titulo: titulo,
+              tema: _temaCtrl.text.trim(),
+              descricao: desc,
+              professorCpf: widget.professor.cpf,
+              professorNome: widget.professor.nome,
+              perfilProfissionalId: widget.professor.perfilProfissionalId,
+              perfilProfissionalNome: widget.professor.perfilProfissionalNome,
+              modeloFinanciamento: _modelo,
+              pastaFinanciadoraId: pasta?.id ?? '',
+              pastaFinanciadoraNome: pasta?.nome ?? '',
+              valorCurso: valorFinal,
+              remuneracaoProfessor:
+                  _modelo == ModeloFinanciamentoCurso.gratuitoVoluntario
+                      ? 0.0
+                      : remun,
+              contratoProfessorResumo: _contratoCtrl.text.trim(),
+              criarProjetoNaAgora: _criarNaAgora,
+            );
 
-      if (mounted) Navigator.of(context).pop(criado);
+      if (mounted) Navigator.of(context).pop(resultado);
     } catch (_) {
       if (mounted) {
         setState(() => _erro = 'Erro ao publicar curso. Tente novamente.');
@@ -157,7 +188,9 @@ class _DialogCriarCursoState extends State<DialogCriarCurso> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Publicar Novo Curso Autogerido',
+            widget.cursoExistente == null
+                ? 'Publicar Novo Curso Autogerido'
+                : 'Editar Curso Autogerido',
             textAlign: TextAlign.center,
             style: theme.getTextStyle(
               fontSize: 16,

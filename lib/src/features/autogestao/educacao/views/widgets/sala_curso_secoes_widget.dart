@@ -121,7 +121,7 @@ class SalaCursoSecoesWidget {
                                     ),
                                   ),
                                   Text(
-                                    '${aula.tipoMidia.name.toUpperCase()} • ${aula.duracaoMinutos} min',
+                                    '${aula.tipoMidia.rotulo} • ${aula.duracaoMinutos} min',
                                     style: theme.getTextStyle(
                                       fontSize: 11,
                                       color: theme.secondaryTextColor,

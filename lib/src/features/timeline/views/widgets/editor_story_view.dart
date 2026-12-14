@@ -25,6 +25,7 @@ class EditorStoryView extends StatefulWidget {
   final bool ehVideo;
   final bool abrirTextoAoEntrar;
   final StorySocial? storyRepostOriginal;
+  final String? textoInicial;
 
   const EditorStoryView({
     super.key,
@@ -34,6 +35,7 @@ class EditorStoryView extends StatefulWidget {
     this.ehVideo = false,
     this.abrirTextoAoEntrar = false,
     this.storyRepostOriginal,
+    this.textoInicial,
   });
 
   static Future<StorySocial?> mostrar(
@@ -44,6 +46,7 @@ class EditorStoryView extends StatefulWidget {
     bool ehVideo = false,
     bool abrirTextoAoEntrar = false,
     StorySocial? storyRepostOriginal,
+    String? textoInicial,
   }) {
     return Navigator.of(context).push<StorySocial>(
       MaterialPageRoute(
@@ -54,6 +57,7 @@ class EditorStoryView extends StatefulWidget {
           ehVideo: ehVideo,
           abrirTextoAoEntrar: abrirTextoAoEntrar,
           storyRepostOriginal: storyRepostOriginal,
+          textoInicial: textoInicial,
         ),
       ),
     );
@@ -103,6 +107,17 @@ class _EditorStoryViewState extends State<EditorStoryView> {
       if (widget.storyRepostOriginal!.corFundoHex.isNotEmpty) {
         _corFundoStoryHex = widget.storyRepostOriginal!.corFundoHex;
       }
+    }
+    final txtIni = widget.textoInicial?.trim() ?? '';
+    if (txtIni.isNotEmpty && _camadas.isEmpty) {
+      _camadas.add(
+        CamadaTextoStory(
+          texto: txtIni,
+          x: 0.5,
+          y: 0.48,
+          escala: 0.95,
+        ),
+      );
     }
     if (widget.abrirTextoAoEntrar) {
       WidgetsBinding.instance.addPostFrameCallback((_) {

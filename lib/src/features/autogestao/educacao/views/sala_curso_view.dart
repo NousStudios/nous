@@ -89,7 +89,7 @@ class _SalaCursoViewState extends State<SalaCursoView> {
               ),
               const SizedBox(height: 4),
               Text(
-                '${modulo.titulo} • ${aula.duracaoMinutos} min • ${aula.tipoMidia.name.toUpperCase()}',
+                '${modulo.titulo} • ${aula.duracaoMinutos} min • ${aula.tipoMidia.rotulo}',
                 style: theme.getTextStyle(
                   fontSize: 11.5,
                   color: theme.secondaryTextColor,
