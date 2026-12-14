@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/core/widgets/custom_app_bar.dart';
 import 'package:nous/src/core/widgets/floating_bottom_nav_bar.dart';
-import 'package:nous/src/core/widgets/texto_rolante.dart';
 import 'package:nous/src/features/autogestao/models/servico_publico_item.dart';
 import 'package:nous/src/features/autogestao/views/servico_publico_detalhe_view.dart';
 import 'package:nous/src/features/autogestao/views/widgets/card_hover_autogestao.dart';
@@ -129,7 +128,8 @@ class _ServicosPublicosViewState extends State<ServicosPublicosView> {
                                     crossAxisCount: colunas,
                                     crossAxisSpacing: 12,
                                     mainAxisSpacing: 12,
-                                    childAspectRatio: 1.15,
+                                    childAspectRatio:
+                                        colunas == 2 ? 0.90 : 1.05,
                                   ),
                               itemCount: filtrados.length,
                               itemBuilder: (_, idx) {
@@ -153,15 +153,17 @@ class _ServicosPublicosViewState extends State<ServicosPublicosView> {
                                     children: [
                                       Icon(
                                         servico.icone,
-                                        size: 34,
+                                        size: 30,
                                         color: theme.textColor,
                                       ),
-                                      const SizedBox(height: 12),
-                                      TextoRolante(
-                                        texto: servico.titulo,
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        servico.titulo,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
                                         textAlign: TextAlign.center,
                                         style: theme.getTextStyle(
-                                          fontSize: 13.5,
+                                          fontSize: 13,
                                           fontWeight: FontWeight.w600,
                                           color: theme.textColor,
                                         ),
@@ -173,7 +175,7 @@ class _ServicosPublicosViewState extends State<ServicosPublicosView> {
                                         overflow: TextOverflow.ellipsis,
                                         textAlign: TextAlign.center,
                                         style: theme.getTextStyle(
-                                          fontSize: 11,
+                                          fontSize: 10.5,
                                           color: theme.secondaryTextColor,
                                         ),
                                       ),

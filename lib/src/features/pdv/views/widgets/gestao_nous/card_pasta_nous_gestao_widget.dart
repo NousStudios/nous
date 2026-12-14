@@ -104,7 +104,7 @@ class _CardPastaNousGestaoWidgetState extends State<CardPastaNousGestaoWidget> {
                       ),
                     ),
                     Text(
-                      'Livro-caixa aberto sincronizado com Governança e Gestão ($membros membro(s))',
+                      'Livro-caixa aberto sincronizado com Autogestão ($membros membro(s))',
                       style: theme.getTextStyle(
                         fontSize: 11.5,
                         color: theme.secondaryTextColor,

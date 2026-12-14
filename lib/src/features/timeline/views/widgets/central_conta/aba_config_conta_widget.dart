@@ -37,6 +37,8 @@ class AbaConfigContaWidget extends StatelessWidget {
         return 'Escritos';
       case TipoFeedSocial.interacoes:
         return 'Interações';
+      case TipoFeedSocial.cargos:
+        return 'Cargos e Atuações';
       case TipoFeedSocial.republicacoes:
         return 'Republicações';
       case TipoFeedSocial.salvos:

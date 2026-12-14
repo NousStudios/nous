@@ -37,16 +37,45 @@ class PdvMembrosCargosHelper {
       cpf.replaceAll(RegExp(r'\D'), '');
 
   static Loja? adicionarMembro(Loja loja, MembroLoja membro) {
+    if (membro.ehPerfilProfissional &&
+        (membro.perfilVinculadoId ?? '').isNotEmpty) {
+      if (loja.membros.any(
+        (m) =>
+            m.ehPerfilProfissional &&
+            m.perfilVinculadoId == membro.perfilVinculadoId,
+      )) {
+        return null;
+      }
+      return loja.copyWith(membros: [...loja.membros, membro]);
+    }
     final cpfNorm = _normalizarCpf(membro.cpf);
-    if (loja.membros.any((m) => _normalizarCpf(m.cpf) == cpfNorm)) return null;
+    if (loja.membros.any(
+      (m) => !m.ehPerfilProfissional && _normalizarCpf(m.cpf) == cpfNorm,
+    )) {
+      return null;
+    }
     return loja.copyWith(membros: [...loja.membros, membro]);
   }
 
-  static Loja removerMembro(Loja loja, String cpfMembro) {
-    final cpfNorm = _normalizarCpf(cpfMembro);
-    final restantes = loja.membros
-        .where((m) => _normalizarCpf(m.cpf) != cpfNorm)
-        .toList();
+  static Loja removerMembro(Loja loja, String cpfOuPerfilId) {
+    final cpfNorm = _normalizarCpf(cpfOuPerfilId);
+    final restantes = loja.membros.where((m) {
+      if (m.ehPerfilProfissional && m.perfilVinculadoId == cpfOuPerfilId) {
+        return false;
+      }
+      if (!m.ehPerfilProfissional &&
+          cpfNorm.isNotEmpty &&
+          _normalizarCpf(m.cpf) == cpfNorm) {
+        return false;
+      }
+      if (m.ehPerfilProfissional &&
+          cpfNorm.isNotEmpty &&
+          _normalizarCpf(m.cpf) == cpfNorm &&
+          m.perfilVinculadoId == null) {
+        return false;
+      }
+      return true;
+    }).toList();
     return loja.copyWith(membros: restantes);
   }
 

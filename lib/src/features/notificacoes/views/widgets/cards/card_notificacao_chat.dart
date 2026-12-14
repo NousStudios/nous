@@ -2,7 +2,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:nous/src/core/services/criptografia_service.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
-import 'package:nous/src/core/widgets/texto_rolante.dart';
 import 'package:nous/src/features/chat/models/mensagem_chat.dart';
 import 'package:nous/src/features/chat/services/chat_media_service.dart';
 import 'package:nous/src/features/pdv/services/imagem_service.dart';
@@ -73,10 +72,12 @@ class CardNotificacaoChat extends StatelessWidget {
                       Row(
                         children: [
                           Expanded(
-                            child: TextoRolante(
-                              texto: msg.remetenteNome.isNotEmpty
+                            child: Text(
+                              msg.remetenteNome.isNotEmpty
                                   ? msg.remetenteNome
                                   : 'Mensagem',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: theme.getTextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.bold,
@@ -95,12 +96,14 @@ class CardNotificacaoChat extends StatelessWidget {
                         ],
                       ),
                       const SizedBox(height: 3),
-                      TextoRolante(
-                        texto: CriptografiaService.ehTextoCifrado(msg.texto)
+                      Text(
+                        CriptografiaService.ehTextoCifrado(msg.texto)
                             ? '🔒 Mensagem criptografada'
                             : (msg.texto.trim().isNotEmpty
                                 ? msg.texto.trim()
                                 : ChatMediaService.gerarResumoMensagem(msg)),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: theme.getTextStyle(
                           fontSize: 12,
                           color: theme.secondaryTextColor,

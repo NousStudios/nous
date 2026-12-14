@@ -82,10 +82,16 @@ class SincronizadorEstadoLoja {
     final membrosMudaram = membros.length != lojaAtual.membros.length ||
         !listEquals(
           membros
-              .map((m) => '${m.cpf}_${m.papel.name}_${m.cargoPersonalizadoId}')
+              .map(
+                (m) =>
+                    '${m.cpf}_${m.papel.name}_${m.cargoPersonalizadoId}_${m.ehPerfilProfissional}_${m.perfilVinculadoId}_${m.nome}',
+              )
               .toList(),
           lojaAtual.membros
-              .map((m) => '${m.cpf}_${m.papel.name}_${m.cargoPersonalizadoId}')
+              .map(
+                (m) =>
+                    '${m.cpf}_${m.papel.name}_${m.cargoPersonalizadoId}_${m.ehPerfilProfissional}_${m.perfilVinculadoId}_${m.nome}',
+              )
               .toList(),
         );
 

@@ -6,6 +6,10 @@ class MembroLoja {
   final PapelMembro papel;
   final DateTime desde;
   final String? cargoPersonalizadoId;
+  final bool ehPerfilProfissional;
+  final String? perfilVinculadoId;
+  final String? cnpjPerfil;
+  final String? registroProfissional;
 
   const MembroLoja({
     required this.cpf,
@@ -13,6 +17,10 @@ class MembroLoja {
     required this.papel,
     required this.desde,
     this.cargoPersonalizadoId,
+    this.ehPerfilProfissional = false,
+    this.perfilVinculadoId,
+    this.cnpjPerfil,
+    this.registroProfissional,
   });
 
   MembroLoja copyWith({
@@ -21,6 +29,10 @@ class MembroLoja {
     DateTime? desde,
     String? cargoPersonalizadoId,
     bool limparCargoPersonalizado = false,
+    bool? ehPerfilProfissional,
+    String? perfilVinculadoId,
+    String? cnpjPerfil,
+    String? registroProfissional,
   }) {
     return MembroLoja(
       cpf: cpf,
@@ -30,6 +42,10 @@ class MembroLoja {
       cargoPersonalizadoId: limparCargoPersonalizado
           ? null
           : (cargoPersonalizadoId ?? this.cargoPersonalizadoId),
+      ehPerfilProfissional: ehPerfilProfissional ?? this.ehPerfilProfissional,
+      perfilVinculadoId: perfilVinculadoId ?? this.perfilVinculadoId,
+      cnpjPerfil: cnpjPerfil ?? this.cnpjPerfil,
+      registroProfissional: registroProfissional ?? this.registroProfissional,
     );
   }
 
@@ -41,6 +57,13 @@ class MembroLoja {
       'desde': desde.toIso8601String(),
       if (cargoPersonalizadoId != null)
         'cargoPersonalizadoId': cargoPersonalizadoId,
+      if (ehPerfilProfissional) 'ehPerfilProfissional': ehPerfilProfissional,
+      if (perfilVinculadoId != null && perfilVinculadoId!.isNotEmpty)
+        'perfilVinculadoId': perfilVinculadoId,
+      if (cnpjPerfil != null && cnpjPerfil!.isNotEmpty)
+        'cnpjPerfil': cnpjPerfil,
+      if (registroProfissional != null && registroProfissional!.isNotEmpty)
+        'registroProfissional': registroProfissional,
     };
   }
 
@@ -55,6 +78,10 @@ class MembroLoja {
       ),
       desde: DateTime.tryParse(json['desde'] as String? ?? '') ?? DateTime.now(),
       cargoPersonalizadoId: json['cargoPersonalizadoId'] as String?,
+      ehPerfilProfissional: json['ehPerfilProfissional'] as bool? ?? false,
+      perfilVinculadoId: json['perfilVinculadoId'] as String?,
+      cnpjPerfil: json['cnpjPerfil'] as String?,
+      registroProfissional: json['registroProfissional'] as String?,
     );
   }
 }

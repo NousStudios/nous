@@ -222,17 +222,34 @@ class GerenciadorAcoesNotificacao {
       return;
     }
 
-    final jaMembro =
-        lojaOriginal.membros.any((m) => m.cpf == conta.cpf);
+    final ehPerfilConvidado = convite.perfilConvidadoId.isNotEmpty;
+    final jaMembro = ehPerfilConvidado
+        ? lojaOriginal.membros.any(
+            (m) =>
+                m.ehPerfilProfissional &&
+                m.perfilVinculadoId == convite.perfilConvidadoId,
+          )
+        : lojaOriginal.membros.any(
+            (m) => !m.ehPerfilProfissional && m.cpf == conta.cpf,
+          );
     final novosMembros = jaMembro
         ? lojaOriginal.membros
         : [
             ...lojaOriginal.membros,
             MembroLoja(
               cpf: conta.cpf,
-              nome: conta.nome,
+              nome: ehPerfilConvidado && convite.perfilConvidadoNome.isNotEmpty
+                  ? convite.perfilConvidadoNome
+                  : conta.nome,
               papel: convite.papel,
               desde: DateTime.now(),
+              ehPerfilProfissional: ehPerfilConvidado,
+              perfilVinculadoId:
+                  ehPerfilConvidado ? convite.perfilConvidadoId : null,
+              cnpjPerfil: ehPerfilConvidado &&
+                      convite.perfilConvidadoCnpj.isNotEmpty
+                  ? convite.perfilConvidadoCnpj
+                  : null,
             ),
           ];
 

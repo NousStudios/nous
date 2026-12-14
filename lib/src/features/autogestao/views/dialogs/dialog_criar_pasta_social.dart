@@ -98,7 +98,7 @@ class _DialogCriarPastaSocialState extends State<DialogCriarPastaSocial> {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'Nova Pasta de Gestão Social',
+                  'Nova Pasta Social',
                   style: theme.getTextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,

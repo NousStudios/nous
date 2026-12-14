@@ -55,12 +55,14 @@ class BlocoPrivacidadeContaWidget extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        Text(
-                          titulo,
-                          style: theme.getTextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: theme.textColor,
+                        Flexible(
+                          child: Text(
+                            titulo,
+                            style: theme.getTextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: theme.textColor,
+                            ),
                           ),
                         ),
                         if (privado) ...[
@@ -115,12 +117,14 @@ class BlocoPrivacidadeContaWidget extends StatelessWidget {
                         color: theme.secondaryTextColor,
                       ),
                       const SizedBox(width: 5),
-                      Text(
-                        'Usuários com acesso concedido (${cpfsAutorizados.length}):',
-                        style: theme.getTextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: theme.secondaryTextColor,
+                      Expanded(
+                        child: Text(
+                          'Usuários com acesso concedido (${cpfsAutorizados.length}):',
+                          style: theme.getTextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: theme.secondaryTextColor,
+                          ),
                         ),
                       ),
                     ],
@@ -146,11 +150,15 @@ class BlocoPrivacidadeContaWidget extends StatelessWidget {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text(
-                              nomeAlvo,
-                              style: theme.getTextStyle(
-                                fontSize: 11,
-                                color: theme.textColor,
+                            Flexible(
+                              child: Text(
+                                nomeAlvo,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.getTextStyle(
+                                  fontSize: 11,
+                                  color: theme.textColor,
+                                ),
                               ),
                             ),
                             const SizedBox(width: 6),
@@ -208,12 +216,14 @@ class BlocoPrivacidadeContaWidget extends StatelessWidget {
                 color: theme.textColor,
               ),
               const SizedBox(width: 8),
-              Text(
-                'Privacidade e Transparência',
-                style: theme.getTextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                  color: theme.textColor,
+              Expanded(
+                child: Text(
+                  'Privacidade e Transparência',
+                  style: theme.getTextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                    color: theme.textColor,
+                  ),
                 ),
               ),
             ],
@@ -250,12 +260,14 @@ class BlocoPrivacidadeContaWidget extends StatelessWidget {
                             color: theme.textColor,
                           ),
                           const SizedBox(width: 6),
-                          Text(
-                            'Mensagens Diretas',
-                            style: theme.getTextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: theme.textColor,
+                          Expanded(
+                            child: Text(
+                              'Mensagens Diretas',
+                              style: theme.getTextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: theme.textColor,
+                              ),
                             ),
                           ),
                         ],
@@ -454,6 +466,42 @@ class BlocoPrivacidadeContaWidget extends StatelessWidget {
             chaves: const ['contratoTrabalho'],
             conta: conta,
             onAlternar: () => auth.alternarPrivacidadeDado('contratoTrabalho'),
+          ),
+          _itemPrivacidade(
+            context: context,
+            theme: theme,
+            titulo: 'Cargos e Atuações Públicas',
+            subtitulo: 'Exibir cargos fixados e timeline de atuações (sem dados clínicos ou notas individuais)',
+            privado: conta?.dadoEstaPrivado('cargosPublicos') ?? false,
+            chaves: const ['cargosPublicos'],
+            conta: conta,
+            onAlternar: () => auth.alternarPrivacidadeDado('cargosPublicos'),
+          ),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: theme.backgroundColor.withValues(alpha: 0.35),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: theme.borderColor.withValues(alpha: 0.5),
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.lock_outline, size: 16, color: theme.textColor),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Sigilo permanente: prontuários médicos, receitas e notas individuais de alunos são sempre privados entre você e o profissional autorizado.',
+                    style: theme.getTextStyle(
+                      fontSize: 11,
+                      color: theme.secondaryTextColor,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),

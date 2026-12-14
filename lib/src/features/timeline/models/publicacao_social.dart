@@ -7,6 +7,7 @@ enum TipoFeedSocial {
   escritos,
   republicacoes,
   interacoes,
+  cargos,
   salvos,
   likes,
   deslikes,

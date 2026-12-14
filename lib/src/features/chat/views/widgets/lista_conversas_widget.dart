@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
-import 'package:nous/src/core/widgets/texto_rolante.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
 import 'package:nous/src/features/chat/controllers/mensageria_controller.dart';
 import 'package:nous/src/features/chat/models/conversa_chat.dart';
@@ -326,16 +325,20 @@ class _ListaConversasWidgetState extends State<ListaConversasWidget> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      TextoRolante(
-                        texto: 'Solicitações de Mensagens',
+                      Text(
+                        'Solicitações de Mensagens',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: theme.getTextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.bold,
                           color: theme.textColor,
                         ),
                       ),
-                      TextoRolante(
-                        texto: 'Pessoas que você não segue',
+                      Text(
+                        'Pessoas que você não segue',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: theme.getTextStyle(
                           fontSize: 11,
                           color: theme.secondaryTextColor,
@@ -388,20 +391,24 @@ class _ListaConversasWidgetState extends State<ListaConversasWidget> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          TextoRolante(
-                            texto: 'Solicitações de Mensagens',
+                          Text(
+                            'Solicitações de Mensagens',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: theme.getTextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.bold,
                               color: theme.textColor,
                             ),
                           ),
-                          TextoRolante(
-                            texto: totalSolicitacoes == 0
+                          Text(
+                            totalSolicitacoes == 0
                                 ? 'Nenhuma solicitação pendente'
                                 : totalSolicitacoes == 1
                                     ? '1 pessoa quer te enviar mensagem'
                                     : '$totalSolicitacoes pessoas querem te enviar mensagens',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: theme.getTextStyle(
                               fontSize: 11,
                               color: theme.secondaryTextColor,

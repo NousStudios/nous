@@ -17,6 +17,9 @@ import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/terminal_conectado_info.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:nous/src/features/pdv/services/rede_local/handlers/helpers/servidor_ws_chat_social_helper.dart';
+import 'package:nous/src/features/autogestao/educacao/models/curso_autogerido.dart';
+import 'package:nous/src/features/autogestao/saude/models/consulta_saude.dart';
+import 'package:nous/src/features/pdv/services/rede_local/handlers/helpers/servidor_ws_autogestao_servicos_helper.dart';
 import 'package:nous/src/features/pdv/services/rede_local/handlers/helpers/servidor_ws_identificacao_usuarios_helper.dart';
 import 'package:nous/src/features/pdv/services/rede_local/handlers/helpers/servidor_ws_pdv_convites_helper.dart';
 
@@ -71,6 +74,37 @@ class ServidorWsContext {
             terminal.tipoConexao == 'desconhecido') {
           continue;
         }
+      }
+
+      // Proteção permanente de sigilo clínico e notas individuais por CPF (fail-closed)
+      if (dados != null && tipo == 'consulta_saude_salva') {
+        try {
+          final raw = dados['consulta'] as Map<String, dynamic>?;
+          if (raw != null) {
+            final sanitizada = ConsultaSaude.fromJson(raw)
+                .sanitizarParaVisualizador(terminal?.cpf);
+            cliente.add(jsonEncode({
+              ...dados,
+              'consulta': sanitizada.toJson(),
+            }));
+          }
+        } catch (_) {}
+        continue;
+      }
+
+      if (dados != null && tipo == 'curso_autogerido_salvo') {
+        try {
+          final raw = dados['curso'] as Map<String, dynamic>?;
+          if (raw != null) {
+            final sanitizado = CursoAutogerido.fromJson(raw)
+                .sanitizarParaVisualizador(terminal?.cpf);
+            cliente.add(jsonEncode({
+              ...dados,
+              'curso': sanitizado.toJson(),
+            }));
+          }
+        } catch (_) {}
+        continue;
       }
 
       final ehCliente = terminal?.tipoConexao == 'cliente';
@@ -346,6 +380,17 @@ class ServidorWsMessageHandler {
             exceto: ws,
           );
         }
+        return;
+      }
+
+      if (tipo != null &&
+          await ServidorWsAutogestaoServicosHelper.tentarProcessar(
+            tipo,
+            ws,
+            dados,
+            msg,
+            ctx,
+          )) {
         return;
       }
 

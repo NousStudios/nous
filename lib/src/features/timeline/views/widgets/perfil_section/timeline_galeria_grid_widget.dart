@@ -19,6 +19,7 @@ IconData iconeTimelineSocial(TipoFeedSocial tipo) => switch (tipo) {
       TipoFeedSocial.escritos => Icons.article_outlined,
       TipoFeedSocial.republicacoes => Icons.repeat_rounded,
       TipoFeedSocial.interacoes => Icons.history_toggle_off_rounded,
+      TipoFeedSocial.cargos => Icons.badge_outlined,
       TipoFeedSocial.salvos => Icons.bookmark_border_rounded,
       TipoFeedSocial.likes => Icons.thumb_up_off_alt_rounded,
       TipoFeedSocial.deslikes => Icons.thumb_down_off_alt_rounded,

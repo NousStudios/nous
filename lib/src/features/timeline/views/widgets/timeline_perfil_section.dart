@@ -57,6 +57,7 @@ class _TimelinePerfilSectionState extends State<TimelinePerfilSection> {
   bool _suportaGaleria(TipoFeedSocial tipo) =>
       tipo != TipoFeedSocial.escritos &&
       tipo != TipoFeedSocial.interacoes &&
+      tipo != TipoFeedSocial.cargos &&
       tipo != TipoFeedSocial.denuncias;
 
   bool _estaEmGaleria(TipoFeedSocial tipo) {
@@ -256,6 +257,8 @@ class _TimelinePerfilSectionState extends State<TimelinePerfilSection> {
         interacoes = await TimelineService.listarInteracoesDoUsuario(cpf);
         denuncias = await TimelineService.listarDenunciasDoUsuario(cpf);
         break;
+      case TipoFeedSocial.cargos:
+        break;
       case TipoFeedSocial.salvos:
         pubs = await TimelineService.listarPublicacoesSalvas(
           donoPerfilCpf: cpf,
@@ -420,6 +423,7 @@ class _TimelinePerfilSectionState extends State<TimelinePerfilSection> {
         TipoFeedSocial.escritos => 'Escritos',
         TipoFeedSocial.republicacoes => 'Republicações',
         TipoFeedSocial.interacoes => 'Interações',
+        TipoFeedSocial.cargos => 'Cargos',
         TipoFeedSocial.salvos => 'Conteúdos Salvos',
         TipoFeedSocial.likes => 'Likes',
         TipoFeedSocial.deslikes => 'Deslikes',

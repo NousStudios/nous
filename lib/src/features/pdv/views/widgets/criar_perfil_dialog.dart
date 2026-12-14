@@ -24,14 +24,13 @@ class _CriarPerfilDialog extends StatefulWidget {
 }
 
 class _CriarPerfilDialogState extends State<_CriarPerfilDialog> {
-  // Lista de categorias que aparecem na listinha de escolha. Por enquanto
-  // só "Loja Padrão" tem uma tela de continuação de verdade; as outras já
-  // aparecem na lista (é assim que está no design), mas ainda não levam a
-  // lugar nenhum além de ficarem selecionadas aqui no popup.
   static const List<String> _categorias = [
     'Loja Padrão',
     'Restaurante',
     'Fretes e Viagens',
+    'Educação / Professor',
+    'Saúde / Clínica',
+    'Serviço Público / Coletivo',
   ];
 
   // Guarda qual categoria o usuário já escolheu. Começa como null (nada
@@ -97,20 +96,11 @@ class _CriarPerfilDialogState extends State<_CriarPerfilDialog> {
     final navigator = Navigator.of(context);
     navigator.pop(); // fecha o popup de categoria
 
-    if (categoria == 'Loja Padrão' ||
-        categoria == 'Restaurante' ||
-        categoria == 'Fretes e Viagens') {
-      navigator.push(
-        MaterialPageRoute(
-          builder: (context) =>
-              CadastrarLojaView(categoriaInicial: categoria),
-        ),
-      );
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('$categoria: em construção')),
-      );
-    }
+    navigator.push(
+      MaterialPageRoute(
+        builder: (context) => CadastrarLojaView(categoriaInicial: categoria),
+      ),
+    );
   }
 
   @override

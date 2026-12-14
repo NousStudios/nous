@@ -155,12 +155,12 @@ class _FloatingBottomNavBarState extends State<FloatingBottomNavBar> {
       label0: 'Feed de Descoberta',
       label1: 'Feed de Amigos',
     ),
-    // Slot 4: Autogestão Geral / Governança
+    // Slot 4: Ágora / Autogestão
     _ItemSlotDuplo(
       icone0: Icons.hub_outlined,
       icone1: Icons.account_tree_outlined,
-      label0: 'Autogestão Social',
-      label1: 'Governança e Gestão',
+      label0: 'Ágora',
+      label1: 'Autogestão',
     ),
   ];
 
@@ -363,7 +363,7 @@ class _FloatingBottomNavBarState extends State<FloatingBottomNavBar> {
               ),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.15),
+                  color: theme.textColor.withValues(alpha: 0.15),
                   blurRadius: 10,
                   offset: const Offset(0, 4),
                 ),

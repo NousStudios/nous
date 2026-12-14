@@ -476,6 +476,8 @@ class TimelineInteracoesService {
         return 'Republicações';
       case TipoFeedSocial.interacoes:
         return 'Interações';
+      case TipoFeedSocial.cargos:
+        return 'Cargos';
       case TipoFeedSocial.salvos:
         return 'Salvos';
       case TipoFeedSocial.likes:

@@ -20,6 +20,8 @@ class DialogCriarProjetoSocial extends StatefulWidget {
   final List<PastaSocial> pastasDisponiveis;
   final String? pastaIdInicial;
   final String? categoriaInicial;
+  final String? tituloInicial;
+  final String? descricaoInicial;
   final ProjetoComunitario? projetoExistente;
 
   const DialogCriarProjetoSocial({
@@ -30,6 +32,8 @@ class DialogCriarProjetoSocial extends StatefulWidget {
     required this.pastasDisponiveis,
     this.pastaIdInicial,
     this.categoriaInicial,
+    this.tituloInicial,
+    this.descricaoInicial,
     this.projetoExistente,
   });
 
@@ -41,6 +45,8 @@ class DialogCriarProjetoSocial extends StatefulWidget {
     required List<PastaSocial> pastasDisponiveis,
     String? pastaIdInicial,
     String? categoriaInicial,
+    String? tituloInicial,
+    String? descricaoInicial,
     ProjetoComunitario? projetoExistente,
   }) {
     return showDialog<ProjetoComunitario>(
@@ -65,6 +71,8 @@ class DialogCriarProjetoSocial extends StatefulWidget {
               pastasDisponiveis: pastasDisponiveis,
               pastaIdInicial: pastaIdInicial,
               categoriaInicial: categoriaInicial,
+              tituloInicial: tituloInicial,
+              descricaoInicial: descricaoInicial,
               projetoExistente: projetoExistente,
             ),
           ),
@@ -121,6 +129,14 @@ class _DialogCriarProjetoSocialState extends State<DialogCriarProjetoSocial> {
       return;
     }
     _pastaIdSelecionada = widget.pastaIdInicial ?? '';
+    if (widget.tituloInicial != null &&
+        widget.tituloInicial!.trim().isNotEmpty) {
+      _tituloCtrl.text = widget.tituloInicial!.trim();
+    }
+    if (widget.descricaoInicial != null &&
+        widget.descricaoInicial!.trim().isNotEmpty) {
+      _descricaoCtrl.text = widget.descricaoInicial!.trim();
+    }
     if (widget.categoriaInicial != null &&
         widget.categoriaInicial!.trim().isNotEmpty) {
       _categoria = widget.categoriaInicial!.trim();

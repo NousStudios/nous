@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
-import 'package:nous/src/core/widgets/texto_rolante.dart';
 import 'package:nous/src/features/pdv/models/pedido_programado.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:nous/src/features/pdv/views/widgets/programar_pedido_dialog.dart';
@@ -103,16 +102,20 @@ class BlocoAgendamentosHojeFretesWidget extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          TextoRolante(
-                            texto: prog.clienteNome,
+                          Text(
+                            prog.clienteNome,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: theme.getTextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
                               color: theme.textColor,
                             ),
                           ),
-                          TextoRolante(
-                            texto: '$resumo • ${prog.formaPagamento}',
+                          Text(
+                            '$resumo • ${prog.formaPagamento}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: theme.getTextStyle(
                               fontSize: 10,
                               color: theme.secondaryTextColor,

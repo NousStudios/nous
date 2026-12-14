@@ -81,7 +81,7 @@ class _GovernancaGestaoViewState extends State<GovernancaGestaoView> {
       context,
       theme: theme,
       criadorCpf: usuario?.cpf ?? '',
-      criadorNome: usuario?.nome ?? 'Cidadão Nous',
+      criadorNome: usuario?.nomeExibicao ?? 'Cidadão Nous',
     );
     if (criada != null && mounted) {
       _abrirPasta(criada);
@@ -94,7 +94,7 @@ class _GovernancaGestaoViewState extends State<GovernancaGestaoView> {
       context,
       theme: theme,
       criadorCpf: usuario?.cpf ?? '',
-      criadorNome: usuario?.nome ?? 'Cidadão Nous',
+      criadorNome: usuario?.nomeExibicao ?? 'Cidadão Nous',
       pastasDisponiveis: _controller.pastas,
     );
     if (criado != null && mounted) {
@@ -112,7 +112,7 @@ class _GovernancaGestaoViewState extends State<GovernancaGestaoView> {
         return Scaffold(
           backgroundColor: theme.backgroundColor,
           appBar: const CustomAppBar(
-            title: 'Governança e Gestão',
+            title: 'Autogestão',
             showBackButton: false,
           ),
           body: SafeArea(

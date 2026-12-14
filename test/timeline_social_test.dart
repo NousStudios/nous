@@ -191,6 +191,7 @@ void main() {
         TipoFeedSocial.fotos,
         TipoFeedSocial.videos,
         TipoFeedSocial.interacoes,
+        TipoFeedSocial.cargos,
       ]);
 
       // Publicar música ativa automaticamente a timeline de músicas

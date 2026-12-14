@@ -102,7 +102,7 @@ class _SecaoGestaoSocialWidgetState extends State<SecaoGestaoSocialWidget> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Gestão Social',
+            'Pastas Sociais',
             textAlign: TextAlign.center,
             style: theme.getTextStyle(
               fontSize: 16,

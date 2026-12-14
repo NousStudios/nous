@@ -47,7 +47,7 @@ class _AutogestaoSocialViewState extends State<AutogestaoSocialView> {
       context,
       theme: theme,
       criadorCpf: usuario?.cpf ?? '',
-      criadorNome: usuario?.nome ?? 'Cidadão Nous',
+      criadorNome: usuario?.nomeExibicao ?? 'Cidadão Nous',
       pastasDisponiveis: _controller.pastas,
     );
     if (criado != null && mounted) {
@@ -84,7 +84,7 @@ class _AutogestaoSocialViewState extends State<AutogestaoSocialView> {
         return Scaffold(
           backgroundColor: theme.backgroundColor,
           appBar: const CustomAppBar(
-            title: 'Autogestão Social',
+            title: 'Ágora',
             showBackButton: false,
           ),
           body: SafeArea(

@@ -83,6 +83,7 @@ What matters most is **securing each piece**. You can support financially or by 
 - **Participatory PDV (`pdv`):** Standard Store, Restaurant (tables, tabs, bill splitting), and Freight/Rides profiles; variants, component groups, multi-unit stock (`un`/`g`/`ml`) with Kardex, scheduled recurring orders (`PedidosProgramados`), cash drawer shifts (`TurnoCaixa`), cooperative DRE & PDF statements, 58mm/80mm thermal printing, and full-screen Cashier Counter Mode (`Modo Balcão`).
 - **Autonomous Freight & Rides (`delivery`):** Digital CNH & CRLV-e validation, exclusive online toggle per CPF, live map dispatch with 4-digit confirmation code, and route expense/receivable tracking.
 - **Deliberative Notifications (`notificacoes`) & Cart (`compras`):** Store-isolated alerts, interactive low-stock replenishment, mutual-consent governance requests, and unified multi-store cart & purchase history.
+- **Ágora, Self-Management & Public Services (`autogestao`):** Direct democracy Ágora (justified public voting on community projects and proposals), Social Folders (`Pastas Sociais`) with transparent budgets, **Cargos Timeline** (`TipoFeedSocial.cargos`) and composite Professional Profiles, plus the **Dialectical Trinity** (*Requester ↔ Provider ↔ Management*) across 16 Public Service areas — with full **Education** (Alura + Discord-style courses, WebRTC screen sharing, private grades) and **Health** (scheduling, teleconsultation, strictly confidential medical records) modules.
 
 ---
 
@@ -105,6 +106,7 @@ lib/
     ├── core/        # BancoDadosService, PreferenciasSoberanasService, ThemeController, shared widgets
     └── features/
         ├── auth/          # CPF identity, UsuarioNous, privacy, biometrics, validation
+        ├── autogestao/    # Ágora voting, Social Folders, Cargos timeline, Public Services (Education & Health)
         ├── busca/         # OpenStreetMap, Photon/OSRM routing, marketplace search, community projects
         ├── chat/          # WebSocket/SQLite messaging, outbox, WebRTC calls, self-service ordering
         ├── compras/       # Multi-store cart, wallet shell, purchase history
@@ -114,12 +116,12 @@ lib/
         └── timeline/      # Feeds, stories, video/audio/PDF players, delta sync
 ```
 
-*(Planned modules: `autogestao/` and `banco/`.)*
+*(Planned module: `banco/`.)*
 
 ## Nerd Trivia & Project Stats
 
-- **Production Codebase (`lib/`):** **232,923 lines of Dart** across **861 source files**.
-- **Automated Test Suite (`test/`):** **459 automated tests** passing across **72 test files**, covering SQLite WAL persistence, store deletion tombstones, monotonic partial credit (`À Prazo`) and cash drawer closing merging, real-time preference/theme sync, thermal printer hardware/config separation, E2EE/Ed25519 signatures, and concurrent REST/WebSocket stress tests.
+- **Production Codebase (`lib/`):** **245,072 lines of Dart** across **894 source files**.
+- **Automated Test Suite (`test/`):** **468 automated tests** passing across **74 test files**, covering SQLite WAL persistence, store deletion tombstones, monotonic partial credit (`À Prazo`) and cash drawer closing merging, real-time preference/theme sync, thermal printer hardware/config separation, E2EE/Ed25519 signatures, and concurrent REST/WebSocket stress tests.
 - **Zero-Cloud Runtime:** Runs 100% offline with automatic daily JSON backups, self-healing P2P media mesh, and zero Big Tech API dependencies.
 
 ---
@@ -211,6 +213,7 @@ O que mais importa é **conquistarmos cada item dessa lista**. Você pode contri
 - **PDV Participativo (`pdv`):** Perfis de Loja Padrão, Restaurante (mesas, comandas e divisão de conta) e Fretes/Viagens; variantes, grupos de componentes, estoque multivariado (`un`/`g`/`ml`) com Kardex e baixa automática configurável por loja (`perguntarBaixaEstoqueAoVender`), pedidos programados recorrentes (`PedidosProgramados`), controle de turno de caixa (`TurnoCaixa`), financeiro igualitário com DRE e extrato PDF, impressão térmica 58mm/80mm, Modo Balcão em tela cheia e operação ágil por teclado (`Tab`, `Enter` com avanço automático de foco, atalhos `F1–F12` e `Ctrl+Enter`).
 - **Fretes e Viagens Autônomos (`delivery`):** Validação de CNH Digital e CRLV-e, alternador online exclusivo por CPF, despacho ao vivo no mapa com código de confirmação de 4 dígitos e relatórios de corridas/gastos.
 - **Notificações Deliberativas (`notificacoes`) e Compras (`compras`):** Avisos isolados por loja, reposição de estoque ao toque, aprovações mútuas entre sócios/donos, carrinho unificado por loja e histórico de compras.
+- **Ágora, Autogestão e Serviços Públicos (`autogestao`):** Ágora de democracia direta (votação pública justificada em projetos comunitários), Pastas Sociais com orçamento transparente, **Timeline de Cargos** (`TipoFeedSocial.cargos`) e Perfis Profissionais compostos, além da **Trindade Dialética** (*Solicitante ↔ Prestador ↔ Gerência*) nas 16 áreas de Serviços Públicos — com módulos completos de **Educação** (salas estilo Alura + Discord, WebRTC com compartilhamento de tela, notas sigilosas) e **Saúde** (agendamento, teleconsulta e prontuário sob sigilo estrito).
 
 ---
 
@@ -233,6 +236,7 @@ lib/
     ├── core/        # BancoDadosService, PreferenciasSoberanasService, ThemeController, widgets base
     └── features/
         ├── auth/          # Identidade por CPF, UsuarioNous, privacidade, biometria, validação
+        ├── autogestao/    # Ágora, Pastas Sociais, Timeline de Cargos, Serviços Públicos (Educação e Saúde)
         ├── busca/         # Mapa OpenStreetMap, rotas Photon/OSRM, busca comercial, projetos
         ├── chat/          # Mensageria WebSocket/SQLite, outbox, chamadas WebRTC, autoatendimento
         ├── compras/       # Carrinho multi-loja, carteira, histórico de compras
@@ -242,10 +246,10 @@ lib/
         └── timeline/      # Feeds, stories, players de vídeo/áudio/PDF, delta sync
 ```
 
-*(Módulos futuros planejados: `autogestao/` e `banco/`.)*
+*(Módulo futuro planejado: `banco/`.)*
 
 ## Curiosidades para Nerds (Nerd Trivia)
 
-- **Tamanho do Código em Produção (`lib/`):** **232.923 linhas de código Dart** distribuídas em **861 arquivos** dentro de `lib/`.
-- **Suíte de Testes Automatizados (`test/`):** **459 testes automatizados** passando em **72 arquivos de teste**, validando persistência SQLite WAL, tombstones de lojas excluídas, soma monotônica de abatimentos parciais no fiado (`À Prazo`) e fechamento de caixa, sincronização em tempo real de preferências e tema, separação entre hardware local e opções compartilhadas de impressora, assinaturas Ed25519 e estresse concorrente REST/WebSocket.
+- **Tamanho do Código em Produção (`lib/`):** **245.072 linhas de código Dart** distribuídas em **894 arquivos** dentro de `lib/`.
+- **Suíte de Testes Automatizados (`test/`):** **468 testes automatizados** passando em **74 arquivos de teste**, validando persistência SQLite WAL, tombstones de lojas excluídas, soma monotônica de abatimentos parciais no fiado (`À Prazo`) e fechamento de caixa, sincronização em tempo real de preferências e tema, separação entre hardware local e opções compartilhadas de impressora, assinaturas Ed25519 e estresse concorrente REST/WebSocket.
 - **Execução 100% Soberana:** Zero dependência de nuvem no uso diário, backups JSON automáticos locais, autocura simétrica de mídias entre aparelhos na mesma rede Wi-Fi e zero APIs de Big Techs.

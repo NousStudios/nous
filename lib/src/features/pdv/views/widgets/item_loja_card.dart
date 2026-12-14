@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
-import 'package:nous/src/core/widgets/texto_rolante.dart';
 import 'package:nous/src/features/pdv/models/item_loja.dart';
 import 'package:nous/src/features/pdv/services/imagem_service.dart';
 
@@ -348,11 +347,13 @@ class _ItemLojaCardState extends State<ItemLojaCard> {
                   child: SizedBox(
                     height: alturaNome,
                     width: double.infinity,
-                    child: TextoRolante(
-                      texto: widget.nome.trim().isEmpty
+                    child: Text(
+                      widget.nome.trim().isEmpty
                           ? 'Sem nome'
                           : widget.nome,
                       textAlign: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: theme.getTextStyle(
                         fontSize: 13,
                         color: widget.nome.trim().isEmpty

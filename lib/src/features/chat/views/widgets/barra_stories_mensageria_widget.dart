@@ -4,7 +4,6 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
-import 'package:nous/src/core/widgets/texto_rolante.dart';
 import 'package:nous/src/features/auth/models/usuario_nous.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
 import 'package:nous/src/features/chat/constants/frases_pensamento.dart';
@@ -376,10 +375,11 @@ class _BarraStoriesMensageriaWidgetState
                           width: 0.8,
                         ),
                       ),
-                      child: TextoRolante(
-                        texto: textoNuvem,
+                      child: Text(
+                        textoNuvem,
                         textAlign: TextAlign.center,
-                        velocidadePxPorSegundo: 22.0,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: theme.getTextStyle(
                           fontSize: 8.8,
                           fontWeight: nuvemEhSugestao

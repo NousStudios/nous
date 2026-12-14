@@ -7,7 +7,10 @@ import 'package:nous/src/features/auth/views/widgets/ficha_usuario_dialog.dart';
 import 'package:nous/src/features/notificacoes/models/convite_loja.dart';
 import 'package:nous/src/features/notificacoes/providers/notificacoes_provider.dart';
 import 'package:nous/src/features/pdv/models/cargo_loja.dart';
+import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/membro_loja.dart';
+import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
+import 'package:nous/src/features/pdv/views/vitrine_loja_view.dart';
 import 'package:nous/src/core/widgets/estado_vazio_container.dart';
 import 'package:nous/src/features/pdv/views/widgets/usuarios/card_membro_loja_widget.dart';
 import 'package:nous/src/features/pdv/views/widgets/usuarios/dialog_convite_membro_loja.dart';
@@ -141,10 +144,10 @@ class UsuariosParticipantesContainer extends StatelessWidget {
   }
 
   void _confirmarRemocao(BuildContext context, MembroLoja membro) {
-    final ehVoce = membro.cpf == cpfLogado;
+    final ehVoce = !membro.ehPerfilProfissional && membro.cpf == cpfLogado;
 
     final meuMembro = membros.firstWhere(
-      (m) => m.cpf == cpfLogado,
+      (m) => !m.ehPerfilProfissional && m.cpf == cpfLogado,
       orElse: () => MembroLoja(
         cpf: cpfLogado,
         nome: '',
@@ -242,7 +245,11 @@ class UsuariosParticipantesContainer extends StatelessWidget {
                 if (ehVoce) {
                   onSair();
                 } else {
-                  onRemover(membro.cpf);
+                  final chaveRemocao = membro.ehPerfilProfissional &&
+                          (membro.perfilVinculadoId ?? '').isNotEmpty
+                      ? membro.perfilVinculadoId!
+                      : membro.cpf;
+                  onRemover(chaveRemocao);
                 }
               },
               child: Text(
@@ -262,12 +269,84 @@ class UsuariosParticipantesContainer extends StatelessWidget {
       theme: theme,
       membrosAtuais: membros,
       buscarConta: buscarConta,
+      lojaAtualId: lojaId,
       onEnviar: (conta, papel) {
         onEnviarConvite(conta, papel);
         Navigator.of(context).pop();
         _avisar(context, 'Convite enviado para ${conta.nome}.');
       },
+      onEnviarPerfilProfissional: (perfil, papel) async {
+        await _vincularOuConvidarPerfilProfissional(context, perfil, papel);
+      },
     );
+  }
+
+  Future<void> _vincularOuConvidarPerfilProfissional(
+    BuildContext context,
+    Loja perfil,
+    PapelMembro papel,
+  ) async {
+    final auth = context.read<AuthProvider>();
+    final pdv = context.read<PdvProvider>();
+    final notificacoes = context.read<NotificacoesProvider>();
+    final autor = auth.contaAtual;
+    final idAtual = lojaId ?? '';
+    final lojaAtual = idAtual.isNotEmpty ? pdv.buscarPorId(idAtual) : null;
+    if (autor == null || lojaAtual == null) return;
+
+    final cpfAlvo = perfil.cpfDonoOriginal.isNotEmpty
+        ? perfil.cpfDonoOriginal
+        : (perfil.membros.isNotEmpty ? perfil.membros.first.cpf : '');
+    final cpfAlvoLimpo = cpfAlvo.replaceAll(RegExp(r'\D'), '');
+    final autorLimpo = autor.cpf.replaceAll(RegExp(r'\D'), '');
+
+    if (cpfAlvoLimpo.isEmpty || cpfAlvoLimpo == autorLimpo) {
+      pdv.adicionarMembro(
+        lojaAtual.id,
+        MembroLoja(
+          cpf: autor.cpf,
+          nome: perfil.nome,
+          papel: papel,
+          desde: DateTime.now(),
+          ehPerfilProfissional: true,
+          perfilVinculadoId: perfil.id,
+          cnpjPerfil: perfil.cnpj.isNotEmpty ? perfil.cnpj : null,
+        ),
+      );
+      if (context.mounted) {
+        Navigator.of(context).pop();
+        _avisar(
+          context,
+          'Perfil Profissional "${perfil.nome}" vinculado à equipe.',
+        );
+      }
+      return;
+    }
+
+    final convite = ConviteLoja(
+      id: 'perf_${DateTime.now().millisecondsSinceEpoch}_${perfil.id}',
+      cpfConvidante: autor.cpf,
+      nomeConvidante: autor.nome,
+      cpfDonoOriginal: lojaAtual.cpfDonoOriginal.isNotEmpty
+          ? lojaAtual.cpfDonoOriginal
+          : autor.cpf,
+      cpfConvidado: cpfAlvo,
+      lojaId: lojaAtual.id,
+      nomeLoja: lojaAtual.nome,
+      papel: papel,
+      dataHora: DateTime.now(),
+      perfilConvidadoId: perfil.id,
+      perfilConvidadoNome: perfil.nome,
+      perfilConvidadoCnpj: perfil.cnpj,
+    );
+    await notificacoes.enviarConvite(convite, loja: lojaAtual);
+    if (context.mounted) {
+      Navigator.of(context).pop();
+      _avisar(
+        context,
+        'Convite de vínculo enviado para o perfil "${perfil.nome}".',
+      );
+    }
   }
 
   void _abrirTrocaDePapel(BuildContext context, MembroLoja membro) {
@@ -285,6 +364,15 @@ class UsuariosParticipantesContainer extends StatelessWidget {
   }
 
   Future<void> _abrirIdentidadeDoUsuario(BuildContext context, MembroLoja membro) async {
+    if (membro.ehPerfilProfissional &&
+        (membro.perfilVinculadoId ?? '').isNotEmpty) {
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => VitrineLojaView(lojaId: membro.perfilVinculadoId!),
+        ),
+      );
+      return;
+    }
     final conta = await buscarConta(membro.cpf);
     final usuario = conta ??
         UsuarioNous(
@@ -365,7 +453,7 @@ class UsuariosParticipantesContainer extends StatelessWidget {
                 ),
                 onPressed: () => _abrirConvite(context),
                 child: Text(
-                  'Convidar usuário para loja',
+                  'Convidar cidadão ou perfil profissional',
                   style: theme.getTextStyle(
                     fontSize: 14,
                     color: theme.buttonTextColor,

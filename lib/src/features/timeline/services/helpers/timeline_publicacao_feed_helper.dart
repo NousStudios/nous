@@ -15,6 +15,7 @@ class TimelinePublicacaoFeedHelper {
     TipoFeedSocial.fotos,
     TipoFeedSocial.videos,
     TipoFeedSocial.interacoes,
+    TipoFeedSocial.cargos,
   ];
 
   static Future<List<PublicacaoSocial>> listarFeedDoUsuario({

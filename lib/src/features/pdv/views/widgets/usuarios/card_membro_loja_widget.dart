@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
-import 'package:nous/src/core/widgets/texto_rolante.dart';
+import 'package:nous/src/core/utils/formatadores_br.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
 import 'package:nous/src/features/auth/services/cpf_validator.dart';
 import 'package:nous/src/features/pdv/models/cargo_loja.dart';
@@ -74,11 +74,11 @@ class _CardMembroLojaWidgetState extends State<CardMembroLojaWidget> {
   Widget build(BuildContext context) {
     final theme = widget.theme;
     final membro = widget.membro;
-    final ehVoce = membro.cpf == widget.cpfLogado;
+    final ehVoce = !membro.ehPerfilProfissional && membro.cpf == widget.cpfLogado;
     final podeEditarPapel = !widget.ehLojaColetivaNous && widget.podeGerenciar && !ehVoce;
 
     final meuMembro = widget.membros.firstWhere(
-      (m) => m.cpf == widget.cpfLogado,
+      (m) => !m.ehPerfilProfissional && m.cpf == widget.cpfLogado,
       orElse: () => MembroLoja(
         cpf: widget.cpfLogado,
         nome: '',
@@ -309,14 +309,41 @@ class _CardMembroLojaWidgetState extends State<CardMembroLojaWidget> {
                             Row(
                               children: [
                                 Flexible(
-                                  child: TextoRolante(
-                                    texto: nomeExibido,
+                                  child: Text(
+                                    nomeExibido,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                     style: theme.getTextStyle(
                                       fontSize: 13,
+                                      fontWeight: membro.ehPerfilProfissional
+                                          ? FontWeight.w600
+                                          : FontWeight.normal,
                                       color: theme.textColor,
                                     ),
                                   ),
                                 ),
+                                if (membro.ehPerfilProfissional) ...[
+                                  const SizedBox(width: 6),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: theme.borderColor
+                                          .withValues(alpha: 0.22),
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                    child: Text(
+                                      'Perfil Profissional',
+                                      style: theme.getTextStyle(
+                                        fontSize: 9.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: theme.textColor,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                                 if (aoClicarOlhoNome != null) ...[
                                   const SizedBox(width: 4),
                                   InkWell(
@@ -356,12 +383,18 @@ class _CardMembroLojaWidgetState extends State<CardMembroLojaWidget> {
                                       ? '${_rotuloPapel(membro.papel)} ($cargoNome)'
                                       : _rotuloPapel(membro.papel);
                                 }
+                                final docExibido = membro.ehPerfilProfissional &&
+                                        (membro.cnpjPerfil ?? '').isNotEmpty
+                                    ? 'CNPJ ${FormatadoresBr.cnpj(membro.cnpjPerfil!)}'
+                                    : cpfExibido;
                                 return Row(
                                   children: [
                                     Flexible(
-                                      child: TextoRolante(
-                                        texto: '$rotuloCargo • $cpfExibido'
-                                            ' • desde ${_dataCurta(membro.desde)}',
+                                      child: Text(
+                                        '$rotuloCargo • $docExibido'
+                                        ' • desde ${_dataCurta(membro.desde)}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
                                         style: theme.getTextStyle(
                                           fontSize: 10,
                                           color: theme.secondaryTextColor,

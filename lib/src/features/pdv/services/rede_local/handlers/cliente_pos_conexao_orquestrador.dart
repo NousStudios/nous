@@ -2,7 +2,11 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:nous/src/core/services/preferencias_soberanas_service.dart';
 import 'package:nous/src/core/services/relogio_rede_service.dart';
+import 'package:nous/src/features/autogestao/educacao/services/educacao_service.dart';
+import 'package:nous/src/features/autogestao/saude/services/saude_service.dart';
+import 'package:nous/src/features/autogestao/services/atuacao_cargos_service.dart';
 import 'package:nous/src/features/autogestao/services/pastas_sociais_service.dart';
+import 'package:nous/src/features/autogestao/services/servicos_publicos_service.dart';
 import 'package:nous/src/features/busca/services/avaliacoes_produto_service.dart';
 import 'package:nous/src/features/busca/services/mapa_espelhamento_service.dart';
 import 'package:nous/src/features/delivery/services/delivery_service.dart';
@@ -176,6 +180,50 @@ class ClientePosConexaoOrquestrador {
         ClienteRedeLocal().enviarEventoWs({
           'tipo': 'pastas_sync_enviar',
           'pastas': pastasLocais.map((e) => e.toJson()).toList(),
+        });
+      }
+      ClienteRedeLocal().enviarEventoWs({'tipo': 'solicitar_atuacoes_cargo_sync'});
+      final atuacoesLocais = await AtuacaoCargosService.listarTodas();
+      if (atuacoesLocais.isNotEmpty) {
+        ClienteRedeLocal().enviarEventoWs({
+          'tipo': 'atuacoes_cargo_sync_enviar',
+          'atuacoes': atuacoesLocais.map((e) => e.toJson()).toList(),
+        });
+      }
+      ClienteRedeLocal().enviarEventoWs({
+        'tipo': 'solicitar_servicos_publicos_sync',
+      });
+      final prestLocais = await ServicosPublicosService.listarPrestadores();
+      final probsLocais = await ServicosPublicosService.listarProblemas();
+      final demsLocais = await ServicosPublicosService.listarDemandas();
+      if (prestLocais.isNotEmpty ||
+          probsLocais.isNotEmpty ||
+          demsLocais.isNotEmpty) {
+        ClienteRedeLocal().enviarEventoWs({
+          'tipo': 'servicos_publicos_sync_enviar',
+          'prestadores': prestLocais.map((e) => e.toJson()).toList(),
+          'problemas': probsLocais.map((e) => e.toJson()).toList(),
+          'demandas': demsLocais.map((e) => e.toJson()).toList(),
+        });
+      }
+      ClienteRedeLocal().enviarEventoWs({'tipo': 'solicitar_cursos_sync'});
+      final cursosLocais = await EducacaoService.listarCursos();
+      if (cursosLocais.isNotEmpty) {
+        ClienteRedeLocal().enviarEventoWs({
+          'tipo': 'cursos_sync_enviar',
+          'cursos': cursosLocais.map((e) => e.toJson()).toList(),
+        });
+      }
+      ClienteRedeLocal().enviarEventoWs({'tipo': 'solicitar_saude_sync'});
+      final agendasLocais = await SaudeService.listarAgendas();
+      final consultasLocais = await SaudeService.listarConsultasDoUsuario(
+        cpfLogado,
+      );
+      if (agendasLocais.isNotEmpty || consultasLocais.isNotEmpty) {
+        ClienteRedeLocal().enviarEventoWs({
+          'tipo': 'saude_sync_enviar',
+          'agendas': agendasLocais.map((e) => e.toJson()).toList(),
+          'consultas': consultasLocais.map((e) => e.toJson()).toList(),
         });
       }
       if (cpfLogado.isNotEmpty) {

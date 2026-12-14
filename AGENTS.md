@@ -23,6 +23,7 @@
   - **Modularidade Estrita e Teto de Linhas:** Nenhum arquivo de código `.dart` deve ultrapassar o teto saudável de 500 a 800 linhas. Telas e componentes complexos DEVEM ser modularizados imediatamente, separando `views/` (só layout e montagem), `controllers/` (`ChangeNotifier` com lógica de negócio/estado), `widgets/` (componentes visuais e cards reutilizáveis), `dialogs/` (modais isolados) e `services/` (resolução/acesso a dados). Proibido criar ou manter arquivos monolíticos gigantes. Regra completa: `.agents/rules/modularidade_e_tamanho_arquivos.md`.
   - **Contrato Local-First Obrigatório:** O Nous é offline-first com SQLite individual por dispositivo. NENHUM dado gravado localmente chega a outro aparelho sem passar pelos 4 elos (Persistência Origem -> Despacho WebSocket -> Recepção Destino -> Reatividade UI). Proibido usar animações infinitas em listas ou cabeçalhos dinâmicos (`TextoRolante`). Regra completa: `.agents/rules/contrato_rede_local_first.md`.
   - **Arquitetura Hub Universal e Escalabilidade:** Desacoplamento do Big Blob de pedidos do objeto `Loja`, padrão Outbox para fila assíncrona de eventos, adaptadores para canais externos (WhatsApp, feeds sociais, nuvem soberana), IDs canônicos universais e mídias por caminhos relativos. Regra completa: `.agents/rules/arquitetura_hub_universal.md`.
+  - **Sociedade Autogerida, Trindade e Sigilo:** Rede social interligada (Cidadãos CPF + Perfis Profissionais compostos + Pastas + Ágora), Trindade Dialética nos Serviços Públicos (*Solicitante ↔ Prestador ↔ Gerência*), Timeline de Cargos e separação estrita Transparência × Sigilo (prontuários médicos e notas individuais protegidos fail-closed). Regra completa: `.agents/rules/arquitetura_sociedade_autogestao.md`.
 - **Não adicione pacotes ao `pubspec.yaml` sem alinhamento prévio.**
 - **Higiene Estrita de Repositório (Git Leve):** Proibido commitar arquivos binários compilados (`dist/`, `*.apk`, `*.exe`, `*.msi`, `*.aab`). Todos os artefatos de build devem permanecer no `.gitignore`. O repositório armazena estritamente código-fonte e assets essenciais.
 - **Cuidado Proativo com o Desenvolvedor Iniciante:** Por ser autodidata e iniciante, antecipe e proteja contra armadilhas técnicas que ele ainda não conhece (ex.: limites de tamanho do GitHub, arquivos temporários rastreados, flags de compilação pesadas, acoplamento de escopo). Explique os motivos com clareza antes de qualquer ação que impacte o fluxo de trabalho dele.
@@ -44,7 +45,7 @@ Compilar os instaladores (`scripts/gerar_instalador.ps1`) **SOMENTE quando o usu
 
 ## 2. O que é o Nous
 
-SuperApp brasileiro, livre e de código aberto, de **Autogestão Comercial e Social**, baseado no Plataformismo Brasileiro. Hoje o núcleo reúne **PDV completo** (lojas, vendas, estoque, caixa, financeiro, impressão térmica), **Mensageria Soberana com Autoatendimento (`chat`)**, **Perfil Social e Busca Regional (`busca`)**, identidade por CPF, notificações deliberativas e sincronização local por Wi-Fi. Módulos futuros (pastas reservadas): `timeline`, `delivery`, `banco`, `autogestao`.
+SuperApp brasileiro, livre e de código aberto, de **Autogestão Comercial e Social**, baseado no Plataformismo Brasileiro. Hoje o núcleo reúne **PDV completo** (lojas, vendas, estoque, caixa, financeiro, impressão térmica), **Mensageria Soberana e Chamadas WebRTC (`chat`)**, **Rede Social, Feeds e Player Universal (`timeline`)**, **Busca Regional, Mapa e Fretes (`busca`, `delivery`)**, **Ágora, Autogestão e Serviços Públicos com Educação e Saúde (`autogestao`)**, identidade por CPF, notificações deliberativas e sincronização local por Wi-Fi. Módulo futuro reservado: `banco`.
 
 - Stack: Flutter/Dart, `Provider` (ChangeNotifier), SQLite local (`sqflite_common_ffi`), versão atual no `pubspec.yaml`.
 - Plataformas: Windows (foco principal), Android; também Web, Linux, iOS.
@@ -70,7 +71,7 @@ SuperApp brasileiro, livre e de código aberto, de **Autogestão Comercial e Soc
 
 ## 5. Regras de engenharia (para não quebrar o sistema)
 
-1. **Modelos persistidos** (`Loja`, `LojaExcluidaNous`, `Cliente`, `Fornecedor`, `PedidoLoja`, `PagamentoFiado`, `ItemLoja`, `CategoriaLoja`, `GrupoComponentesLoja`, `ConfiguracoesImpressora`, `MembroLoja`, `RegistroAcao`, `ConviteLoja`, `ReferenciaLoja`, `MovimentoEstoque`, `PagamentoFuncionario`, `TurnoCaixa`, `MovimentoCaixa`, `GastoDiario`, `GastoFixo`, `MesaLoja`, `CargoLoja`, `UsuarioNous`, `PedidoProgramado`, `ConversaChat`, `MensagemChat`, `PublicacaoSocial`, `StorySocial`, `ComentarioSocial`, `ProjetoComunitario`, `AvaliacaoProduto`):
+1. **Modelos persistidos** (`Loja`, `LojaExcluidaNous`, `Cliente`, `Fornecedor`, `PedidoLoja`, `PagamentoFiado`, `ItemLoja`, `CategoriaLoja`, `GrupoComponentesLoja`, `ConfiguracoesImpressora`, `MembroLoja`, `RegistroAcao`, `ConviteLoja`, `ReferenciaLoja`, `MovimentoEstoque`, `PagamentoFuncionario`, `TurnoCaixa`, `MovimentoCaixa`, `GastoDiario`, `GastoFixo`, `MesaLoja`, `CargoLoja`, `UsuarioNous`, `PedidoProgramado`, `ConversaChat`, `MensagemChat`, `PublicacaoSocial`, `StorySocial`, `ComentarioSocial`, `ProjetoComunitario`, `AvaliacaoProduto`, `PastaSocial`, `AtuacaoCargoPublico`, `PrestadorServicoPublico`, `ProblemaServicoPublico`, `DemandaServicoPublico`, `CursoAutogerido`, `ConsultaSaude`, `AgendaDisponibilidadeSaude`):
    - `fromJson` com padrão para nulos (`?? ''`, `?? false`, `?? 0.0`).
    - Atualizar sempre os quatro: construtor, `copyWith`, `toJson`, `fromJson`.
    - Enums com `firstWhere(..., orElse: () => Padrao)`.
@@ -120,6 +121,8 @@ SuperApp brasileiro, livre e de código aberto, de **Autogestão Comercial e Soc
 | Cores, componentes visuais, imagens, mídia | `docs/design-system.md` |
 | Scripts, instalador, APK, atualização, versão | `docs/build-e-distribuicao.md` |
 | Política, ontologia, por que o sistema é assim | `docs/filosofia.md` |
+| Sociedade interligada, Trindade dos Serviços Públicos e Sigilo | `.agents/rules/arquitetura_sociedade_autogestao.md` |
+| Roteiro vivo de vídeos (Reels até 3 min) e tutorial do app | `docs/roteiro-tutorial.md` |
 | Histórico do que já foi feito | `CHANGELOG.md` |
 
 ## 8. Juramento

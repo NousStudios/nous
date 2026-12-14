@@ -206,6 +206,13 @@ class ConsolidadorConfigEOperacao {
     return acoesMescladas;
   }
 
+  static String _chaveMembro(MembroLoja m) {
+    if (m.ehPerfilProfissional && (m.perfilVinculadoId ?? '').isNotEmpty) {
+      return 'perfil:${m.perfilVinculadoId}';
+    }
+    return 'cpf:${m.cpf.replaceAll(RegExp(r'\D'), '')}';
+  }
+
   static List<MembroLoja> consolidarMembros(
     Loja lojaNova,
     Loja lojaLocal, {
@@ -214,10 +221,10 @@ class ConsolidadorConfigEOperacao {
     if (manterItensAusentes || lojaNova.id == 'loja_nous_coletiva') {
       final membrosMesclados = <String, MembroLoja>{};
       for (final m in lojaLocal.membros) {
-        membrosMesclados[m.cpf.replaceAll(RegExp(r'\D'), '')] = m;
+        membrosMesclados[_chaveMembro(m)] = m;
       }
       for (final m in lojaNova.membros) {
-        membrosMesclados[m.cpf.replaceAll(RegExp(r'\D'), '')] = m;
+        membrosMesclados[_chaveMembro(m)] = m;
       }
       return membrosMesclados.values.toList();
     }

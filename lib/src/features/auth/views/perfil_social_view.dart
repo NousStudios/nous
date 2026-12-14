@@ -12,6 +12,7 @@ import 'package:nous/src/features/auth/services/contas_nous_service.dart';
 import 'package:nous/src/features/auth/views/dialogs/dialog_lista_conexoes.dart';
 import 'package:nous/src/features/auth/views/helpers/perfil_foto_publica_helper.dart';
 import 'package:nous/src/features/auth/views/widgets/cabecalho_perfil_publico_widget.dart';
+import 'package:nous/src/features/auth/views/widgets/perfil_social/cargos_fixados_perfil_widget.dart';
 import 'package:nous/src/features/auth/views/widgets/perfil_social/perfil_acoes_header_widget.dart';
 import 'package:nous/src/features/auth/views/widgets/perfil_social/perfil_bio_links_widget.dart';
 import 'package:nous/src/features/auth/views/widgets/selo_verificado_widget.dart';
@@ -451,7 +452,18 @@ class _PerfilSocialViewState extends State<PerfilSocialView> {
                         corDestaqueCustom: corDestaqueCustom,
                       ),
 
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 10),
+
+                      // Cargos Fixados em Perfis Profissionais e Serviços Públicos
+                      CargosFixadosPerfilWidget(
+                        theme: theme,
+                        conta: conta,
+                        ehProprioUsuario: ehProprioUsuario,
+                        textoSobreFundo: textoSobreFundo,
+                        corBordaPerfil: corBordaPerfil,
+                      ),
+
+                      const SizedBox(height: 6),
 
                       // Botões de ação em fila rolante + validação de identidade
                       PerfilAcoesHeaderWidget(

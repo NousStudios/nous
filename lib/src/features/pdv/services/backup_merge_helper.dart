@@ -280,7 +280,17 @@ class BackupMergeHelper {
 
     final membrosMesclados = <MembroLoja>[...existente.membros];
     for (final mImp in importada.membros) {
-      if (!membrosMesclados.any((m) => m.cpf == mImp.cpf)) {
+      final jaExiste = mImp.ehPerfilProfissional &&
+              (mImp.perfilVinculadoId ?? '').isNotEmpty
+          ? membrosMesclados.any(
+              (m) =>
+                  m.ehPerfilProfissional &&
+                  m.perfilVinculadoId == mImp.perfilVinculadoId,
+            )
+          : membrosMesclados.any(
+              (m) => !m.ehPerfilProfissional && m.cpf == mImp.cpf,
+            );
+      if (!jaExiste) {
         membrosMesclados.add(mImp);
       }
     }

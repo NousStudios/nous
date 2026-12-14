@@ -386,8 +386,10 @@ class _DialogVotarProjetoState extends State<DialogVotarProjeto> {
           ],
 
           const SizedBox(height: 16),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
+          Wrap(
+            alignment: WrapAlignment.end,
+            spacing: 8,
+            runSpacing: 8,
             children: [
               TextButton(
                 onPressed: () => Navigator.of(context).pop(),
@@ -396,7 +398,6 @@ class _DialogVotarProjetoState extends State<DialogVotarProjeto> {
                   style: theme.getTextStyle(color: theme.secondaryTextColor),
                 ),
               ),
-              const SizedBox(width: 8),
               ElevatedButton(
                 onPressed: _confirmar,
                 style: ElevatedButton.styleFrom(

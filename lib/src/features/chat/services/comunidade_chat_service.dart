@@ -290,7 +290,7 @@ class ComunidadeChatService {
       'identificador': criadorFinal,
       'eh_loja': 1,
       'eh_grupo': 1,
-      'loja_id': idLojaColetivaNous,
+      'loja_id': lojaAlvo,
       'participantes_json': jsonEncode(participantesIniciais),
       'criado_em': agora.toIso8601String(),
       'atualizado_em': agora.toIso8601String(),

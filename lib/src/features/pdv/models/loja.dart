@@ -99,6 +99,32 @@ class Loja {
     return cat.contains('frete') || cat.contains('viagen');
   }
 
+  bool get ehEducacao {
+    final cat = categorias.toLowerCase();
+    return cat.contains('educa') ||
+        cat.contains('professor') ||
+        cat.contains('escola');
+  }
+
+  bool get ehSaude {
+    final cat = categorias.toLowerCase();
+    return cat.contains('saúde') ||
+        cat.contains('saude') ||
+        cat.contains('clínica') ||
+        cat.contains('clinica') ||
+        cat.contains('médic') ||
+        cat.contains('medic');
+  }
+
+  bool get ehServicoPublico {
+    final cat = categorias.toLowerCase();
+    return ehEducacao ||
+        ehSaude ||
+        cat.contains('serviço público') ||
+        cat.contains('servico publico') ||
+        cat.contains('coletivo');
+  }
+
   List<MesaLoja> get mesasAtivas =>
       mesas.where((m) => !m.excluido).toList();
 

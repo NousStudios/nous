@@ -25,6 +25,9 @@ class ConviteLoja {
   final StatusConvite status;
   final TipoNotificacao tipo;
   final String dadoSolicitado;
+  final String perfilConvidadoId;
+  final String perfilConvidadoNome;
+  final String perfilConvidadoCnpj;
   final DateTime? atualizadaEm;
   final bool excluido;
 
@@ -41,6 +44,9 @@ class ConviteLoja {
     this.status = StatusConvite.pendente,
     this.tipo = TipoNotificacao.conviteEntrada,
     this.dadoSolicitado = '',
+    this.perfilConvidadoId = '',
+    this.perfilConvidadoNome = '',
+    this.perfilConvidadoCnpj = '',
     this.atualizadaEm,
     this.excluido = false,
   });
@@ -50,6 +56,9 @@ class ConviteLoja {
     TipoNotificacao? tipo,
     String? cpfDonoOriginal,
     String? dadoSolicitado,
+    String? perfilConvidadoId,
+    String? perfilConvidadoNome,
+    String? perfilConvidadoCnpj,
     DateTime? atualizadaEm,
     bool? excluido,
   }) {
@@ -66,6 +75,9 @@ class ConviteLoja {
       status: status ?? this.status,
       tipo: tipo ?? this.tipo,
       dadoSolicitado: dadoSolicitado ?? this.dadoSolicitado,
+      perfilConvidadoId: perfilConvidadoId ?? this.perfilConvidadoId,
+      perfilConvidadoNome: perfilConvidadoNome ?? this.perfilConvidadoNome,
+      perfilConvidadoCnpj: perfilConvidadoCnpj ?? this.perfilConvidadoCnpj,
       atualizadaEm: atualizadaEm ?? this.atualizadaEm,
       excluido: excluido ?? this.excluido,
     );
@@ -85,6 +97,11 @@ class ConviteLoja {
       'status': status.name,
       'tipo': tipo.name,
       'dadoSolicitado': dadoSolicitado,
+      if (perfilConvidadoId.isNotEmpty) 'perfilConvidadoId': perfilConvidadoId,
+      if (perfilConvidadoNome.isNotEmpty)
+        'perfilConvidadoNome': perfilConvidadoNome,
+      if (perfilConvidadoCnpj.isNotEmpty)
+        'perfilConvidadoCnpj': perfilConvidadoCnpj,
       'atualizadaEm': atualizadaEm?.toIso8601String(),
       'excluido': excluido,
     };
@@ -116,6 +133,9 @@ class ConviteLoja {
         orElse: () => TipoNotificacao.conviteEntrada,
       ),
       dadoSolicitado: json['dadoSolicitado'] as String? ?? '',
+      perfilConvidadoId: json['perfilConvidadoId'] as String? ?? '',
+      perfilConvidadoNome: json['perfilConvidadoNome'] as String? ?? '',
+      perfilConvidadoCnpj: json['perfilConvidadoCnpj'] as String? ?? '',
       atualizadaEm: DateTime.tryParse(json['atualizadaEm'] as String? ?? ''),
       excluido: json['excluido'] as bool? ?? false,
     );

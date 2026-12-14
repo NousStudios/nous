@@ -9,6 +9,7 @@ import 'package:nous/src/features/timeline/models/story_social.dart';
 import 'package:nous/src/features/timeline/views/widgets/card_escrito_widget.dart';
 import 'package:nous/src/features/timeline/views/widgets/card_publicacao_completo_widget.dart';
 import 'package:nous/src/features/timeline/views/widgets/lista_interacoes_perfil_widget.dart';
+import 'package:nous/src/features/timeline/views/widgets/perfil_section/lista_atuacoes_cargo_widget.dart';
 import 'package:nous/src/features/timeline/views/widgets/perfil_section/timeline_galeria_grid_widget.dart';
 
 /// Renderiza o conteúdo principal do feed selecionado no perfil público.
@@ -53,6 +54,14 @@ class TimelineFeedConteudoWidget extends StatelessWidget {
         theme: theme,
         mensagem:
             'Feed conectado: ${extra.titulo}\nOrigem: ${extra.origem.name} ($origem)',
+      );
+    }
+
+    if (tipoSelecionado == TipoFeedSocial.cargos) {
+      return ListaAtuacoesCargoWidget(
+        theme: theme,
+        contaPerfil: contaPerfil,
+        ehProprioUsuario: ehProprioUsuario,
       );
     }
 

@@ -15,6 +15,7 @@ import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/models/terminal_conectado_info.dart';
 import 'package:nous/src/features/pdv/providers/helpers/pdv_lojas_cofre_helper.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
+import 'package:nous/src/features/pdv/services/rede_local/handlers/helpers/cliente_ws_autogestao_servicos_helper.dart';
 import 'package:nous/src/features/pdv/services/rede_local/handlers/helpers/cliente_ws_chamada_webrtc_helper.dart';
 import 'package:nous/src/features/pdv/services/rede_local/handlers/helpers/cliente_ws_chat_social_helper.dart';
 import 'package:nous/src/features/pdv/services/rede_local/handlers/helpers/cliente_ws_loja_sync_helper.dart';
@@ -170,6 +171,14 @@ class ClienteWsMessageHandler {
             .map((e) => PastaSocial.fromJson(Map<String, dynamic>.from(e)))
             .toList();
         await PastasSociaisService.mesclarRemotas(lista);
+        return;
+      }
+
+      if (tipo != null &&
+          await ClienteWsAutogestaoServicosHelper.tentarProcessar(
+            tipo,
+            dados,
+          )) {
         return;
       }
 

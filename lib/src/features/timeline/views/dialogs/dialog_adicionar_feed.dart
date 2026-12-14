@@ -101,6 +101,8 @@ class _DialogAdicionarFeedState extends State<DialogAdicionarFeed> {
         return 'Republicações';
       case TipoFeedSocial.interacoes:
         return 'Interações';
+      case TipoFeedSocial.cargos:
+        return 'Cargos e Atuações';
       case TipoFeedSocial.salvos:
         return 'Conteúdos Salvos';
       case TipoFeedSocial.likes:
