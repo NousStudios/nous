@@ -137,9 +137,12 @@ class LayoutPrincipalLojaWidget extends StatelessWidget {
             final expandido = pdv.layoutDesktopAtivo(lojaId, larguraDaTela);
             final ehLojaColetiva = lojaId == PdvProvider.idLojaColetivaNous;
             final apenasDadosEGestao = lojaAtual?.ehFretesEViagens ?? false;
+            final ehEducacao = lojaAtual?.ehEducacao ?? false;
             final abasDisponiveis = (ehLojaColetiva || apenasDadosEGestao)
                 ? const [AbaLoja.dados, AbaLoja.gestao]
-                : AbaLoja.values;
+                : ehEducacao
+                    ? const [AbaLoja.dados, AbaLoja.interface, AbaLoja.loja]
+                    : AbaLoja.values;
 
             if (expandido) {
               return Scaffold(
@@ -154,7 +157,8 @@ class LayoutPrincipalLojaWidget extends StatelessWidget {
                     children: [
                       DesktopSidebarWidget(
                         theme: theme,
-                        nomeLoja: lojaAtual?.nome ?? '',
+                        loja: lojaAtual,
+                        nomeLoja: lojaAtual?.nomeExibicaoPublica ?? '',
                         logoLoja: lojaAtual?.logo ?? '',
                         abaSelecionada: abaSelecionada,
                         onTrocarAba: onTrocarAba,

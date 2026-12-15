@@ -8,6 +8,7 @@ import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/membro_loja.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:nous/src/features/pdv/views/widgets/cargos_permissoes_container.dart';
+import 'package:nous/src/features/pdv/views/widgets/educacao/bloco_dados_educacao_widget.dart';
 import 'package:nous/src/features/pdv/views/widgets/formulario_dados_loja.dart';
 import 'package:nous/src/features/pdv/views/widgets/galeria_estilo_container.dart';
 import 'package:nous/src/features/pdv/views/widgets/usuarios_participantes_container.dart';
@@ -217,10 +218,19 @@ class AbaDadosLojaWidget extends StatelessWidget {
                   podeEditarDados: possoEditarDados,
                   podeEditarLocalizacao:
                       pdv.possoEditarLocalizacaoMapa(lojaId),
+                  ehEducacao: lojaAtual?.ehEducacao ?? false,
+                  atuacaoOnlineEducacao:
+                      lojaAtual?.atuacaoOnlineEducacao ?? false,
                   onLocalizacaoConfirmada: (lat, lon) {
                     pdv.atualizarCoordenadasLoja(lojaId, lat, lon);
                   },
                 ),
+                if (lojaAtual != null && lojaAtual!.ehEducacao)
+                  BlocoDadosEducacaoWidget(
+                    theme: theme,
+                    loja: lojaAtual!,
+                    habilitado: possoEditarDados,
+                  ),
                 if (lojaAtual?.ehFretesEViagens ?? false)
                   BlocoCnhVeiculosAbaDados(
                     theme: theme,

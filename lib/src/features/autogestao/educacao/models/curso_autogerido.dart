@@ -1,6 +1,187 @@
 import 'package:nous/src/core/utils/validadores_documentos_br.dart';
 import 'package:nous/src/features/autogestao/models/prestador_servico_publico.dart';
 
+/// Livro ou material PDF cadastrado na aba Bibliografia de um curso/projeto.
+class LivroBibliografiaCurso {
+  final String id;
+  final String titulo;
+  final String autor;
+  final String descricao;
+  final String caminhoRelativo;
+  final int totalPalavras;
+  final int totalPaginas;
+  final DateTime adicionadoEm;
+  final bool excluido;
+
+  const LivroBibliografiaCurso({
+    required this.id,
+    required this.titulo,
+    this.autor = '',
+    this.descricao = '',
+    required this.caminhoRelativo,
+    this.totalPalavras = 0,
+    this.totalPaginas = 0,
+    required this.adicionadoEm,
+    this.excluido = false,
+  });
+
+  LivroBibliografiaCurso copyWith({
+    String? titulo,
+    String? autor,
+    String? descricao,
+    String? caminhoRelativo,
+    int? totalPalavras,
+    int? totalPaginas,
+    bool? excluido,
+  }) {
+    return LivroBibliografiaCurso(
+      id: id,
+      titulo: titulo ?? this.titulo,
+      autor: autor ?? this.autor,
+      descricao: descricao ?? this.descricao,
+      caminhoRelativo: caminhoRelativo ?? this.caminhoRelativo,
+      totalPalavras: totalPalavras ?? this.totalPalavras,
+      totalPaginas: totalPaginas ?? this.totalPaginas,
+      adicionadoEm: adicionadoEm,
+      excluido: excluido ?? this.excluido,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'titulo': titulo,
+        'autor': autor,
+        'descricao': descricao,
+        'caminhoRelativo': caminhoRelativo,
+        'totalPalavras': totalPalavras,
+        'totalPaginas': totalPaginas,
+        'adicionadoEm': adicionadoEm.toIso8601String(),
+        'excluido': excluido,
+      };
+
+  factory LivroBibliografiaCurso.fromJson(Map<String, dynamic> json) {
+    return LivroBibliografiaCurso(
+      id: json['id'] as String? ?? '',
+      titulo: json['titulo'] as String? ?? '',
+      autor: json['autor'] as String? ?? '',
+      descricao: json['descricao'] as String? ?? '',
+      caminhoRelativo: json['caminhoRelativo'] as String? ?? '',
+      totalPalavras: (json['totalPalavras'] as num?)?.toInt() ?? 0,
+      totalPaginas: (json['totalPaginas'] as num?)?.toInt() ?? 0,
+      adicionadoEm:
+          DateTime.tryParse(json['adicionadoEm'] as String? ?? '') ??
+              DateTime.now(),
+      excluido: json['excluido'] as bool? ?? false,
+    );
+  }
+}
+
+/// Canal de texto do Fórum estilo Discord dentro de um curso/projeto.
+class CanalForumCurso {
+  final String id;
+  final String nome;
+  final String descricao;
+  final bool excluido;
+
+  const CanalForumCurso({
+    required this.id,
+    required this.nome,
+    this.descricao = '',
+    this.excluido = false,
+  });
+
+  CanalForumCurso copyWith({
+    String? nome,
+    String? descricao,
+    bool? excluido,
+  }) {
+    return CanalForumCurso(
+      id: id,
+      nome: nome ?? this.nome,
+      descricao: descricao ?? this.descricao,
+      excluido: excluido ?? this.excluido,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'nome': nome,
+        'descricao': descricao,
+        'excluido': excluido,
+      };
+
+  factory CanalForumCurso.fromJson(Map<String, dynamic> json) {
+    return CanalForumCurso(
+      id: json['id'] as String? ?? '',
+      nome: json['nome'] as String? ?? '',
+      descricao: json['descricao'] as String? ?? '',
+      excluido: json['excluido'] as bool? ?? false,
+    );
+  }
+}
+
+/// Cargo configurável dentro do curso/projeto com permissões granulares para alunos.
+class CargoCurso {
+  final String id;
+  final String nome;
+  final bool podeCriarCanais;
+  final bool podeEditarCanais;
+  final bool podeExcluirCanais;
+  final bool podeGerenciarCargos;
+  final bool excluido;
+
+  const CargoCurso({
+    required this.id,
+    required this.nome,
+    this.podeCriarCanais = false,
+    this.podeEditarCanais = false,
+    this.podeExcluirCanais = false,
+    this.podeGerenciarCargos = false,
+    this.excluido = false,
+  });
+
+  CargoCurso copyWith({
+    String? nome,
+    bool? podeCriarCanais,
+    bool? podeEditarCanais,
+    bool? podeExcluirCanais,
+    bool? podeGerenciarCargos,
+    bool? excluido,
+  }) {
+    return CargoCurso(
+      id: id,
+      nome: nome ?? this.nome,
+      podeCriarCanais: podeCriarCanais ?? this.podeCriarCanais,
+      podeEditarCanais: podeEditarCanais ?? this.podeEditarCanais,
+      podeExcluirCanais: podeExcluirCanais ?? this.podeExcluirCanais,
+      podeGerenciarCargos: podeGerenciarCargos ?? this.podeGerenciarCargos,
+      excluido: excluido ?? this.excluido,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'nome': nome,
+        'podeCriarCanais': podeCriarCanais,
+        'podeEditarCanais': podeEditarCanais,
+        'podeExcluirCanais': podeExcluirCanais,
+        'podeGerenciarCargos': podeGerenciarCargos,
+        'excluido': excluido,
+      };
+
+  factory CargoCurso.fromJson(Map<String, dynamic> json) {
+    return CargoCurso(
+      id: json['id'] as String? ?? '',
+      nome: json['nome'] as String? ?? '',
+      podeCriarCanais: json['podeCriarCanais'] as bool? ?? false,
+      podeEditarCanais: json['podeEditarCanais'] as bool? ?? false,
+      podeExcluirCanais: json['podeExcluirCanais'] as bool? ?? false,
+      podeGerenciarCargos: json['podeGerenciarCargos'] as bool? ?? false,
+      excluido: json['excluido'] as bool? ?? false,
+    );
+  }
+}
+
 enum ModeloFinanciamentoCurso {
   gratuitoVoluntario,
   financiadoPasta,
@@ -335,6 +516,10 @@ class CursoAutogerido {
   final List<NotaAvaliacaoAluno> notasPrivadas;
   final List<RelatorioTurmaCurso> relatoriosTurma;
   final List<AvaliacaoServicoPublico> avaliacoesCurso;
+  final List<CanalForumCurso> canaisForum;
+  final List<CargoCurso> cargosCurso;
+  final Map<String, String> cargosPorAlunoCpf;
+  final List<LivroBibliografiaCurso> bibliografia;
   final String topicoForumId;
   final bool ativo;
   final DateTime criadoEm;
@@ -364,6 +549,10 @@ class CursoAutogerido {
     this.notasPrivadas = const [],
     this.relatoriosTurma = const [],
     this.avaliacoesCurso = const [],
+    this.canaisForum = const [],
+    this.cargosCurso = const [],
+    this.cargosPorAlunoCpf = const {},
+    this.bibliografia = const [],
     this.topicoForumId = '',
     this.ativo = true,
     required this.criadoEm,
@@ -377,6 +566,73 @@ class CursoAutogerido {
         ModeloFinanciamentoCurso.pagoDireto => 'Pagamento Direto',
         ModeloFinanciamentoCurso.misto => 'Misto (Pasta + Direto)',
       };
+
+  static const List<CanalForumCurso> canaisForumPadrao = [
+    CanalForumCurso(
+      id: 'geral',
+      nome: 'geral',
+      descricao: 'Conversa aberta e convivência da turma',
+    ),
+    CanalForumCurso(
+      id: 'avisos',
+      nome: 'avisos',
+      descricao: 'Comunicados, cronograma e orientações',
+    ),
+    CanalForumCurso(
+      id: 'duvidas',
+      nome: 'duvidas',
+      descricao: 'Perguntas sobre aulas, leituras e atividades',
+    ),
+    CanalForumCurso(
+      id: 'materiais',
+      nome: 'materiais',
+      descricao: 'Links, bibliografia e referências extras',
+    ),
+    CanalForumCurso(
+      id: 'apresentacao',
+      nome: 'apresentacao',
+      descricao: 'Apresente-se para os colegas da turma',
+    ),
+  ];
+
+  List<CanalForumCurso> get canaisForumAtivos {
+    if (canaisForum.isEmpty) return canaisForumPadrao;
+    final ativos = canaisForum.where((c) => !c.excluido).toList();
+    return ativos.isNotEmpty ? ativos : canaisForumPadrao;
+  }
+
+  List<CargoCurso> get cargosCursoAtivos =>
+      cargosCurso.where((c) => !c.excluido).toList();
+
+  List<LivroBibliografiaCurso> get bibliografiaAtiva =>
+      bibliografia.where((b) => !b.excluido).toList();
+
+  CargoCurso? cargoDoUsuario(String cpf) {
+    final norm = ValidadoresDocumentosBr.normalizarCpf(cpf);
+    if (norm.isEmpty) return null;
+    final cargoId = cargosPorAlunoCpf[norm] ?? '';
+    if (cargoId.isEmpty) return null;
+    return cargosCursoAtivos.where((c) => c.id == cargoId).firstOrNull;
+  }
+
+  bool ehProfessorUsuario(String cpf) {
+    final norm = ValidadoresDocumentosBr.normalizarCpf(cpf);
+    return norm.isNotEmpty &&
+        norm == ValidadoresDocumentosBr.normalizarCpf(professorCpf);
+  }
+
+  bool usuarioPodeCriarCanais(String cpf) =>
+      ehProfessorUsuario(cpf) || (cargoDoUsuario(cpf)?.podeCriarCanais ?? false);
+
+  bool usuarioPodeEditarCanais(String cpf) =>
+      ehProfessorUsuario(cpf) || (cargoDoUsuario(cpf)?.podeEditarCanais ?? false);
+
+  bool usuarioPodeExcluirCanais(String cpf) =>
+      ehProfessorUsuario(cpf) || (cargoDoUsuario(cpf)?.podeExcluirCanais ?? false);
+
+  bool usuarioPodeGerenciarCargos(String cpf) =>
+      ehProfessorUsuario(cpf) ||
+      (cargoDoUsuario(cpf)?.podeGerenciarCargos ?? false);
 
   int get totalAulas =>
       modulos.fold<int>(0, (acc, m) => acc + m.aulas.length);
@@ -451,6 +707,10 @@ class CursoAutogerido {
     List<NotaAvaliacaoAluno>? notasPrivadas,
     List<RelatorioTurmaCurso>? relatoriosTurma,
     List<AvaliacaoServicoPublico>? avaliacoesCurso,
+    List<CanalForumCurso>? canaisForum,
+    List<CargoCurso>? cargosCurso,
+    Map<String, String>? cargosPorAlunoCpf,
+    List<LivroBibliografiaCurso>? bibliografia,
     String? topicoForumId,
     bool? ativo,
     DateTime? atualizadaEm,
@@ -483,6 +743,10 @@ class CursoAutogerido {
       notasPrivadas: notasPrivadas ?? this.notasPrivadas,
       relatoriosTurma: relatoriosTurma ?? this.relatoriosTurma,
       avaliacoesCurso: avaliacoesCurso ?? this.avaliacoesCurso,
+      canaisForum: canaisForum ?? this.canaisForum,
+      cargosCurso: cargosCurso ?? this.cargosCurso,
+      cargosPorAlunoCpf: cargosPorAlunoCpf ?? this.cargosPorAlunoCpf,
+      bibliografia: bibliografia ?? this.bibliografia,
       topicoForumId: topicoForumId ?? this.topicoForumId,
       ativo: ativo ?? this.ativo,
       criadoEm: criadoEm,
@@ -514,6 +778,10 @@ class CursoAutogerido {
         'notasPrivadas': notasPrivadas.map((n) => n.toJson()).toList(),
         'relatoriosTurma': relatoriosTurma.map((r) => r.toJson()).toList(),
         'avaliacoesCurso': avaliacoesCurso.map((a) => a.toJson()).toList(),
+        'canaisForum': canaisForum.map((c) => c.toJson()).toList(),
+        'cargosCurso': cargosCurso.map((c) => c.toJson()).toList(),
+        'cargosPorAlunoCpf': cargosPorAlunoCpf,
+        'bibliografia': bibliografia.map((b) => b.toJson()).toList(),
         'topicoForumId': topicoForumId,
         'ativo': ativo,
         'criadoEm': criadoEm.toIso8601String(),
@@ -577,6 +845,24 @@ class CursoAutogerido {
               ?.map(
                 (e) =>
                     AvaliacaoServicoPublico.fromJson(e as Map<String, dynamic>),
+              )
+              .toList() ??
+          const [],
+      canaisForum: (json['canaisForum'] as List<dynamic>?)
+              ?.map((e) => CanalForumCurso.fromJson(e as Map<String, dynamic>))
+              .toList() ??
+          const [],
+      cargosCurso: (json['cargosCurso'] as List<dynamic>?)
+              ?.map((e) => CargoCurso.fromJson(e as Map<String, dynamic>))
+              .toList() ??
+          const [],
+      cargosPorAlunoCpf:
+          (json['cargosPorAlunoCpf'] as Map<String, dynamic>? ?? const {})
+              .map((k, v) => MapEntry(k.toString(), v.toString())),
+      bibliografia: (json['bibliografia'] as List<dynamic>?)
+              ?.map(
+                (e) =>
+                    LivroBibliografiaCurso.fromJson(e as Map<String, dynamic>),
               )
               .toList() ??
           const [],

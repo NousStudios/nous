@@ -3,8 +3,12 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
+import 'package:nous/src/core/utils/validadores_documentos_br.dart';
+import 'package:nous/src/core/widgets/themed_switch.dart';
 import 'package:nous/src/features/auth/models/usuario_nous.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
+import 'package:nous/src/features/pdv/models/loja.dart';
+import 'package:nous/src/features/pdv/models/membro_loja.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:nous/src/features/pdv/services/imagem_service.dart';
 
@@ -29,6 +33,7 @@ class _EditarPerfilDialogState extends State<EditarPerfilDialog> {
   late final TextEditingController _novoLinkController;
   late List<String> _links;
   late Map<String, String> _coresPerfil;
+  late Set<String> _perfisOcultos;
   String _fotoAtual = '';
   bool _salvando = false;
 
@@ -74,6 +79,8 @@ class _EditarPerfilDialogState extends State<EditarPerfilDialog> {
     _novoLinkController = TextEditingController();
     _links = List<String>.from(widget.usuario.links);
     _coresPerfil = Map<String, String>.from(widget.usuario.coresPerfil);
+    _perfisOcultos =
+        Set<String>.from(widget.usuario.perfisProfissionaisOcultos);
     _fotoAtual = widget.usuario.fotoExibicao;
   }
 
@@ -128,6 +135,7 @@ class _EditarPerfilDialogState extends State<EditarPerfilDialog> {
       foto: _fotoAtual,
       links: _links,
       coresPerfil: _coresPerfil,
+      perfisProfissionaisOcultos: _perfisOcultos.toList(),
     );
 
     if (_fotoAtual.isNotEmpty) {
@@ -485,6 +493,7 @@ class _EditarPerfilDialogState extends State<EditarPerfilDialog> {
                     chave: 'story',
                     paleta: _paletaStory,
                   ),
+                  ..._secaoPerfisProfissionais(context, theme),
                   const SizedBox(height: 16),
 
                   // Botões Ação
@@ -540,6 +549,119 @@ class _EditarPerfilDialogState extends State<EditarPerfilDialog> {
         );
       },
     );
+  }
+
+  List<Widget> _secaoPerfisProfissionais(
+    BuildContext context,
+    AppTheme theme,
+  ) {
+    final lojas = context.watch<PdvProvider>().lojas;
+    final cpfAlvo = ValidadoresDocumentosBr.normalizarCpf(widget.usuario.cpf);
+    final associados = <({Loja loja, String cargo})>[];
+
+    for (final loja in lojas) {
+      if (loja.excluido) continue;
+      final membro = loja.membros
+          .where(
+            (m) =>
+                !m.ehPerfilProfissional &&
+                ValidadoresDocumentosBr.normalizarCpf(m.cpf) == cpfAlvo,
+          )
+          .firstOrNull;
+      if (membro == null) continue;
+      final cargoPers = loja.cargosPersonalizados
+          .where((c) => c.id == membro.cargoPersonalizadoId)
+          .firstOrNull
+          ?.nome;
+      final cargo = membro.cargoPersonalizadoId == 'desenvolvedor'
+          ? 'Desenvolvedor'
+          : (cargoPers != null && cargoPers.isNotEmpty)
+              ? cargoPers
+              : (loja.id == PdvProvider.idLojaColetivaNous
+                  ? 'Cidadão Nous'
+                  : switch (membro.papel) {
+                      PapelMembro.dono => 'Dono',
+                      PapelMembro.socio => 'Sócio',
+                      PapelMembro.admin => 'Admin',
+                      PapelMembro.funcionario => 'Trabalhador',
+                    });
+      associados.add((loja: loja, cargo: cargo));
+    }
+
+    if (associados.isEmpty) return const [];
+
+    return [
+      const SizedBox(height: 16),
+      _tituloSecaoCentralizado(theme, 'Perfis Profissionais no Perfil'),
+      const SizedBox(height: 6),
+      Text(
+        'Escolha quais perfis profissionais associados aparecem no seu perfil público.',
+        textAlign: TextAlign.center,
+        style: theme.getTextStyle(
+          fontSize: 11.5,
+          color: theme.secondaryTextColor,
+        ),
+      ),
+      const SizedBox(height: 8),
+      Container(
+        decoration: BoxDecoration(
+          color: theme.backgroundColor.withValues(alpha: 0.4),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: theme.borderColor.withValues(alpha: 0.6)),
+        ),
+        child: Column(
+          children: associados.map((item) {
+            final visivel = !_perfisOcultos.contains(item.loja.id);
+            return Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          item.loja.nomeExibicaoPublica,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.getTextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: theme.textColor,
+                          ),
+                        ),
+                        Text(
+                          item.cargo,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.getTextStyle(
+                            fontSize: 11,
+                            color: theme.secondaryTextColor,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  ThemedSwitch(
+                    theme: theme,
+                    value: visivel,
+                    onChanged: (v) {
+                      setState(() {
+                        if (v) {
+                          _perfisOcultos.remove(item.loja.id);
+                        } else {
+                          _perfisOcultos.add(item.loja.id);
+                        }
+                      });
+                    },
+                  ),
+                ],
+              ),
+            );
+          }).toList(),
+        ),
+      ),
+    ];
   }
 
   Widget _tituloSecaoCentralizado(AppTheme theme, String titulo) {

@@ -184,8 +184,11 @@ class GerenciadorAcoesNotificacao {
         : lojaOriginal.cpfDonoOriginal;
 
     if (convite.tipo == TipoNotificacao.alteracaoPapel) {
+      final ehPromocaoPropria = convite.dadoSolicitado == 'promocao_propria';
+      final cpfAlvoAlteracao =
+          ehPromocaoPropria ? convite.cpfConvidante : conta.cpf;
       final novosMembros = lojaOriginal.membros.map((m) {
-        return m.cpf == conta.cpf ? m.copyWith(papel: convite.papel) : m;
+        return m.cpf == cpfAlvoAlteracao ? m.copyWith(papel: convite.papel) : m;
       }).toList();
 
       final lojaAtualizada = lojaOriginal.copyWith(

@@ -53,9 +53,12 @@ class CardNotificacaoConvite extends StatelessWidget {
 
     switch (c.tipo) {
       case TipoNotificacao.alteracaoPapel:
-        titulo = 'Solicitação de ${c.nomeConvidante}';
-        descricao =
-            'Alteração do seu papel em "${c.nomeLoja}" para ${_rotuloPapel(c.papel)}';
+        titulo = convite.dadoSolicitado == 'promocao_propria'
+            ? 'Pedido de promoção de ${c.nomeConvidante}'
+            : 'Solicitação de ${c.nomeConvidante}';
+        descricao = convite.dadoSolicitado == 'promocao_propria'
+            ? '${c.nomeConvidante} solicitou subir o próprio cargo em "${c.nomeLoja}" para ${_rotuloPapel(c.papel)}'
+            : 'Alteração do seu papel em "${c.nomeLoja}" para ${_rotuloPapel(c.papel)}';
         ehAvisoInformativo = false;
         break;
       case TipoNotificacao.solicitacaoExclusaoDono:

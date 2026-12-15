@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
+import 'package:nous/src/core/widgets/dialog_calendario_nous.dart';
 import 'package:nous/src/features/auth/models/usuario_nous.dart';
 import 'package:nous/src/core/widgets/estado_vazio_container.dart';
 import 'package:nous/src/features/timeline/models/interacao_social.dart';
@@ -62,6 +63,8 @@ class _ListaInteracoesPerfilWidgetState
     extends State<ListaInteracoesPerfilWidget> {
   int _subAba = 0; // 0 = Todos, 1 = Denúncias
   final Set<String> _expandidos = {};
+  DateTime? _dataFiltro;
+  bool _filtrarPorMes = false;
 
   String _formatarDataHora(DateTime dt) {
     final l = dt.toLocal();
@@ -85,13 +88,25 @@ class _ListaInteracoesPerfilWidgetState
       'denuncia' => Icons.shield_outlined,
       'publicacao' => Icons.post_add_rounded,
       'publicacao_excluida' => Icons.delete_outline_rounded,
+      'republicacao_excluida' => Icons.delete_outline_rounded,
       _ => Icons.repeat_rounded,
     };
+  }
+
+  bool _correspondeAoFiltroTemporal(DateTime dt) {
+    final filtro = _dataFiltro;
+    if (filtro == null) return true;
+    final l = dt.toLocal();
+    if (_filtrarPorMes) {
+      return l.year == filtro.year && l.month == filtro.month;
+    }
+    return l.year == filtro.year && l.month == filtro.month && l.day == filtro.day;
   }
 
   List<_GrupoInteracoesPost> _agruparPorPost() {
     final mapa = <String, List<RegistroInteracaoUsuario>>{};
     for (final item in widget.interacoes) {
+      if (!_correspondeAoFiltroTemporal(item.dataHora)) continue;
       final chave =
           item.publicacaoId.isNotEmpty ? item.publicacaoId : item.id;
       mapa.putIfAbsent(chave, () => []).add(item);
@@ -332,6 +347,96 @@ class _ListaInteracoesPerfilWidgetState
                 titulo: 'Denúncias (${widget.denuncias.length})',
                 selecionada: _subAba == 1,
                 onTap: () => setState(() => _subAba = 1),
+              ),
+              const Spacer(),
+              if (_dataFiltro != null) ...[
+                InkWell(
+                  onTap: () => setState(() => _filtrarPorMes = !_filtrarPorMes),
+                  borderRadius: BorderRadius.circular(14),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: theme.cardBackgroundColor,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: theme.borderColor),
+                    ),
+                    child: Text(
+                      _filtrarPorMes ? 'Mês' : 'Dia',
+                      style: theme.getTextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: theme.textColor,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 4),
+              ],
+              InkWell(
+                onTap: () async {
+                  final escolhida = await DialogCalendarioNous.selecionarData(
+                    context,
+                    theme: theme,
+                    dataInicial: _dataFiltro ?? DateTime.now(),
+                    primeiraData: DateTime(2000),
+                    ultimaData: DateTime(2100),
+                    titulo: 'Filtrar Interações por Data',
+                  );
+                  if (escolhida != null && mounted) {
+                    setState(() => _dataFiltro = escolhida);
+                  }
+                },
+                borderRadius: BorderRadius.circular(14),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: _dataFiltro != null
+                        ? theme.buttonColor.withValues(alpha: 0.16)
+                        : theme.cardBackgroundColor,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: theme.borderColor),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.calendar_today_outlined,
+                        size: 13,
+                        color: theme.textColor,
+                      ),
+                      const SizedBox(width: 5),
+                      Text(
+                        _dataFiltro == null
+                            ? 'Data'
+                            : (_filtrarPorMes
+                                ? '${_dataFiltro!.month.toString().padLeft(2, '0')}/${_dataFiltro!.year}'
+                                : '${_dataFiltro!.day.toString().padLeft(2, '0')}/${_dataFiltro!.month.toString().padLeft(2, '0')}/${_dataFiltro!.year}'),
+                        style: theme.getTextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: theme.textColor,
+                        ),
+                      ),
+                      if (_dataFiltro != null) ...[
+                        const SizedBox(width: 4),
+                        GestureDetector(
+                          onTap: () => setState(() => _dataFiltro = null),
+                          child: Icon(
+                            Icons.close_rounded,
+                            size: 13,
+                            color: theme.secondaryTextColor,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
               ),
             ],
           ),

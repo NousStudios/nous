@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
+import 'package:nous/src/core/widgets/dialog_calendario_nous.dart';
 import 'package:nous/src/core/widgets/card_hover_nous.dart';
 import 'package:nous/src/core/widgets/dialog_padrao_nous.dart';
 import 'package:nous/src/core/widgets/themed_text_field.dart';
@@ -176,16 +177,18 @@ class _DialogAgendarConsultaSaudeState
               side: BorderSide(color: theme.borderColor),
             ),
             onPressed: () async {
-              final d = await showDatePicker(
-                context: context,
-                initialDate: _dataHora,
-                firstDate: DateTime.now(),
-                lastDate: DateTime.now().add(const Duration(days: 180)),
+              final d = await DialogCalendarioNous.selecionarData(
+                context,
+                theme: theme,
+                dataInicial: _dataHora,
+                primeiraData: DateTime.now(),
+                ultimaData: DateTime.now().add(const Duration(days: 180)),
               );
               if (d == null || !context.mounted) return;
-              final h = await showTimePicker(
-                context: context,
-                initialTime: TimeOfDay.fromDateTime(_dataHora),
+              final h = await DialogCalendarioNous.selecionarHora(
+                context,
+                theme: theme,
+                horaInicial: TimeOfDay.fromDateTime(_dataHora),
               );
               if (!mounted) return;
               setState(() {

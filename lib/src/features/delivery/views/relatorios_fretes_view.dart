@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
+import 'package:nous/src/core/widgets/dialog_calendario_nous.dart';
 import 'package:nous/src/core/widgets/custom_app_bar.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
 import 'package:nous/src/features/delivery/models/corrida_frete.dart';
@@ -78,26 +79,12 @@ class _RelatoriosFretesViewState extends State<RelatoriosFretesView> {
   }
 
   Future<void> _selecionarData(AppTheme theme) async {
-    final selecionada = await showDatePicker(
-      context: context,
-      initialDate: _dataInicial ?? DateTime.now(),
-      firstDate: DateTime(2000),
-      lastDate: DateTime(2100),
-      builder: (context, child) {
-        return Theme(
-          data: ThemeData.dark().copyWith(
-            colorScheme: ColorScheme.dark(
-              primary: theme.buttonColor != Colors.transparent
-                  ? theme.buttonColor
-                  : theme.textColor,
-              onPrimary: theme.buttonTextColor,
-              surface: theme.cardBackgroundColor,
-              onSurface: theme.textColor,
-            ),
-          ),
-          child: child!,
-        );
-      },
+    final selecionada = await DialogCalendarioNous.selecionarData(
+      context,
+      theme: theme,
+      dataInicial: _dataInicial ?? DateTime.now(),
+      primeiraData: DateTime(2000),
+      ultimaData: DateTime(2100),
     );
     if (selecionada != null) {
       setState(() => _dataInicial = selecionada);

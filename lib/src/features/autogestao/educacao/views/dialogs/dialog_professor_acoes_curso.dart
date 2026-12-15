@@ -1,6 +1,7 @@
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
+import 'package:nous/src/core/widgets/dialog_calendario_nous.dart';
 import 'package:nous/src/core/widgets/card_hover_nous.dart';
 import 'package:nous/src/core/widgets/dialog_padrao_nous.dart';
 import 'package:nous/src/core/widgets/themed_text_field.dart';
@@ -338,11 +339,13 @@ class DialogProfessorAcoesCurso {
     required AppTheme theme,
     required String cursoId,
     EventoCalendarioCurso? existente,
+    DateTime? dataHoraInicial,
   }) async {
     final tituloCtrl = TextEditingController(text: existente?.titulo ?? '');
     final descCtrl = TextEditingController(text: existente?.descricao ?? '');
     var tipo = existente?.tipo ?? TipoEventoCalendarioCurso.aulaAoVivo;
     var data = existente?.dataHoraInicio ??
+        dataHoraInicial ??
         DateTime.now().add(const Duration(days: 1));
     String? erro;
 
@@ -402,16 +405,18 @@ class DialogProfessorAcoesCurso {
                   side: BorderSide(color: theme.borderColor),
                 ),
                 onPressed: () async {
-                  final escolhida = await showDatePicker(
-                    context: ctx,
-                    initialDate: data,
-                    firstDate: DateTime.now(),
-                    lastDate: DateTime.now().add(const Duration(days: 365)),
+                  final escolhida = await DialogCalendarioNous.selecionarData(
+                    ctx,
+                    theme: theme,
+                    dataInicial: data,
+                    primeiraData: DateTime.now(),
+                    ultimaData: DateTime.now().add(const Duration(days: 365)),
                   );
                   if (escolhida == null || !ctx.mounted) return;
-                  final hora = await showTimePicker(
-                    context: ctx,
-                    initialTime: TimeOfDay.fromDateTime(data),
+                  final hora = await DialogCalendarioNous.selecionarHora(
+                    ctx,
+                    theme: theme,
+                    horaInicial: TimeOfDay.fromDateTime(data),
                   );
                   if (!ctx.mounted) return;
                   setStateDialog(() {

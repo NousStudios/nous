@@ -63,11 +63,12 @@ class BuscaMapaCoordenadasHelper {
     required LatLng referencia,
     required String enderecoUsuarioResumo,
   }) async {
+    if (loja.endereco.trim().isEmpty &&
+        loja.cep.replaceAll(RegExp(r'\D'), '').isEmpty) {
+      return null;
+    }
     if (loja.latitude != null && loja.longitude != null) {
       return LatLng(loja.latitude!, loja.longitude!);
-    }
-    if (loja.endereco.trim().isEmpty && loja.cep.trim().isEmpty) {
-      return null;
     }
     final cidadeRef =
         MapaGeoService.extrairCidadeDeResumo(enderecoUsuarioResumo);

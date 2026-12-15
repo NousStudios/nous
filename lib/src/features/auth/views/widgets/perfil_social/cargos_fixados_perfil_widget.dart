@@ -95,6 +95,11 @@ class _CargosFixadosPerfilWidgetState extends State<CargosFixadosPerfilWidget> {
 
     // 1. Cargos de Serviços Públicos registrados em atuações
     for (final a in _atuacoes) {
+      if (a.perfilProfissionalId.isNotEmpty &&
+          widget.conta.perfisProfissionaisOcultos
+              .contains(a.perfilProfissionalId)) {
+        continue;
+      }
       final chave = '${a.cargoTitulo}|${a.areaServicoTitulo}'.toLowerCase();
       if (a.cargoTitulo.isEmpty || !vistos.add(chave)) continue;
       final label = a.areaServicoTitulo.isNotEmpty
@@ -109,6 +114,7 @@ class _CargosFixadosPerfilWidgetState extends State<CargosFixadosPerfilWidget> {
     // 2. Cargos exercidos em Perfis Profissionais
     for (final loja in lojas) {
       if (loja.excluido) continue;
+      if (widget.conta.perfisProfissionaisOcultos.contains(loja.id)) continue;
       final membro = loja.membros
           .where(
             (m) =>

@@ -11,6 +11,7 @@ import 'package:nous/src/features/busca/services/mapa_geo_service.dart';
 import 'package:nous/src/features/busca/views/detalhes_produto_mercado_view.dart';
 import 'package:nous/src/features/pdv/services/imagem_service.dart';
 import 'package:nous/src/features/pdv/views/vitrine_loja_view.dart';
+import 'package:nous/src/features/pdv/views/widgets/educacao/icone_perfil_educacao_widget.dart';
 import 'package:nous/src/features/timeline/views/dialogs/dialog_detalhes_publicacao.dart';
 
 class ListaResultadosBuscaMapa extends StatelessWidget {
@@ -266,15 +267,21 @@ class ListaResultadosBuscaMapa extends StatelessWidget {
                   backgroundColor: theme.borderColor.withValues(alpha: 0.3),
                   backgroundImage: logo != null ? FileImage(File(logo)) : null,
                   child: logo == null
-                      ? Icon(Icons.storefront_rounded,
-                          size: 17, color: theme.textColor)
+                      ? (loja.ehEducacao
+                          ? IconePerfilEducacaoWidget(
+                              loja: loja,
+                              size: 17,
+                              color: theme.textColor,
+                            )
+                          : Icon(Icons.storefront_rounded,
+                              size: 17, color: theme.textColor))
                       : null,
                 ),
                 title: Row(
                   children: [
                     Expanded(
                       child: Text(
-                        loja.nome,
+                        loja.nomeExibicaoPublica,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: theme.getTextStyle(

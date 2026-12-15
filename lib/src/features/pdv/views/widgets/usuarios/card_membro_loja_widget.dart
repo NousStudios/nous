@@ -75,7 +75,8 @@ class _CardMembroLojaWidgetState extends State<CardMembroLojaWidget> {
     final theme = widget.theme;
     final membro = widget.membro;
     final ehVoce = !membro.ehPerfilProfissional && membro.cpf == widget.cpfLogado;
-    final podeEditarPapel = !widget.ehLojaColetivaNous && widget.podeGerenciar && !ehVoce;
+    final podeEditarPapel =
+        !widget.ehLojaColetivaNous && (widget.podeGerenciar || ehVoce);
 
     final meuMembro = widget.membros.firstWhere(
       (m) => !m.ehPerfilProfissional && m.cpf == widget.cpfLogado,
@@ -215,7 +216,7 @@ class _CardMembroLojaWidgetState extends State<CardMembroLojaWidget> {
           if (podeEditarPapel) ...[
             const SizedBox(width: 2),
             IconButton(
-              tooltip: 'Trocar papel',
+              tooltip: ehVoce ? 'Editar meu cargo' : 'Trocar papel',
               padding: const EdgeInsets.all(4),
               constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
               icon: Icon(Icons.edit, size: 16, color: theme.textColor),

@@ -166,6 +166,39 @@ class AgendamentoFuncionamento {
   String get resumoLegivel =>
       '$descricaoDiasCurta • $horarioInicio às $horarioFim';
 
+  /// Retorna um resumo curto do próximo horário de abertura (quando fechado)
+  /// ou de fechamento (quando aberto).
+  String resumoProximoHorario(DateTime agora) {
+    if (!ativo) return '';
+    if (estaNoPeriodoAtivo(agora)) {
+      return 'Fecha às $horarioFim';
+    }
+    final inicioMin = _paraMinutos(horarioInicio, padrao: 480);
+    final agoraMin = agora.hour * 60 + agora.minute;
+    const nomes = {
+      1: 'Seg',
+      2: 'Ter',
+      3: 'Qua',
+      4: 'Qui',
+      5: 'Sex',
+      6: 'Sáb',
+      7: 'Dom',
+    };
+
+    for (var offset = 0; offset <= 14; offset++) {
+      final dia = DateTime(agora.year, agora.month, agora.day).add(
+        Duration(days: offset),
+      );
+      if (!coincideComData(dia)) continue;
+      if (offset == 0 && agoraMin >= inicioMin) continue;
+      if (offset == 0) return 'Abre hoje às $horarioInicio';
+      if (offset == 1) return 'Abre amanhã às $horarioInicio';
+      final nomeDia = nomes[dia.weekday] ?? '';
+      return 'Abre $nomeDia às $horarioInicio';
+    }
+    return '';
+  }
+
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;

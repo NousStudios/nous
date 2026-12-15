@@ -43,7 +43,9 @@ class BarraDeAbasDaLojaWidget extends StatelessWidget {
 
     final abas = (ehLojaColetivaNous || apenasDadosEGestao)
         ? const [AbaLoja.dados, AbaLoja.gestao]
-        : AbaLoja.values;
+        : ehEducacao
+            ? const [AbaLoja.dados, AbaLoja.interface, AbaLoja.loja]
+            : AbaLoja.values;
 
     return Container(
       decoration: BoxDecoration(

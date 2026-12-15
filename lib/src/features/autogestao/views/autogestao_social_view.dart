@@ -286,14 +286,14 @@ class _AutogestaoSocialViewState extends State<AutogestaoSocialView> {
                                           Icon(
                                             Icons.thumb_down_outlined,
                                             size: 14,
-                                            color: theme.dangerColor,
+                                            color: theme.textColor,
                                           ),
                                           const SizedBox(width: 4),
                                           Text(
                                             '${proj.totalVotosNegativos}',
                                             style: theme.getTextStyle(
                                               fontSize: 12,
-                                              color: theme.dangerColor,
+                                              color: theme.textColor,
                                             ),
                                           ),
                                           const SizedBox(width: 12),
@@ -379,17 +379,20 @@ class _AutogestaoSocialViewState extends State<AutogestaoSocialView> {
     final ativo = _filtro == id;
     return ChoiceChip(
       selected: ativo,
+      showCheckmark: false,
       label: Text(
         rotulo,
         style: theme.getTextStyle(
           fontSize: 12,
           fontWeight: ativo ? FontWeight.bold : FontWeight.normal,
-          color: ativo ? theme.backgroundColor : theme.textColor,
+          color: theme.textColor,
         ),
       ),
-      selectedColor: theme.textColor,
+      selectedColor: theme.borderColor.withValues(alpha: 0.30),
       backgroundColor: theme.cardBackgroundColor,
-      side: BorderSide(color: theme.borderColor),
+      side: BorderSide(
+        color: ativo ? theme.textColor : theme.borderColor,
+      ),
       onSelected: (_) => setState(() => _filtro = id),
     );
   }

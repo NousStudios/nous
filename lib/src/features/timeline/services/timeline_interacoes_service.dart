@@ -499,6 +499,7 @@ class TimelineInteracoesService {
     final reposts = (await TimelineRepositorioSqlite.listarPublicacoesDoUsuario(
       cpf: cpf,
       tipo: TipoFeedSocial.republicacoes,
+      incluirExcluidas: true,
     ))
         .where(
           (p) => TimelineRepositorioSqlite.normalizarCpf(p.autorCpf) == cpfNorm,
@@ -653,6 +654,28 @@ class TimelineInteracoesService {
                     ? 'Republicou ${alvoPub(alvoId)}: "${p.texto}"'
                     : 'Republicou ${alvoPub(alvoId)}',
                 dataHora: p.criadaEm,
+              );
+            },
+          ),
+      ...reposts
+          .where((p) {
+            if (!p.excluida) return false;
+            final alvoId = p.publicacaoOriginalId.isNotEmpty
+                ? p.publicacaoOriginalId
+                : p.id;
+            return mapaPubs.containsKey(alvoId);
+          })
+          .map(
+            (p) {
+              final alvoId = p.publicacaoOriginalId.isNotEmpty
+                  ? p.publicacaoOriginalId
+                  : p.id;
+              return criar(
+                id: 'rep_exc_${p.id}',
+                tipoAcao: 'republicacao_excluida',
+                pubId: alvoId,
+                resumo: 'Excluiu a republicação ${alvoPub(alvoId)}',
+                dataHora: p.atualizadaEm,
               );
             },
           ),

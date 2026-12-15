@@ -17,6 +17,19 @@ String _rotuloPapel(PapelMembro papel) {
   }
 }
 
+int _nivelPapel(PapelMembro papel) {
+  switch (papel) {
+    case PapelMembro.funcionario:
+      return 0;
+    case PapelMembro.admin:
+      return 1;
+    case PapelMembro.socio:
+      return 2;
+    case PapelMembro.dono:
+      return 3;
+  }
+}
+
 /// Diálogo para alteração do papel operacional e vinculação de cargo personalizado de um membro.
 class DialogTrocaPapelMembro {
   static Future<void> mostrar({
@@ -41,6 +54,7 @@ class DialogTrocaPapelMembro {
     );
     final souDonoOuSocio =
         meuMembro.papel == PapelMembro.dono || meuMembro.papel == PapelMembro.socio;
+    final ehProprioUsuario = membro.cpf == cpfLogado;
 
     return showDialog<void>(
       context: context,
@@ -91,7 +105,10 @@ class DialogTrocaPapelMembro {
                   ListTile(
                     dense: true,
                     title: Text(
-                      _rotuloPapel(papel),
+                      ehProprioUsuario &&
+                              _nivelPapel(papel) > _nivelPapel(membro.papel)
+                          ? '${_rotuloPapel(papel)} (solicitar promoção)'
+                          : _rotuloPapel(papel),
                       style: theme.getTextStyle(
                         color: papel == membro.papel
                             ? theme.textColor
@@ -105,7 +122,8 @@ class DialogTrocaPapelMembro {
                         ? Icon(Icons.check, color: theme.textColor, size: 18)
                         : null,
                     onTap: () {
-                      if (!souDonoOuSocio &&
+                      if (!ehProprioUsuario &&
+                          !souDonoOuSocio &&
                           (papel == PapelMembro.dono ||
                               papel == PapelMembro.socio)) {
                         onAviso(

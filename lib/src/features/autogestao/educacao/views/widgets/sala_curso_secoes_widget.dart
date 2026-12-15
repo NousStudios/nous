@@ -8,10 +8,11 @@ import 'package:nous/src/core/widgets/estado_vazio_container.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
 import 'package:nous/src/features/autogestao/educacao/models/curso_autogerido.dart';
 import 'package:nous/src/features/autogestao/educacao/services/educacao_service.dart';
+import 'package:nous/src/features/autogestao/educacao/views/widgets/forum_discord_curso_widget.dart';
 import 'package:nous/src/features/autogestao/models/servico_publico_item.dart';
 import 'package:nous/src/features/autogestao/views/gerencia_servico_publico_view.dart';
 import 'package:nous/src/features/autogestao/views/projeto_social_detalhe_view.dart';
-import 'package:nous/src/features/pdv/views/agora_digital_view.dart';
+import 'package:nous/src/features/pdv/views/widgets/educacao/agenda_aulas_calendario_widget.dart';
 
 /// Seções modulares da `SalaCursoView` (Conteúdo, Calendário, Fórum/Live,
 /// Notas Sigilosas + Avaliações Públicas e Transparência).
@@ -150,61 +151,14 @@ class SalaCursoSecoesWidget {
   static Widget secaoCalendario({
     required AppTheme theme,
     required CursoAutogerido curso,
+    bool somenteLeitura = true,
+    VoidCallback? onAtualizar,
   }) {
-    if (curso.eventosCalendario.isEmpty) {
-      return EstadoVazioContainer(
-        theme: theme,
-        mensagem:
-            'Nenhum evento no cronograma ainda. Quando o professor agendar aulas ao vivo ou atividades, elas aparecerão aqui.',
-      );
-    }
-    return Column(
-      children: curso.eventosCalendario.map((ev) {
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: CardHoverNous(
-            theme: theme,
-            child: Row(
-              children: [
-                Icon(Icons.event_outlined, color: theme.textColor),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        ev.titulo,
-                        style: theme.getTextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.bold,
-                          color: theme.textColor,
-                        ),
-                      ),
-                      Text(
-                        '${ev.rotuloTipo} • ${FormatadoresBr.dataHora(ev.dataHoraInicio)} (${ev.duracaoMinutos} min)',
-                        style: theme.getTextStyle(
-                          fontSize: 12,
-                          color: theme.secondaryTextColor,
-                        ),
-                      ),
-                      if (ev.descricao.isNotEmpty) ...[
-                        const SizedBox(height: 4),
-                        Text(
-                          ev.descricao,
-                          style: theme.getTextStyle(
-                            fontSize: 12,
-                            color: theme.textColor,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      }).toList(),
+    return AgendaAulasCalendarioWidget(
+      theme: theme,
+      cursos: [curso],
+      somenteLeitura: somenteLeitura,
+      onEventoAlterado: onAtualizar ?? () {},
     );
   }
 
@@ -218,50 +172,13 @@ class SalaCursoSecoesWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Wrap(
-          spacing: 10,
-          runSpacing: 10,
-          children: [
-            ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: theme.buttonColor,
-                foregroundColor: theme.buttonTextColor,
-              ),
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => AgoraDigitalView(
-                    theme: theme,
-                    cpfLogado: usuario?.cpf ?? '',
-                    nomeLogado: usuario?.nomeExibicao ?? 'Aluno Nous',
-                    fotoLogada: usuario?.foto ?? '',
-                    lojaIdContexto: curso.id,
-                    tituloContexto: 'Fórum • ${curso.titulo}',
-                  ),
-                ),
-              ),
-              icon: const Icon(Icons.forum_outlined, size: 17),
-              label: Text(
-                'Abrir Fórum da Turma',
-                style: theme.getTextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.bold,
-                  color: theme.buttonTextColor,
-                ),
-              ),
-            ),
-            OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                foregroundColor: theme.textColor,
-                side: BorderSide(color: theme.borderColor),
-              ),
-              onPressed: onEntrarChamada,
-              icon: const Icon(Icons.screen_share_outlined, size: 17),
-              label: Text(
-                'Chamada em Grupo / Tela Compartilhada',
-                style: theme.getTextStyle(fontSize: 12.5, color: theme.textColor),
-              ),
-            ),
-          ],
+        ForumDiscordCursoWidget(
+          theme: theme,
+          curso: curso,
+          cpfLogado: usuario?.cpf ?? '',
+          nomeLogado: usuario?.nomeExibicao ?? 'Aluno Nous',
+          fotoLogada: usuario?.foto ?? '',
+          onEntrarChamada: onEntrarChamada,
         ),
         const SizedBox(height: 16),
         Text(

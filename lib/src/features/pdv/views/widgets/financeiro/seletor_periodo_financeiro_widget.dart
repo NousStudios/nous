@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
+import 'package:nous/src/core/widgets/dialog_calendario_nous.dart';
 import 'package:nous/src/features/pdv/views/widgets/financeiro/item_linha_financeira.dart';
 
 enum PeriodoFinanceiro { hoje, semana, mes, tudo, personalizado }
@@ -144,26 +145,12 @@ class SeletorPeriodoFinanceiroWidget extends StatelessWidget {
   Future<void> _abrirDatePickerController(
       BuildContext context, TextEditingController controller) async {
     final atual = parseData(controller.text) ?? DateTime.now();
-    final selecionada = await showDatePicker(
-      context: context,
-      initialDate: atual,
-      firstDate: DateTime(2000),
-      lastDate: DateTime(2100),
-      builder: (context, child) {
-        return Theme(
-          data: ThemeData.dark().copyWith(
-            colorScheme: ColorScheme.dark(
-              primary: theme.buttonColor != Colors.transparent
-                  ? theme.buttonColor
-                  : theme.textColor,
-              onPrimary: theme.buttonTextColor,
-              surface: theme.cardBackgroundColor,
-              onSurface: theme.textColor,
-            ),
-          ),
-          child: child!,
-        );
-      },
+    final selecionada = await DialogCalendarioNous.selecionarData(
+      context,
+      theme: theme,
+      dataInicial: atual,
+      primeiraData: DateTime(2000),
+      ultimaData: DateTime(2100),
     );
     if (selecionada != null) {
       controller.text = formatarDataBR(selecionada);

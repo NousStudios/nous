@@ -5,7 +5,10 @@ import 'package:nous/src/features/autogestao/educacao/models/curso_autogerido.da
 import 'package:nous/src/features/autogestao/educacao/services/educacao_service.dart';
 import 'package:nous/src/features/autogestao/educacao/views/painel_professor_curso_view.dart';
 import 'package:nous/src/features/autogestao/educacao/views/sala_curso_view.dart';
+import 'package:nous/src/features/autogestao/educacao/views/widgets/secao_bibliografia_curso_widget.dart';
+import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:nous/src/features/pdv/views/vitrine_loja_view.dart';
+import 'package:provider/provider.dart';
 
 /// Card detalhado exibido dentro de `ProjetoSocialDetalheView` quando o projeto
 /// corresponde a um `CursoAutogerido` (ex.: `proj_curso_...`), expondo
@@ -51,6 +54,17 @@ class CursoVinculadoProjetoCardWidget extends StatelessWidget {
                     cpfNorm;
             final matriculado =
                 cpfNorm.isNotEmpty && curso.alunoEstaMatriculado(cpfNorm);
+            final perfilLoja = curso.perfilProfissionalId.isNotEmpty
+                ? context
+                    .watch<PdvProvider>()
+                    .buscarPorId(curso.perfilProfissionalId)
+                : null;
+            final nomeProfessorExibicao =
+                (perfilLoja?.nomeExibicaoPublica.trim().isNotEmpty ?? false)
+                    ? perfilLoja!.nomeExibicaoPublica.trim()
+                    : (curso.professorNome.trim().isNotEmpty
+                        ? curso.professorNome.trim()
+                        : curso.perfilProfissionalNome.trim());
 
             return Container(
               margin: const EdgeInsets.only(top: 14),
@@ -116,7 +130,7 @@ class CursoVinculadoProjetoCardWidget extends StatelessWidget {
                             ),
                             const SizedBox(width: 6),
                             Text(
-                              'Professor(a): ${curso.professorNome} (${curso.perfilProfissionalNome.isNotEmpty ? curso.perfilProfissionalNome : 'Ver Perfil'})',
+                              'Professor(a): ${nomeProfessorExibicao.isNotEmpty ? nomeProfessorExibicao.replaceFirst(RegExp(r'^prof\.?\s+', caseSensitive: false), '') : 'Ver Perfil'}',
                               style: theme.getTextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
@@ -176,6 +190,23 @@ class CursoVinculadoProjetoCardWidget extends StatelessWidget {
                         );
                       }).toList(),
                     ),
+                  if (curso.bibliografiaAtiva.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      'Bibliografia (${curso.bibliografiaAtiva.length})',
+                      style: theme.getTextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: theme.textColor,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    SecaoBibliografiaCursoWidget(
+                      theme: theme,
+                      curso: curso,
+                      podeEditar: false,
+                    ),
+                  ],
                   const SizedBox(height: 12),
                   Wrap(
                     spacing: 8,
@@ -189,6 +220,10 @@ class CursoVinculadoProjetoCardWidget extends StatelessWidget {
                                   PainelProfessorCursoView(cursoId: curso.id),
                             ),
                           ),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: theme.textColor,
+                            side: BorderSide(color: theme.borderColor),
+                          ),
                           icon: const Icon(Icons.settings_outlined, size: 16),
                           label: const Text('Gerenciar Curso'),
                         )
@@ -198,6 +233,10 @@ class CursoVinculadoProjetoCardWidget extends StatelessWidget {
                             MaterialPageRoute(
                               builder: (_) => SalaCursoView(cursoId: curso.id),
                             ),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: theme.textColor,
+                            side: BorderSide(color: theme.borderColor),
                           ),
                           icon: const Icon(Icons.menu_book_outlined, size: 16),
                           label: const Text('Abrir Sala do Curso'),
@@ -219,6 +258,10 @@ class CursoVinculadoProjetoCardWidget extends StatelessWidget {
                               ),
                             );
                           },
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: theme.textColor,
+                            side: BorderSide(color: theme.borderColor),
+                          ),
                           icon: const Icon(Icons.how_to_reg_outlined, size: 16),
                           label: const Text('Matricular-se'),
                         ),

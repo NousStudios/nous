@@ -13,6 +13,7 @@ import 'package:nous/src/features/busca/models/projeto_comunitario.dart';
 import 'package:nous/src/features/busca/services/mapa_presenca_ao_vivo_service.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/services/imagem_service.dart';
+import 'package:nous/src/features/pdv/views/widgets/educacao/icone_perfil_educacao_widget.dart';
 import 'package:nous/src/features/pdv/services/rede_local/cliente_rede_local.dart';
 import 'package:nous/src/features/pdv/views/vitrine_loja_view.dart';
 
@@ -212,7 +213,13 @@ class CardResumoEntidadeMapa extends StatelessWidget {
                 backgroundImage:
                     temLogo ? FileImage(File(logoResolvida)) : null,
                 child: !temLogo
-                    ? Icon(Icons.storefront_rounded, color: theme.textColor)
+                    ? (loja.ehEducacao
+                        ? IconePerfilEducacaoWidget(
+                            loja: loja,
+                            size: 24,
+                            color: theme.textColor,
+                          )
+                        : Icon(Icons.storefront_rounded, color: theme.textColor))
                     : null,
               ),
               const SizedBox(width: 12),
@@ -224,7 +231,7 @@ class CardResumoEntidadeMapa extends StatelessWidget {
                       children: [
                         Flexible(
                           child: Text(
-                            loja.nome,
+                            loja.nomeExibicaoPublica,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: theme.getTextStyle(

@@ -11,6 +11,7 @@ import 'package:nous/src/features/auth/providers/auth_provider.dart';
 import 'package:nous/src/features/autogestao/educacao/models/curso_autogerido.dart';
 import 'package:nous/src/features/autogestao/educacao/services/educacao_service.dart';
 import 'package:nous/src/features/autogestao/educacao/views/widgets/sala_curso_secoes_widget.dart';
+import 'package:nous/src/features/autogestao/educacao/views/widgets/secao_bibliografia_curso_widget.dart';
 import 'package:nous/src/features/autogestao/views/dialogs/dialog_avaliar_entidade_servico.dart';
 import 'package:nous/src/features/chat/models/chamada_sessao.dart';
 import 'package:nous/src/features/chat/services/chamada_webrtc_service.dart';
@@ -378,7 +379,7 @@ class _SalaCursoViewState extends State<SalaCursoView> {
                                       ),
                                     );
                                     if (confirmar != true) return;
-                                    if (!mounted) return;
+                                    if (!context.mounted) return;
                                     final nav = Navigator.of(context);
                                     await EducacaoService.sairDoCurso(
                                       cursoId: curso.id,
@@ -414,8 +415,9 @@ class _SalaCursoViewState extends State<SalaCursoView> {
                           _abaChip(theme, 0, 'Conteúdo'),
                           _abaChip(theme, 1, 'Calendário'),
                           _abaChip(theme, 2, 'Fórum e Live'),
-                          _abaChip(theme, 3, 'Notas e Relatórios'),
-                          _abaChip(theme, 4, 'Transparência'),
+                          _abaChip(theme, 3, 'Bibliografia'),
+                          _abaChip(theme, 4, 'Notas e Relatórios'),
+                          _abaChip(theme, 5, 'Transparência'),
                         ],
                       ),
                       const SizedBox(height: 14),
@@ -439,13 +441,19 @@ class _SalaCursoViewState extends State<SalaCursoView> {
                           onEntrarChamada: () => _entrarChamadaTurma(curso),
                         ),
                       if (_aba == 3)
+                        SecaoBibliografiaCursoWidget(
+                          theme: theme,
+                          curso: curso,
+                          podeEditar: curso.ehProfessorUsuario(cpfLogado),
+                        ),
+                      if (_aba == 4)
                         SalaCursoSecoesWidget.secaoNotasERelatorios(
                           theme: theme,
                           curso: curso,
                           cpfLogado: cpfLogado,
                           onAvaliarCurso: () => _avaliarCurso(theme, curso),
                         ),
-                      if (_aba == 4)
+                      if (_aba == 5)
                         SalaCursoSecoesWidget.secaoTransparencia(
                           context,
                           theme: theme,

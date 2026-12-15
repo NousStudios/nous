@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:nous/src/features/delivery/models/configuracao_motorista.dart';
+import 'package:nous/src/features/pdv/services/educacao_perfil_catalogo.dart';
 import 'package:nous/src/features/pdv/models/agendamento_funcionamento.dart';
 import 'package:nous/src/features/pdv/models/cargo_loja.dart';
 import 'package:nous/src/features/pdv/models/categoria_loja.dart';
@@ -87,6 +88,24 @@ class Loja {
   final double? latitude;
   final double? longitude;
   final ConfiguracaoMotorista? configuracaoMotorista;
+  final String subcategoriaEducacao;
+  final String disciplinaEducacao;
+  final List<String> disciplinasEducacao;
+
+  List<String> get disciplinasEfetivasEducacao {
+    if (disciplinasEducacao.isNotEmpty) {
+      return disciplinasEducacao
+          .map((d) => d.trim())
+          .where((d) => d.isNotEmpty)
+          .toList();
+    }
+    final principal = disciplinaEducacao.trim();
+    return principal.isNotEmpty ? [principal] : const [];
+  }
+  final List<String> titulacoesEducacao;
+  final List<String> diplomasEducacao;
+  final String registroProfissionalEducacao;
+  final bool atuacaoOnlineEducacao;
   final DateTime? dadosAtualizadosEm;
   final DateTime? atualizadaEm;
   final bool excluido;
@@ -104,6 +123,42 @@ class Loja {
     return cat.contains('educa') ||
         cat.contains('professor') ||
         cat.contains('escola');
+  }
+
+  bool get ehPerfilProfessor {
+    if (!ehEducacao) return false;
+    if (subcategoriaEducacao == EducacaoPerfilCatalogo.subcategoriaProfessor) {
+      return true;
+    }
+    if (subcategoriaEducacao == EducacaoPerfilCatalogo.subcategoriaInstituicao) {
+      return false;
+    }
+    final cat = categorias.toLowerCase();
+    return cat.contains('professor') ||
+        (!cat.contains('escola') && !cat.contains('institui'));
+  }
+
+  bool get ehInstituicaoEnsino {
+    if (!ehEducacao) return false;
+    if (subcategoriaEducacao == EducacaoPerfilCatalogo.subcategoriaInstituicao) {
+      return true;
+    }
+    if (subcategoriaEducacao == EducacaoPerfilCatalogo.subcategoriaProfessor) {
+      return false;
+    }
+    final cat = categorias.toLowerCase();
+    return cat.contains('escola') || cat.contains('institui');
+  }
+
+  /// Nome exibido publicamente no app (com prefixo `Prof.` + maior titulação quando aplicável).
+  String get nomeExibicaoPublica {
+    if (ehEducacao && ehPerfilProfessor) {
+      return EducacaoPerfilCatalogo.formatarNomeProfessor(
+        nome,
+        titulacoesEducacao,
+      );
+    }
+    return nome;
   }
 
   bool get ehSaude {
@@ -219,6 +274,13 @@ class Loja {
     this.latitude,
     this.longitude,
     this.configuracaoMotorista,
+    this.subcategoriaEducacao = '',
+    this.disciplinaEducacao = '',
+    this.disciplinasEducacao = const [],
+    this.titulacoesEducacao = const [],
+    this.diplomasEducacao = const [],
+    this.registroProfissionalEducacao = '',
+    this.atuacaoOnlineEducacao = false,
     this.dadosAtualizadosEm,
     this.atualizadaEm,
     this.excluido = false,
@@ -280,6 +342,13 @@ class Loja {
     double? latitude,
     double? longitude,
     ConfiguracaoMotorista? configuracaoMotorista,
+    String? subcategoriaEducacao,
+    String? disciplinaEducacao,
+    List<String>? disciplinasEducacao,
+    List<String>? titulacoesEducacao,
+    List<String>? diplomasEducacao,
+    String? registroProfissionalEducacao,
+    bool? atuacaoOnlineEducacao,
     DateTime? dadosAtualizadosEm,
     DateTime? atualizadaEm,
     bool? excluido,
@@ -348,6 +417,15 @@ class Loja {
       longitude: longitude ?? this.longitude,
       configuracaoMotorista:
           configuracaoMotorista ?? this.configuracaoMotorista,
+      subcategoriaEducacao: subcategoriaEducacao ?? this.subcategoriaEducacao,
+      disciplinaEducacao: disciplinaEducacao ?? this.disciplinaEducacao,
+      disciplinasEducacao: disciplinasEducacao ?? this.disciplinasEducacao,
+      titulacoesEducacao: titulacoesEducacao ?? this.titulacoesEducacao,
+      diplomasEducacao: diplomasEducacao ?? this.diplomasEducacao,
+      registroProfissionalEducacao:
+          registroProfissionalEducacao ?? this.registroProfissionalEducacao,
+      atuacaoOnlineEducacao:
+          atuacaoOnlineEducacao ?? this.atuacaoOnlineEducacao,
       dadosAtualizadosEm: dadosAtualizadosEm ?? this.dadosAtualizadosEm,
       atualizadaEm: atualizadaEm ?? this.atualizadaEm,
       excluido: excluido ?? this.excluido,
@@ -435,6 +513,13 @@ class Loja {
       if (longitude != null) 'longitude': longitude,
       if (configuracaoMotorista != null)
         'configuracaoMotorista': configuracaoMotorista!.toJson(),
+      'subcategoriaEducacao': subcategoriaEducacao,
+      'disciplinaEducacao': disciplinaEducacao,
+      'disciplinasEducacao': disciplinasEducacao,
+      'titulacoesEducacao': titulacoesEducacao,
+      'diplomasEducacao': diplomasEducacao,
+      'registroProfissionalEducacao': registroProfissionalEducacao,
+      'atuacaoOnlineEducacao': atuacaoOnlineEducacao,
       if (dadosAtualizadosEm != null)
         'dadosAtualizadosEm': dadosAtualizadosEm!.toIso8601String(),
       if (atualizadaEm != null)
@@ -592,6 +677,32 @@ class Loja {
               json['configuracaoMotorista'] as Map<String, dynamic>,
             )
           : null,
+      subcategoriaEducacao: json['subcategoriaEducacao'] as String? ?? '',
+      disciplinaEducacao: json['disciplinaEducacao'] as String? ?? '',
+      disciplinasEducacao: () {
+        final lista = (json['disciplinasEducacao'] as List<dynamic>?)
+                ?.map((e) => e.toString().trim())
+                .where((e) => e.isNotEmpty)
+                .toList() ??
+            const <String>[];
+        if (lista.isNotEmpty) return lista;
+        final disc = (json['disciplinaEducacao'] as String? ?? '').trim();
+        return disc.isNotEmpty ? <String>[disc] : const <String>[];
+      }(),
+      titulacoesEducacao:
+          (json['titulacoesEducacao'] as List<dynamic>? ?? const [])
+              .map((item) => item.toString())
+              .where((item) => item.isNotEmpty)
+              .toList(),
+      diplomasEducacao:
+          (json['diplomasEducacao'] as List<dynamic>? ?? const [])
+              .map((item) => item.toString())
+              .where((item) => item.isNotEmpty)
+              .toList(),
+      registroProfissionalEducacao:
+          json['registroProfissionalEducacao'] as String? ?? '',
+      atuacaoOnlineEducacao:
+          json['atuacaoOnlineEducacao'] as bool? ?? false,
       dadosAtualizadosEm: json['dadosAtualizadosEm'] != null
           ? DateTime.tryParse(json['dadosAtualizadosEm'] as String)
           : null,

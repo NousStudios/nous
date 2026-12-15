@@ -45,6 +45,8 @@ class FormularioDadosLoja extends StatefulWidget {
   final VoidCallback? onAlterarLogo;
   final bool podeEditarDados;
   final bool podeEditarLocalizacao;
+  final bool ehEducacao;
+  final bool atuacaoOnlineEducacao;
   final void Function(double latitude, double longitude)?
       onLocalizacaoConfirmada;
 
@@ -56,6 +58,8 @@ class FormularioDadosLoja extends StatefulWidget {
     this.onAlterarLogo,
     this.podeEditarDados = true,
     this.podeEditarLocalizacao = true,
+    this.ehEducacao = false,
+    this.atuacaoOnlineEducacao = false,
     this.onLocalizacaoConfirmada,
   });
 
@@ -75,6 +79,7 @@ class _FormularioDadosLojaState extends State<FormularioDadosLoja> {
   }
 
   Future<void> _aoAlterarCep(String valor) async {
+    if (mounted) setState(() {});
     final digitos = CepService.normalizarDigitos(valor);
     if (digitos.length != 8 || digitos == _ultimoCepConsultado) {
       return;
@@ -135,7 +140,9 @@ class _FormularioDadosLojaState extends State<FormularioDadosLoja> {
         ThemedTextField(
           theme: theme,
           controller: controllers.nome,
-          label: 'Nome da Loja',
+          label: widget.ehEducacao
+              ? 'Nome do Profissional ou Instituição de ensino'
+              : 'Nome da Loja',
           obrigatorio: true,
         ),
         const SizedBox(height: 12),
@@ -147,7 +154,7 @@ class _FormularioDadosLojaState extends State<FormularioDadosLoja> {
               child: ThemedTextField(
                 theme: theme,
                 controller: controllers.cnpj,
-                label: 'CNPJ',
+                label: widget.ehEducacao ? 'CNPJ (se instituição)' : 'CNPJ',
                 tipoDeTeclado: TextInputType.number,
                 formatadores: [CnpjInputFormatter()],
               ),
@@ -175,6 +182,7 @@ class _FormularioDadosLojaState extends State<FormularioDadosLoja> {
                 theme: theme,
                 controller: controllers.endereco,
                 label: 'Endereço',
+                onChanged: (_) => setState(() {}),
               ),
             ),
             const SizedBox(width: 12),
@@ -253,6 +261,8 @@ class _FormularioDadosLojaState extends State<FormularioDadosLoja> {
               ? controllers.cidade.text.trim()
               : null,
           podeEditar: widget.podeEditarLocalizacao,
+          temEnderecoDeclarado: controllers.endereco.text.trim().isNotEmpty ||
+              controllers.cep.text.replaceAll(RegExp(r'\D'), '').isNotEmpty,
           onCoordenadaAlterada: (lat, lon) {
             setState(() {
               controllers.latitude = lat;
@@ -285,14 +295,18 @@ class _FormularioDadosLojaState extends State<FormularioDadosLoja> {
               ThemedTextField(
                 theme: theme,
                 controller: controllers.categorias,
-                label: 'Categorias',
+                label: widget.ehEducacao
+                    ? 'Área / Categoria Educacional'
+                    : 'Categorias',
               ),
               const SizedBox(height: 12),
 
               ThemedTextField(
                 theme: theme,
                 controller: controllers.tags,
-                label: 'Descrição',
+                label: widget.ehEducacao
+                    ? 'Apresentação e Metodologia'
+                    : 'Descrição',
                 linhas: 4,
               ),
             ],

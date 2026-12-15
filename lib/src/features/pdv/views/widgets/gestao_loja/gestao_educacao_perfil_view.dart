@@ -11,6 +11,7 @@ import 'package:nous/src/features/autogestao/models/prestador_servico_publico.da
 import 'package:nous/src/features/autogestao/services/pastas_sociais_service.dart';
 import 'package:nous/src/features/autogestao/services/servicos_publicos_service.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
+import 'package:nous/src/features/pdv/views/widgets/educacao/agenda_aulas_calendario_widget.dart';
 
 /// Painel interno contextualizado para Perfis Profissionais de Educação / Professor.
 /// Substitui "Nova Venda / Clientes / Produtos" por Cursos, Alunos, Agenda e Contratos.
@@ -100,7 +101,11 @@ class _GestaoEducacaoPerfilViewState extends State<GestaoEducacaoPerfilView> {
     for (final p in existentes) {
       if (p.perfilProfissionalId == widget.loja.id ||
           ValidadoresDocumentosBr.normalizarCpf(p.cpf) == cpfAlvo) {
-        return p;
+        return p.copyWith(
+          nome: widget.loja.nomeExibicaoPublica,
+          perfilProfissionalId: widget.loja.id,
+          perfilProfissionalNome: widget.loja.nomeExibicaoPublica,
+        );
       }
     }
     final agora = DateTime.now();
@@ -108,10 +113,12 @@ class _GestaoEducacaoPerfilViewState extends State<GestaoEducacaoPerfilView> {
       id: 'prof_${widget.loja.id}',
       servicoPublicoId: 'educacao',
       cpf: cpfAlvo,
-      nome: widget.nomeLogado.isNotEmpty ? widget.nomeLogado : widget.loja.nome,
+      nome: widget.loja.nomeExibicaoPublica,
       perfilProfissionalId: widget.loja.id,
-      perfilProfissionalNome: widget.loja.nome,
-      cargo: 'Professor(a) • ${widget.loja.nome}',
+      perfilProfissionalNome: widget.loja.nomeExibicaoPublica,
+      cargo: widget.loja.ehInstituicaoEnsino
+          ? 'Instituição de Ensino • ${widget.loja.nome}'
+          : 'Professor(a) • ${widget.loja.disciplinaEducacao.isNotEmpty ? widget.loja.disciplinaEducacao : widget.loja.nome}',
       criadoEm: agora,
       atualizadaEm: agora,
     );
@@ -145,10 +152,13 @@ class _GestaoEducacaoPerfilViewState extends State<GestaoEducacaoPerfilView> {
       child: OutlinedButton.icon(
         onPressed: onTap,
         style: OutlinedButton.styleFrom(
-          backgroundColor: destaque ? theme.textColor : theme.cardBackgroundColor,
-          foregroundColor: destaque ? theme.backgroundColor : theme.textColor,
+          backgroundColor: theme.cardBackgroundColor,
+          foregroundColor: theme.textColor,
           side: BorderSide(
-            color: destaque ? theme.textColor : theme.borderColor,
+            color: destaque
+                ? theme.textColor.withValues(alpha: 0.75)
+                : theme.borderColor,
+            width: destaque ? 1.3 : 1,
           ),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(10),
@@ -179,7 +189,7 @@ class _GestaoEducacaoPerfilViewState extends State<GestaoEducacaoPerfilView> {
           style: theme.getTextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w600,
-            color: destaque ? theme.backgroundColor : theme.textColor,
+            color: theme.textColor,
           ),
         ),
       ),
@@ -195,10 +205,12 @@ class _GestaoEducacaoPerfilViewState extends State<GestaoEducacaoPerfilView> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
         decoration: BoxDecoration(
-          color: sel ? theme.textColor : theme.cardBackgroundColor,
+          color: sel
+              ? theme.buttonColor.withValues(alpha: 0.16)
+              : theme.cardBackgroundColor,
           borderRadius: BorderRadius.circular(18),
           border: Border.all(
-            color: sel ? theme.textColor : theme.borderColor,
+            color: sel ? theme.buttonColor : theme.borderColor,
           ),
         ),
         child: Row(
@@ -207,7 +219,7 @@ class _GestaoEducacaoPerfilViewState extends State<GestaoEducacaoPerfilView> {
             Icon(
               icone,
               size: 14,
-              color: sel ? theme.backgroundColor : theme.secondaryTextColor,
+              color: sel ? theme.textColor : theme.secondaryTextColor,
             ),
             const SizedBox(width: 6),
             Text(
@@ -215,7 +227,7 @@ class _GestaoEducacaoPerfilViewState extends State<GestaoEducacaoPerfilView> {
               style: theme.getTextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
-                color: sel ? theme.backgroundColor : theme.textColor,
+                color: sel ? theme.textColor : theme.secondaryTextColor,
               ),
             ),
           ],
@@ -249,7 +261,7 @@ class _GestaoEducacaoPerfilViewState extends State<GestaoEducacaoPerfilView> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Gestão Educacional • ${widget.loja.nome}',
+                  'Cursos e Gestão Acadêmica • ${widget.loja.nomeExibicaoPublica}',
                   style: theme.getTextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.bold,
@@ -257,53 +269,61 @@ class _GestaoEducacaoPerfilViewState extends State<GestaoEducacaoPerfilView> {
                   ),
                 ),
                 const SizedBox(height: 10),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    _botaoAcao(
-                      'Novo Curso',
-                      Icons.add_rounded,
-                      _criarNovoCurso,
-                      destaque: true,
-                    ),
-                    _botaoAcao(
-                      'Alunos ($totalAlunos)',
-                      Icons.groups_outlined,
-                      () => setState(() => _aba = 1),
-                    ),
-                    _botaoAcao(
-                      'Agenda de Aulas',
-                      Icons.calendar_month_outlined,
-                      () => setState(() => _aba = 2),
-                    ),
-                    _botaoAcao(
-                      'Contratos',
-                      Icons.description_outlined,
-                      () => setState(() => _aba = 3),
-                    ),
-                    _botaoAcao(
-                      'Mensagens',
-                      Icons.chat_bubble_outline,
-                      widget.onMensagens,
-                      pontoAlerta: widget.temNovasMensagens,
-                    ),
-                    _botaoAcao(
-                      'Financeiro',
-                      Icons.account_balance_wallet_outlined,
-                      widget.onFinanceiro,
-                    ),
-                    _botaoAcao(
-                      'Relatórios',
-                      Icons.bar_chart_rounded,
-                      widget.onRelatorios,
-                    ),
-                    _botaoAcao(
-                      'Perfil Público',
-                      Icons.public_rounded,
-                      widget.onPerfilPublico,
-                    ),
-                  ],
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      _botaoAcao(
+                        'Novo Curso',
+                        Icons.add_rounded,
+                        _criarNovoCurso,
+                        destaque: true,
+                      ),
+                      const SizedBox(width: 8),
+                      _botaoAcao(
+                        'Alunos ($totalAlunos)',
+                        Icons.groups_outlined,
+                        () => setState(() => _aba = 1),
+                      ),
+                      const SizedBox(width: 8),
+                      _botaoAcao(
+                        'Agenda de Aulas',
+                        Icons.calendar_month_outlined,
+                        () => setState(() => _aba = 2),
+                      ),
+                      const SizedBox(width: 8),
+                      _botaoAcao(
+                        'Contratos',
+                        Icons.description_outlined,
+                        () => setState(() => _aba = 3),
+                      ),
+                      const SizedBox(width: 8),
+                      _botaoAcao(
+                        'Mensagens',
+                        Icons.chat_bubble_outline,
+                        widget.onMensagens,
+                        pontoAlerta: widget.temNovasMensagens,
+                      ),
+                      const SizedBox(width: 8),
+                      _botaoAcao(
+                        'Financeiro',
+                        Icons.account_balance_wallet_outlined,
+                        widget.onFinanceiro,
+                      ),
+                      const SizedBox(width: 8),
+                      _botaoAcao(
+                        'Relatórios',
+                        Icons.bar_chart_rounded,
+                        widget.onRelatorios,
+                      ),
+                      const SizedBox(width: 8),
+                      _botaoAcao(
+                        'Perfil Público',
+                        Icons.public_rounded,
+                        widget.onPerfilPublico,
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -524,70 +544,10 @@ class _GestaoEducacaoPerfilViewState extends State<GestaoEducacaoPerfilView> {
   }
 
   Widget _secaoAgenda() {
-    final theme = widget.theme;
-    final eventos = <({String curso, EventoCalendarioCurso ev})>[];
-    for (final c in _cursos) {
-      for (final ev in c.eventosCalendario) {
-        eventos.add((curso: c.titulo, ev: ev));
-      }
-    }
-    eventos.sort(
-      (a, b) => a.ev.dataHoraInicio.compareTo(b.ev.dataHoraInicio),
-    );
-    if (eventos.isEmpty) {
-      return EstadoVazioContainer(
-        theme: theme,
-        mensagem:
-            'Nenhuma aula agendada.\nAbra um curso para agendar encontros e aulas ao vivo no calendário da turma.',
-      );
-    }
-    return Column(
-      children: eventos.map((item) {
-        final d = item.ev.dataHoraInicio;
-        final dataFmt =
-            '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')} às ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
-        return Container(
-          margin: const EdgeInsets.only(bottom: 8),
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: theme.cardBackgroundColor,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: theme.borderColor),
-          ),
-          child: Row(
-            children: [
-              Icon(
-                Icons.event_available_outlined,
-                size: 18,
-                color: theme.textColor,
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      item.ev.titulo,
-                      style: theme.getTextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.bold,
-                        color: theme.textColor,
-                      ),
-                    ),
-                    Text(
-                      '${item.curso} • $dataFmt',
-                      style: theme.getTextStyle(
-                        fontSize: 11,
-                        color: theme.secondaryTextColor,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        );
-      }).toList(),
+    return AgendaAulasCalendarioWidget(
+      theme: widget.theme,
+      cursos: _cursos,
+      onEventoAlterado: _carregar,
     );
   }
 

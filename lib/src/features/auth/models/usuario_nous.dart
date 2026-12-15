@@ -41,6 +41,7 @@ class UsuarioNous {
   final bool verificado;
   final List<Map<String, String>> validacoes;
   final List<String> links;
+  final List<String> perfisProfissionaisOcultos;
   final Map<String, String> coresPerfil;
   final List<String> timelinesVisiveis;
   final bool modoFotosGaleria;
@@ -118,6 +119,7 @@ class UsuarioNous {
     this.verificado = false,
     this.validacoes = const [],
     this.links = const [],
+    this.perfisProfissionaisOcultos = const [],
     this.coresPerfil = const {},
     this.timelinesVisiveis = const [],
     this.modoFotosGaleria = false,
@@ -352,6 +354,7 @@ class UsuarioNous {
     bool? verificado,
     List<Map<String, String>>? validacoes,
     List<String>? links,
+    List<String>? perfisProfissionaisOcultos,
     Map<String, String>? coresPerfil,
     List<String>? timelinesVisiveis,
     bool? modoFotosGaleria,
@@ -406,6 +409,8 @@ class UsuarioNous {
       verificado: verificado ?? this.verificado,
       validacoes: validacoes ?? this.validacoes,
       links: links ?? this.links,
+      perfisProfissionaisOcultos:
+          perfisProfissionaisOcultos ?? this.perfisProfissionaisOcultos,
       coresPerfil: coresPerfil ?? this.coresPerfil,
       timelinesVisiveis: timelinesVisiveis ?? this.timelinesVisiveis,
       modoFotosGaleria: modoFotosGaleria ?? this.modoFotosGaleria,
@@ -462,6 +467,7 @@ class UsuarioNous {
       'verificado': verificado,
       'validacoes': validacoes,
       'links': links,
+      'perfisProfissionaisOcultos': perfisProfissionaisOcultos,
       'coresPerfil': coresPerfil,
       'timelinesVisiveis': timelinesVisiveis,
       'modoFotosGaleria': modoFotosGaleria,
@@ -559,6 +565,11 @@ class UsuarioNous {
           .map((e) => e.toString())
           .where((e) => e.trim().isNotEmpty)
           .toList(),
+      perfisProfissionaisOcultos:
+          (json['perfisProfissionaisOcultos'] as List<dynamic>? ?? const [])
+              .map((e) => e.toString())
+              .where((e) => e.trim().isNotEmpty)
+              .toList(),
       coresPerfil: (json['coresPerfil'] as Map?)?.map(
             (k, v) => MapEntry(k.toString(), v?.toString() ?? ''),
           ) ??
@@ -747,6 +758,9 @@ class UsuarioNous {
       links: usarOutro
           ? outro.links
           : {...links, ...outro.links}.toList(),
+      perfisProfissionaisOcultos: usarOutro
+          ? outro.perfisProfissionaisOcultos
+          : perfisProfissionaisOcultos,
       coresPerfil: usarOutro
           ? outro.coresPerfil
           : {...outro.coresPerfil, ...coresPerfil},

@@ -4,6 +4,8 @@ import 'package:nous/src/features/auth/services/contas_nous_service.dart';
 import 'package:nous/src/features/autogestao/educacao/models/curso_autogerido.dart';
 import 'package:nous/src/features/autogestao/saude/models/consulta_saude.dart';
 import 'package:nous/src/features/busca/models/projeto_comunitario.dart';
+import 'package:nous/src/features/pdv/models/loja.dart';
+import 'package:nous/src/features/pdv/services/lojas_service.dart';
 import 'package:nous/src/features/timeline/models/publicacao_social.dart';
 import 'package:nous/src/features/timeline/services/timeline_service.dart';
 
@@ -85,11 +87,28 @@ class PublicacaoEntidadeSocialHelper {
     final cpf = ValidadoresDocumentosBr.normalizarCpf(curso.professorCpf);
     if (cpf.isEmpty) return;
 
+    Loja? perfilEducacao;
+    try {
+      final lojas = await LojasService.carregar(cpf);
+      if (curso.perfilProfissionalId.isNotEmpty) {
+        perfilEducacao = lojas
+            .where((l) => !l.excluido && l.id == curso.perfilProfissionalId)
+            .firstOrNull;
+      }
+      perfilEducacao ??= lojas
+          .where((l) => !l.excluido && l.ehEducacao)
+          .firstOrNull;
+    } catch (_) {}
+
     final tagTema = normalizarTag(curso.tema);
+    final tagDisciplina = perfilEducacao != null
+        ? normalizarTag(perfilEducacao.disciplinaEducacao)
+        : '';
     final tags = <String>{
       '#educacao',
       '#curso',
       if (tagTema.isNotEmpty) '#$tagTema',
+      if (tagDisciplina.isNotEmpty) '#$tagDisciplina',
     }.join(' ');
     final desc = curso.descricao.trim();
     final textoFinal = [
@@ -107,12 +126,19 @@ class PublicacaoEntidadeSocialHelper {
       );
       if (jaExiste) return;
 
-      final foto = await _fotoAutor(cpf);
+      final nomeAutor = perfilEducacao != null
+          ? perfilEducacao.nomeExibicaoPublica
+          : (curso.professorNome.isEmpty
+                ? 'Professor Nous'
+                : curso.professorNome);
+      final fotoPerfil = perfilEducacao?.logo ?? '';
+      final foto = fotoPerfil.isNotEmpty ? fotoPerfil : await _fotoAutor(cpf);
+
       await TimelineService.criarPublicacao(
         autorCpf: cpf,
-        autorNome:
-            curso.professorNome.isEmpty ? 'Professor Nous' : curso.professorNome,
+        autorNome: nomeAutor,
         autorFoto: foto,
+        lojaIdTag: perfilEducacao?.id ?? curso.perfilProfissionalId,
         tipo: TipoFeedSocial.escritos,
         texto: textoFinal,
         entidadeCompartilhadaTipo: 'curso',

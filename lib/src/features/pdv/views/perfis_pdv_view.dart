@@ -7,7 +7,10 @@ import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/core/services/janela_windows_service.dart';
 import 'package:nous/src/core/widgets/custom_app_bar.dart';
 import 'package:nous/src/core/widgets/floating_bottom_nav_bar.dart';
+import 'package:nous/src/core/utils/validadores_documentos_br.dart';
 import 'package:nous/src/core/widgets/texto_rolante.dart';
+import 'package:nous/src/features/autogestao/educacao/models/curso_autogerido.dart';
+import 'package:nous/src/features/autogestao/educacao/services/educacao_service.dart';
 import 'package:nous/src/features/auth/views/login_view.dart';
 import 'package:nous/src/features/notificacoes/providers/notificacoes_provider.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
@@ -19,8 +22,10 @@ import 'package:nous/src/core/widgets/estado_vazio_container.dart';
 import 'package:nous/src/features/pdv/views/widgets/sincronizacao_rede_dialog.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
 import 'package:nous/src/features/delivery/models/veiculo_motorista.dart';
+import 'package:nous/src/features/pdv/services/educacao_perfil_catalogo.dart';
 import 'package:nous/src/features/pdv/services/imagem_service.dart';
 import 'package:nous/src/features/pdv/services/rede_local/cliente_rede_local.dart';
+import 'package:nous/src/features/pdv/views/widgets/educacao/icone_perfil_educacao_widget.dart';
 
 class PerfisPdvView extends StatefulWidget {
   final bool abrirSincronizacaoInicial;
@@ -36,11 +41,14 @@ class PerfisPdvView extends StatefulWidget {
 
 class _PerfisPdvViewState extends State<PerfisPdvView> {
   static const double _larguraMaximaConteudo = 600;
+  List<CursoAutogerido> _cursosEducacao = const [];
 
   @override
   void initState() {
     super.initState();
     ThemeController.isLoginScreen = false;
+    EducacaoService.versaoAtualizacao.addListener(_carregarCursos);
+    unawaited(_carregarCursos());
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
       final pdv = context.read<PdvProvider>();
@@ -61,6 +69,74 @@ class _PerfisPdvViewState extends State<PerfisPdvView> {
         );
       }
     });
+  }
+
+  @override
+  void dispose() {
+    EducacaoService.versaoAtualizacao.removeListener(_carregarCursos);
+    super.dispose();
+  }
+
+  Future<void> _carregarCursos() async {
+    final cursos = await EducacaoService.listarCursos();
+    if (!mounted) return;
+    setState(() => _cursosEducacao = cursos);
+  }
+
+  String _resumoProximaAulaProfessor(Loja loja) {
+    final cpfDono = ValidadoresDocumentosBr.normalizarCpf(loja.cpfDonoOriginal);
+    final agora = DateTime.now();
+    final limitePassado = agora.subtract(const Duration(minutes: 30));
+    EventoCalendarioCurso? proximo;
+    for (final c in _cursosEducacao) {
+      final ehDoPerfil = (c.perfilProfissionalId.isNotEmpty &&
+              c.perfilProfissionalId == loja.id) ||
+          (cpfDono.isNotEmpty &&
+              ValidadoresDocumentosBr.normalizarCpf(c.professorCpf) == cpfDono);
+      if (!ehDoPerfil) continue;
+      for (final ev in c.eventosCalendario) {
+        if (ev.dataHoraInicio.isBefore(limitePassado)) continue;
+        if (proximo == null ||
+            ev.dataHoraInicio.isBefore(proximo.dataHoraInicio)) {
+          proximo = ev;
+        }
+      }
+    }
+    if (proximo == null) return 'Sem aulas agendadas';
+    final dt = proximo.dataHoraInicio;
+    final hh = dt.hour.toString().padLeft(2, '0');
+    final mm = dt.minute.toString().padLeft(2, '0');
+    final hoje = DateTime(agora.year, agora.month, agora.day);
+    final dataEv = DateTime(dt.year, dt.month, dt.day);
+    final diff = dataEv.difference(hoje).inDays;
+    final quando = diff == 0
+        ? 'Hoje'
+        : (diff == 1
+            ? 'Amanhã'
+            : '${dt.day.toString().padLeft(2, '0')}/${dt.month.toString().padLeft(2, '0')}');
+    return 'Próx. aula: ${proximo.titulo} ($quando $hh:$mm)';
+  }
+
+  String _categoriaCard(Loja loja) {
+    if (loja.ehEducacao) {
+      final discs = loja.disciplinasEfetivasEducacao;
+      if (discs.isNotEmpty) return discs.join(' • ');
+      return loja.ehInstituicaoEnsino ? 'Instituição de Ensino' : 'Educação';
+    }
+    if (loja.ehFretesEViagens) return 'Fretes e Viagens';
+    return loja.categorias.trim().isNotEmpty
+        ? loja.categorias.trim()
+        : 'Comércio';
+  }
+
+  String _statusCard(Loja loja) {
+    if (loja.ehEducacao) {
+      return _resumoProximaAulaProfessor(loja);
+    }
+    final aberta = loja.abertaEfetiva;
+    final prox = loja.agendamento.resumoProximoHorario(DateTime.now());
+    final base = aberta ? 'Aberta' : 'Fechada';
+    return prox.isNotEmpty ? '$base • $prox' : base;
   }
 
   Future<void> _aoTentarCriarPerfil(BuildContext context, AppTheme theme) async {
@@ -185,28 +261,63 @@ class _PerfisPdvViewState extends State<PerfisPdvView> {
             ? (loja.configuracaoMotorista?.veiculoAtivo?.tipo.icone ??
                 Icons.two_wheeler_rounded)
             : Icons.storefront;
+        void abrirPerfil() {
+          GuardaAcaoUi.executarSincrono('abrir_loja_${loja.id}', () {
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (context) => ehMembro
+                    ? DadosPerfilView(
+                        lojaId: loja.id,
+                        abaInicial:
+                            loja.ehEducacao ? AbaLoja.loja : AbaLoja.gestao,
+                      )
+                    : VitrineLojaView(
+                        lojaId: loja.id,
+                        lojaFallback: loja,
+                      ),
+              ),
+            );
+          });
+        }
+
+        if (loja.ehEducacao) {
+          return RotacaoDisciplinaEducacaoBuilder(
+            loja: loja,
+            builder: (context, disciplinaAtiva) {
+              final subcat = loja.ehInstituicaoEnsino
+                  ? EducacaoPerfilCatalogo.subcategoriaInstituicao
+                  : EducacaoPerfilCatalogo.subcategoriaProfessor;
+              return _PerfilCard(
+                theme: theme,
+                icon: iconeCard,
+                iconePersonalizado: IconePerfilEducacaoWidget(
+                  subcategoria: subcat,
+                  disciplina: disciplinaAtiva,
+                  size: 32,
+                  color: theme.textColor,
+                ),
+                label: loja.nomeExibicaoPublica,
+                categoria: disciplinaAtiva.isNotEmpty
+                    ? disciplinaAtiva
+                    : _categoriaCard(loja),
+                statusInfo: _statusCard(loja),
+                destaqueStatus: false,
+                logoUrl: loja.logo,
+                onTap: abrirPerfil,
+              );
+            },
+          );
+        }
+
         return _PerfilCard(
           theme: theme,
           icon: iconeCard,
-          label: loja.nome,
+          label: loja.nomeExibicaoPublica,
+          categoria: _categoriaCard(loja),
+          statusInfo: _statusCard(loja),
+          destaqueStatus: loja.abertaEfetiva,
           logoUrl: loja.logo,
-          onTap: () {
-            GuardaAcaoUi.executarSincrono('abrir_loja_${loja.id}', () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (context) => ehMembro
-                      ? DadosPerfilView(
-                          lojaId: loja.id,
-                          abaInicial: AbaLoja.gestao,
-                        )
-                      : VitrineLojaView(
-                          lojaId: loja.id,
-                          lojaFallback: loja,
-                        ),
-                ),
-              );
-            });
-          },
+          onTap: abrirPerfil,
         );
       }).toList(),
     );
@@ -429,14 +540,22 @@ class _PerfisPdvViewState extends State<PerfisPdvView> {
 class _PerfilCard extends StatefulWidget {
   final AppTheme theme;
   final IconData icon;
+  final Widget? iconePersonalizado;
   final String label;
+  final String categoria;
+  final String statusInfo;
+  final bool destaqueStatus;
   final String logoUrl;
   final VoidCallback onTap;
 
   const _PerfilCard({
     required this.theme,
     required this.icon,
+    this.iconePersonalizado,
     required this.label,
+    this.categoria = '',
+    this.statusInfo = '',
+    this.destaqueStatus = false,
     this.logoUrl = '',
     required this.onTap,
   });
@@ -463,9 +582,9 @@ class _PerfilCardState extends State<_PerfilCard> {
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 140),
           curve: Curves.easeOut,
-          width: 108,
-          height: 108,
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+          width: 158,
+          constraints: const BoxConstraints(minHeight: 148),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
           decoration: BoxDecoration(
             color: _hovering
                 ? Color.alphaBlend(
@@ -482,6 +601,7 @@ class _PerfilCardState extends State<_PerfilCard> {
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
             children: [
               if (temLogo)
                 ImagemService.construirImagem(
@@ -490,20 +610,23 @@ class _PerfilCardState extends State<_PerfilCard> {
                   height: 36,
                   fit: BoxFit.cover,
                   borderRadius: BorderRadius.circular(8),
-                  fallback: Icon(
-                    widget.icon,
-                    size: 32,
-                    color: _hovering
-                        ? theme.textColor
-                        : theme.secondaryTextColor,
-                  ),
+                  fallback: widget.iconePersonalizado ??
+                      Icon(
+                        widget.icon,
+                        size: 32,
+                        color: _hovering
+                            ? theme.textColor
+                            : theme.secondaryTextColor,
+                      ),
                 )
               else
-                Icon(
-                  widget.icon,
-                  size: 32,
-                  color: _hovering ? theme.textColor : theme.secondaryTextColor,
-                ),
+                widget.iconePersonalizado ??
+                    Icon(
+                      widget.icon,
+                      size: 32,
+                      color:
+                          _hovering ? theme.textColor : theme.secondaryTextColor,
+                    ),
               const SizedBox(height: 8),
               SizedBox(
                 width: double.infinity,
@@ -511,11 +634,44 @@ class _PerfilCardState extends State<_PerfilCard> {
                   texto: widget.label,
                   textAlign: TextAlign.center,
                   style: theme.getTextStyle(
-                    fontSize: 12,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
                     color: theme.textColor,
                   ),
                 ),
               ),
+              if (widget.categoria.isNotEmpty) ...[
+                const SizedBox(height: 3),
+                SizedBox(
+                  width: double.infinity,
+                  child: TextoRolante(
+                    texto: widget.categoria,
+                    textAlign: TextAlign.center,
+                    style: theme.getTextStyle(
+                      fontSize: 11,
+                      color: theme.secondaryTextColor,
+                    ),
+                  ),
+                ),
+              ],
+              if (widget.statusInfo.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(
+                  widget.statusInfo,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: theme.getTextStyle(
+                    fontSize: 10.5,
+                    fontWeight: widget.destaqueStatus
+                        ? FontWeight.w600
+                        : FontWeight.normal,
+                    color: widget.destaqueStatus
+                        ? theme.textColor
+                        : theme.secondaryTextColor,
+                  ),
+                ),
+              ],
             ],
           ),
         ),

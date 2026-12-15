@@ -193,6 +193,11 @@ class _DialogEditarPerfilPublicoLojaState
                       ? widget.loja.cidade.trim()
                       : null,
                   podeEditar: true,
+                  temEnderecoDeclarado:
+                      widget.loja.endereco.trim().isNotEmpty ||
+                          widget.loja.cep
+                              .replaceAll(RegExp(r'\D'), '')
+                              .isNotEmpty,
                   onCoordenadaAlterada: (lat, lon) {
                     setState(() {
                       _latitude = lat;

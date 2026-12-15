@@ -1,16 +1,22 @@
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/core/widgets/custom_app_bar.dart';
 import 'package:nous/src/core/widgets/floating_bottom_nav_bar.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
+import 'package:nous/src/features/autogestao/educacao/models/curso_autogerido.dart';
+import 'package:nous/src/features/autogestao/educacao/services/educacao_service.dart';
 import 'package:nous/src/core/widgets/estado_vazio_container.dart';
+import 'package:nous/src/features/pdv/services/imagem_service.dart';
 import 'package:nous/src/features/timeline/controllers/player_universal_controller.dart';
 import 'package:nous/src/features/timeline/models/publicacao_social.dart';
 import 'package:nous/src/features/timeline/services/timeline_repositorio_sqlite.dart';
 import 'package:nous/src/features/timeline/services/timeline_service.dart';
 import 'package:nous/src/features/timeline/views/dialogs/dialog_detalhes_publicacao.dart';
 import 'package:nous/src/features/timeline/views/player_universal/capa_midia_universal_widget.dart';
+import 'package:nous/src/features/timeline/views/player_universal/leitor_pdf_rsvp_view.dart';
 import 'package:nous/src/features/timeline/views/player_universal/mini_player_universal_widget.dart';
 import 'package:nous/src/features/timeline/views/player_universal/player_universal_expandido_view.dart';
 
@@ -33,17 +39,21 @@ class _PlayerUniversalViewState extends State<PlayerUniversalView> {
   List<PublicacaoSocial> _videos = [];
   List<PublicacaoSocial> _videosSeguindo = [];
   List<PublicacaoSocial> _pdfsSeguindo = [];
+  List<({String cursoId, String cursoTitulo, LivroBibliografiaCurso livro})>
+      _livrosCursos = [];
 
   @override
   void initState() {
     super.initState();
     TimelineService.alteracoesTimelineNotifier.addListener(_aoAtualizarTimeline);
+    EducacaoService.versaoAtualizacao.addListener(_aoAtualizarTimeline);
     _carregarMidias();
   }
 
   @override
   void dispose() {
     TimelineService.alteracoesTimelineNotifier.removeListener(_aoAtualizarTimeline);
+    EducacaoService.versaoAtualizacao.removeListener(_aoAtualizarTimeline);
     super.dispose();
   }
 
@@ -95,6 +105,15 @@ class _PlayerUniversalViewState extends State<PlayerUniversalView> {
               .contains(TimelineRepositorioSqlite.normalizarCpf(d.autorCpf)))
           .toList();
 
+      final cursos = await EducacaoService.listarCursos();
+      final livrosCursos =
+          <({String cursoId, String cursoTitulo, LivroBibliografiaCurso livro})>[];
+      for (final c in cursos) {
+        for (final l in c.bibliografiaAtiva) {
+          livrosCursos.add((cursoId: c.id, cursoTitulo: c.titulo, livro: l));
+        }
+      }
+
       if (!mounted) return;
       setState(() {
         _musicas = musicas;
@@ -102,6 +121,7 @@ class _PlayerUniversalViewState extends State<PlayerUniversalView> {
         _videos = videos;
         _videosSeguindo = videosSeg;
         _pdfsSeguindo = pdfsSeg.isNotEmpty ? pdfsSeg : pdfs;
+        _livrosCursos = livrosCursos;
         _carregando = false;
       });
     } catch (_) {
@@ -151,13 +171,46 @@ class _PlayerUniversalViewState extends State<PlayerUniversalView> {
     await PlayerUniversalExpandidoView.mostrar(context, theme: theme);
   }
 
-  void _abrirPdf(AppTheme theme, PublicacaoSocial pub) {
+  Future<void> _abrirPdf(AppTheme theme, PublicacaoSocial pub) async {
+    final midiaPdf = pub.midias
+        .where((m) => m.caminhoRelativo.toLowerCase().endsWith('.pdf'))
+        .firstOrNull;
+    if (midiaPdf != null) {
+      final caminho = await TimelineService.resolverCaminhoMidia(
+        midiaPdf.caminhoRelativo,
+      );
+      if (caminho != null && caminho.isNotEmpty && mounted) {
+        await LeitorPdfRsvpView.abrir(
+          context,
+          theme: theme,
+          titulo: PlayerUniversalController.obterTitulo(pub),
+          autor: pub.autorNome,
+          caminhoArquivo: caminho,
+          chaveProgresso: 'pub_${pub.id}',
+        );
+        return;
+      }
+    }
+    if (!mounted) return;
     final usuario = context.read<AuthProvider>().contaAtual;
     DialogDetalhesPublicacao.mostrar(
       context,
       theme: theme,
       publicacao: pub,
       usuarioLogado: usuario,
+    );
+  }
+
+  Future<void> _abrirPdfLocalRsvp(AppTheme theme) async {
+    const grupo = XTypeGroup(label: 'Livros em PDF', extensions: ['pdf']);
+    final arquivo = await openFile(acceptedTypeGroups: const [grupo]);
+    if (arquivo == null || !mounted) return;
+    await LeitorPdfRsvpView.abrir(
+      context,
+      theme: theme,
+      titulo: p.basenameWithoutExtension(arquivo.path),
+      caminhoArquivo: arquivo.path,
+      chaveProgresso: 'local_${arquivo.path}',
     );
   }
 
@@ -492,52 +545,157 @@ class _PlayerUniversalViewState extends State<PlayerUniversalView> {
   }
 
   Widget _buildAbaPdf(AppTheme theme) {
-    if (_pdfs.isEmpty) {
-      return ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(24),
-        children: [
-          const SizedBox(height: 40),
-          EstadoVazioContainer(
-            theme: theme,
-            mensagem: 'Nenhum PDF ou livro publicado na rede ainda',
-          ),
-        ],
-      );
-    }
+    final semNada = _pdfs.isEmpty && _livrosCursos.isEmpty;
 
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.only(bottom: 18),
       children: [
-        _buildCabecalhoSecao(
-          theme,
-          'Leituras seguidas',
-          'Baseado em quem você segue e lê',
-          Icons.menu_book_rounded,
-        ),
-        _buildGrade3Colunas(
-          theme,
-          _pdfsSeguindo,
-          aoTocar: (pub) => _abrirPdf(theme, pub),
-        ),
-        const SizedBox(height: 18),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-          child: Text(
-            'Livros e documentos em alta',
-            style: TextStyle(
-              color: theme.textColor,
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+          child: OutlinedButton.icon(
+            onPressed: () => _abrirPdfLocalRsvp(theme),
+            style: OutlinedButton.styleFrom(
+              backgroundColor: theme.cardBackgroundColor,
+              foregroundColor: theme.textColor,
+              side: BorderSide(color: theme.borderColor),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
+            label: Text(
+              'Abrir PDF do dispositivo no Leitor PPS',
+              style: theme.getTextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: theme.textColor,
+              ),
             ),
           ),
         ),
-        _buildCarrosselHorizontal(
-          theme,
-          _pdfs,
-          aoTocar: (pub) => _abrirPdf(theme, pub),
-        ),
+        if (_livrosCursos.isNotEmpty) ...[
+          _buildCabecalhoSecao(
+            theme,
+            'Bibliografia dos Cursos',
+            'Leitura dinâmica palavra por segundo (PPS)',
+            Icons.auto_stories_outlined,
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Column(
+              children: _livrosCursos.map((item) {
+                final l = item.livro;
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: InkWell(
+                    onTap: () {
+                      final caminho = ImagemService.resolverCaminhoExistente(
+                        l.caminhoRelativo,
+                      );
+                      if (caminho == null || caminho.isEmpty) return;
+                      LeitorPdfRsvpView.abrir(
+                        context,
+                        theme: theme,
+                        titulo: l.titulo,
+                        autor: l.autor.isNotEmpty ? l.autor : item.cursoTitulo,
+                        caminhoArquivo: caminho,
+                        chaveProgresso: 'bib_${item.cursoId}_${l.id}',
+                      );
+                    },
+                    borderRadius: BorderRadius.circular(12),
+                    child: Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: theme.cardBackgroundColor,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: theme.borderColor),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.menu_book_outlined,
+                            size: 20,
+                            color: theme.textColor,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  l.titulo,
+                                  style: theme.getTextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.bold,
+                                    color: theme.textColor,
+                                  ),
+                                ),
+                                Text(
+                                  '${item.cursoTitulo}${l.totalPaginas > 0 ? ' • ${l.totalPaginas} pág.' : ''}${l.totalPalavras > 0 ? ' • ${l.totalPalavras} palavras' : ''}',
+                                  style: theme.getTextStyle(
+                                    fontSize: 11,
+                                    color: theme.secondaryTextColor,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Icon(
+                            Icons.play_circle_outline_rounded,
+                            size: 22,
+                            color: theme.textColor,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+          const SizedBox(height: 10),
+        ],
+        if (semNada)
+          Padding(
+            padding: const EdgeInsets.all(24),
+            child: EstadoVazioContainer(
+              theme: theme,
+              mensagem:
+                  'Nenhum PDF ou livro publicado ainda.\nVocê pode abrir qualquer PDF do seu dispositivo acima ou adicionar livros na Bibliografia dos seus cursos.',
+            ),
+          )
+        else if (_pdfs.isNotEmpty) ...[
+          _buildCabecalhoSecao(
+            theme,
+            'Leituras seguidas',
+            'Baseado em quem você segue e lê',
+            Icons.menu_book_rounded,
+          ),
+          _buildGrade3Colunas(
+            theme,
+            _pdfsSeguindo,
+            aoTocar: (pub) => _abrirPdf(theme, pub),
+          ),
+          const SizedBox(height: 18),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            child: Text(
+              'Livros e documentos em alta',
+              style: TextStyle(
+                color: theme.textColor,
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          _buildCarrosselHorizontal(
+            theme,
+            _pdfs,
+            aoTocar: (pub) => _abrirPdf(theme, pub),
+          ),
+        ],
       ],
     );
   }

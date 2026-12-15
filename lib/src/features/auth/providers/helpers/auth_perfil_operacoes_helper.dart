@@ -36,6 +36,7 @@ class AuthPerfilOperacoesHelper {
     List<String>? links,
     Map<String, String>? coresPerfil,
     List<String>? dadosPrivados,
+    List<String>? perfisProfissionaisOcultos,
     required void Function(UsuarioNous) propagarUsuarioAtualizado,
   }) {
     final atualizado = conta.copyWith(
@@ -46,6 +47,8 @@ class AuthPerfilOperacoesHelper {
       links: links ?? conta.links,
       coresPerfil: coresPerfil ?? conta.coresPerfil,
       dadosPrivados: dadosPrivados ?? conta.dadosPrivados,
+      perfisProfissionaisOcultos:
+          perfisProfissionaisOcultos ?? conta.perfisProfissionaisOcultos,
     );
     return salvarEPropagar(atualizado, propagarUsuarioAtualizado);
   }

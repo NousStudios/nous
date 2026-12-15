@@ -353,6 +353,35 @@ class PdvProvider extends ChangeNotifier
     return null;
   }
 
+  Future<void> atualizarConfiguracaoEducacao(
+    String lojaId, {
+    String? subcategoriaEducacao,
+    String? disciplinaEducacao,
+    List<String>? disciplinasEducacao,
+    List<String>? titulacoesEducacao,
+    List<String>? diplomasEducacao,
+    String? registroProfissionalEducacao,
+    bool? atuacaoOnlineEducacao,
+  }) async {
+    final indice = _lojas.indexWhere((loja) => loja.id == lojaId);
+    if (indice == -1) return;
+    final agora = DateTime.now();
+    final atualizada = _lojas[indice].copyWith(
+      subcategoriaEducacao: subcategoriaEducacao,
+      disciplinaEducacao: disciplinaEducacao,
+      disciplinasEducacao: disciplinasEducacao,
+      titulacoesEducacao: titulacoesEducacao,
+      diplomasEducacao: diplomasEducacao,
+      registroProfissionalEducacao: registroProfissionalEducacao,
+      atuacaoOnlineEducacao: atuacaoOnlineEducacao,
+      dadosAtualizadosEm: agora,
+      atualizadaEm: agora,
+    );
+    _lojas[indice] = atualizada;
+    notifyListeners();
+    _salvarLojaNoCofreCorreto(atualizada);
+  }
+
   /// Atualiza a configuração do motorista de uma loja Fretes e Viagens.
   /// Garante que apenas uma loja de Fretes e Viagens fique online por vez.
   Future<void> atualizarConfiguracaoMotorista(

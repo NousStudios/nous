@@ -267,6 +267,17 @@ class _ProjetoSocialDetalheViewState extends State<ProjetoSocialDetalheView> {
     }
   }
 
+  String _normalizarTextoModalidade(String texto) {
+    return texto
+        .replaceAll('gratuitoVoluntario', 'Gratuito / Voluntário')
+        .replaceAll('financiamentoComunitario', 'Financiamento Comunitário')
+        .replaceAll('pagoInscricao', 'Inscrição Paga')
+        .replaceAll(
+          RegExp(r'Professor\(a\):\s*Prof\.?\s+', caseSensitive: false),
+          'Professor(a): ',
+        );
+  }
+
   @override
   Widget build(BuildContext context) {
     final cpfLogado = context.watch<AuthProvider>().contaAtual?.cpf ?? '';
@@ -361,7 +372,7 @@ class _ProjetoSocialDetalheViewState extends State<ProjetoSocialDetalheView> {
                             ),
                             const SizedBox(height: 12),
                             Text(
-                              proj.descricao,
+                              _normalizarTextoModalidade(proj.descricao),
                               style: theme.getTextStyle(
                                 fontSize: 14,
                                 color: theme.textColor,

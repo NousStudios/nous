@@ -329,6 +329,7 @@ class AuthProvider extends ChangeNotifier {
     List<String>? links,
     Map<String, String>? coresPerfil,
     List<String>? dadosPrivados,
+    List<String>? perfisProfissionaisOcultos,
   }) async {
     final conta = _contaAtual;
     if (conta == null) return;
@@ -341,6 +342,7 @@ class AuthProvider extends ChangeNotifier {
       links: links,
       coresPerfil: coresPerfil,
       dadosPrivados: dadosPrivados,
+      perfisProfissionaisOcultos: perfisProfissionaisOcultos,
       propagarUsuarioAtualizado: _propagarUsuarioAtualizado,
     );
     if (foto != null && foto.trim().isNotEmpty) {

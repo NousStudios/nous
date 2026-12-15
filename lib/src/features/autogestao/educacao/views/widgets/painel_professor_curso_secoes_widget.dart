@@ -223,19 +223,23 @@ class PainelProfessorCursoSecoesWidget {
   ) {
     final temTexto = a.conteudoTexto.trim().isNotEmpty;
     final temArquivo = a.caminhoMidia.trim().isNotEmpty;
-    return Container(
-      margin: const EdgeInsets.only(top: 6),
-      padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
-      decoration: BoxDecoration(
-        color: theme.backgroundColor.withValues(alpha: 0.4),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: theme.borderColor.withValues(alpha: 0.45),
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: CardHoverNous(
+        theme: theme,
+        destaqueInterno: true,
+        borderRadius: 10,
+        padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+        onTap: () => DialogProfessorAcoesCurso.adicionarAula(
+          context,
+          theme: theme,
+          cursoId: curso.id,
+          moduloId: m.id,
+          existente: a,
         ),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -391,6 +395,7 @@ class PainelProfessorCursoSecoesWidget {
             ],
           ),
         ],
+      ),
       ),
     );
   }

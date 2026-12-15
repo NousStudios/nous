@@ -447,9 +447,12 @@ class AbaAjustesLojaWidget extends StatelessWidget {
           )
         : null;
 
-    final possoResetar = pdv.possoResetarTransacoes(lojaId);
+    final lojaAtual = pdv.buscarPorId(lojaId);
+    final bool ehEducacao = lojaAtual?.ehEducacao ?? false;
+    final possoResetar = !ehEducacao && pdv.possoResetarTransacoes(lojaId);
     final bool ehMobile = Platform.isAndroid || Platform.isIOS;
-    final bool podeMostrarComandos = (!ehMobile) || tecladoFisicoDetectado;
+    final bool podeMostrarComandos =
+        !ehEducacao && ((!ehMobile) || tecladoFisicoDetectado);
     final bool podeMostrarModoLayout = (!ehMobile) || tecladoFisicoDetectado;
 
     final blocoAtalhos = BlocoAtalhosTecladoWidget(
@@ -518,13 +521,17 @@ class AbaAjustesLojaWidget extends StatelessWidget {
               Expanded(
                 child: Column(
                   children: [
-                    blocoBaixaEstoque,
-                    const SizedBox(height: 16),
-                    blocoTempo,
-                    const SizedBox(height: 16),
+                    if (!ehEducacao) ...[
+                      blocoBaixaEstoque,
+                      const SizedBox(height: 16),
+                      blocoTempo,
+                      const SizedBox(height: 16),
+                    ],
                     blocoSons,
-                    const SizedBox(height: 16),
-                    _buildContainerFinanceiro(context, theme, possoResetar),
+                    if (!ehEducacao) ...[
+                      const SizedBox(height: 16),
+                      _buildContainerFinanceiro(context, theme, possoResetar),
+                    ],
                   ],
                 ),
               ),
@@ -546,14 +553,18 @@ class AbaAjustesLojaWidget extends StatelessWidget {
           const SizedBox(height: 16),
           blocoAtalhos,
         ],
-        const SizedBox(height: 16),
-        blocoBaixaEstoque,
-        const SizedBox(height: 16),
-        blocoTempo,
+        if (!ehEducacao) ...[
+          const SizedBox(height: 16),
+          blocoBaixaEstoque,
+          const SizedBox(height: 16),
+          blocoTempo,
+        ],
         const SizedBox(height: 16),
         blocoSons,
-        const SizedBox(height: 16),
-        _buildContainerFinanceiro(context, theme, possoResetar),
+        if (!ehEducacao) ...[
+          const SizedBox(height: 16),
+          _buildContainerFinanceiro(context, theme, possoResetar),
+        ],
       ],
     );
   }

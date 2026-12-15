@@ -126,7 +126,7 @@ class EducacaoService {
         id: 'proj_$cursoId',
         titulo: 'Curso: ${titulo.trim()}',
         descricao:
-            '${descricao.trim()}\n\nProfessor(a): $professorNome • Modalidade: ${modeloFinanciamento.rotulo}.',
+            '${descricao.trim()}\n\nProfessor(a): ${professorNome.replaceFirst(RegExp(r'^prof\.?\s+', caseSensitive: false), '')} • Modalidade: ${modeloFinanciamento.rotulo}.',
         categoria: 'Educação',
         latitude: 0.0,
         longitude: 0.0,
@@ -269,6 +269,158 @@ class EducacaoService {
       relatoriosTurma: curso.relatoriosTurma
           .map((r) => r.id == relatorioAtualizado.id ? relatorioAtualizado : r)
           .toList(),
+      atualizadaEm: DateTime.now(),
+    );
+    await salvarCurso(atualizado);
+    return atualizado;
+  }
+
+  /// Cria ou atualiza um canal do fórum estilo Discord dentro do curso.
+  static Future<CursoAutogerido?> salvarCanalForum({
+    required String cursoId,
+    required CanalForumCurso canal,
+  }) async {
+    final curso = await obterPorId(cursoId);
+    if (curso == null) return null;
+    final base = curso.canaisForum.isEmpty
+        ? List<CanalForumCurso>.from(CursoAutogerido.canaisForumPadrao)
+        : List<CanalForumCurso>.from(curso.canaisForum);
+    final idx = base.indexWhere((c) => c.id == canal.id);
+    if (idx >= 0) {
+      base[idx] = canal;
+    } else {
+      base.add(canal);
+    }
+    final atualizado = curso.copyWith(
+      canaisForum: base,
+      atualizadaEm: DateTime.now(),
+    );
+    await salvarCurso(atualizado);
+    return atualizado;
+  }
+
+  /// Exclusão lógica de um canal do fórum do curso.
+  static Future<CursoAutogerido?> excluirCanalForum({
+    required String cursoId,
+    required String canalId,
+  }) async {
+    final curso = await obterPorId(cursoId);
+    if (curso == null) return null;
+    final base = curso.canaisForum.isEmpty
+        ? List<CanalForumCurso>.from(CursoAutogerido.canaisForumPadrao)
+        : List<CanalForumCurso>.from(curso.canaisForum);
+    final atualizada = base
+        .map((c) => c.id == canalId ? c.copyWith(excluido: true) : c)
+        .toList();
+    final cursoAtualizado = curso.copyWith(
+      canaisForum: atualizada,
+      atualizadaEm: DateTime.now(),
+    );
+    await salvarCurso(cursoAtualizado);
+    return cursoAtualizado;
+  }
+
+  /// Cria ou atualiza um cargo do curso com suas permissões.
+  static Future<CursoAutogerido?> salvarCargoCurso({
+    required String cursoId,
+    required CargoCurso cargo,
+  }) async {
+    final curso = await obterPorId(cursoId);
+    if (curso == null) return null;
+    final lista = List<CargoCurso>.from(curso.cargosCurso);
+    final idx = lista.indexWhere((c) => c.id == cargo.id);
+    if (idx >= 0) {
+      lista[idx] = cargo;
+    } else {
+      lista.add(cargo);
+    }
+    final atualizado = curso.copyWith(
+      cargosCurso: lista,
+      atualizadaEm: DateTime.now(),
+    );
+    await salvarCurso(atualizado);
+    return atualizado;
+  }
+
+  /// Exclusão lógica de um cargo do curso (e desvincula alunos atribuídos).
+  static Future<CursoAutogerido?> excluirCargoCurso({
+    required String cursoId,
+    required String cargoId,
+  }) async {
+    final curso = await obterPorId(cursoId);
+    if (curso == null) return null;
+    final lista = curso.cargosCurso
+        .map((c) => c.id == cargoId ? c.copyWith(excluido: true) : c)
+        .toList();
+    final mapa = Map<String, String>.from(curso.cargosPorAlunoCpf)
+      ..removeWhere((_, id) => id == cargoId);
+    final atualizado = curso.copyWith(
+      cargosCurso: lista,
+      cargosPorAlunoCpf: mapa,
+      atualizadaEm: DateTime.now(),
+    );
+    await salvarCurso(atualizado);
+    return atualizado;
+  }
+
+  /// Atribui ou remove um cargo para um aluno matriculado no curso.
+  static Future<CursoAutogerido?> atribuirCargoAluno({
+    required String cursoId,
+    required String alunoCpf,
+    String? cargoId,
+  }) async {
+    final curso = await obterPorId(cursoId);
+    if (curso == null) return null;
+    final norm = ValidadoresDocumentosBr.normalizarCpf(alunoCpf);
+    if (norm.isEmpty) return curso;
+    final mapa = Map<String, String>.from(curso.cargosPorAlunoCpf);
+    if (cargoId == null || cargoId.trim().isEmpty) {
+      mapa.remove(norm);
+    } else {
+      mapa[norm] = cargoId;
+    }
+    final atualizado = curso.copyWith(
+      cargosPorAlunoCpf: mapa,
+      atualizadaEm: DateTime.now(),
+    );
+    await salvarCurso(atualizado);
+    return atualizado;
+  }
+
+  /// Adiciona ou edita um livro PDF na aba Bibliografia do curso.
+  static Future<CursoAutogerido?> salvarLivroBibliografia({
+    required String cursoId,
+    required LivroBibliografiaCurso livro,
+  }) async {
+    final curso = await obterPorId(cursoId);
+    if (curso == null) return null;
+    final lista = List<LivroBibliografiaCurso>.from(curso.bibliografia);
+    final idx = lista.indexWhere((b) => b.id == livro.id);
+    if (idx >= 0) {
+      lista[idx] = livro;
+    } else {
+      lista.add(livro);
+    }
+    final atualizado = curso.copyWith(
+      bibliografia: lista,
+      atualizadaEm: DateTime.now(),
+    );
+    await salvarCurso(atualizado);
+    return atualizado;
+  }
+
+  /// Exclusão lógica de um livro da Bibliografia do curso.
+  static Future<CursoAutogerido?> excluirLivroBibliografia({
+    required String cursoId,
+    required String livroId,
+  }) async {
+    final curso = await obterPorId(cursoId);
+    if (curso == null) return null;
+    final lista = curso.bibliografia
+        .map((b) => b.id == livroId ? b.copyWith(excluido: true) : b)
+        .toList();
+    final atualizado = curso.copyWith(
+      bibliografia: lista,
       atualizadaEm: DateTime.now(),
     );
     await salvarCurso(atualizado);
@@ -482,7 +634,7 @@ class EducacaoService {
         id: projId,
         titulo: 'Curso: ${curso.titulo}',
         descricao:
-            '${curso.descricao}\n\nProfessor(a): ${curso.professorNome} • Modalidade: ${curso.rotuloFinanciamento}.',
+            '${curso.descricao}\n\nProfessor(a): ${curso.professorNome.replaceFirst(RegExp(r'^prof\.?\s+', caseSensitive: false), '')} • Modalidade: ${curso.rotuloFinanciamento}.',
         categoria: 'Educação',
         latitude: 0.0,
         longitude: 0.0,
@@ -508,6 +660,49 @@ class EducacaoService {
       PublicacaoEntidadeSocialHelper.publicarCursoAutomaticamente(atualizado),
     );
     return atualizado;
+  }
+
+  /// Sincroniza o nome do professor/perfil nos cursos e projetos vinculados
+  /// quando o perfil profissional de educação é editado em "Dados".
+  static Future<void> sincronizarNomeProfessorPorPerfil({
+    required String perfilId,
+    required String novoNome,
+  }) async {
+    final nomeLimpo = novoNome.trim();
+    if (perfilId.trim().isEmpty || nomeLimpo.isEmpty) return;
+
+    final cursos = await listarCursos();
+    final agora = DateTime.now();
+    for (final c in cursos) {
+      if (c.perfilProfissionalId != perfilId) continue;
+      if (c.professorNome == nomeLimpo &&
+          c.perfilProfissionalNome == nomeLimpo) {
+        continue;
+      }
+      final atualizado = CursoAutogerido.fromJson({
+        ...c.toJson(),
+        'professorNome': nomeLimpo,
+        'perfilProfissionalNome': nomeLimpo,
+        'atualizadaEm': agora.toIso8601String(),
+      });
+      await salvarCurso(atualizado);
+
+      final projId = c.projetoVinculadoId.isNotEmpty
+          ? c.projetoVinculadoId
+          : 'proj_${c.id}';
+      final proj = await ProjetosComunitariosService.obterPorId(projId);
+      if (proj != null) {
+        await ProjetosComunitariosService.salvar(
+          proj.copyWith(
+            descricao:
+                '${atualizado.descricao}\n\nProfessor(a): ${nomeLimpo.replaceFirst(RegExp(r'^prof\.?\s+', caseSensitive: false), '')} • Modalidade: ${atualizado.rotuloFinanciamento}.',
+            criadorNome: nomeLimpo,
+            envolvidosNomes: [nomeLimpo],
+            atualizadoEm: agora,
+          ),
+        );
+      }
+    }
   }
 
   static Future<CursoAutogerido?> adicionarModulo({

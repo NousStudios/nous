@@ -1,10 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
+import 'package:nous/src/core/widgets/texto_rolante.dart';
+import 'package:nous/src/features/pdv/models/loja.dart';
+import 'package:nous/src/features/pdv/services/educacao_perfil_catalogo.dart';
 import 'package:nous/src/features/pdv/services/imagem_service.dart';
 import 'package:nous/src/features/pdv/views/dados_perfil_view.dart';
+import 'package:nous/src/features/pdv/views/widgets/educacao/icone_perfil_educacao_widget.dart';
 
 class DesktopSidebarWidget extends StatelessWidget {
   final AppTheme theme;
+  final Loja? loja;
   final String nomeLoja;
   final String logoLoja;
   final AbaLoja abaSelecionada;
@@ -23,6 +28,7 @@ class DesktopSidebarWidget extends StatelessWidget {
   const DesktopSidebarWidget({
     super.key,
     required this.theme,
+    this.loja,
     required this.nomeLoja,
     required this.logoLoja,
     required this.abaSelecionada,
@@ -81,62 +87,93 @@ class DesktopSidebarWidget extends StatelessWidget {
           // Cabeçalho da Sidebar com Identidade da Loja
           Padding(
             padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                CircleAvatar(
-                  radius: 20,
-                  backgroundColor: theme.borderColor.withValues(alpha: 0.3),
-                  backgroundImage: providerLogo,
-                  child: !temLogo
-                      ? Icon(
-                          Icons.storefront_outlined,
-                          color: theme.textColor,
-                          size: 20,
-                        )
-                      : null,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        nomeLoja.isNotEmpty ? nomeLoja : 'Minha Loja',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.getTextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                          color: theme.textColor,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Row(
+            child: RotacaoDisciplinaEducacaoBuilder(
+              loja: loja,
+              builder: (context, disciplinaAtiva) {
+                final subcat = loja?.ehInstituicaoEnsino == true
+                    ? EducacaoPerfilCatalogo.subcategoriaInstituicao
+                    : EducacaoPerfilCatalogo.subcategoriaProfessor;
+                final textoSecundario = ehEducacao
+                    ? (loja?.ehInstituicaoEnsino == true
+                        ? 'Instituição de Ensino'
+                        : (disciplinaAtiva.isNotEmpty
+                            ? disciplinaAtiva
+                            : 'Perfil Docente'))
+                    : (caixaAberto ? 'Caixa Aberto' : 'Caixa Fechado');
+                return Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 20,
+                      backgroundColor: theme.borderColor.withValues(alpha: 0.3),
+                      backgroundImage: providerLogo,
+                      child: !temLogo
+                          ? (ehEducacao
+                              ? IconePerfilEducacaoWidget(
+                                  subcategoria: subcat,
+                                  disciplina: disciplinaAtiva,
+                                  size: 20,
+                                  color: theme.textColor,
+                                )
+                              : Icon(
+                                  Icons.storefront_outlined,
+                                  color: theme.textColor,
+                                  size: 20,
+                                ))
+                          : null,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Container(
-                            width: 8,
-                            height: 8,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: caixaAberto
-                                  ? const Color(0xFF4CAF50)
-                                  : theme.secondaryTextColor,
+                          TextoRolante(
+                            texto:
+                                nomeLoja.isNotEmpty ? nomeLoja : 'Minha Loja',
+                            style: theme.getTextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.bold,
+                              color: theme.textColor,
                             ),
                           ),
-                          const SizedBox(width: 6),
-                          Text(
-                            caixaAberto ? 'Caixa Aberto' : 'Caixa Fechado',
-                            style: theme.getTextStyle(
-                              fontSize: 11,
-                              color: theme.secondaryTextColor,
-                            ),
+                          const SizedBox(height: 2),
+                          Row(
+                            children: [
+                              if (ehEducacao)
+                                IconePerfilEducacaoWidget(
+                                  subcategoria: subcat,
+                                  disciplina: disciplinaAtiva,
+                                  size: 12,
+                                  color: theme.secondaryTextColor,
+                                )
+                              else
+                                Container(
+                                  width: 8,
+                                  height: 8,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: caixaAberto
+                                        ? const Color(0xFF4CAF50)
+                                        : theme.secondaryTextColor,
+                                  ),
+                                ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: TextoRolante(
+                                  texto: textoSecundario,
+                                  style: theme.getTextStyle(
+                                    fontSize: 11,
+                                    color: theme.secondaryTextColor,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
-                    ],
-                  ),
-                ),
-              ],
+                    ),
+                  ],
+                );
+              },
             ),
           ),
           Divider(
@@ -153,7 +190,7 @@ class DesktopSidebarWidget extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.only(left: 8, bottom: 6),
                   child: Text(
-                    'MÓDULOS DO PDV',
+                    ehEducacao ? 'PERFIL EDUCACIONAL' : 'MÓDULOS DO PDV',
                     style: theme.getTextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.bold,
@@ -163,7 +200,9 @@ class DesktopSidebarWidget extends StatelessWidget {
                 ),
                 _ItemAbaSidebar(
                   theme: theme,
-                  titulo: ehLojaColetivaNous ? 'Dados da Comunidade' : 'Dados da Loja',
+                  titulo: ehLojaColetivaNous
+                      ? 'Dados da Comunidade'
+                      : (ehEducacao ? 'Dados' : 'Dados da Loja'),
                   icone: Icons.badge_outlined,
                   selecionada: abaSelecionada == AbaLoja.dados,
                   onTap: () => onTrocarAba(AbaLoja.dados),
@@ -184,23 +223,20 @@ class DesktopSidebarWidget extends StatelessWidget {
                     onTap: () => onTrocarAba(AbaLoja.loja),
                   ),
                 ],
-                _ItemAbaSidebar(
-                  theme: theme,
-                  titulo: ehLojaColetivaNous
-                      ? 'Gestão / Comunidade'
-                      : (ehFretesEViagens
-                          ? 'Gestão Fretes e Viagens'
-                          : (ehEducacao
-                              ? 'Gestão Educacional'
-                              : 'Gestão de Pedidos')),
-                  icone: ehFretesEViagens
-                      ? Icons.two_wheeler_rounded
-                      : (ehEducacao
-                          ? Icons.groups_outlined
-                          : Icons.receipt_long),
-                  selecionada: abaSelecionada == AbaLoja.gestao,
-                  onTap: () => onTrocarAba(AbaLoja.gestao),
-                ),
+                if (!ehEducacao)
+                  _ItemAbaSidebar(
+                    theme: theme,
+                    titulo: ehLojaColetivaNous
+                        ? 'Gestão / Comunidade'
+                        : (ehFretesEViagens
+                            ? 'Gestão Fretes e Viagens'
+                            : 'Gestão de Pedidos'),
+                    icone: ehFretesEViagens
+                        ? Icons.two_wheeler_rounded
+                        : Icons.receipt_long,
+                    selecionada: abaSelecionada == AbaLoja.gestao,
+                    onTap: () => onTrocarAba(AbaLoja.gestao),
+                  ),
               ],
             ),
           ),
@@ -267,13 +303,14 @@ class DesktopSidebarWidget extends StatelessWidget {
                     icone: Icons.bar_chart,
                     onTap: () => _executar('Relatórios'),
                   ),
-                  _BotaoAtalhoSidebar(
-                    theme: theme,
-                    tecla: _obterTeclaParaAcao('Impressora'),
-                    rotulo: 'Impressora',
-                    icone: Icons.print_outlined,
-                    onTap: () => _executar('Impressora'),
-                  ),
+                  if (!ehEducacao)
+                    _BotaoAtalhoSidebar(
+                      theme: theme,
+                      tecla: _obterTeclaParaAcao('Impressora'),
+                      rotulo: 'Impressora',
+                      icone: Icons.print_outlined,
+                      onTap: () => _executar('Impressora'),
+                    ),
                   _BotaoAtalhoSidebar(
                     theme: theme,
                     tecla: _obterTeclaParaAcao('Financeiro'),
@@ -281,13 +318,14 @@ class DesktopSidebarWidget extends StatelessWidget {
                     icone: Icons.account_balance_wallet_outlined,
                     onTap: () => _executar('Financeiro'),
                   ),
-                  _BotaoAtalhoSidebar(
-                    theme: theme,
-                    tecla: _obterTeclaParaAcao('Status da Loja'),
-                    rotulo: 'Status da Loja',
-                    icone: Icons.insights,
-                    onTap: () => _executar('Status da Loja'),
-                  ),
+                  if (!ehEducacao)
+                    _BotaoAtalhoSidebar(
+                      theme: theme,
+                      tecla: _obterTeclaParaAcao('Status da Loja'),
+                      rotulo: 'Status da Loja',
+                      icone: Icons.insights,
+                      onTap: () => _executar('Status da Loja'),
+                    ),
                   _BotaoAtalhoSidebar(
                     theme: theme,
                     tecla: _obterTeclaParaAcao('Perfil Público'),
@@ -295,13 +333,14 @@ class DesktopSidebarWidget extends StatelessWidget {
                     icone: Icons.public_rounded,
                     onTap: () => _executar('Perfil Público'),
                   ),
-                  _BotaoAtalhoSidebar(
-                    theme: theme,
-                    tecla: _obterTeclaParaAcao('Modo Balcão'),
-                    rotulo: 'Modo Balcão',
-                    icone: Icons.point_of_sale_rounded,
-                    onTap: () => _executar('Modo Balcão'),
-                  ),
+                  if (!ehEducacao)
+                    _BotaoAtalhoSidebar(
+                      theme: theme,
+                      tecla: _obterTeclaParaAcao('Modo Balcão'),
+                      rotulo: 'Modo Balcão',
+                      icone: Icons.point_of_sale_rounded,
+                      onTap: () => _executar('Modo Balcão'),
+                    ),
                 ],
               ),
             ),

@@ -20,6 +20,7 @@ class SeletorLocalizacaoMapaLojaWidget extends StatefulWidget {
   final String enderecoConsulta;
   final String? cidadeFallback;
   final bool podeEditar;
+  final bool temEnderecoDeclarado;
   final void Function(double latitude, double longitude) onCoordenadaAlterada;
 
   const SeletorLocalizacaoMapaLojaWidget({
@@ -32,6 +33,7 @@ class SeletorLocalizacaoMapaLojaWidget extends StatefulWidget {
     this.enderecoConsulta = '',
     this.cidadeFallback,
     this.podeEditar = true,
+    this.temEnderecoDeclarado = true,
     required this.onCoordenadaAlterada,
   });
 
@@ -50,15 +52,19 @@ class _SeletorLocalizacaoMapaLojaWidgetState
   bool _carregandoCentro = false;
   bool _mapaPronto = false;
   bool _arrastandoMarcador = false;
+  late bool _expandido;
 
   @override
   void initState() {
     super.initState();
-    if (widget.latitude != null && widget.longitude != null) {
-      _pontoSelecionado = LatLng(widget.latitude!, widget.longitude!);
-      _centroInicial = _pontoSelecionado!;
-    } else {
-      unawaited(_resolverPosicaoAtualLoja());
+    _expandido = widget.temEnderecoDeclarado;
+    if (widget.temEnderecoDeclarado) {
+      if (widget.latitude != null && widget.longitude != null) {
+        _pontoSelecionado = LatLng(widget.latitude!, widget.longitude!);
+        _centroInicial = _pontoSelecionado!;
+      } else {
+        unawaited(_resolverPosicaoAtualLoja());
+      }
     }
   }
 
@@ -71,6 +77,18 @@ class _SeletorLocalizacaoMapaLojaWidgetState
   @override
   void didUpdateWidget(covariant SeletorLocalizacaoMapaLojaWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!oldWidget.temEnderecoDeclarado && widget.temEnderecoDeclarado) {
+      _expandido = true;
+      if (widget.latitude != null && widget.longitude != null) {
+        final novo = LatLng(widget.latitude!, widget.longitude!);
+        _pontoSelecionado = novo;
+        _centroInicial = novo;
+      } else if (_pontoSelecionado == null) {
+        unawaited(_resolverPosicaoAtualLoja());
+      }
+    } else if (oldWidget.temEnderecoDeclarado && !widget.temEnderecoDeclarado) {
+      _expandido = false;
+    }
     if (widget.latitude != oldWidget.latitude ||
         widget.longitude != oldWidget.longitude) {
       if (widget.latitude != null && widget.longitude != null) {
@@ -161,92 +179,123 @@ class _SeletorLocalizacaoMapaLojaWidgetState
   @override
   Widget build(BuildContext context) {
     final theme = widget.theme;
+    final temEndereco = widget.temEnderecoDeclarado;
     final pontoExibido = _pontoSelecionado ?? _centroInicial;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Icon(
-              Icons.pin_drop_outlined,
-              size: 15,
-              color: theme.secondaryTextColor,
-            ),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text(
-                'Localização da loja no mapa',
-                style: theme.getTextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                  color: theme.textColor,
-                ),
-              ),
-            ),
-            if (_pontoSelecionado != null)
-              Text(
-                '${_pontoSelecionado!.latitude.toStringAsFixed(5)}, '
-                '${_pontoSelecionado!.longitude.toStringAsFixed(5)}',
-                style: theme.getTextStyle(
-                  fontSize: 10.5,
-                  color: theme.secondaryTextColor,
-                ),
-              ),
-          ],
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: theme.backgroundColor.withValues(alpha: 0.4),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: theme.borderColor.withValues(alpha: 0.6),
         ),
-        const SizedBox(height: 6),
-        Container(
-          key: _mapaKey,
-          width: double.infinity,
-          height: 190,
-          decoration: BoxDecoration(
-            color: theme.cardBackgroundColor,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          InkWell(
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: theme.borderColor.withValues(alpha: 0.85),
+            onTap: () => setState(() => _expandido = !_expandido),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.pin_drop_outlined,
+                    size: 16,
+                    color: theme.secondaryTextColor,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Localização da loja no mapa',
+                      style: theme.getTextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: theme.textColor,
+                      ),
+                    ),
+                  ),
+                  if (temEndereco && _pontoSelecionado != null) ...[
+                    Text(
+                      '${_pontoSelecionado!.latitude.toStringAsFixed(5)}, '
+                      '${_pontoSelecionado!.longitude.toStringAsFixed(5)}',
+                      style: theme.getTextStyle(
+                        fontSize: 10.5,
+                        color: theme.secondaryTextColor,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                  Icon(
+                    _expandido
+                        ? Icons.keyboard_arrow_down_rounded
+                        : Icons.keyboard_arrow_up_rounded,
+                    size: 20,
+                    color: theme.textColor,
+                  ),
+                ],
+              ),
             ),
           ),
-          clipBehavior: Clip.antiAlias,
-          child: Stack(
-            children: [
-              FlutterMap(
-                mapController: _mapController,
-                options: MapOptions(
-                  initialCenter: pontoExibido,
-                  initialZoom: _pontoSelecionado != null ? 16.5 : 15.0,
-                  minZoom: 3.0,
-                  maxZoom: 19.0,
-                  interactionOptions: InteractionOptions(
-                    flags: _arrastandoMarcador
-                        ? InteractiveFlag.none
-                        : InteractiveFlag.all,
+          if (_expandido)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+              child: Container(
+                key: _mapaKey,
+                width: double.infinity,
+                height: 190,
+                decoration: BoxDecoration(
+                  color: theme.cardBackgroundColor,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: theme.borderColor.withValues(alpha: 0.85),
                   ),
-                  onMapReady: () => _mapaPronto = true,
-                  onTap: widget.podeEditar
-                      ? (_, ponto) {
-                          HapticFeedback.selectionClick();
-                          setState(() {
-                            _pontoSelecionado = ponto;
-                            _centroInicial = ponto;
-                          });
-                          widget.onCoordenadaAlterada(
-                            ponto.latitude,
-                            ponto.longitude,
-                          );
-                        }
-                      : null,
                 ),
-                children: [
-                  TileLayer(
-                    urlTemplate:
-                        'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                    userAgentPackageName: 'br.com.nous.app',
-                    tileProvider: _tileProvider,
-                    tileBuilder: criarTileBuilderModoEscuroLoja(theme),
-                  ),
-                  MarkerLayer(
-                    markers: [
+                clipBehavior: Clip.antiAlias,
+                child: Stack(
+                  children: [
+                    FlutterMap(
+                      mapController: _mapController,
+                      options: MapOptions(
+                        initialCenter: pontoExibido,
+                        initialZoom: temEndereco
+                            ? (_pontoSelecionado != null ? 16.5 : 15.0)
+                            : 4.0,
+                        minZoom: 3.0,
+                        maxZoom: 19.0,
+                        interactionOptions: InteractionOptions(
+                          flags: _arrastandoMarcador
+                              ? InteractiveFlag.none
+                              : InteractiveFlag.all,
+                        ),
+                        onMapReady: () => _mapaPronto = true,
+                        onTap: (widget.podeEditar && temEndereco)
+                            ? (_, ponto) {
+                                HapticFeedback.selectionClick();
+                                setState(() {
+                                  _pontoSelecionado = ponto;
+                                  _centroInicial = ponto;
+                                });
+                                widget.onCoordenadaAlterada(
+                                  ponto.latitude,
+                                  ponto.longitude,
+                                );
+                              }
+                            : null,
+                      ),
+                      children: [
+                        TileLayer(
+                          urlTemplate:
+                              'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                          userAgentPackageName: 'br.com.nous.app',
+                          tileProvider: _tileProvider,
+                          tileBuilder: criarTileBuilderModoEscuroLoja(theme),
+                        ),
+                        if (temEndereco)
+                          MarkerLayer(
+                      markers: [
                       Marker(
                         point: pontoExibido,
                         width: 76,
@@ -303,13 +352,15 @@ class _SeletorLocalizacaoMapaLojaWidgetState
                     ),
                   ),
                   child: Text(
-                    widget.podeEditar
-                        ? (_arrastandoMarcador
-                            ? 'Arraste para posicionar a loja'
-                            : (_carregandoCentro
-                                ? 'Buscando posição atual...'
-                                : 'Segure e arraste a loja ou toque no mapa'))
-                        : 'Sem permissão para editar posição',
+                    !temEndereco
+                        ? 'Sem endereço ou CEP declarado'
+                        : (widget.podeEditar
+                            ? (_arrastandoMarcador
+                                ? 'Arraste para posicionar a loja'
+                                : (_carregandoCentro
+                                    ? 'Buscando posição atual...'
+                                    : 'Segure e arraste a loja ou toque no mapa'))
+                            : 'Sem permissão para editar posição'),
                     style: theme.getTextStyle(
                       fontSize: 10.5,
                       fontWeight: _arrastandoMarcador
@@ -322,16 +373,17 @@ class _SeletorLocalizacaoMapaLojaWidgetState
                   ),
                 ),
               ),
-              Positioned(
-                top: 8,
-                right: 8,
-                child: BotaoPequenoMapaLoja(
-                  theme: theme,
-                  icone: Icons.fullscreen_rounded,
-                  tooltip: 'Abrir mapa em tela cheia',
-                  onTap: _abrirTelaCheia,
+              if (temEndereco)
+                Positioned(
+                  top: 8,
+                  right: 8,
+                  child: BotaoPequenoMapaLoja(
+                    theme: theme,
+                    icone: Icons.fullscreen_rounded,
+                    tooltip: 'Abrir mapa em tela cheia',
+                    onTap: _abrirTelaCheia,
+                  ),
                 ),
-              ),
               Positioned(
                 bottom: 8,
                 left: 8,
@@ -357,7 +409,9 @@ class _SeletorLocalizacaoMapaLojaWidgetState
             ],
           ),
         ),
-      ],
+            ),
+        ],
+      ),
     );
   }
 }

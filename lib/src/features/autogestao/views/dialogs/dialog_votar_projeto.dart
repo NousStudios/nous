@@ -233,16 +233,12 @@ class _DialogVotarProjetoState extends State<DialogVotarProjeto> {
                   onPressed: () => setState(() => _favoravel = false),
                   style: OutlinedButton.styleFrom(
                     backgroundColor: !_favoravel
-                        ? theme.dangerColor
+                        ? theme.textColor
                         : Colors.transparent,
                     foregroundColor: !_favoravel
                         ? theme.backgroundColor
-                        : theme.dangerColor,
-                    side: BorderSide(
-                      color: !_favoravel
-                          ? theme.dangerColor
-                          : theme.borderColor,
-                    ),
+                        : theme.textColor,
+                    side: BorderSide(color: theme.borderColor),
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10),
@@ -256,7 +252,7 @@ class _DialogVotarProjetoState extends State<DialogVotarProjeto> {
                       fontWeight: FontWeight.w600,
                       color: !_favoravel
                           ? theme.backgroundColor
-                          : theme.dangerColor,
+                          : theme.textColor,
                     ),
                   ),
                 ),

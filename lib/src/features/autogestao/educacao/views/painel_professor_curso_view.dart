@@ -10,14 +10,15 @@ import 'package:nous/src/features/autogestao/educacao/services/educacao_service.
 import 'package:nous/src/features/autogestao/educacao/views/dialogs/dialog_criar_curso.dart';
 import 'package:nous/src/features/autogestao/educacao/views/dialogs/dialog_professor_acoes_curso.dart';
 import 'package:nous/src/features/autogestao/educacao/views/sala_curso_view.dart';
+import 'package:nous/src/features/autogestao/educacao/views/widgets/forum_discord_curso_widget.dart';
 import 'package:nous/src/features/autogestao/educacao/views/widgets/painel_professor_curso_secoes_widget.dart';
+import 'package:nous/src/features/autogestao/educacao/views/widgets/secao_bibliografia_curso_widget.dart';
 import 'package:nous/src/features/autogestao/models/prestador_servico_publico.dart';
 import 'package:nous/src/features/autogestao/services/pastas_sociais_service.dart';
 import 'package:nous/src/features/autogestao/services/servicos_publicos_service.dart';
 import 'package:nous/src/features/chat/models/chamada_sessao.dart';
 import 'package:nous/src/features/chat/services/chamada_webrtc_service.dart';
 import 'package:nous/src/features/chat/views/chamada_ativa_view.dart';
-import 'package:nous/src/features/pdv/views/agora_digital_view.dart';
 
 /// Painel minimalista do Professor:
 /// cabeçalho do curso com menu de edição/exclusão, barra limpa de ações
@@ -361,14 +362,28 @@ class _PainelProfessorCursoViewState extends State<PainelProfessorCursoView> {
                               label: 'Fórum',
                               onTap: () => Navigator.of(context).push(
                                 MaterialPageRoute(
-                                  builder: (_) => AgoraDigitalView(
-                                    theme: theme,
-                                    cpfLogado: usuario?.cpf ?? '',
-                                    nomeLogado:
-                                        usuario?.nomeExibicao ?? 'Professor',
-                                    fotoLogada: usuario?.foto ?? '',
-                                    lojaIdContexto: curso.id,
-                                    tituloContexto: 'Fórum • ${curso.titulo}',
+                                  builder: (_) => Scaffold(
+                                    backgroundColor: theme.backgroundColor,
+                                    appBar: CustomAppBar(
+                                      title: 'Fórum • ${curso.titulo}',
+                                    ),
+                                    body: SafeArea(
+                                      child: Padding(
+                                        padding: const EdgeInsets.all(10),
+                                        child: ForumDiscordCursoWidget(
+                                          theme: theme,
+                                          curso: curso,
+                                          cpfLogado: usuario?.cpf ?? '',
+                                          nomeLogado:
+                                              usuario?.nomeExibicao ??
+                                                  'Professor',
+                                          fotoLogada: usuario?.foto ?? '',
+                                          onEntrarChamada: () =>
+                                              _iniciarAulaAoVivo(curso),
+                                          telaCheia: true,
+                                        ),
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
@@ -377,7 +392,7 @@ class _PainelProfessorCursoViewState extends State<PainelProfessorCursoView> {
                             _acaoCompacta(
                               theme,
                               icon: Icons.visibility_outlined,
-                              label: 'Ver Aluno',
+                              label: 'Visão do Aluno',
                               onTap: () => Navigator.of(context).push(
                                 MaterialPageRoute(
                                   builder: (_) =>
@@ -478,6 +493,12 @@ class _PainelProfessorCursoViewState extends State<PainelProfessorCursoView> {
                             ),
                           );
                         }),
+                      const SizedBox(height: 16),
+                      SecaoBibliografiaCursoWidget(
+                        theme: theme,
+                        curso: curso,
+                        podeEditar: true,
+                      ),
                       const SizedBox(height: 16),
                       Text(
                         'Cronograma Transmitido (${curso.eventosCalendario.length})',

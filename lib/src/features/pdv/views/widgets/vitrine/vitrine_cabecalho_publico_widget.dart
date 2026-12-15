@@ -12,6 +12,7 @@ import 'package:nous/src/features/chat/views/mensageria_view.dart';
 import 'package:nous/src/features/chat/views/widgets/visualizador_imagem_chat_dialog.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
+import 'package:nous/src/features/pdv/services/educacao_perfil_catalogo.dart';
 import 'package:nous/src/features/pdv/services/imagem_service.dart';
 import 'package:nous/src/features/pdv/views/dialogs/dialog_editar_perfil_publico_loja.dart';
 import 'package:nous/src/features/timeline/models/story_social.dart';
@@ -119,8 +120,15 @@ class VitrineCabecalhoPublicoWidget extends StatelessWidget {
     final corDestaqueCustom = parseHexLoja(loja.corDestaquePerfilHex);
     final corBotaoAtivo = corDestaqueCustom ?? theme.buttonColor;
 
-    final iconePadrao =
-        loja.ehEducacao ? Icons.school_rounded : Icons.storefront_rounded;
+    final iconePadrao = loja.ehEducacao
+        ? (loja.ehInstituicaoEnsino
+            ? Icons.account_balance_outlined
+            : (loja.disciplinaEducacao.trim().isNotEmpty
+                ? EducacaoPerfilCatalogo.iconeParaDisciplina(
+                    loja.disciplinaEducacao,
+                  )
+                : Icons.school_rounded))
+        : Icons.storefront_rounded;
 
     Widget construirCabecalho(int? totalCursosEducacao) {
       return CabecalhoPerfilPublicoWidget(
@@ -172,7 +180,7 @@ class VitrineCabecalhoPublicoWidget extends StatelessWidget {
               }
             },
             handleTexto: subtituloHandle,
-            nomeTexto: loja.nome,
+            nomeTexto: loja.nomeExibicaoPublica,
             metricas: [
               if (loja.ehEducacao)
                 MetricaPerfilPublico(

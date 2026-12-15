@@ -72,8 +72,8 @@ class BarraDeliberacaoProjetoWidget extends StatelessWidget {
               OutlinedButton.icon(
                 onPressed: onVotarNegativo,
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: theme.dangerColor,
-                  side: BorderSide(color: theme.dangerColor),
+                  foregroundColor: theme.textColor,
+                  side: BorderSide(color: theme.borderColor),
                 ),
                 icon: const Icon(Icons.thumb_down_outlined, size: 16),
                 label: Text(
@@ -81,7 +81,7 @@ class BarraDeliberacaoProjetoWidget extends StatelessWidget {
                   style: theme.getTextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.bold,
-                    color: theme.dangerColor,
+                    color: theme.textColor,
                   ),
                 ),
               ),
@@ -105,13 +105,13 @@ class BarraDeliberacaoProjetoWidget extends StatelessWidget {
                 icon: Icon(
                   Icons.flag_outlined,
                   size: 16,
-                  color: theme.dangerColor,
+                  color: theme.textColor,
                 ),
                 label: Text(
                   'Denunciar (${projeto.denuncias.length})',
                   style: theme.getTextStyle(
                     fontSize: 12.5,
-                    color: theme.dangerColor,
+                    color: theme.textColor,
                   ),
                 ),
               ),

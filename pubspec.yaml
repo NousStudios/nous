@@ -3,7 +3,7 @@ description: "Um novo projeto Flutter."
 
 publish_to: 'none'
 
-version: 1.2.1+203
+version: 1.2.2+204
 
 environment:
   sdk: ^3.11.4
@@ -37,6 +37,7 @@ dependencies:
   flutter_map: ^7.0.2
   latlong2: ^0.9.1
   geolocator: ^13.0.2
+  syncfusion_flutter_pdf: ^35.2.17
 
 dev_dependencies:
   flutter_test:

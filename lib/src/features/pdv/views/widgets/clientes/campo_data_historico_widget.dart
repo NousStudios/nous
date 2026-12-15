@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
+import 'package:nous/src/core/widgets/dialog_calendario_nous.dart';
 import 'package:nous/src/core/utils/data_input_formatter.dart';
 
 /// Campo de data com botões de navegação diária e seletor de calendário.
@@ -26,26 +27,12 @@ class CampoDataHistoricoWidget extends StatelessWidget {
     required AppTheme theme,
     required DateTime dataInicial,
   }) {
-    return showDatePicker(
-      context: context,
-      initialDate: dataInicial,
-      firstDate: DateTime(2000),
-      lastDate: DateTime(2100),
-      builder: (context, child) {
-        return Theme(
-          data: ThemeData.dark().copyWith(
-            colorScheme: ColorScheme.dark(
-              primary: theme.buttonColor != Colors.transparent
-                  ? theme.buttonColor
-                  : theme.textColor,
-              onPrimary: theme.buttonTextColor,
-              surface: theme.cardBackgroundColor,
-              onSurface: theme.textColor,
-            ),
-          ),
-          child: child!,
-        );
-      },
+    return DialogCalendarioNous.selecionarData(
+      context,
+      theme: theme,
+      dataInicial: dataInicial,
+      primeiraData: DateTime(2000),
+      ultimaData: DateTime(2100),
     );
   }
 

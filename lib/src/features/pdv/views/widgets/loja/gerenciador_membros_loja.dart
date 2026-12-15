@@ -5,6 +5,8 @@ import 'package:nous/src/features/auth/providers/auth_provider.dart';
 import 'package:nous/src/features/auth/services/contas_nous_service.dart';
 import 'package:nous/src/features/notificacoes/models/convite_loja.dart';
 import 'package:nous/src/features/notificacoes/providers/notificacoes_provider.dart';
+import 'package:nous/src/features/pdv/models/cargo_loja.dart';
+import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/membro_loja.dart';
 import 'package:nous/src/features/pdv/models/registro_acao.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
@@ -206,6 +208,19 @@ class GerenciadorMembrosLoja {
     );
   }
 
+  static int _nivelPapel(PapelMembro papel) {
+    switch (papel) {
+      case PapelMembro.funcionario:
+        return 0;
+      case PapelMembro.admin:
+        return 1;
+      case PapelMembro.socio:
+        return 2;
+      case PapelMembro.dono:
+        return 3;
+    }
+  }
+
   Future<void> atualizarPapelMembro(String cpf, PapelMembro papel) async {
     final context = obterContext();
     final loja = context.read<PdvProvider>().buscarPorId(lojaId);
@@ -218,9 +233,87 @@ class GerenciadorMembrosLoja {
         desde: DateTime.now(),
       ),
     );
+    final auth = context.read<AuthProvider>();
+    final conta = auth.contaAtual;
+    final souProprioAlvo = conta != null && cpf == conta.cpf;
 
-    // Um sócio não pode ter seu papel alterado sem seu consentimento.
-    if (membro != null &&
+    if (souProprioAlvo && membro != null) {
+      if (papel == membro.papel) return;
+      final ehPromocao = _nivelPapel(papel) > _nivelPapel(membro.papel);
+      if (ehPromocao) {
+        if (loja == null) return;
+        final aprovadores = loja.membros.where((m) {
+          if (m.ehPerfilProfissional || m.cpf == conta.cpf) return false;
+          if (papel == PapelMembro.dono || papel == PapelMembro.socio) {
+            return m.papel == PapelMembro.dono || m.papel == PapelMembro.socio;
+          }
+          final permAdmin = loja.permissoesCargosNativos[m.papel.name]
+                      ?[PermissaoLojaConst.gerenciarMembros] ??
+                  Loja.permissoesPadraoPorPapel(m.papel.name)[
+                      PermissaoLojaConst.gerenciarMembros] ??
+                  false;
+          return m.papel == PapelMembro.dono ||
+              m.papel == PapelMembro.socio ||
+              (m.papel == PapelMembro.admin && permAdmin);
+        }).toList();
+        if (aprovadores.isEmpty) {
+          avisar(
+            'Não há outro responsável na loja com permissão para aprovar essa promoção.',
+          );
+          return;
+        }
+        final donoOriginal = loja.cpfDonoOriginal.isNotEmpty
+            ? loja.cpfDonoOriginal
+            : conta.cpf;
+        final notificacoes = context.read<NotificacoesProvider>();
+        for (final aprovador in aprovadores) {
+          final notificacao = ConviteLoja(
+            id: '${DateTime.now().millisecondsSinceEpoch}_${aprovador.cpf}',
+            cpfConvidante: conta.cpf,
+            nomeConvidante: conta.nome,
+            cpfDonoOriginal: donoOriginal,
+            cpfConvidado: aprovador.cpf,
+            lojaId: lojaId,
+            nomeLoja: loja.nome,
+            papel: papel,
+            dataHora: DateTime.now(),
+            tipo: TipoNotificacao.alteracaoPapel,
+            dadoSolicitado: 'promocao_propria',
+          );
+          await notificacoes.enviarConvite(notificacao, loja: loja);
+        }
+        if (!estaMontado()) return;
+        avisar(
+          'Solicitação de promoção para ${rotuloPapelCurto(papel)} enviada para aprovação.',
+        );
+        registrarAcao(
+          TipoAcao.papelAlterado,
+          '${conta.nome} solicitou promoção para ${rotuloPapelCurto(papel)}',
+        );
+        return;
+      }
+      if (membro.papel == PapelMembro.dono && papel != PapelMembro.dono) {
+        final outrosDonos = loja?.membros
+                .where(
+                  (m) =>
+                      !m.ehPerfilProfissional &&
+                      m.cpf != conta.cpf &&
+                      m.papel == PapelMembro.dono,
+                )
+                .length ??
+            0;
+        if (outrosDonos == 0) {
+          avisar(
+            'Você é o único Dono da loja. Promova outro membro a Dono antes de rebaixar seu cargo.',
+          );
+          return;
+        }
+      }
+    }
+
+    // Um sócio não pode ter seu papel alterado por terceiros sem seu consentimento.
+    if (!souProprioAlvo &&
+        membro != null &&
         membro.papel == PapelMembro.socio &&
         papel != PapelMembro.socio) {
       final auth = context.read<AuthProvider>();

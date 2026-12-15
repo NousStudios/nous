@@ -111,6 +111,9 @@ class _ListaAtuacoesCargoWidgetState extends State<ListaAtuacoesCargoWidget> {
     final resultado = <({String cargo, Loja loja})>[];
     for (final loja in todas) {
       if (loja.excluido) continue;
+      if (widget.contaPerfil.perfisProfissionaisOcultos.contains(loja.id)) {
+        continue;
+      }
       final membro = loja.membros
           .where(
             (m) =>
@@ -123,9 +126,13 @@ class _ListaAtuacoesCargoWidgetState extends State<ListaAtuacoesCargoWidget> {
           .where((c) => c.id == membro.cargoPersonalizadoId)
           .firstOrNull
           ?.nome;
-      final cargo = (cargoPersonalizado != null && cargoPersonalizado.isNotEmpty)
-          ? cargoPersonalizado
-          : _rotuloPapel(membro.papel);
+      final cargo = membro.cargoPersonalizadoId == 'desenvolvedor'
+          ? 'Desenvolvedor'
+          : (cargoPersonalizado != null && cargoPersonalizado.isNotEmpty)
+              ? cargoPersonalizado
+              : (loja.id == PdvProvider.idLojaColetivaNous
+                  ? 'Cidadão Nous'
+                  : _rotuloPapel(membro.papel));
       resultado.add((cargo: cargo, loja: loja));
     }
     return resultado;

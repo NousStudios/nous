@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:nous/src/core/services/gerador_id.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
+import 'package:nous/src/features/autogestao/educacao/services/educacao_service.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
 import 'package:nous/src/features/pdv/models/item_loja.dart';
 import 'package:nous/src/features/pdv/models/movimento_estoque.dart';
@@ -170,6 +173,15 @@ class DadosPerfilLojaAcoesHelper {
         latitude: podeMapa ? c.controllers.latitude : lojaAtual?.latitude,
         longitude: podeMapa ? c.controllers.longitude : lojaAtual?.longitude,
       );
+      final lojaDepois = pdv.buscarPorId(c.lojaId);
+      if (lojaDepois != null && lojaDepois.ehEducacao) {
+        unawaited(
+          EducacaoService.sincronizarNomeProfessorPorPerfil(
+            perfilId: c.lojaId,
+            novoNome: lojaDepois.nomeExibicaoPublica,
+          ),
+        );
+      }
     } else if (podeMapa &&
         lojaAtual != null &&
         c.controllers.latitude != null &&
