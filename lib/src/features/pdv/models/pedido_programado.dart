@@ -216,7 +216,8 @@ class PedidoProgramado {
     String cnpjVendedor = '',
     String? lojaId,
   }) {
-    final momento = calcularDataHoraDoPedido(dataHora ?? DateTime.now());
+    final agoraRede = RelogioRedeService.agora();
+    final momento = calcularDataHoraDoPedido(dataHora ?? agoraRede);
     final diaStr = momento.day.toString().padLeft(2, '0');
     final mesStr = momento.month.toString().padLeft(2, '0');
     final ehServicoFretes =
@@ -243,6 +244,7 @@ class PedidoProgramado {
       clienteNome: clienteNome,
       produtoNome: itensComObs.map((e) => e.nomeExibicao).join(', '),
       dataHora: momento,
+      atualizadaEm: agoraRede.toUtc(),
       valor: valorTotal,
       status: StatusPedido.novo,
       comanda: '',

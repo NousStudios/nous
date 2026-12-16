@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import 'package:nous/src/core/services/relogio_rede_service.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/core/widgets/texto_rolante.dart';
 import 'package:nous/src/core/widgets/themed_text_field.dart';
@@ -220,6 +221,7 @@ class _NovaCategoriaDialogState extends State<NovaCategoriaDialog> {
             tipo: _tipo,
             foto: _foto,
             grupoIds: grupoIds,
+            atualizadaEm: RelogioRedeService.agora().toUtc(),
           )
         : CategoriaLoja.nova(
             nome: nome,

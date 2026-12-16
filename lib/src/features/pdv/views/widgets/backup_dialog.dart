@@ -149,9 +149,11 @@ class _BackupConteudoState extends State<_BackupConteudo> {
           content: Text(
             'Como você quer importar?\n\n'
             'Mesclar: junta o que vem do arquivo com o que já existe '
-            'aqui. Nada é apagado.\n\n'
+            'aqui (preserva edições mais recentes por LWW e pagamentos). Nada é apagado.\n\n'
             'Substituir: apaga tudo que está aqui e deixa só o que vem '
-            'do arquivo.',
+            'do arquivo.\n\n'
+            'Atenção: confira a data no nome do arquivo antes de confirmar '
+            'para evitar restaurar um backup antigo por engano.',
             textAlign: TextAlign.center,
             style: theme.getTextStyle(fontSize: 13),
           ),
@@ -168,7 +170,7 @@ class _BackupConteudoState extends State<_BackupConteudo> {
               onPressed: () => Navigator.of(dialogContext).pop(true),
               child: Text(
                 'Substituir',
-                style: theme.getTextStyle(color: Colors.redAccent),
+                style: theme.getTextStyle(color: theme.dangerColor),
               ),
             ),
             TextButton(

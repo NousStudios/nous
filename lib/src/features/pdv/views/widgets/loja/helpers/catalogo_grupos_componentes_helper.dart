@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nous/src/core/services/relogio_rede_service.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/features/pdv/models/categoria_loja.dart';
 import 'package:nous/src/features/pdv/models/grupo_componentes_loja.dart';
@@ -103,7 +104,10 @@ class CatalogoGruposComponentesHelper {
     if (anterior.nome == novoNome) return;
 
     setState(() {
-      grupos[indice] = anterior.copyWith(nome: novoNome);
+      grupos[indice] = anterior.copyWith(
+        nome: novoNome,
+        atualizadaEm: RelogioRedeService.agora().toUtc(),
+      );
     });
     aoPersistir();
 
@@ -131,8 +135,16 @@ class CatalogoGruposComponentesHelper {
     );
     if (!confirmou) return;
 
+    final agoraUtc = RelogioRedeService.agora().toUtc();
     setState(() {
-      grupos.removeWhere((grupo) => grupo.id == id);
+      final idxAtual = grupos.indexWhere((g) => g.id == id);
+      if (idxAtual != -1) {
+        grupos[idxAtual] = grupos[idxAtual].copyWith(
+          excluido: true,
+          ativo: false,
+          atualizadaEm: agoraUtc,
+        );
+      }
       if (obterGrupoExpandidoId() == id) {
         definirGrupoExpandidoId(null);
       }
@@ -141,6 +153,7 @@ class CatalogoGruposComponentesHelper {
         if (categorias[i].grupoIds.contains(id)) {
           categorias[i] = categorias[i].copyWith(
             grupoIds: categorias[i].grupoIds.where((gId) => gId != id).toList(),
+            atualizadaEm: agoraUtc,
           );
         }
       }
@@ -165,7 +178,10 @@ class CatalogoGruposComponentesHelper {
       final indice = grupos.indexWhere((g) => g.id == grupo.id);
       if (indice == -1) return;
       final novosIds = [...grupo.itemIds, itemId];
-      grupos[indice] = grupo.copyWith(itemIds: novosIds);
+      grupos[indice] = grupo.copyWith(
+        itemIds: novosIds,
+        atualizadaEm: RelogioRedeService.agora().toUtc(),
+      );
     });
     aoPersistir();
 
@@ -190,7 +206,10 @@ class CatalogoGruposComponentesHelper {
       final indice = grupos.indexWhere((g) => g.id == grupo.id);
       if (indice == -1) return;
       final novosIds = grupo.itemIds.where((id) => id != itemId).toList();
-      grupos[indice] = grupo.copyWith(itemIds: novosIds);
+      grupos[indice] = grupo.copyWith(
+        itemIds: novosIds,
+        atualizadaEm: RelogioRedeService.agora().toUtc(),
+      );
     });
     aoPersistir();
 

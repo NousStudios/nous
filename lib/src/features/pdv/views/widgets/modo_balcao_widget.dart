@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:nous/src/core/services/janela_windows_service.dart';
+import 'package:nous/src/core/services/relogio_rede_service.dart';
 import 'package:nous/src/core/services/som_service.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/features/pdv/models/categoria_loja.dart';
@@ -347,9 +348,16 @@ class _ModoBalcaoWidgetState extends State<ModoBalcaoWidget> {
       return;
     }
 
-    final temPrazo = _formaPagamentoSelecionada.toLowerCase().contains('prazo');
+    final bruto = _subtotalCarrinho + _freteValor + _acrescimoValor;
+    if (_descontoValor > bruto + 0.005) {
+      setState(() => _aviso = 'O desconto não pode exceder o valor bruto da venda.');
+      return;
+    }
+
+    final temPrazo =
+        PedidoLoja.mesmaFormaPagamento(_formaPagamentoSelecionada, 'À Prazo');
     if (!temPrazo &&
-        _formaPagamentoSelecionada == 'Dinheiro' &&
+        PedidoLoja.mesmaFormaPagamento(_formaPagamentoSelecionada, 'Dinheiro') &&
         _valorRecebido > 0 &&
         _valorRecebido < _totalGeral - 0.005) {
       setState(() => _aviso = 'Valor recebido em dinheiro é menor que o total.');
@@ -366,7 +374,7 @@ class _ModoBalcaoWidgetState extends State<ModoBalcaoWidget> {
 
     final lojaAtual = context.read<PdvProvider>().buscarPorId(widget.lojaId);
     final pedido = BalcaoLogicaHelper.montarPedidoBalcao(
-      agora: DateTime.now(),
+      agora: RelogioRedeService.agora(),
       proximoNumero: widget.proximoNumero,
       clienteSelecionado: _clienteSelecionado,
       clienteNomeTexto: _clienteController.text,

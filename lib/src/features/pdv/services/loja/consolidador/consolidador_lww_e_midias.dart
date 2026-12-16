@@ -5,6 +5,7 @@ import 'package:nous/src/core/services/relogio_rede_service.dart';
 import 'package:nous/src/features/pdv/models/categoria_loja.dart';
 import 'package:nous/src/features/pdv/models/cliente.dart';
 import 'package:nous/src/features/pdv/models/fornecedor.dart';
+import 'package:nous/src/features/pdv/models/grupo_componentes_loja.dart';
 import 'package:nous/src/features/pdv/models/item_loja.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/services/imagem_service.dart';
@@ -102,21 +103,19 @@ class ConsolidadorLwwEMidias {
     return lojaNova.logo;
   }
 
-  static List<T> _consolidarListaComFoto<T>({
+  static List<T> _consolidarListaLwwComFoto<T>({
     required List<T> novos,
     required List<T> locais,
     required String Function(T) idDe,
-    required String Function(T) fotoDe,
-    required T Function(T, String foto) copiarComFoto,
+    required T Function(T local, T novo) mesclar,
+    required T Function(T novo) prepararNovo,
     required bool manterItensAusentes,
   }) {
     final mapaLocais = <String, T>{for (final l in locais) idDe(l): l};
     final resultado = <T>[];
     for (final novo in novos) {
       final local = mapaLocais[idDe(novo)];
-      final fotoFinal =
-          resolverFotoEntidade(fotoDe(novo), local != null ? fotoDe(local) : null);
-      resultado.add(copiarComFoto(novo, fotoFinal));
+      resultado.add(local != null ? mesclar(local, novo) : prepararNovo(novo));
     }
     if (manterItensAusentes) {
       final ids = resultado.map(idDe).toSet();
@@ -129,91 +128,191 @@ class ConsolidadorLwwEMidias {
     return resultado;
   }
 
+  static T _escolherVencedorLww<T>(
+    T a,
+    T b, {
+    required DateTime? atualizadaEmA,
+    required bool excluidoA,
+    required DateTime? atualizadaEmB,
+    required bool excluidoB,
+  }) {
+    final lww = bVencePorLwwOuTombstone(
+      atualizadaEmA: atualizadaEmA,
+      excluidoA: excluidoA,
+      atualizadaEmB: atualizadaEmB,
+      excluidoB: excluidoB,
+    );
+    if (lww == false) return a;
+    if (lww == true) return b;
+    if (atualizadaEmA != null && atualizadaEmB == null) return a;
+    return b;
+  }
+
+  static CategoriaLoja mesclarDuasCategorias(CategoriaLoja a, CategoriaLoja b) {
+    final vencedor = _escolherVencedorLww(
+      a,
+      b,
+      atualizadaEmA: a.atualizadaEm,
+      excluidoA: a.excluido,
+      atualizadaEmB: b.atualizadaEm,
+      excluidoB: b.excluido,
+    );
+    final outro = identical(vencedor, a) ? b : a;
+    return vencedor.copyWith(foto: resolverFotoEntidade(vencedor.foto, outro.foto));
+  }
+
   static List<CategoriaLoja> consolidarCategorias(
     Loja lojaNova,
     Loja lojaLocal, {
     required bool manterItensAusentes,
   }) =>
-      _consolidarListaComFoto<CategoriaLoja>(
+      _consolidarListaLwwComFoto<CategoriaLoja>(
         novos: lojaNova.categoriasLoja,
         locais: lojaLocal.categoriasLoja,
         idDe: (c) => c.id,
-        fotoDe: (c) => c.foto,
-        copiarComFoto: (c, f) => c.copyWith(foto: f),
+        mesclar: mesclarDuasCategorias,
+        prepararNovo: (c) => c.copyWith(foto: resolverFotoEntidade(c.foto, null)),
         manterItensAusentes: manterItensAusentes,
       );
+
+  static GrupoComponentesLoja mesclarDoisGruposComponentes(
+    GrupoComponentesLoja a,
+    GrupoComponentesLoja b,
+  ) {
+    final vencedor = _escolherVencedorLww(
+      a,
+      b,
+      atualizadaEmA: a.atualizadaEm,
+      excluidoA: a.excluido,
+      atualizadaEmB: b.atualizadaEm,
+      excluidoB: b.excluido,
+    );
+    final outro = identical(vencedor, a) ? b : a;
+    return vencedor.copyWith(foto: resolverFotoEntidade(vencedor.foto, outro.foto));
+  }
+
+  static List<GrupoComponentesLoja> consolidarGruposComponentes(
+    Loja lojaNova,
+    Loja lojaLocal, {
+    required bool manterItensAusentes,
+  }) =>
+      _consolidarListaLwwComFoto<GrupoComponentesLoja>(
+        novos: lojaNova.gruposComponentesLoja,
+        locais: lojaLocal.gruposComponentesLoja,
+        idDe: (g) => g.id,
+        mesclar: mesclarDoisGruposComponentes,
+        prepararNovo: (g) => g.copyWith(foto: resolverFotoEntidade(g.foto, null)),
+        manterItensAusentes: manterItensAusentes,
+      );
+
+  /// Mescla duas versões de [Cliente] respeitando LWW + tombstone (`excluido`)
+  /// e preservando a foto física existente no disco local.
+  static Cliente mesclarDoisClientes(Cliente a, Cliente b) {
+    final vencedor = _escolherVencedorLww(
+      a,
+      b,
+      atualizadaEmA: a.atualizadaEm,
+      excluidoA: a.excluido,
+      atualizadaEmB: b.atualizadaEm,
+      excluidoB: b.excluido,
+    );
+    final outro = identical(vencedor, a) ? b : a;
+    return vencedor.copyWith(foto: resolverFotoEntidade(vencedor.foto, outro.foto));
+  }
 
   static List<Cliente> consolidarClientes(
     Loja lojaNova,
     Loja lojaLocal, {
     required bool manterItensAusentes,
   }) =>
-      _consolidarListaComFoto<Cliente>(
+      _consolidarListaLwwComFoto<Cliente>(
         novos: lojaNova.clientesLoja,
         locais: lojaLocal.clientesLoja,
         idDe: (c) => c.id,
-        fotoDe: (c) => c.foto,
-        copiarComFoto: (c, f) => c.copyWith(foto: f),
+        mesclar: mesclarDoisClientes,
+        prepararNovo: (c) => c.copyWith(foto: resolverFotoEntidade(c.foto, null)),
         manterItensAusentes: manterItensAusentes,
       );
+
+  static Fornecedor mesclarDoisFornecedores(Fornecedor a, Fornecedor b) {
+    final vencedor = _escolherVencedorLww(
+      a,
+      b,
+      atualizadaEmA: a.atualizadaEm,
+      excluidoA: a.excluido,
+      atualizadaEmB: b.atualizadaEm,
+      excluidoB: b.excluido,
+    );
+    final outro = identical(vencedor, a) ? b : a;
+    return vencedor.copyWith(foto: resolverFotoEntidade(vencedor.foto, outro.foto));
+  }
 
   static List<Fornecedor> consolidarFornecedores(
     Loja lojaNova,
     Loja lojaLocal, {
     required bool manterItensAusentes,
   }) =>
-      _consolidarListaComFoto<Fornecedor>(
+      _consolidarListaLwwComFoto<Fornecedor>(
         novos: lojaNova.fornecedoresLoja,
         locais: lojaLocal.fornecedoresLoja,
         idDe: (f) => f.id,
-        fotoDe: (f) => f.foto,
-        copiarComFoto: (f, foto) => f.copyWith(foto: foto),
+        mesclar: mesclarDoisFornecedores,
+        prepararNovo: (f) => f.copyWith(foto: resolverFotoEntidade(f.foto, null)),
         manterItensAusentes: manterItensAusentes,
       );
+
+  static ItemLoja mesclarDoisItens(ItemLoja a, ItemLoja b) {
+    final vencedor = _escolherVencedorLww(
+      a,
+      b,
+      atualizadaEmA: a.atualizadaEm,
+      excluidoA: a.excluido,
+      atualizadaEmB: b.atualizadaEm,
+      excluidoB: b.excluido,
+    );
+    final outro = identical(vencedor, a) ? b : a;
+    final novasImagens = <String>[];
+    for (final img in vencedor.imagens) {
+      final imgResolvida = ImagemService.resolverCaminhoExistente(img);
+      if (imgResolvida != null) {
+        novasImagens.add(imgResolvida);
+      }
+    }
+    if (novasImagens.isEmpty && outro.imagens.isNotEmpty) {
+      for (final imgOutro in outro.imagens) {
+        final imgResolvida = ImagemService.resolverCaminhoExistente(imgOutro);
+        if (imgResolvida != null) {
+          novasImagens.add(imgResolvida);
+        }
+      }
+    }
+    return vencedor.copyWith(
+      imagens: novasImagens.isNotEmpty ? novasImagens : vencedor.imagens,
+    );
+  }
 
   static List<ItemLoja> consolidarItens(
     Loja lojaNova,
     Loja lojaLocal, {
     required bool manterItensAusentes,
-  }) {
-    final mapaLocais = <String, ItemLoja>{
-      for (final i in lojaLocal.itensLoja) i.id: i,
-    };
-    final itensConsolidados = <ItemLoja>[];
-    for (final itemNovo in lojaNova.itensLoja) {
-      final itemLocal = mapaLocais[itemNovo.id];
-      final novasImagens = <String>[];
-      for (final img in itemNovo.imagens) {
-        final imgResolvida = ImagemService.resolverCaminhoExistente(img);
-        if (imgResolvida != null) {
-          novasImagens.add(imgResolvida);
-        }
-      }
-      if (novasImagens.isEmpty &&
-          itemLocal != null &&
-          itemLocal.imagens.isNotEmpty) {
-        for (final imgLocal in itemLocal.imagens) {
-          final imgLocalResolvida =
-              ImagemService.resolverCaminhoExistente(imgLocal);
-          if (imgLocalResolvida != null) {
-            novasImagens.add(imgLocalResolvida);
+  }) =>
+      _consolidarListaLwwComFoto<ItemLoja>(
+        novos: lojaNova.itensLoja,
+        locais: lojaLocal.itensLoja,
+        idDe: (i) => i.id,
+        mesclar: mesclarDoisItens,
+        prepararNovo: (i) {
+          final novasImagens = <String>[];
+          for (final img in i.imagens) {
+            final imgResolvida = ImagemService.resolverCaminhoExistente(img);
+            if (imgResolvida != null) novasImagens.add(imgResolvida);
           }
-        }
-      }
-      itensConsolidados.add(itemNovo.copyWith(
-        imagens: novasImagens.isNotEmpty ? novasImagens : itemNovo.imagens,
-      ));
-    }
-    if (manterItensAusentes) {
-      final ids = itensConsolidados.map((i) => i.id).toSet();
-      for (final iLocal in lojaLocal.itensLoja) {
-        if (!ids.contains(iLocal.id)) {
-          itensConsolidados.add(iLocal);
-        }
-      }
-    }
-    return itensConsolidados;
-  }
+          return i.copyWith(
+            imagens: novasImagens.isNotEmpty ? novasImagens : i.imagens,
+          );
+        },
+        manterItensAusentes: manterItensAusentes,
+      );
 
   static List<String> consolidarGaleria(
     Loja lojaNova,

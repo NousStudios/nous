@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nous/src/core/services/relogio_rede_service.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/features/pdv/models/categoria_loja.dart';
 import 'package:nous/src/features/pdv/models/grupo_componentes_loja.dart';
@@ -105,7 +106,10 @@ class CatalogoCategoriasHelper {
     if (anterior.nome == novoNome) return;
 
     setState(() {
-      categorias[indice] = anterior.copyWith(nome: novoNome);
+      categorias[indice] = anterior.copyWith(
+        nome: novoNome,
+        atualizadaEm: RelogioRedeService.agora().toUtc(),
+      );
     });
     aoPersistir();
 
@@ -132,8 +136,16 @@ class CatalogoCategoriasHelper {
     );
     if (!confirmou) return;
 
+    final agoraUtc = RelogioRedeService.agora().toUtc();
     setState(() {
-      categorias.removeWhere((categoria) => categoria.id == id);
+      final idxAtual = categorias.indexWhere((c) => c.id == id);
+      if (idxAtual != -1) {
+        categorias[idxAtual] = categorias[idxAtual].copyWith(
+          excluido: true,
+          ativo: false,
+          atualizadaEm: agoraUtc,
+        );
+      }
       if (obterCategoriaExpandidaId() == id) {
         definirCategoriaExpandidaId(null);
       }
@@ -152,7 +164,10 @@ class CatalogoCategoriasHelper {
       final indice = categorias.indexWhere((c) => c.id == categoria.id);
       if (indice == -1) return;
       final novosIds = [...categoria.itemIds, itemId];
-      categorias[indice] = categoria.copyWith(itemIds: novosIds);
+      categorias[indice] = categoria.copyWith(
+        itemIds: novosIds,
+        atualizadaEm: RelogioRedeService.agora().toUtc(),
+      );
     });
     aoPersistir();
 
@@ -174,7 +189,10 @@ class CatalogoCategoriasHelper {
       final indice = categorias.indexWhere((c) => c.id == categoria.id);
       if (indice == -1) return;
       final novosIds = categoria.itemIds.where((id) => id != itemId).toList();
-      categorias[indice] = categoria.copyWith(itemIds: novosIds);
+      categorias[indice] = categoria.copyWith(
+        itemIds: novosIds,
+        atualizadaEm: RelogioRedeService.agora().toUtc(),
+      );
     });
     aoPersistir();
 

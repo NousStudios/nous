@@ -155,7 +155,8 @@ class GerenciadorClientesFornecedoresLoja {
     await persistirListasLoja();
 
     final context = obterContext();
-    if (formaPagamento.trim().toLowerCase() == 'dinheiro' && context.mounted) {
+    if (PedidoLoja.mesmaFormaPagamento(formaPagamento, 'Dinheiro') &&
+        context.mounted) {
       final pdv = context.read<PdvProvider>();
       if (pdv.turnoCaixaAberto(lojaId) != null) {
         await pdv.registrarMovimentoCaixa(
@@ -234,16 +235,19 @@ class GerenciadorClientesFornecedoresLoja {
       return;
     }
 
+    final fornecedorCarimbado = fornecedor.copyWith(
+      atualizadaEm: RelogioRedeService.agora().toUtc(),
+    );
     final fornecedores = obterFornecedores();
-    final existia = fornecedores.any((f) => f.id == fornecedor.id);
+    final existia = fornecedores.any((f) => f.id == fornecedorCarimbado.id);
 
     setState(() {
       final indice =
-          fornecedores.indexWhere((f) => f.id == fornecedor.id);
+          fornecedores.indexWhere((f) => f.id == fornecedorCarimbado.id);
       if (indice == -1) {
-        fornecedores.add(fornecedor);
+        fornecedores.add(fornecedorCarimbado);
       } else {
-        fornecedores[indice] = fornecedor;
+        fornecedores[indice] = fornecedorCarimbado;
       }
     });
     persistirListasLoja();
@@ -266,7 +270,15 @@ class GerenciadorClientesFornecedoresLoja {
     final indice = fornecedores.indexWhere((f) => f.id == fornecedorId);
     final nome = indice == -1 ? '' : fornecedores[indice].nome;
 
-    setState(() => fornecedores.removeWhere((f) => f.id == fornecedorId));
+    final agoraUtc = RelogioRedeService.agora().toUtc();
+    setState(() {
+      if (indice != -1) {
+        fornecedores[indice] = fornecedores[indice].copyWith(
+          excluido: true,
+          atualizadaEm: agoraUtc,
+        );
+      }
+    });
     persistirListasLoja();
 
     registrarAcao(

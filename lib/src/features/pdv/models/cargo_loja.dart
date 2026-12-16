@@ -84,12 +84,16 @@ class CargoLoja {
   final String nome;
   final Map<String, bool> permissoes;
   final String? corHex;
+  final DateTime? atualizadaEm;
+  final bool excluido;
 
   const CargoLoja({
     required this.id,
     required this.nome,
     this.permissoes = const {},
     this.corHex,
+    this.atualizadaEm,
+    this.excluido = false,
   });
 
   bool temPermissao(String chave) => permissoes[chave] ?? false;
@@ -98,12 +102,16 @@ class CargoLoja {
     String? nome,
     Map<String, bool>? permissoes,
     String? corHex,
+    DateTime? atualizadaEm,
+    bool? excluido,
   }) {
     return CargoLoja(
       id: id,
       nome: nome ?? this.nome,
       permissoes: permissoes ?? this.permissoes,
       corHex: corHex ?? this.corHex,
+      atualizadaEm: atualizadaEm ?? this.atualizadaEm,
+      excluido: excluido ?? this.excluido,
     );
   }
 
@@ -113,6 +121,8 @@ class CargoLoja {
       'nome': nome,
       'permissoes': permissoes,
       if (corHex != null) 'corHex': corHex,
+      if (atualizadaEm != null) 'atualizadaEm': atualizadaEm!.toIso8601String(),
+      if (excluido) 'excluido': true,
     };
   }
 
@@ -123,6 +133,10 @@ class CargoLoja {
       permissoes: (json['permissoes'] as Map<String, dynamic>? ?? const {})
           .map((k, v) => MapEntry(k, v as bool? ?? false)),
       corHex: json['corHex'] as String?,
+      atualizadaEm: json['atualizadaEm'] != null
+          ? DateTime.tryParse(json['atualizadaEm'] as String)
+          : null,
+      excluido: json['excluido'] as bool? ?? false,
     );
   }
 }

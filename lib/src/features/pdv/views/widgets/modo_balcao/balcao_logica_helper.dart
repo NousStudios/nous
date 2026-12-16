@@ -5,6 +5,7 @@ import 'package:nous/src/features/pdv/models/grupo_componentes_loja.dart';
 import 'package:nous/src/features/pdv/models/item_loja.dart';
 import 'package:nous/src/features/pdv/models/movimento_estoque.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
+import 'package:nous/src/features/pdv/services/servico_finalizacao_venda.dart';
 
 /// Funções puras de cálculo, filtragem e montagem de pedido do Modo Balcão.
 class BalcaoLogicaHelper {
@@ -27,7 +28,7 @@ class BalcaoLogicaHelper {
   ) {
     var saldo = 0.0;
     for (final m in movimentosEstoque) {
-      if (m.itemId == itemId) {
+      if (!m.excluido && m.itemId == itemId) {
         saldo += m.quantidadeComSinal;
       }
     }
@@ -62,17 +63,19 @@ class BalcaoLogicaHelper {
     List<CategoriaLoja> categorias,
     List<GrupoComponentesLoja> gruposComponentes,
   ) {
+    final gruposAtivos = gruposComponentes.where((g) => !g.excluido).toList();
     if (item.categoriaId != null) {
-      final cat =
-          categorias.where((c) => c.id == item.categoriaId).firstOrNull;
+      final cat = categorias
+          .where((c) => !c.excluido && c.id == item.categoriaId)
+          .firstOrNull;
       if (cat != null && cat.grupoIds.isNotEmpty) {
-        final grupos = gruposComponentes
+        final grupos = gruposAtivos
             .where((g) => cat.grupoIds.contains(g.id))
             .toList();
         if (grupos.isNotEmpty) return grupos;
       }
     }
-    return gruposComponentes;
+    return gruposAtivos;
   }
 
   static List<ItemLoja> filtrarItens({
@@ -83,9 +86,11 @@ class BalcaoLogicaHelper {
   }) {
     final termoLimpo = termo.trim().toLowerCase();
     return itens.where((i) {
+      if (i.excluido) return false;
       if (categoriaFiltroId != null) {
-        final cat =
-            categorias.where((c) => c.id == categoriaFiltroId).firstOrNull;
+        final cat = categorias
+            .where((c) => !c.excluido && c.id == categoriaFiltroId)
+            .firstOrNull;
         if (cat != null && !cat.itemIds.contains(i.id)) {
           return false;
         }
@@ -98,9 +103,10 @@ class BalcaoLogicaHelper {
   }
 
   static List<Cliente> filtrarClientes(List<Cliente> clientes, String termo) {
+    final ativos = clientes.where((c) => !c.excluido).toList();
     final limpo = termo.trim();
-    if (limpo.isEmpty) return clientes;
-    return clientes.where((c) => c.correspondeABusca(limpo)).toList();
+    if (limpo.isEmpty) return ativos;
+    return ativos.where((c) => c.correspondeABusca(limpo)).toList();
   }
 
   static ItemLoja? buscarItemParaBipagem({
@@ -109,16 +115,17 @@ class BalcaoLogicaHelper {
     required List<ItemLoja> itensFiltrados,
   }) {
     final codigoLower = codigo.toLowerCase();
+    final ativos = itens.where((i) => !i.excluido);
 
     // 1. Tenta correspondência exata por código de barras
-    final itemPorCodigo = itens.where((i) {
+    final itemPorCodigo = ativos.where((i) {
       final cb = i.codigoBarras.trim().toLowerCase();
       return cb.isNotEmpty && cb == codigoLower;
     }).firstOrNull;
     if (itemPorCodigo != null) return itemPorCodigo;
 
     // 2. Tenta por nome exato
-    final itemPorNome = itens.where((i) {
+    final itemPorNome = ativos.where((i) {
       return i.nome.trim().toLowerCase() == codigoLower;
     }).firstOrNull;
     if (itemPorNome != null) return itemPorNome;
@@ -186,39 +193,43 @@ class BalcaoLogicaHelper {
     final resumoItens =
         carrinho.map((i) => '${i.quantidade}x ${i.nomeExibicao}').join(', ');
 
-    return PedidoLoja(
-      id: agora.millisecondsSinceEpoch.toString(),
+    final valorRecebidoEfetivo = temPrazo
+        ? 0.0
+        : (PedidoLoja.mesmaFormaPagamento(
+                    formaPagamentoSelecionada, 'Dinheiro') &&
+                valorRecebido > 0
+            ? valorRecebido
+            : total);
+
+    final res = ServicoFinalizacaoVenda.montarPedido(
+      idCustomizado: agora.millisecondsSinceEpoch.toString(),
       numero: proximoNumero,
+      lojaId: lojaId,
+      itens: carrinho,
+      pagamentos: [
+        PagamentoParcial(forma: formaPagamentoSelecionada, valor: total),
+      ],
+      statusInicial: StatusPedido.concluido,
       clienteId: clienteSelecionado?.id,
       clienteNome: clienteNome,
       produtoNome: resumoItens,
-      dataHora: agora,
-      valor: total,
-      status: StatusPedido.concluido,
       comanda: montarComanda(
         carrinho: carrinho,
         freteValor: freteValor,
         acrescimoValor: acrescimoValor,
         descontoValor: descontoValor,
       ),
-      formaPagamento: formaPagamentoSelecionada,
-      pagamentosExtras: const [],
-      valorRecebido: temPrazo
-          ? 0.0
-          : (formaPagamentoSelecionada == 'Dinheiro' && valorRecebido > 0
-              ? valorRecebido
-              : total),
-      troco: trocoCalculado,
-      quitado: !temPrazo,
-      valorPago: !temPrazo ? total : 0.0,
-      itens: List.of(carrinho),
       frete: freteValor,
       desconto: descontoValor,
       acrescimo: acrescimoValor,
+      valorRecebidoInformado: valorRecebidoEfetivo,
+      trocoInformado: trocoCalculado,
       nomeVendedor: nomeVendedor,
       cnpjVendedor: cnpjVendedor,
-      lojaId: lojaId,
+      agoraCustomizado: agora,
+      exigirClienteIdSePrazo: false,
     );
+    return res.pedido!;
   }
 
   static ({ItemVendido? ultimoItemVendido, int quantidadeUltimoBipado})

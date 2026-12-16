@@ -20,7 +20,9 @@ class NovaVendaBuscaHelper {
     final limpo = termo.trim();
     if (limpo.isEmpty) return [];
     return categoriasDisponiveis
-        .where((c) => TextoUtils.contemTodasPalavrasIgnorandoAcentos(c.nome, limpo))
+        .where((c) =>
+            !c.excluido &&
+            TextoUtils.contemTodasPalavrasIgnorandoAcentos(c.nome, limpo))
         .toList();
   }
 
@@ -39,6 +41,7 @@ class NovaVendaBuscaHelper {
     final termoLimpo = _normalizarAlfanumerico(limpo);
     return itensDisponiveis
         .where((item) {
+          if (item.excluido) return false;
           final nomeMatch =
               TextoUtils.contemTodasPalavrasIgnorandoAcentos(item.nome, limpo);
           final codigoLimpo = _normalizarAlfanumerico(item.codigoBarras);
@@ -63,6 +66,7 @@ class NovaVendaBuscaHelper {
     final termoLimpo = _normalizarAlfanumerico(termo);
 
     final itemPorCodigo = itensDisponiveis.where((i) {
+      if (i.excluido) return false;
       final codigo = _normalizarAlfanumerico(i.codigoBarras);
       return codigo.isNotEmpty && codigo == termoLimpo;
     }).firstOrNull;

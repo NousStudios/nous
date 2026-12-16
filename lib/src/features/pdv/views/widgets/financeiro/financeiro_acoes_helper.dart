@@ -10,6 +10,7 @@ import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/models/turno_caixa.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:nous/src/features/pdv/services/impressao_service.dart';
+import 'package:nous/src/features/pdv/services/relatorios/exportador_csv_financeiro.dart';
 import 'package:nous/src/features/pdv/services/loja/consolidador/consolidador_pedidos_e_turnos.dart';
 import 'package:nous/src/features/pdv/services/rede_local/helpers/sincronizador_financeiro_rede.dart';
 import 'package:nous/src/features/pdv/views/widgets/financeiro/financeiro_operacoes_helper.dart';
@@ -48,6 +49,12 @@ class FinanceiroAcoesHelper {
       dataFim: ate,
     );
     final gastosSqlite = await pdv.obterHistoricoGastosDiariosPaginado(
+      lojaId: lojaId,
+      limite: null,
+      dataInicio: desde,
+      dataFim: ate,
+    );
+    final turnosSqlite = await pdv.obterHistoricoTurnosPaginado(
       lojaId: lojaId,
       limite: null,
       dataInicio: desde,
@@ -110,7 +117,7 @@ class FinanceiroAcoesHelper {
       movimentos: movimentosSqlite,
       pagamentos: pagamentosSqlite,
       gastos: gastosSqlite,
-      turnos: const <TurnoCaixa>[],
+      turnos: turnosSqlite,
     );
   }
 
@@ -394,6 +401,36 @@ class FinanceiroAcoesHelper {
           ate: ate,
         ),
         contarEstoque: contarEstoque,
+      );
+
+  static Future<String?> exportarCsv({
+    required Loja loja,
+    required String rotuloPeriodo,
+    required List<PedidoLoja> vendasConcluidas,
+    required List<PedidoLoja> todosPedidos,
+    required DateTime? desde,
+    required DateTime? ate,
+    required bool desconsiderarQuitacoesDividas,
+  }) =>
+      ExportadorCsvFinanceiro.salvarCsvComDialogo(
+        loja: loja,
+        periodo: rotuloPeriodo,
+        vendasConcluidas: vendasConcluidas,
+        pedidosComFiado:
+            desconsiderarQuitacoesDividas ? const <PedidoLoja>[] : todosPedidos,
+        desde: desde,
+        ate: ate,
+        pagamentos: FinanceiroOperacoesHelper.obterPagamentosDoPeriodo(
+          loja: loja,
+          desde: desde,
+          ate: ate,
+        ),
+        gastos: _gastosDoPeriodo(loja, desde, ate),
+        saidaEstoque: FinanceiroOperacoesHelper.obterSaidaEstoquePagaDoPeriodo(
+          loja: loja,
+          desde: desde,
+          ate: ate,
+        ),
       );
 
   static Future<String?> exportarDrePdf({

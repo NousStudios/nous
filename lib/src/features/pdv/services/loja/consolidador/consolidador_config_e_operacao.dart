@@ -135,6 +135,19 @@ class ConsolidadorConfigEOperacao {
     }
 
     if (lww != null) return lww ? b : a;
+
+    // Sem desempate por LWW (um timestamp nulo ou empate exato):
+    // 1) Versão com carimbo real vence versão legada sem carimbo.
+    if (a.atualizadaEm != null && b.atualizadaEm == null) return a;
+    if (b.atualizadaEm != null && a.atualizadaEm == null) return b;
+
+    // 2) Em empate exato (ou ambos nulos), se uma versão está livre/vazia e a
+    //    outra ocupada, prevalece livre (evita ressuscitar mesa já encerrada).
+    final aLivreVazia = a.status == StatusMesa.livre && a.itens.isEmpty;
+    final bLivreVazia = b.status == StatusMesa.livre && b.itens.isEmpty;
+    if (aLivreVazia && !bLivreVazia) return a;
+    if (bLivreVazia && !aLivreVazia) return b;
+
     return b;
   }
 
@@ -231,15 +244,43 @@ class ConsolidadorConfigEOperacao {
     return List<MembroLoja>.from(lojaNova.membros);
   }
 
+  static CargoLoja mesclarDoisCargos(CargoLoja a, CargoLoja b) {
+    final lww = ConsolidadorLwwEMidias.bVencePorLwwOuTombstone(
+      atualizadaEmA: a.atualizadaEm,
+      excluidoA: a.excluido,
+      atualizadaEmB: b.atualizadaEm,
+      excluidoB: b.excluido,
+    );
+    if (lww != null) return lww ? b : a;
+    if (a.atualizadaEm != null && b.atualizadaEm == null) return a;
+    return b;
+  }
+
   static List<CargoLoja> consolidarCargos(
     List<CargoLoja> locais,
     List<CargoLoja> novos,
   ) {
     final mapa = <String, CargoLoja>{for (final c in locais) c.id: c};
     for (final c in novos) {
-      mapa[c.id] = c;
+      final existente = mapa[c.id];
+      mapa[c.id] = existente != null ? mesclarDoisCargos(existente, c) : c;
     }
     return mapa.values.toList();
+  }
+
+  static ContratoTrabalhoMembro mesclarDoisContratos(
+    ContratoTrabalhoMembro a,
+    ContratoTrabalhoMembro b,
+  ) {
+    final lww = ConsolidadorLwwEMidias.bVencePorLwwOuTombstone(
+      atualizadaEmA: a.atualizadaEm,
+      excluidoA: a.excluido,
+      atualizadaEmB: b.atualizadaEm,
+      excluidoB: b.excluido,
+    );
+    if (lww != null) return lww ? b : a;
+    if (a.atualizadaEm != null && b.atualizadaEm == null) return a;
+    return b;
   }
 
   static List<ContratoTrabalhoMembro> consolidarContratos(
@@ -250,9 +291,35 @@ class ConsolidadorConfigEOperacao {
       for (final c in locais) c.cpf: c,
     };
     for (final c in novos) {
-      mapa[c.cpf] = c;
+      final existente = mapa[c.cpf];
+      mapa[c.cpf] = existente != null ? mesclarDoisContratos(existente, c) : c;
     }
     return mapa.values.toList();
+  }
+
+  static RegistroPontoMembro mesclarDoisPontos(
+    RegistroPontoMembro a,
+    RegistroPontoMembro b,
+  ) {
+    final lww = ConsolidadorLwwEMidias.bVencePorLwwOuTombstone(
+      atualizadaEmA: a.atualizadaEm,
+      excluidoA: a.excluido,
+      atualizadaEmB: b.atualizadaEm,
+      excluidoB: b.excluido,
+    );
+    if ((a.excluido || b.excluido) && lww != null) {
+      return lww ? b : a;
+    }
+    final base = lww == false
+        ? a
+        : (lww == true
+            ? b
+            : (a.atualizadaEm != null && b.atualizadaEm == null ? a : b));
+    final outro = identical(base, a) ? b : a;
+    if (base.dataHoraSaida == null && outro.dataHoraSaida != null) {
+      return base.copyWith(dataHoraSaida: outro.dataHoraSaida);
+    }
+    return base;
   }
 
   static List<RegistroPontoMembro> consolidarPontos(
@@ -262,14 +329,25 @@ class ConsolidadorConfigEOperacao {
     final mapa = <String, RegistroPontoMembro>{for (final p in locais) p.id: p};
     for (final p in novos) {
       final existente = mapa[p.id];
-      if (existente == null ||
-          p.dataHoraSaida != null ||
-          existente.dataHoraSaida == null) {
-        mapa[p.id] = p;
-      }
+      mapa[p.id] = existente != null ? mesclarDoisPontos(existente, p) : p;
     }
     return mapa.values.toList()
       ..sort((a, b) => b.dataHoraEntrada.compareTo(a.dataHoraEntrada));
+  }
+
+  static EscalaTrabalhoMembro mesclarDuasEscalas(
+    EscalaTrabalhoMembro a,
+    EscalaTrabalhoMembro b,
+  ) {
+    final lww = ConsolidadorLwwEMidias.bVencePorLwwOuTombstone(
+      atualizadaEmA: a.atualizadaEm,
+      excluidoA: a.excluido,
+      atualizadaEmB: b.atualizadaEm,
+      excluidoB: b.excluido,
+    );
+    if (lww != null) return lww ? b : a;
+    if (a.atualizadaEm != null && b.atualizadaEm == null) return a;
+    return b;
   }
 
   static List<EscalaTrabalhoMembro> consolidarEscalas(
@@ -280,9 +358,59 @@ class ConsolidadorConfigEOperacao {
       for (final e in locais) e.cpf: e,
     };
     for (final e in novos) {
-      mapa[e.cpf] = e;
+      final existente = mapa[e.cpf];
+      mapa[e.cpf] = existente != null ? mesclarDuasEscalas(existente, e) : e;
     }
     return mapa.values.toList();
+  }
+
+  /// Remove tombstones (`excluido == true`) cujo `atualizadaEm` já ultrapassou
+  /// [idadeMinima] (padrão: 365 dias), mantendo o `dados_json` enxuto após anos
+  /// de operação sem nunca comprometer exclusões recentes na rede local.
+  static Loja compactarTombstonesAntigos(
+    Loja loja, {
+    Duration idadeMinima = const Duration(days: 365),
+    DateTime? referenciaUtc,
+  }) {
+    final limite = (referenciaUtc ?? DateTime.now().toUtc()).subtract(idadeMinima);
+    bool deveManter(bool excluido, DateTime? atualizadaEm) {
+      if (!excluido) return true;
+      if (atualizadaEm == null) return true;
+      return !atualizadaEm.toUtc().isBefore(limite);
+    }
+
+    return loja.copyWith(
+      itensLoja: loja.itensLoja
+          .where((e) => deveManter(e.excluido, e.atualizadaEm))
+          .toList(),
+      categoriasLoja: loja.categoriasLoja
+          .where((e) => deveManter(e.excluido, e.atualizadaEm))
+          .toList(),
+      gruposComponentesLoja: loja.gruposComponentesLoja
+          .where((e) => deveManter(e.excluido, e.atualizadaEm))
+          .toList(),
+      fornecedoresLoja: loja.fornecedoresLoja
+          .where((e) => deveManter(e.excluido, e.atualizadaEm))
+          .toList(),
+      mesas: loja.mesas
+          .where((e) => deveManter(e.excluido, e.atualizadaEm))
+          .toList(),
+      cargosPersonalizados: loja.cargosPersonalizados
+          .where((e) => deveManter(e.excluido, e.atualizadaEm))
+          .toList(),
+      gastosFixos: loja.gastosFixos
+          .where((e) => deveManter(e.excluido, e.atualizadaEm))
+          .toList(),
+      pedidosProgramados: loja.pedidosProgramados
+          .where((e) => deveManter(e.excluido, e.atualizadaEm))
+          .toList(),
+      contratosTrabalho: loja.contratosTrabalho
+          .where((e) => deveManter(e.excluido, e.atualizadaEm))
+          .toList(),
+      escalasTrabalho: loja.escalasTrabalho
+          .where((e) => deveManter(e.excluido, e.atualizadaEm))
+          .toList(),
+    );
   }
 
   static Loja montarBaseEscalar(Loja lojaNova, Loja lojaLocal) {

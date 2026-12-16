@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nous/src/core/services/relogio_rede_service.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/features/pdv/models/agendamento_funcionamento.dart';
 import 'package:nous/src/features/pdv/models/categoria_loja.dart';
@@ -403,6 +404,7 @@ class _NovoItemDialogState extends State<NovoItemDialog> {
             ativo: _ativo,
             oculto: _oculto,
             agendamento: _agendamento,
+            atualizadaEm: RelogioRedeService.agora().toUtc(),
           )
         : ItemLoja.novo(
             nome: nome,

@@ -3,12 +3,14 @@ import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/core/utils/texto_utils.dart';
 import 'package:nous/src/features/pdv/models/item_loja.dart';
 import 'package:nous/src/features/pdv/models/movimento_estoque.dart';
+import 'package:nous/src/features/pdv/services/loja/movimentos_repositorio_loja.dart';
 import 'package:nous/src/core/widgets/estado_vazio_container.dart';
 import 'estoque/ficha_kardex_dialog.dart';
 import 'estoque/linha_movimento_widget.dart';
 
 class EstoqueContainer extends StatefulWidget {
   final AppTheme theme;
+  final String? lojaId;
   final List<ItemLoja> itens;
   final List<MovimentoEstoque> movimentos;
   final bool podeEditar;
@@ -21,6 +23,7 @@ class EstoqueContainer extends StatefulWidget {
   const EstoqueContainer({
     super.key,
     required this.theme,
+    this.lojaId,
     required this.itens,
     required this.movimentos,
     required this.podeEditar,
@@ -39,8 +42,37 @@ class _EstoqueContainerState extends State<EstoqueContainer> {
   static const int _passoPaginacao = 50;
   final _pesquisaController = TextEditingController();
   int _limiteExibicao = _passoPaginacao;
+  Map<String, double>? _saldosSqlite;
 
   AppTheme get theme => widget.theme;
+
+  @override
+  void initState() {
+    super.initState();
+    _carregarSaldosReaisSqlite();
+  }
+
+  @override
+  void didUpdateWidget(covariant EstoqueContainer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.lojaId != widget.lojaId ||
+        oldWidget.movimentos.length != widget.movimentos.length ||
+        oldWidget.movimentos != widget.movimentos) {
+      _carregarSaldosReaisSqlite();
+    }
+  }
+
+  Future<void> _carregarSaldosReaisSqlite() async {
+    final lojaId = widget.lojaId;
+    if (lojaId == null || lojaId.isEmpty) return;
+    try {
+      final mapa = await MovimentosRepositorioLoja.calcularMapaSaldosPorLoja(
+        lojaId,
+      );
+      if (!mounted) return;
+      setState(() => _saldosSqlite = mapa);
+    } catch (_) {}
+  }
 
   @override
   void dispose() {
@@ -48,10 +80,14 @@ class _EstoqueContainerState extends State<EstoqueContainer> {
     super.dispose();
   }
 
-  /// Calcula o mapa de saldos em O(M) uma única vez, blindando contra engasgos de CPU.
+  /// Calcula o mapa de saldos completos (SQLite quando disponível; fallback RAM).
   Map<String, double> _calcularMapaSaldos() {
+    if (_saldosSqlite != null && _saldosSqlite!.isNotEmpty) {
+      return _saldosSqlite!;
+    }
     final mapa = <String, double>{};
     for (final m in widget.movimentos) {
+      if (m.excluido) continue;
       mapa[m.itemId] = (mapa[m.itemId] ?? 0.0) + m.quantidadeComSinal;
     }
     return mapa;
@@ -106,11 +142,15 @@ class _EstoqueContainerState extends State<EstoqueContainer> {
       builder: (dialogContext) {
         return FichaKardexDialog(
           theme: theme,
+          lojaId: widget.lojaId,
           item: item,
           saldo: saldo,
           movimentos: movimentos,
           podeEditar: widget.podeEditar,
-          onRemoverMovimento: widget.onRemoverMovimento,
+          onRemoverMovimento: (mov) {
+            widget.onRemoverMovimento(mov);
+            _carregarSaldosReaisSqlite();
+          },
         );
       },
     );
@@ -256,9 +296,10 @@ class _EstoqueContainerState extends State<EstoqueContainer> {
 
   Widget _conteudo() {
     final termo = _pesquisaController.text.trim();
+    final itensAtivos = widget.itens.where((i) => !i.excluido).toList();
     final filtrados = termo.isEmpty
-        ? widget.itens
-        : widget.itens
+        ? itensAtivos
+        : itensAtivos
             .where((i) => TextoUtils.contemIgnorandoAcentos(i.nome, termo))
             .toList();
 

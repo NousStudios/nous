@@ -350,7 +350,7 @@ class _VitrineLojaViewState extends State<VitrineLojaView> {
           );
         }
 
-        final categorias = loja.categoriasLoja;
+        final categorias = loja.categoriasAtivas;
         final CategoriaLoja? categoriaAtiva = _categoriaSelecionadaId != null
             ? categorias
                 .where((c) => c.id == _categoriaSelecionadaId)

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 
-/// Barra de ações superiores da tela financeira (DRE, Imprimir, Exportar PDF).
+/// Barra de ações superiores da tela financeira (DRE, Imprimir, Exportar PDF e CSV).
 class BarraAcoesFinanceiroWidget extends StatelessWidget {
   final AppTheme theme;
   final Loja? loja;
@@ -11,6 +11,7 @@ class BarraAcoesFinanceiroWidget extends StatelessWidget {
   final VoidCallback? onAbrirDRE;
   final VoidCallback? onImprimir;
   final VoidCallback? onExportar;
+  final VoidCallback? onExportarCsv;
 
   const BarraAcoesFinanceiroWidget({
     super.key,
@@ -21,6 +22,7 @@ class BarraAcoesFinanceiroWidget extends StatelessWidget {
     this.onAbrirDRE,
     this.onImprimir,
     this.onExportar,
+    this.onExportarCsv,
   });
 
   @override
@@ -48,6 +50,13 @@ class BarraAcoesFinanceiroWidget extends StatelessWidget {
           carregando: exportando,
           aoPressionar: loja == null ? null : onExportar,
         ),
+        if (onExportarCsv != null)
+          _botaoAcao(
+            theme,
+            'Exportar CSV',
+            carregando: exportando,
+            aoPressionar: loja == null ? null : onExportarCsv,
+          ),
       ],
     );
   }

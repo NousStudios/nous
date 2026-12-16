@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/core/services/gerador_id.dart';
 import 'package:nous/src/core/services/relogio_rede_service.dart';
+import 'package:nous/src/core/utils/texto_utils.dart';
 import 'package:nous/src/features/pdv/models/categoria_loja.dart';
 import 'package:nous/src/features/pdv/models/cliente.dart';
 import 'package:nous/src/features/pdv/models/configuracoes_impressora.dart';
@@ -15,11 +16,14 @@ import 'package:nous/src/features/pdv/models/registro_acao.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:nous/src/features/pdv/services/estoque_baixa_service.dart';
 import 'package:nous/src/features/pdv/services/impressao_service.dart';
+import 'package:nous/src/features/pdv/services/servico_finalizacao_venda.dart';
 import 'package:nous/src/features/pdv/services/rede_local/cliente_rede_local.dart';
 import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.dart';
+import 'package:nous/src/features/pdv/views/widgets/baixa_estoque_dialog.dart';
 import 'package:nous/src/features/pdv/views/widgets/mesas/comanda_mesa_dialog.dart';
 import 'package:nous/src/features/pdv/views/widgets/mesas/criar_mesa_dialog.dart';
 import 'package:nous/src/features/pdv/views/widgets/mesas/fechar_conta_mesa_dialog.dart';
+import 'package:nous/src/features/pdv/views/widgets/venda_concluida_dialog.dart';
 
 /// Controlador desacoplado responsável pela gestão de mesas, comandas,
 /// transferências e fechamento de contas do salão no PDV.
@@ -68,6 +72,68 @@ class GerenciadorMesasLoja {
     required this.formatarQuantidade,
   });
 
+  void _despacharMesaRede(MesaLoja mesa) {
+    if (ServidorRedeLocal().ativo) {
+      ServidorRedeLocal().notificarTodos({
+        'tipo': 'mesa_atualizada',
+        'lojaId': lojaId,
+        'mesa': mesa.toJson(),
+      });
+    } else {
+      ClienteRedeLocal().enviarMesa(mesa, lojaId: lojaId);
+    }
+  }
+
+  String _rotuloUnidadeCurto(UnidadeItemLoja u) {
+    switch (u) {
+      case UnidadeItemLoja.un:
+        return 'un';
+      case UnidadeItemLoja.g:
+        return 'g';
+      case UnidadeItemLoja.ml:
+        return 'ml';
+    }
+  }
+
+  String _montarComandaMesa({
+    required MesaLoja mesa,
+    required List<ItemVendido> itensVendidos,
+    required ResultadoFechamentoMesa resultado,
+    required String clienteNomeFinal,
+  }) {
+    final buf = StringBuffer()
+      ..writeln('Mesa: ${mesa.numero}')
+      ..writeln('Cliente: $clienteNomeFinal');
+    if (mesa.atendenteNome.isNotEmpty) {
+      buf.writeln('Atendente: ${mesa.atendenteNome}');
+    }
+    buf.writeln('--- Itens ---');
+    for (final item in itensVendidos) {
+      buf.writeln(
+        '${item.quantidade}x ${item.nomeExibicao} - ${formatarValor(item.subtotal)}',
+      );
+    }
+    if (resultado.desconto > 0.005) {
+      buf.writeln('Desconto: -${formatarValor(resultado.desconto)}');
+    }
+    if (resultado.acrescimo > 0.005) {
+      buf.writeln('Acréscimo: +${formatarValor(resultado.acrescimo)}');
+    }
+    buf.writeln('Total: ${formatarValor(resultado.valorFinal)}');
+    if (resultado.pagamentos.length > 1) {
+      final resumoPag = resultado.pagamentos
+          .map((p) => '${p.forma} (${formatarValor(p.valor)})')
+          .join(' + ');
+      buf.writeln('Pagamento: $resumoPag');
+    } else {
+      buf.writeln('Pagamento: ${resultado.formaPagamento}');
+    }
+    if (resultado.troco > 0.005) {
+      buf.writeln('Troco: ${formatarValor(resultado.troco)}');
+    }
+    return buf.toString().trim();
+  }
+
   void abrirComandaMesa(MesaLoja mesa) {
     final context = obterContext();
     final mesas = obterMesas();
@@ -91,28 +157,22 @@ class GerenciadorMesasLoja {
       autorCpf: cpfLogado,
       autorNome: nomeLogado,
       aoAtualizarMesa: (mesaAtualizada) {
-        final statusMudou = mesas[indice].status != mesaAtualizada.status;
-        final novosItens =
-            mesaAtualizada.itens.length > mesas[indice].itens.length;
+        final mesasAtuais = obterMesas();
+        final idxAtual = mesasAtuais.indexWhere((m) => m.id == mesa.id);
+        if (idxAtual == -1) return;
+        final anterior = mesasAtuais[idxAtual];
+        final statusMudou = anterior.status != mesaAtualizada.status;
+        final novosItens = mesaAtualizada.itens.length > anterior.itens.length;
         final itensRemovidos =
-            mesaAtualizada.itens.length < mesas[indice].itens.length;
-        final itensAnteriores = mesas[indice].itens;
+            mesaAtualizada.itens.length < anterior.itens.length;
+        final itensAnteriores = anterior.itens;
 
         final mesaComCarimbo = mesaAtualizada.copyWith(
           atualizadaEm: RelogioRedeService.agora().toUtc(),
         );
-        setState(() => mesas[indice] = mesaComCarimbo);
+        setState(() => mesasAtuais[idxAtual] = mesaComCarimbo);
         aoPersistir();
-        if (ClienteRedeLocal().conectado) {
-          ClienteRedeLocal().enviarMesa(mesaComCarimbo, lojaId: lojaId);
-        }
-        if (ServidorRedeLocal().ativo) {
-          ServidorRedeLocal().notificarTodos({
-            'tipo': 'mesa_atualizada',
-            'lojaId': lojaId,
-            'mesa': mesaComCarimbo.toJson(),
-          });
-        }
+        _despacharMesaRede(mesaComCarimbo);
 
         if (statusMudou && mesaAtualizada.status == StatusMesa.ocupada) {
           registrarAcao(
@@ -178,14 +238,19 @@ class GerenciadorMesasLoja {
     final mesaDestino = mesas[idxDestino];
     final nomeLogado = obterNomeLogado();
 
+    final agoraRede = RelogioRedeService.agora();
+    final agoraUtc = agoraRede.toUtc();
+
     if (mesaDestino.status == StatusMesa.livre) {
       final destinoAtualizada = mesaDestino.copyWith(
         status: StatusMesa.ocupada,
         clienteNome: mesaOrigem.clienteNome,
         atendenteCpf: mesaOrigem.atendenteCpf,
         atendenteNome: mesaOrigem.atendenteNome,
-        dataHoraAbertura: mesaOrigem.dataHoraAbertura ?? DateTime.now(),
+        dataHoraAbertura: mesaOrigem.dataHoraAbertura ?? agoraRede,
         itens: List.of(mesaOrigem.itens),
+        observacoes: mesaOrigem.observacoes,
+        atualizadaEm: agoraUtc,
       );
       final origemLiberada = mesaOrigem.copyWith(
         status: StatusMesa.livre,
@@ -194,6 +259,8 @@ class GerenciadorMesasLoja {
         atendenteNome: '',
         dataHoraAbertura: null,
         itens: const [],
+        observacoes: '',
+        atualizadaEm: agoraUtc,
       );
 
       setState(() {
@@ -201,22 +268,8 @@ class GerenciadorMesasLoja {
         mesas[idxOrigem] = origemLiberada;
       });
       aoPersistir();
-      if (ClienteRedeLocal().conectado) {
-        ClienteRedeLocal().enviarMesa(destinoAtualizada, lojaId: lojaId);
-        ClienteRedeLocal().enviarMesa(origemLiberada, lojaId: lojaId);
-      }
-      if (ServidorRedeLocal().ativo) {
-        ServidorRedeLocal().notificarTodos({
-          'tipo': 'mesa_atualizada',
-          'lojaId': lojaId,
-          'mesa': destinoAtualizada.toJson(),
-        });
-        ServidorRedeLocal().notificarTodos({
-          'tipo': 'mesa_atualizada',
-          'lojaId': lojaId,
-          'mesa': origemLiberada.toJson(),
-        });
-      }
+      _despacharMesaRede(destinoAtualizada);
+      _despacharMesaRede(origemLiberada);
 
       registrarAcao(
         TipoAcao.mesaTransferida,
@@ -237,6 +290,7 @@ class GerenciadorMesasLoja {
       final destinoAtualizada = mesaDestino.copyWith(
         clienteNome: clienteFinal,
         itens: [...mesaDestino.itens, ...mesaOrigem.itens],
+        atualizadaEm: agoraUtc,
       );
       final origemLiberada = mesaOrigem.copyWith(
         status: StatusMesa.livre,
@@ -245,6 +299,8 @@ class GerenciadorMesasLoja {
         atendenteNome: '',
         dataHoraAbertura: null,
         itens: const [],
+        observacoes: '',
+        atualizadaEm: agoraUtc,
       );
 
       setState(() {
@@ -252,22 +308,8 @@ class GerenciadorMesasLoja {
         mesas[idxOrigem] = origemLiberada;
       });
       aoPersistir();
-      if (ClienteRedeLocal().conectado) {
-        ClienteRedeLocal().enviarMesa(destinoAtualizada, lojaId: lojaId);
-        ClienteRedeLocal().enviarMesa(origemLiberada, lojaId: lojaId);
-      }
-      if (ServidorRedeLocal().ativo) {
-        ServidorRedeLocal().notificarTodos({
-          'tipo': 'mesa_atualizada',
-          'lojaId': lojaId,
-          'mesa': destinoAtualizada.toJson(),
-        });
-        ServidorRedeLocal().notificarTodos({
-          'tipo': 'mesa_atualizada',
-          'lojaId': lojaId,
-          'mesa': origemLiberada.toJson(),
-        });
-      }
+      _despacharMesaRede(destinoAtualizada);
+      _despacharMesaRede(origemLiberada);
 
       registrarAcao(
         TipoAcao.mesaTransferida,
@@ -295,18 +337,12 @@ class GerenciadorMesasLoja {
       theme: ThemeController.currentTheme.value,
       mesaExistente: mesas[indice],
       aoSalvar: (mesaEditada) {
-        setState(() => mesas[indice] = mesaEditada);
+        final mesasAtuais = obterMesas();
+        final idxAtual = mesasAtuais.indexWhere((m) => m.id == mesaEditada.id);
+        if (idxAtual == -1) return;
+        setState(() => mesasAtuais[idxAtual] = mesaEditada);
         aoPersistir();
-        if (ClienteRedeLocal().conectado) {
-          ClienteRedeLocal().enviarMesa(mesaEditada, lojaId: lojaId);
-        }
-        if (ServidorRedeLocal().ativo) {
-          ServidorRedeLocal().notificarTodos({
-            'tipo': 'mesa_atualizada',
-            'lojaId': lojaId,
-            'mesa': mesaEditada.toJson(),
-          });
-        }
+        _despacharMesaRede(mesaEditada);
       },
       aoExcluir: mesas[indice].status == StatusMesa.livre
           ? () => confirmarExclusaoMesa(mesa)
@@ -338,16 +374,7 @@ class GerenciadorMesasLoja {
       }
     });
     aoPersistir();
-    if (ClienteRedeLocal().conectado) {
-      ClienteRedeLocal().enviarMesa(mesaExcluida, lojaId: lojaId);
-    }
-    if (ServidorRedeLocal().ativo) {
-      ServidorRedeLocal().notificarTodos({
-        'tipo': 'mesa_atualizada',
-        'lojaId': lojaId,
-        'mesa': mesaExcluida.toJson(),
-      });
-    }
+    _despacharMesaRede(mesaExcluida);
     registrarAcao(
       TipoAcao.mesaExcluida,
       'Mesa "${mesa.numero}" removida do restaurante',
@@ -388,72 +415,85 @@ class GerenciadorMesasLoja {
 
     final itensVendidos = mesaAtual.itens.map((i) => i.item).toList();
     final nomesItens = itensVendidos
-        .map((i) => '${i.quantidade}x ${i.nomeItem}')
+        .map((i) => '${i.quantidade}x ${i.nomeExibicao}')
         .join(', ');
 
+    final clientesAtualizados = obterClientes();
     Cliente? clienteMesa;
     final nomeParaBuscar = (resultado.clienteNome != null &&
             resultado.clienteNome!.trim().isNotEmpty)
         ? resultado.clienteNome!.trim()
-        : mesa.clienteNome.trim();
-    if (nomeParaBuscar.isNotEmpty) {
-      final nomeLimpo = nomeParaBuscar.toLowerCase();
-      clienteMesa = clientes.where((c) {
-        return c.nome.trim().toLowerCase() == nomeLimpo;
+        : mesaAtual.clienteNome.trim();
+    if (resultado.clienteId != null && resultado.clienteId!.isNotEmpty) {
+      clienteMesa = clientesAtualizados
+          .where((c) => c.id == resultado.clienteId)
+          .firstOrNull;
+    }
+    if (clienteMesa == null && nomeParaBuscar.isNotEmpty) {
+      final nomeNorm = TextoUtils.normalizarParaBusca(nomeParaBuscar);
+      clienteMesa = clientesAtualizados.where((c) {
+        return !c.excluido &&
+            TextoUtils.normalizarParaBusca(c.nome) == nomeNorm;
       }).firstOrNull;
     }
 
-    final temPrazoMesa = resultado.pagamentos.any((p) {
-      final f = p.forma.trim().toLowerCase();
-      return f == 'à prazo' || f == 'a prazo';
-    });
-    final valorPagoMesa = resultado.pagamentos
-        .where((p) {
-          final f = p.forma.trim().toLowerCase();
-          return f != 'à prazo' && f != 'a prazo';
-        })
-        .fold<double>(0.0, (s, p) => s + p.valor);
-    final valorEntradaMesa = valorPagoMesa > resultado.valorFinal
-        ? resultado.valorFinal
-        : valorPagoMesa;
-
-    final clienteIdFinal = (resultado.clienteId != null &&
-            resultado.clienteId!.isNotEmpty)
-        ? resultado.clienteId!
-        : (clienteMesa?.id ?? '');
+    final String? clienteIdFinal =
+        (resultado.clienteId != null && resultado.clienteId!.isNotEmpty)
+            ? resultado.clienteId
+            : clienteMesa?.id;
     final clienteNomeFinal = (resultado.clienteNome != null &&
             resultado.clienteNome!.trim().isNotEmpty)
         ? resultado.clienteNome!
-        : (mesa.clienteNome.isNotEmpty
-            ? mesa.clienteNome
-            : 'Mesa ${mesa.numero}');
+        : (mesaAtual.clienteNome.isNotEmpty
+            ? mesaAtual.clienteNome
+            : 'Mesa ${mesaAtual.numero}');
 
-    final pedido = PedidoLoja(
-      id: gerarIdUnico(),
+    final agoraRede = RelogioRedeService.agora();
+    final comandaTexto = _montarComandaMesa(
+      mesa: mesaAtual,
+      itensVendidos: itensVendidos,
+      resultado: resultado,
+      clienteNomeFinal: clienteNomeFinal,
+    );
+
+    final resultadoMontagem = ServicoFinalizacaoVenda.montarPedido(
+      idCustomizado: gerarIdUnico(),
       numero: proximoNumero,
+      lojaId: lojaId,
+      itens: itensVendidos,
+      pagamentos: resultado.pagamentos,
+      statusInicial: StatusPedido.concluido,
       clienteId: clienteIdFinal,
       clienteNome: clienteNomeFinal,
       produtoNome: nomesItens.isNotEmpty
           ? nomesItens
-          : 'Consumo Mesa ${mesa.numero}',
-      itens: itensVendidos,
-      formaPagamento: resultado.formaPagamento,
-      pagamentosExtras: resultado.pagamentos.length > 1
-          ? resultado.pagamentos
-          : const [],
+          : 'Consumo Mesa ${mesaAtual.numero}',
+      comanda: comandaTexto,
+      comentario:
+          'Mesa ${mesaAtual.numero} atendida por ${mesaAtual.atendenteNome}',
       desconto: resultado.desconto,
       acrescimo: resultado.acrescimo,
-      valor: resultado.valorFinal,
-      quitado:
-          !temPrazoMesa || valorEntradaMesa >= resultado.valorFinal - 0.005,
-      valorPago: !temPrazoMesa ? resultado.valorFinal : valorEntradaMesa,
-      dataHora: DateTime.now(),
-      status: StatusPedido.concluido,
+      valorRecebidoInformado: resultado.valorRecebido,
+      trocoInformado: resultado.troco,
       nomeVendedor: lojaAtual?.nome ?? '',
       cnpjVendedor: lojaAtual?.cnpj ?? '',
-      lojaId: lojaId,
-      comentario: 'Mesa ${mesa.numero} atendida por ${mesa.atendenteNome}',
+      agoraCustomizado: agoraRede,
     );
+    if (!resultadoMontagem.valido) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: ThemeController.currentTheme.value.cardBackgroundColor,
+          content: Text(
+            resultadoMontagem.erro ?? 'Erro ao fechar conta da mesa.',
+            style: ThemeController.currentTheme.value.getTextStyle(
+              color: ThemeController.currentTheme.value.dangerColor,
+            ),
+          ),
+        ),
+      );
+      return;
+    }
+    final pedido = resultadoMontagem.pedido!;
 
     final cpfLogado = obterCpfLogado();
     final nomeLogado = obterNomeLogado();
@@ -461,53 +501,78 @@ class GerenciadorMesasLoja {
     final novosMovimentos = <MovimentoEstoque>[];
 
     if (resultado.baixarEstoque) {
-      novosMovimentos.addAll(
-        EstoqueBaixaService.calcularMovimentosBaixa(
-          itensVendidos: itensVendidos,
-          itensCadastrados: itens,
-          motivo:
-              'Consumo Mesa ${mesa.numero} - Pedido #${formatarNumeroPedido(proximoNumero)}',
+      final perguntarBaixa = lojaAtual?.perguntarBaixaEstoqueAoVender ?? false;
+      if (perguntarBaixa) {
+        final movimentosConfirmados = await BaixaEstoqueDialog.mostrar(
+          context,
+          theme: ThemeController.currentTheme.value,
+          itensDisponiveis: itens,
+          pedido: pedido,
           cpfAutor: cpfLogado,
           nomeAutor: nomeLogado,
-        ),
-      );
+        );
+        if (movimentosConfirmados == null || !context.mounted || !estaMontado()) {
+          return;
+        }
+        novosMovimentos.addAll(movimentosConfirmados);
+      } else {
+        novosMovimentos.addAll(
+          EstoqueBaixaService.calcularMovimentosBaixa(
+            itensVendidos: itensVendidos,
+            itensCadastrados: itens,
+            motivo:
+                'Consumo Mesa ${mesaAtual.numero} - Pedido #${formatarNumeroPedido(proximoNumero)}',
+            cpfAutor: cpfLogado,
+            nomeAutor: nomeLogado,
+          ),
+        );
+      }
     }
+
+    final pedidoFinal = await VendaConcluidaDialog.mostrar(
+      context,
+      theme: ThemeController.currentTheme.value,
+      pedido: pedido,
+      configuracoesImpressora:
+          lojaAtual?.configuracoesImpressora ?? const ConfiguracoesImpressora(),
+      cliente: clienteMesa,
+    );
+    if (pedidoFinal == null || !context.mounted || !estaMontado()) return;
+
+    final mesasFinais = obterMesas();
+    final idxFinal = mesasFinais.indexWhere((m) => m.id == mesaAtual.id);
+    if (idxFinal == -1) return;
+
+    final agoraFechamentoUtc = RelogioRedeService.agora().toUtc();
+    final pedidoEfetivo = pedidoFinal.copyWith(atualizadaEm: agoraFechamentoUtc);
+    final mesaLiberada = mesasFinais[idxFinal].copyWith(
+      status: StatusMesa.livre,
+      itens: const [],
+      clienteNome: '',
+      atendenteCpf: '',
+      atendenteNome: '',
+      dataHoraAbertura: null,
+      observacoes: '',
+      atualizadaEm: agoraFechamentoUtc,
+    );
 
     final movimentosEstoque = obterMovimentos();
 
     setState(() {
-      pedidos.add(pedido);
+      pedidos.add(pedidoEfetivo);
       movimentosEstoque.addAll(novosMovimentos);
-      mesas[indice] = mesa.copyWith(
-        status: StatusMesa.livre,
-        itens: const [],
-        clienteNome: '',
-        atendenteCpf: '',
-        atendenteNome: '',
-        dataHoraAbertura: null,
-      );
+      mesasFinais[idxFinal] = mesaLiberada;
     });
 
     aoPersistir();
 
-    // Sincronização em Rede Wi-Fi
-    if (ClienteRedeLocal().conectado) {
-      ClienteRedeLocal().enviarMesa(mesas[indice], lojaId: lojaId);
-      ClienteRedeLocal().enviarPedido(pedido);
-      for (final m in novosMovimentos) {
-        ClienteRedeLocal().enviarMovimentoEstoque(m, lojaId: lojaId);
-      }
-    }
+    // Sincronização em Rede Wi-Fi (enfileira na Outbox automaticamente se offline)
+    _despacharMesaRede(mesaLiberada);
     if (ServidorRedeLocal().ativo) {
-      ServidorRedeLocal().notificarTodos({
-        'tipo': 'mesa_atualizada',
-        'lojaId': lojaId,
-        'mesa': mesas[indice].toJson(),
-      });
       ServidorRedeLocal().notificarTodos({
         'tipo': 'pedido_adicionado',
         'lojaId': lojaId,
-        'pedido': pedido.toJson(),
+        'pedido': pedidoEfetivo.toJson(),
       });
       for (final m in novosMovimentos) {
         ServidorRedeLocal().notificarTodos({
@@ -516,15 +581,23 @@ class GerenciadorMesasLoja {
           'movimento': m.toJson(),
         });
       }
+    } else {
+      ClienteRedeLocal().enviarPedido(pedidoEfetivo);
+      for (final m in novosMovimentos) {
+        ClienteRedeLocal().enviarMovimentoEstoque(m, lojaId: lojaId);
+      }
     }
 
+    final resumoFormaAcao = resultado.pagamentos.length > 1
+        ? resultado.pagamentos.map((p) => p.forma).join(' + ')
+        : resultado.formaPagamento;
     registrarAcao(
       TipoAcao.mesaFechada,
-      'Mesa "${mesa.numero}" fechada (${formatarValor(resultado.valorFinal)} via ${resultado.formaPagamento}) por $nomeLogado',
+      'Mesa "${mesaAtual.numero}" fechada (${formatarValor(resultado.valorFinal)} via $resumoFormaAcao) por $nomeLogado',
     );
     registrarAcao(
       TipoAcao.novaVenda,
-      'Nova venda #${formatarNumeroPedido(proximoNumero)} da Mesa "${mesa.numero}" (${formatarValor(resultado.valorFinal)})',
+      'Nova venda #${formatarNumeroPedido(proximoNumero)} da Mesa "${mesaAtual.numero}" (${formatarValor(resultado.valorFinal)})',
     );
     registrarAcao(
       TipoAcao.pedidoConcluido,
@@ -532,9 +605,15 @@ class GerenciadorMesasLoja {
     );
 
     for (final mov in novosMovimentos) {
+      final itemMov = itens.where((i) => i.id == mov.itemId).firstOrNull;
+      final nomeItemMov = itemMov?.nome ?? 'Item';
+      final unMov = itemMov != null
+          ? ' ${_rotuloUnidadeCurto(itemMov.unidadeBase)}'
+          : '';
       registrarAcao(
         TipoAcao.movimentoEstoqueRegistrado,
-        'Baixa de estoque: ${formatarQuantidade(mov.quantidade)} pelo fechamento da Mesa "${mesa.numero}"',
+        'Baixa de estoque: ${formatarQuantidade(mov.quantidade)}$unMov de "$nomeItemMov" '
+            'no Pedido #${formatarNumeroPedido(proximoNumero)} (Mesa "${mesaAtual.numero}")',
       );
     }
 

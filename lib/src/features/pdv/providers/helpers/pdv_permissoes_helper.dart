@@ -33,7 +33,7 @@ class PdvPermissoesHelper {
       return null;
     }
     return loja.cargosPersonalizados
-        .where((c) => c.id == membro.cargoPersonalizadoId)
+        .where((c) => !c.excluido && c.id == membro.cargoPersonalizadoId)
         .firstOrNull;
   }
 

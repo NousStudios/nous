@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import 'package:nous/src/core/services/relogio_rede_service.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/core/widgets/themed_text_field.dart';
 import 'package:nous/src/features/pdv/models/grupo_componentes_loja.dart';
@@ -201,6 +202,7 @@ class _NovoGrupoComponentesDialogState
             nome: nome,
             foto: _foto,
             itemIds: List.of(_itemIdsSelecionados),
+            atualizadaEm: RelogioRedeService.agora().toUtc(),
           )
         : GrupoComponentesLoja.novo(
             nome: nome,

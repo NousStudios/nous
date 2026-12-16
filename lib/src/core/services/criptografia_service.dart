@@ -4,6 +4,7 @@ import 'package:cryptography/cryptography.dart';
 import 'package:flutter/foundation.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:nous/src/core/services/banco_dados_service.dart';
+import 'package:nous/src/core/services/cofre_mestre_nativo_service.dart';
 
 /// Serviço soberano de criptografia assimétrica e assinaturas digitais do Nous.
 /// Implementa o padrão Ed25519 para assinaturas infalsificáveis (identidade/atestados)
@@ -23,6 +24,57 @@ class CriptografiaService {
     _cacheSegredoCompartilhado.removeWhere(
       (chave, _) => chave.startsWith('$cpfLimpo:'),
     );
+  }
+
+  static Future<String> _decifrarEMigrarChavePrivada(
+    Database db,
+    String tabela,
+    String cpfLimpo,
+    String armazenado,
+  ) async {
+    if (armazenado.isEmpty) return '';
+    final claro = await CofreMestreNativoService.decifrarChavePrivada(armazenado);
+    if (claro.isNotEmpty && !CofreMestreNativoService.ehCifrada(armazenado)) {
+      final cifrado = await CofreMestreNativoService.cifrarChavePrivada(claro);
+      if (CofreMestreNativoService.ehCifrada(cifrado)) {
+        try {
+          await db.update(
+            tabela,
+            {'chave_privada_hex': cifrado},
+            where: 'cpf = ?',
+            whereArgs: [cpfLimpo],
+          );
+        } catch (_) {}
+      }
+    }
+    return claro;
+  }
+
+  static Future<Map<String, dynamic>> _prepararMapaChaveParaExportacao(
+    Map<String, dynamic> row,
+  ) async {
+    final copia = Map<String, dynamic>.from(row);
+    final raw = copia['chave_privada_hex']?.toString() ?? '';
+    if (raw.isNotEmpty) {
+      copia['chave_privada_hex'] =
+          await CofreMestreNativoService.decifrarChavePrivada(raw);
+    }
+    return copia;
+  }
+
+  static Future<Map<String, dynamic>> _prepararMapaChaveParaPersistencia(
+    Map<String, dynamic> row,
+  ) async {
+    final copia = Map<String, dynamic>.from(row);
+    final raw = copia['chave_privada_hex']?.toString() ?? '';
+    if (raw.isNotEmpty) {
+      final claro = await CofreMestreNativoService.decifrarChavePrivada(raw);
+      if (claro.isNotEmpty) {
+        copia['chave_privada_hex'] =
+            await CofreMestreNativoService.cifrarChavePrivada(claro);
+      }
+    }
+    return copia;
   }
 
   /// Prefixo identificador de mensagens cifradas de ponta a ponta
@@ -80,13 +132,15 @@ class CriptografiaService {
 
     final pubHex = _bytesParaHex(publicKey.bytes);
     final privHex = _bytesParaHex(privateKeyBytes);
+    final privArmazenada =
+        await CofreMestreNativoService.cifrarChavePrivada(privHex);
 
     await db.insert(
       'cofre_chaves_seguras',
       {
         'cpf': cpfLimpo,
         'chave_publica_hex': pubHex,
-        'chave_privada_hex': privHex,
+        'chave_privada_hex': privArmazenada,
         'criado_em': DateTime.now().toIso8601String(),
       },
       conflictAlgorithm: ConflictAlgorithm.replace,
@@ -118,7 +172,13 @@ class CriptografiaService {
 
     if (registros.isEmpty) return null;
 
-    final privHex = registros.first['chave_privada_hex']?.toString() ?? '';
+    final privBruta = registros.first['chave_privada_hex']?.toString() ?? '';
+    final privHex = await _decifrarEMigrarChavePrivada(
+      db,
+      'cofre_chaves_seguras',
+      cpfLimpo,
+      privBruta,
+    );
     final pubHex = registros.first['chave_publica_hex']?.toString() ?? '';
     if (privHex.isEmpty || pubHex.isEmpty) return null;
 
@@ -192,13 +252,15 @@ class CriptografiaService {
 
     final pubHex = _bytesParaHex(publicKey.bytes);
     final privHex = _bytesParaHex(privateKeyBytes);
+    final privArmazenada =
+        await CofreMestreNativoService.cifrarChavePrivada(privHex);
 
     await db.insert(
       'cofre_chaves_troca',
       {
         'cpf': cpfLimpo,
         'chave_publica_hex': pubHex,
-        'chave_privada_hex': privHex,
+        'chave_privada_hex': privArmazenada,
         'criado_em': DateTime.now().toIso8601String(),
       },
       conflictAlgorithm: ConflictAlgorithm.replace,
@@ -231,7 +293,14 @@ class CriptografiaService {
       );
       if (registros.isEmpty) return null;
 
-      final minhavPrivHex = registros.first['chave_privada_hex']?.toString() ?? '';
+      final privTrocaBruta =
+          registros.first['chave_privada_hex']?.toString() ?? '';
+      final minhavPrivHex = await _decifrarEMigrarChavePrivada(
+        db,
+        'cofre_chaves_troca',
+        cpfLimpo,
+        privTrocaBruta,
+      );
       final minhaPubHex = registros.first['chave_publica_hex']?.toString() ?? '';
       if (minhavPrivHex.isEmpty || minhaPubHex.isEmpty) return null;
 
@@ -394,8 +463,12 @@ class CriptografiaService {
       'versao': 1,
       'cpf': cpfLimpo,
       'exportado_em': DateTime.now().toIso8601String(),
-      'chaves_seguras': chavesAssinatura.isNotEmpty ? chavesAssinatura.first : null,
-      'chaves_troca': chavesTroca.isNotEmpty ? chavesTroca.first : null,
+      'chaves_seguras': chavesAssinatura.isNotEmpty
+          ? await _prepararMapaChaveParaExportacao(chavesAssinatura.first)
+          : null,
+      'chaves_troca': chavesTroca.isNotEmpty
+          ? await _prepararMapaChaveParaExportacao(chavesTroca.first)
+          : null,
     };
 
     final jsonBytes = utf8.encode(jsonEncode(pacoteClaro));
@@ -474,7 +547,7 @@ class CriptografiaService {
       if (chavesSeguras != null) {
         await db.insert(
           'cofre_chaves_seguras',
-          Map<String, dynamic>.from(chavesSeguras),
+          await _prepararMapaChaveParaPersistencia(chavesSeguras),
           conflictAlgorithm: ConflictAlgorithm.replace,
         );
       }
@@ -483,7 +556,7 @@ class CriptografiaService {
       if (chavesTroca != null) {
         await db.insert(
           'cofre_chaves_troca',
-          Map<String, dynamic>.from(chavesTroca),
+          await _prepararMapaChaveParaPersistencia(chavesTroca),
           conflictAlgorithm: ConflictAlgorithm.replace,
         );
       }
@@ -523,8 +596,12 @@ class CriptografiaService {
 
       return {
         'cpf': cpfLimpo,
-        'chaves_seguras': seguras.isNotEmpty ? Map<String, dynamic>.from(seguras.first) : null,
-        'chaves_troca': troca.isNotEmpty ? Map<String, dynamic>.from(troca.first) : null,
+        'chaves_seguras': seguras.isNotEmpty
+            ? await _prepararMapaChaveParaExportacao(seguras.first)
+            : null,
+        'chaves_troca': troca.isNotEmpty
+            ? await _prepararMapaChaveParaExportacao(troca.first)
+            : null,
       };
     } catch (e) {
       debugPrint('[CriptografiaService] Erro ao exportar chaves do CPF: $e');
@@ -545,7 +622,9 @@ class CriptografiaService {
       if (chavesSeguras is Map) {
         await db.insert(
           'cofre_chaves_seguras',
-          Map<String, dynamic>.from(chavesSeguras),
+          await _prepararMapaChaveParaPersistencia(
+            Map<String, dynamic>.from(chavesSeguras),
+          ),
           conflictAlgorithm: ConflictAlgorithm.replace,
         );
       }
@@ -554,7 +633,9 @@ class CriptografiaService {
       if (chavesTroca is Map) {
         await db.insert(
           'cofre_chaves_troca',
-          Map<String, dynamic>.from(chavesTroca),
+          await _prepararMapaChaveParaPersistencia(
+            Map<String, dynamic>.from(chavesTroca),
+          ),
           conflictAlgorithm: ConflictAlgorithm.replace,
         );
       }

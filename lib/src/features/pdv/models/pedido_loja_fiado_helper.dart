@@ -26,7 +26,7 @@ List<PedidoLoja> aplicarPagamentoAPrazo(
   abertos.sort((a, b) => a.dataHora.compareTo(b.dataHora));
 
   var restante = valor;
-  final agora = dataPagamento ?? DateTime.now();
+  final agora = dataPagamento ?? RelogioRedeService.agora();
   final atualizadaEmUtc = RelogioRedeService.agora().toUtc();
   final atualizados = <String, PedidoLoja>{};
 

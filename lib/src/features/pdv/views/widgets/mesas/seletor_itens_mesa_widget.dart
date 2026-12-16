@@ -122,9 +122,11 @@ class _SeletorItensMesaWidgetState extends State<SeletorItensMesaWidget> {
 
   Widget _seletorDeCategorias() {
     final query = _pesquisaController.text.trim();
+    final categoriasAtivas =
+        widget.categoriasDisponiveis.where((c) => !c.excluido).toList();
     final categoriasFiltradas = query.isEmpty
-        ? widget.categoriasDisponiveis
-        : widget.categoriasDisponiveis
+        ? categoriasAtivas
+        : categoriasAtivas
             .where((c) => TextoUtils.contemTodasPalavrasIgnorandoAcentos(
                   c.nome,
                   query,
@@ -134,7 +136,9 @@ class _SeletorItensMesaWidgetState extends State<SeletorItensMesaWidget> {
     final itensAvulsosFiltrados = query.isEmpty
         ? <ItemLoja>[]
         : widget.itensDisponiveis
-            .where((i) => TextoUtils.contemTodasPalavrasIgnorandoAcentos(
+            .where((i) =>
+                !i.excluido &&
+                TextoUtils.contemTodasPalavrasIgnorandoAcentos(
                   i.nome,
                   query,
                 ))

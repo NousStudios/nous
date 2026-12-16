@@ -533,15 +533,14 @@ class PdvOperacoesPedidosHelper {
       ),
     );
 
-    if (ClienteRedeLocal().conectado) {
-      ClienteRedeLocal().enviarPedido(atualizado);
-    }
     if (ServidorRedeLocal().ativo) {
       ServidorRedeLocal().notificarTodos({
         'tipo': 'pedido_atualizado',
         'lojaId': lojaId,
         'pedido': atualizado.toJson(),
       });
+    } else {
+      ClienteRedeLocal().enviarPedido(atualizado);
     }
   }
 }

@@ -71,29 +71,27 @@ class PedidosAcoesHelper {
     PedidoLoja pedido, {
     String tipoEvento = 'pedido_atualizado',
   }) {
-    if (ClienteRedeLocal().conectado) {
-      ClienteRedeLocal().enviarPedido(pedido);
-    }
     if (ServidorRedeLocal().ativo) {
       ServidorRedeLocal().notificarTodos({
         'tipo': tipoEvento,
         'lojaId': lojaId,
         'pedido': pedido.toJson(),
       });
+    } else {
+      ClienteRedeLocal().enviarPedido(pedido);
     }
   }
 
   void _despacharMovimentosEstoqueRede(List<MovimentoEstoque> movimentos) {
     for (final mov in movimentos) {
-      if (ClienteRedeLocal().conectado) {
-        ClienteRedeLocal().enviarMovimentoEstoque(mov, lojaId: lojaId);
-      }
       if (ServidorRedeLocal().ativo) {
         ServidorRedeLocal().notificarTodos({
           'tipo': 'estoque_atualizado',
           'lojaId': lojaId,
           'movimento': mov.toJson(),
         });
+      } else {
+        ClienteRedeLocal().enviarMovimentoEstoque(mov, lojaId: lojaId);
       }
     }
   }
@@ -332,7 +330,10 @@ class PedidosAcoesHelper {
       if (lojaAtual != null) {
         final programadosAtualizados = lojaAtual.pedidosProgramados.map((prog) {
           if (pedido.id.startsWith('prog_${prog.id}_')) {
-            return prog.copyWith(ultimaDataGerado: agora);
+            return prog.copyWith(
+              ultimaDataGerado: agora,
+              atualizadaEm: agora.toUtc(),
+            );
           }
           return prog;
         }).toList();

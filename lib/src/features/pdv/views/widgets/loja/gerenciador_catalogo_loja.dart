@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:nous/src/core/services/relogio_rede_service.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/features/pdv/models/categoria_loja.dart';
 import 'package:nous/src/features/pdv/models/grupo_componentes_loja.dart';
@@ -106,13 +107,12 @@ class GerenciadorCatalogoLoja {
   }
 
   double saldoEstoqueDoItem(String itemId) {
-    var saldo = 0.0;
-    for (final m in obterMovimentos()) {
-      if (m.itemId == itemId) {
-        saldo += m.quantidadeComSinal;
-      }
-    }
-    return saldo;
+    final context = obterContext();
+    return context.read<PdvProvider>().obterSaldoRealItem(
+          lojaId,
+          itemId,
+          obterMovimentos(),
+        );
   }
 
   MovimentoEstoque? ultimaEntradaComCustoDoItem(String itemId) {
@@ -362,7 +362,10 @@ class GerenciadorCatalogoLoja {
     if (anterior.nome == novoNome) return;
 
     setState(() {
-      itens[indice] = anterior.copyWith(nome: novoNome);
+      itens[indice] = anterior.copyWith(
+        nome: novoNome,
+        atualizadaEm: RelogioRedeService.agora().toUtc(),
+      );
     });
     aoPersistir();
 
@@ -381,7 +384,10 @@ class GerenciadorCatalogoLoja {
     if (anterior.preco == novoPreco) return;
 
     setState(() {
-      itens[indice] = anterior.copyWith(preco: novoPreco);
+      itens[indice] = anterior.copyWith(
+        preco: novoPreco,
+        atualizadaEm: RelogioRedeService.agora().toUtc(),
+      );
     });
     aoPersistir();
 
@@ -412,8 +418,16 @@ class GerenciadorCatalogoLoja {
     );
     if (!confirmou) return;
 
+    final agoraUtc = RelogioRedeService.agora().toUtc();
     setState(() {
-      itens.removeWhere((item) => item.id == id);
+      final idxAtual = itens.indexWhere((item) => item.id == id);
+      if (idxAtual != -1) {
+        itens[idxAtual] = itens[idxAtual].copyWith(
+          excluido: true,
+          ativo: false,
+          atualizadaEm: agoraUtc,
+        );
+      }
 
       for (var i = 0; i < categorias.length; i++) {
         if (categorias[i].itemIds.contains(id)) {
@@ -421,6 +435,7 @@ class GerenciadorCatalogoLoja {
             itemIds: categorias[i].itemIds
                 .where((itemId) => itemId != id)
                 .toList(),
+            atualizadaEm: agoraUtc,
           );
         }
       }
@@ -429,6 +444,7 @@ class GerenciadorCatalogoLoja {
         if (grupos[i].itemIds.contains(id)) {
           grupos[i] = grupos[i].copyWith(
             itemIds: grupos[i].itemIds.where((itemId) => itemId != id).toList(),
+            atualizadaEm: agoraUtc,
           );
         }
       }

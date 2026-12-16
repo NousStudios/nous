@@ -1,4 +1,5 @@
 import 'package:nous/src/core/services/gerador_id.dart';
+import 'package:nous/src/core/services/relogio_rede_service.dart';
 
 class PagamentoFuncionario {
   final String id;
@@ -39,17 +40,19 @@ class PagamentoFuncionario {
     String formaPagamento = 'Dinheiro',
     bool pago = true,
   }) {
+    final agora = RelogioRedeService.agora();
     return PagamentoFuncionario(
       id: gerarIdUnico(),
       cpf: cpf,
       nome: nome,
       valor: valor,
-      dataHora: DateTime.now(),
+      dataHora: agora,
       descricao: descricao,
       cpfAutor: cpfAutor,
       nomeAutor: nomeAutor,
       formaPagamento: formaPagamento,
       pago: pago,
+      atualizadaEm: agora.toUtc(),
     );
   }
 

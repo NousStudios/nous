@@ -285,7 +285,7 @@ class AbaDadosLojaWidget extends StatelessWidget {
 
     final blocoCargos = CargosEPermissoesContainer(
       theme: theme,
-      cargosPersonalizados: lojaAtual?.cargosPersonalizados ?? const [],
+      cargosPersonalizados: lojaAtual?.cargosAtivos ?? const [],
       permissoesCargosNativos: lojaAtual?.permissoesCargosNativos ?? const {},
       podeGerenciar: possoGerenciarMembros,
       ehDonoOuSocio: ehDonoOuSocio,
@@ -304,7 +304,7 @@ class AbaDadosLojaWidget extends StatelessWidget {
       lojaId: lojaId,
       nomeLoja: lojaAtual?.nome,
       membros: membros,
-      cargosPersonalizados: lojaAtual?.cargosPersonalizados ?? const [],
+      cargosPersonalizados: lojaAtual?.cargosAtivos ?? const [],
       cpfLogado: cpfLogado,
       podeGerenciar: possoGerenciarMembros,
       ehLojaColetivaNous: ehLojaNous,

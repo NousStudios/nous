@@ -125,6 +125,8 @@ class _RelatoriosConteudoState extends State<_RelatoriosConteudo> {
   List<RegistroAcao> _acoesBanco = const [];
   bool _temMaisPedidosBanco = false;
   bool _carregandoMaisPedidos = false;
+  bool _temMaisAcoesBanco = false;
+  bool _carregandoMaisAcoes = false;
   Timer? _debounceBusca;
   static const int _tamanhoPaginaPedidos = 150;
   String? _forma;
@@ -158,6 +160,7 @@ class _RelatoriosConteudoState extends State<_RelatoriosConteudo> {
         _pedidosBanco = pedidosSqlite;
         _acoesBanco = acoesSqlite;
         _temMaisPedidosBanco = pedidosSqlite.length >= _tamanhoPaginaPedidos;
+        _temMaisAcoesBanco = acoesSqlite.length >= _tamanhoPaginaPedidos;
       });
     } catch (_) {}
   }
@@ -186,6 +189,33 @@ class _RelatoriosConteudoState extends State<_RelatoriosConteudo> {
       });
     } catch (_) {
       if (mounted) setState(() => _carregandoMaisPedidos = false);
+    }
+  }
+
+  Future<void> _carregarMaisAcoesBanco() async {
+    if (_carregandoMaisAcoes || !_temMaisAcoesBanco) return;
+    setState(() => _carregandoMaisAcoes = true);
+    try {
+      final pdv = context.read<PdvProvider>();
+      final proximas = await pdv.obterHistoricoAcoesPaginado(
+        lojaId: widget.lojaId,
+        limite: _tamanhoPaginaPedidos,
+        offset: _acoesBanco.length,
+        dataInicio: _dataInicial,
+      );
+      if (!mounted) return;
+      setState(() {
+        final mapa = <String, RegistroAcao>{
+          for (final a in _acoesBanco) a.id: a,
+          for (final a in proximas) a.id: a,
+        };
+        _acoesBanco = mapa.values.toList()
+          ..sort((a, b) => b.dataHora.compareTo(a.dataHora));
+        _temMaisAcoesBanco = proximas.length >= _tamanhoPaginaPedidos;
+        _carregandoMaisAcoes = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _carregandoMaisAcoes = false);
     }
   }
 
@@ -562,6 +592,9 @@ class _RelatoriosConteudoState extends State<_RelatoriosConteudo> {
       onExcluirPedido: _excluirPedido,
       onSalvarComentario: _salvarComentarioPedido,
       aoAbrirClientes: widget.aoAbrirClientes,
+      temMaisNoBanco: _temMaisAcoesBanco,
+      carregandoMaisNoBanco: _carregandoMaisAcoes,
+      onCarregarMaisBanco: _carregarMaisAcoesBanco,
     );
 
     return Column(

@@ -333,6 +333,31 @@ class _FinanceiroViewState extends State<FinanceiroView> {
     }
   }
 
+  Future<void> _exportarCsv(Loja loja) async {
+    if (_exportando) return;
+    setState(() => _exportando = true);
+    try {
+      final caminho = await FinanceiroAcoesHelper.exportarCsv(
+        loja: loja,
+        rotuloPeriodo: _rotuloPeriodoAtual,
+        vendasConcluidas: _vendasConcluidas,
+        todosPedidos: _todosPedidosDisponiveis(loja),
+        desde: _inicioDoPeriodo,
+        ate: _fimDoPeriodo,
+        desconsiderarQuitacoesDividas: _desconsiderarQuitacoesDividas,
+      );
+      if (!mounted) return;
+      _snack(caminho == null
+          ? 'Exportação CSV cancelada.'
+          : 'Planilha CSV salva em: $caminho');
+    } catch (e) {
+      if (!mounted) return;
+      _snack('Falha ao exportar CSV: $e');
+    } finally {
+      if (mounted) setState(() => _exportando = false);
+    }
+  }
+
   Future<void> _exportarDRE(Loja loja) async {
     if (_exportando) return;
     setState(() => _exportando = true);
@@ -450,6 +475,7 @@ class _FinanceiroViewState extends State<FinanceiroView> {
                         ),
                 onImprimir: loja == null ? null : () => _imprimir(loja),
                 onExportar: loja == null ? null : () => _exportar(loja),
+                onExportarCsv: loja == null ? null : () => _exportarCsv(loja),
               ),
               const SizedBox(height: 12),
               SeletorPeriodoFinanceiroWidget(

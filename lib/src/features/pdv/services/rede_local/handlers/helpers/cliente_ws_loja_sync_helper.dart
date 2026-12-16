@@ -13,6 +13,7 @@ import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/models/terminal_conectado_info.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:nous/src/features/pdv/services/imagem_service.dart';
+import 'package:nous/src/features/pdv/services/loja/consolidador/consolidador_lww_e_midias.dart';
 import 'package:nous/src/features/pdv/services/loja/consolidador_loja_local.dart';
 import 'package:nous/src/features/pdv/services/loja/lojas_excluidas_service.dart';
 import 'package:nous/src/features/pdv/services/loja/movimentos_repositorio_loja.dart';
@@ -40,7 +41,7 @@ class ClienteWsLojaSyncHelper {
     }
 
     if (tipo == 'cliente_atualizado') {
-      _processarCliente(dados, ctx);
+      await _processarCliente(dados, ctx);
       return true;
     }
 
@@ -50,7 +51,7 @@ class ClienteWsLojaSyncHelper {
     }
 
     if (tipo == 'mesa_atualizada') {
-      _processarMesa(dados, ctx);
+      await _processarMesa(dados, ctx);
       return true;
     }
 
@@ -392,7 +393,10 @@ class ClienteWsLojaSyncHelper {
     }
   }
 
-  static void _processarCliente(Map<String, dynamic> dados, ClienteWsContext ctx) {
+  static Future<void> _processarCliente(
+    Map<String, dynamic> dados,
+    ClienteWsContext ctx,
+  ) async {
     if (dados['cliente'] != null && ctx.pdvProvider != null) {
       final cliente = Cliente.fromJson(dados['cliente'] as Map<String, dynamic>);
       final lojaSinc = ctx.obterLojaSincronizada();
@@ -408,11 +412,17 @@ class ClienteWsLojaSyncHelper {
           final clientes = List<Cliente>.from(lojaAtual.clientesLoja);
           final idx = clientes.indexWhere((c) => c.id == cliente.id);
           if (idx != -1) {
-            clientes[idx] = cliente;
+            clientes[idx] = ConsolidadorLwwEMidias.mesclarDoisClientes(
+              clientes[idx],
+              cliente,
+            );
           } else {
             clientes.add(cliente);
           }
-          ctx.pdvProvider!.atualizarListasLoja(lojaAtual.id, clientes: clientes);
+          await ctx.pdvProvider!.atualizarListasLoja(
+            lojaAtual.id,
+            clientes: clientes,
+          );
         } finally {
           ctx.definirAplicandoAtualizacaoRemota(false);
         }
@@ -469,7 +479,7 @@ class ClienteWsLojaSyncHelper {
           } else if (!mov.excluido) {
             movs.insert(0, mov);
           }
-          ctx.pdvProvider!.atualizarListasLoja(
+          await ctx.pdvProvider!.atualizarListasLoja(
             lojaAtual.id,
             movimentosEstoque: movs,
           );
@@ -480,7 +490,10 @@ class ClienteWsLojaSyncHelper {
     }
   }
 
-  static void _processarMesa(Map<String, dynamic> dados, ClienteWsContext ctx) {
+  static Future<void> _processarMesa(
+    Map<String, dynamic> dados,
+    ClienteWsContext ctx,
+  ) async {
     if (dados['mesa'] != null && ctx.pdvProvider != null) {
       final mesaMap = dados['mesa'] as Map<String, dynamic>;
       final mesa = MesaLoja.fromJson(mesaMap);
@@ -497,15 +510,13 @@ class ClienteWsLojaSyncHelper {
         final mesas = List<MesaLoja>.from(lojaAtual.mesas);
         final idx = mesas.indexWhere((m) => m.id == mesa.id);
         if (idx != -1) {
-          mesas[idx] = (mesa.excluido || mesas[idx].excluido)
-              ? ConsolidadorLojaLocal.mesclarDuasMesas(mesas[idx], mesa)
-              : mesa;
+          mesas[idx] = ConsolidadorLojaLocal.mesclarDuasMesas(mesas[idx], mesa);
         } else {
           mesas.add(mesa);
         }
         ctx.definirAplicandoAtualizacaoRemota(true);
         try {
-          ctx.pdvProvider!.atualizarListasLoja(lojaAtual.id, mesas: mesas);
+          await ctx.pdvProvider!.atualizarListasLoja(lojaAtual.id, mesas: mesas);
         } finally {
           ctx.definirAplicandoAtualizacaoRemota(false);
         }

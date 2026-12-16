@@ -100,14 +100,15 @@ class BuscaMapaFiltrosHelper {
         lon2: lonLoja,
       );
 
-      final itensPorId = {for (final i in loja.itensLoja) i.id: i};
+      final itensAtivos = loja.itensAtivos;
+      final itensPorId = {for (final i in itensAtivos) i.id: i};
       final idsEmCategorias = <String>{};
       final idsEmGrupos = <String>{
-        for (final g in loja.gruposComponentesLoja) ...g.itemIds,
+        for (final g in loja.gruposComponentesAtivos) ...g.itemIds,
       };
 
       // 1. Produtos e Serviços combinados com Categorias (ex: Açaí + Copo de 300ml = R$ 22,00)
-      for (final categoria in loja.categoriasLoja) {
+      for (final categoria in loja.categoriasAtivas) {
         for (final itemId in categoria.itemIds) {
           final item = itensPorId[itemId];
           if (item == null) continue;
@@ -132,7 +133,7 @@ class BuscaMapaFiltrosHelper {
       }
 
       // 2. Itens avulsos ou não vinculados a categorias (oculta o que existe APENAS em Grupos de Componentes)
-      for (final item in loja.itensLoja) {
+      for (final item in itensAtivos) {
         if (item.oculto) continue;
         final apenasGrupoComponentes =
             idsEmGrupos.contains(item.id) && !idsEmCategorias.contains(item.id);

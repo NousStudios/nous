@@ -1,4 +1,5 @@
 import 'package:nous/src/core/services/gerador_id.dart';
+import 'package:nous/src/core/services/relogio_rede_service.dart';
 import 'package:nous/src/features/pdv/models/item_loja.dart';
 
 class CategoriaLoja {
@@ -10,6 +11,8 @@ class CategoriaLoja {
   final List<String> itemIds;
   final List<String> grupoIds;
   final bool ativo;
+  final DateTime? atualizadaEm;
+  final bool excluido;
 
   const CategoriaLoja({
     required this.id,
@@ -20,6 +23,8 @@ class CategoriaLoja {
     this.itemIds = const [],
     this.grupoIds = const [],
     this.ativo = true,
+    this.atualizadaEm,
+    this.excluido = false,
   });
 
   factory CategoriaLoja.nova({
@@ -40,6 +45,7 @@ class CategoriaLoja {
       itemIds: itemIds,
       grupoIds: grupoIds,
       ativo: ativo,
+      atualizadaEm: RelogioRedeService.agora().toUtc(),
     );
   }
 
@@ -51,6 +57,8 @@ class CategoriaLoja {
     List<String>? itemIds,
     List<String>? grupoIds,
     bool? ativo,
+    DateTime? atualizadaEm,
+    bool? excluido,
   }) {
     return CategoriaLoja(
       id: id,
@@ -61,6 +69,8 @@ class CategoriaLoja {
       itemIds: itemIds ?? this.itemIds,
       grupoIds: grupoIds ?? this.grupoIds,
       ativo: ativo ?? this.ativo,
+      atualizadaEm: atualizadaEm ?? this.atualizadaEm,
+      excluido: excluido ?? this.excluido,
     );
   }
 
@@ -74,6 +84,8 @@ class CategoriaLoja {
       'itemIds': itemIds,
       'grupoIds': grupoIds,
       'ativo': ativo,
+      if (atualizadaEm != null) 'atualizadaEm': atualizadaEm!.toIso8601String(),
+      if (excluido) 'excluido': true,
     };
   }
 
@@ -97,6 +109,10 @@ class CategoriaLoja {
           .map((item) => item as String)
           .toList(),
       ativo: json['ativo'] as bool? ?? true,
+      atualizadaEm: json['atualizadaEm'] != null
+          ? DateTime.tryParse(json['atualizadaEm'] as String)
+          : null,
+      excluido: json['excluido'] as bool? ?? false,
     );
   }
 }

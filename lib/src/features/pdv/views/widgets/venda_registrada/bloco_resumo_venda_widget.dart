@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
+import 'package:nous/src/core/services/relogio_rede_service.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 
@@ -318,7 +319,7 @@ class BlocoResumoVendaWidget extends StatelessWidget {
     if (pedidoAtualizado != null) {
       onPedidoAtualizado(pedidoAtualizado);
     } else {
-      final agora = DateTime.now();
+      final agora = RelogioRedeService.agora();
       final valorQuitado = pedido.valorRestante;
       final novosAbates = valorQuitado > 0.005
           ? [
@@ -337,7 +338,7 @@ class BlocoResumoVendaWidget extends StatelessWidget {
           quitado: true,
           valorPago: pedido.valor,
           pagamentosFiado: novosAbates,
-          atualizadaEm: agora,
+          atualizadaEm: agora.toUtc(),
         ),
       );
     }

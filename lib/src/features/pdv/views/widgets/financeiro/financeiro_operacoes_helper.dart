@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:nous/src/core/services/gerador_id.dart';
+import 'package:nous/src/core/utils/dinheiro_utils.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
 import 'package:nous/src/features/pdv/models/gasto_diario.dart';
@@ -218,7 +219,7 @@ class FinanceiroOperacoesHelper {
         }
       }
     }
-    return soma;
+    return DinheiroUtils.arredondarCentavos(soma);
   }
 
   /// Soma apenas as entradas reais (regime de caixa), excluindo vendas À Prazo
@@ -326,9 +327,10 @@ class FinanceiroOperacoesHelper {
     }
 
     return (
-      dinheiro: dinheiro < 0 ? 0.0 : dinheiro,
-      eletronico: eletronico < 0 ? 0.0 : eletronico,
-      aPrazo: aPrazo < 0 ? 0.0 : aPrazo,
+      dinheiro: dinheiro < 0 ? 0.0 : DinheiroUtils.arredondarCentavos(dinheiro),
+      eletronico:
+          eletronico < 0 ? 0.0 : DinheiroUtils.arredondarCentavos(eletronico),
+      aPrazo: aPrazo < 0 ? 0.0 : DinheiroUtils.arredondarCentavos(aPrazo),
     );
   }
 
@@ -387,7 +389,7 @@ class FinanceiroOperacoesHelper {
       if (!m.ehEntrada) continue;
       soma += m.custoTotal;
     }
-    return soma;
+    return DinheiroUtils.arredondarCentavos(soma);
   }
 
   /// Indica se uma despesa já teve saída efetiva de caixa (não está em aberto a prazo).
@@ -411,7 +413,7 @@ class FinanceiroOperacoesHelper {
       if (!despesaPaga(m.pago, m.formaPagamento)) continue;
       soma += m.custoTotal;
     }
-    return soma;
+    return DinheiroUtils.arredondarCentavos(soma);
   }
 
   /// Soma apenas pagamentos a trabalhadores já quitados no período.
@@ -422,7 +424,7 @@ class FinanceiroOperacoesHelper {
       if (!despesaPaga(p.pago, p.formaPagamento)) continue;
       soma += p.valor;
     }
-    return soma;
+    return DinheiroUtils.arredondarCentavos(soma);
   }
 
   /// Soma apenas gastos diários já pagos no período.
@@ -432,7 +434,7 @@ class FinanceiroOperacoesHelper {
       if (!despesaPaga(g.pago, g.formaPagamento)) continue;
       soma += g.valor;
     }
-    return soma;
+    return DinheiroUtils.arredondarCentavos(soma);
   }
 
   static Map<String, double> obterComprasPorFornecedor({

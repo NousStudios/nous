@@ -500,15 +500,19 @@ class PainelCategoriasGruposWidget extends StatelessWidget {
         final termoCategorias = pesquisaCategorias.text.trim().toLowerCase();
         final termoGrupos = pesquisaGrupos.text.trim().toLowerCase();
 
+        final categoriasAtivas = categorias.where((c) => !c.excluido).toList();
+        final gruposAtivos =
+            gruposComponentes.where((g) => !g.excluido).toList();
+
         final categoriasFiltradas = termoCategorias.isEmpty
-            ? categorias
-            : categorias
+            ? categoriasAtivas
+            : categoriasAtivas
                 .where((c) => c.nome.toLowerCase().contains(termoCategorias))
                 .toList();
 
         final gruposFiltrados = termoGrupos.isEmpty
-            ? gruposComponentes
-            : gruposComponentes
+            ? gruposAtivos
+            : gruposAtivos
                 .where((g) => g.nome.toLowerCase().contains(termoGrupos))
                 .toList();
 

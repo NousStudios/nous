@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:nous/src/core/services/relogio_rede_service.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/features/pdv/models/fornecedor.dart';
 import 'package:nous/src/features/pdv/models/item_loja.dart';
@@ -97,15 +98,14 @@ class LojaEstoqueDialogsHelper {
     });
     persistirListasLoja();
 
-    if (ClienteRedeLocal().conectado) {
-      ClienteRedeLocal().enviarMovimentoEstoque(movimento, lojaId: lojaId);
-    }
     if (ServidorRedeLocal().ativo) {
       ServidorRedeLocal().notificarTodos({
         'tipo': 'estoque_atualizado',
         'lojaId': lojaId,
         'movimento': movimento.toJson(),
       });
+    } else {
+      ClienteRedeLocal().enviarMovimentoEstoque(movimento, lojaId: lojaId);
     }
 
     final item = obterItens().firstWhere(
@@ -148,7 +148,7 @@ class LojaEstoqueDialogsHelper {
 
     final tombstone = movimento.copyWith(
       excluido: true,
-      atualizadaEm: DateTime.now().toUtc(),
+      atualizadaEm: RelogioRedeService.agora().toUtc(),
     );
     setState(() {
       obterMovimentosEstoque().removeWhere((m) => m.id == movimento.id);
@@ -156,7 +156,7 @@ class LojaEstoqueDialogsHelper {
     LojasService.gravarTombstoneMovimentoEstoque(lojaId, tombstone);
     if (ServidorRedeLocal().ativo) {
       ServidorRedeLocal().notificarTodos({
-        'tipo': 'movimento_estoque',
+        'tipo': 'estoque_atualizado',
         'lojaId': lojaId,
         'movimento': tombstone.toJson(),
       });
@@ -184,6 +184,7 @@ class LojaEstoqueDialogsHelper {
     final context = obterContext();
     EstoqueDialog.mostrar(
       context,
+      lojaId: lojaId,
       itens: obterItens(),
       movimentos: obterMovimentosEstoque(),
       podeEditar: context.read<PdvProvider>().possoEditarAbaLoja(lojaId),

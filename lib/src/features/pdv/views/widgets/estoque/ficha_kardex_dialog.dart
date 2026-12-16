@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/features/pdv/models/item_loja.dart';
 import 'package:nous/src/features/pdv/models/movimento_estoque.dart';
+import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:nous/src/core/widgets/estado_vazio_container.dart';
 import 'linha_movimento_widget.dart';
 
 /// Modal dialog com a Ficha Kardex do produto e seu histórico cronológico.
 class FichaKardexDialog extends StatefulWidget {
   final AppTheme theme;
+  final String? lojaId;
   final ItemLoja item;
   final double saldo;
   final List<MovimentoEstoque> movimentos;
@@ -17,6 +20,7 @@ class FichaKardexDialog extends StatefulWidget {
   const FichaKardexDialog({
     super.key,
     required this.theme,
+    this.lojaId,
     required this.item,
     required this.saldo,
     required this.movimentos,
@@ -41,6 +45,37 @@ class _FichaKardexDialogState extends State<FichaKardexDialog> {
     super.initState();
     _movimentos = List.of(widget.movimentos);
     _saldoAtual = widget.saldo;
+    _carregarHistoricoCompletoSqlite();
+  }
+
+  Future<void> _carregarHistoricoCompletoSqlite() async {
+    final lojaId = widget.lojaId;
+    if (lojaId == null || lojaId.isEmpty) return;
+    try {
+      final pdv = context.read<PdvProvider>();
+      final todosSqlite = await pdv.obterHistoricoMovimentosPaginado(
+        lojaId: lojaId,
+        limite: null,
+        itemId: item.id,
+      );
+      if (!mounted) return;
+      final mapa = <String, MovimentoEstoque>{
+        for (final m in todosSqlite)
+          if (m.itemId == item.id && !m.excluido) m.id: m,
+        for (final m in _movimentos)
+          if (m.itemId == item.id && !m.excluido) m.id: m,
+      };
+      final ordenados = mapa.values.toList()
+        ..sort((a, b) => b.dataHora.compareTo(a.dataHora));
+      final saldoCompleto = ordenados.fold<double>(
+        0.0,
+        (s, m) => s + m.quantidadeComSinal,
+      );
+      setState(() {
+        _movimentos = ordenados;
+        _saldoAtual = saldoCompleto;
+      });
+    } catch (_) {}
   }
 
   @override
@@ -154,7 +189,7 @@ class _FichaKardexDialogState extends State<FichaKardexDialog> {
                                   fontSize: 13,
                                   fontWeight: FontWeight.bold,
                                   color: saldo <= 0
-                                      ? Colors.redAccent
+                                      ? theme.dangerColor
                                       : theme.textColor,
                                 ),
                               ),

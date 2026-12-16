@@ -1,10 +1,12 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:nous/src/core/services/banco_dados_service.dart';
+import 'package:nous/src/core/services/cofre_mestre_nativo_service.dart';
 import 'package:nous/src/core/services/cripto_service.dart';
 import 'package:nous/src/core/services/criptografia_service.dart';
 import 'package:nous/src/core/services/preferencias_soberanas_service.dart';
@@ -120,10 +122,32 @@ class BackupService {
       mensagensChat = await db.query('mensagens_chat');
     } catch (_) {}
     try {
-      chavesSeguras = await db.query('cofre_chaves_seguras');
+      final rawSeguras = await db.query('cofre_chaves_seguras');
+      chavesSeguras = [
+        for (final r in rawSeguras)
+          {
+            ...r,
+            if ((r['chave_privada_hex']?.toString() ?? '').isNotEmpty)
+              'chave_privada_hex':
+                  await CofreMestreNativoService.decifrarChavePrivada(
+                r['chave_privada_hex'].toString(),
+              ),
+          },
+      ];
     } catch (_) {}
     try {
-      chavesTroca = await db.query('cofre_chaves_troca');
+      final rawTroca = await db.query('cofre_chaves_troca');
+      chavesTroca = [
+        for (final r in rawTroca)
+          {
+            ...r,
+            if ((r['chave_privada_hex']?.toString() ?? '').isNotEmpty)
+              'chave_privada_hex':
+                  await CofreMestreNativoService.decifrarChavePrivada(
+                r['chave_privada_hex'].toString(),
+              ),
+          },
+      ];
     } catch (_) {}
     List<Map<String, dynamic>> corridasFrete = [];
     try {
@@ -272,8 +296,14 @@ class BackupService {
       if (arquivoHoje.existsSync() && arquivoHoje.lengthSync() > 0) return;
 
       final dados = await gerarJson(incluirMidias: false);
-      final jsonStr = jsonEncode(dados);
-      await arquivoHoje.writeAsString(jsonStr);
+      final jsonStr = await Isolate.run(() => jsonEncode(dados));
+      final sink = arquivoHoje.openWrite();
+      try {
+        sink.write(jsonStr);
+        await sink.flush();
+      } finally {
+        await sink.close();
+      }
 
       final arquivos = pastaBackups
           .listSync()
@@ -294,9 +324,6 @@ class BackupService {
   }
 
   static Future<String?> exportar({String? cpfAssinante}) async {
-    final json = await gerarJson(cpfAssinante: cpfAssinante);
-    final texto = const JsonEncoder.withIndent('  ').convert(json);
-
     final agora = DateTime.now();
     String dois(int n) => n.toString().padLeft(2, '0');
     final sufixo = '${agora.year}${dois(agora.month)}${dois(agora.day)}_'
@@ -309,8 +336,19 @@ class BackupService {
     );
     if (local == null) return null;
 
+    final json = await gerarJson(cpfAssinante: cpfAssinante);
+    final texto = await Isolate.run(
+      () => const JsonEncoder.withIndent('  ').convert(json),
+    );
+
     final arquivo = File(local.path);
-    await arquivo.writeAsString(texto);
+    final sink = arquivo.openWrite();
+    try {
+      sink.write(texto);
+      await sink.flush();
+    } finally {
+      await sink.close();
+    }
     return local.path;
   }
 
@@ -608,15 +646,31 @@ class BackupService {
       }
     }
 
-    // Restauração das Chaves Criptográficas e Validações de Identidade
-    Future<void> restaurarTabela(String tabela, String chaveJson) async {
+    // Restauração das Chaves Criptográficas (cifrando com a Chave Mestra local do SO)
+    Future<void> restaurarTabela(
+      String tabela,
+      String chaveJson, {
+      bool cifrarChavePrivada = false,
+    }) async {
       final lista = json[chaveJson] as List<dynamic>? ?? const [];
       for (final item in lista) {
         if (item is Map<String, dynamic>) {
           try {
+            final dados = Map<String, dynamic>.from(item);
+            if (cifrarChavePrivada) {
+              final raw = dados['chave_privada_hex']?.toString() ?? '';
+              if (raw.isNotEmpty) {
+                final claro =
+                    await CofreMestreNativoService.decifrarChavePrivada(raw);
+                if (claro.isNotEmpty) {
+                  dados['chave_privada_hex'] =
+                      await CofreMestreNativoService.cifrarChavePrivada(claro);
+                }
+              }
+            }
             await db.insert(
               tabela,
-              Map<String, dynamic>.from(item),
+              dados,
               conflictAlgorithm: ConflictAlgorithm.ignore,
             );
           } catch (_) {}
@@ -624,8 +678,16 @@ class BackupService {
       }
     }
 
-    await restaurarTabela('cofre_chaves_seguras', 'chavesSeguras');
-    await restaurarTabela('cofre_chaves_troca', 'chavesTroca');
+    await restaurarTabela(
+      'cofre_chaves_seguras',
+      'chavesSeguras',
+      cifrarChavePrivada: true,
+    );
+    await restaurarTabela(
+      'cofre_chaves_troca',
+      'chavesTroca',
+      cifrarChavePrivada: true,
+    );
     await restaurarTabela('validacoes_identidade', 'validacoesIdentidade');
     await PreferenciasSoberanasService.importarTodas(
       json['preferenciasUsuario'] as List<dynamic>? ?? const [],

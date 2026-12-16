@@ -3,6 +3,19 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:nous/src/core/services/banco_dados_service.dart';
+import 'package:nous/src/core/services/log_diagnostico_service.dart';
+
+/// Exceção lançada quando o servidor rejeita definitivamente um evento da Outbox
+/// (ex.: HTTP 400/403/422), evitando que um *poison pill* trave a fila para sempre.
+class OutboxErroDefinitivoException implements Exception {
+  final int statusCode;
+  final String mensagem;
+
+  const OutboxErroDefinitivoException(this.statusCode, this.mensagem);
+
+  @override
+  String toString() => 'HTTP $statusCode: $mensagem';
+}
 
 /// Fila Outbox persistida em SQLite para garantir entrega confiável de eventos
 /// do PDV (`pedido`, `movimento_estoque`, `mesa`, `loja`) criados offline ou
@@ -160,6 +173,25 @@ class OutboxPdvService {
     }
   }
 
+  /// Coloca um evento definitivamente rejeitado em quarentena para não travar
+  /// o restante da fila em loops infinitos (*poison pill*).
+  static Future<void> quarentenarEvento(String id, String motivo) async {
+    if (id.isEmpty) return;
+    try {
+      final db = await _obterDb();
+      await db.rawUpdate(
+        'UPDATE outbox_eventos SET tentativas = 9999, ultimo_erro = ? WHERE id = ?',
+        ['QUARENTENA: $motivo', id],
+      );
+      await LogDiagnosticoService.registrar(
+        'OutboxPdvService',
+        'Evento $id colocado em quarentena: $motivo',
+      );
+    } catch (e) {
+      debugPrint('[OutboxPdvService] Erro ao quarentenar evento ($id): $e');
+    }
+  }
+
   /// Drena os eventos pendentes da fila utilizando o [despachante] informado.
   static Future<({int entregues, int falhas})> drenarPendentes({
     required Future<bool> Function(Map<String, dynamic> evento) despachante,
@@ -190,6 +222,9 @@ class OutboxPdvService {
             await registrarFalha(id, 'Falha no despacho ao servidor');
             falhas++;
           }
+        } on OutboxErroDefinitivoException catch (e) {
+          await quarentenarEvento(id, e.toString());
+          falhas++;
         } catch (e) {
           await registrarFalha(id, e.toString());
           falhas++;
@@ -216,8 +251,8 @@ class OutboxPdvService {
         'outbox_eventos',
         {'tentativas': 0},
         where: temLoja
-            ? 'loja_id = ? AND tentativas >= ?'
-            : 'tentativas >= ?',
+            ? "loja_id = ? AND tentativas >= ? AND (ultimo_erro IS NULL OR ultimo_erro NOT LIKE 'QUARENTENA:%')"
+            : "tentativas >= ? AND (ultimo_erro IS NULL OR ultimo_erro NOT LIKE 'QUARENTENA:%')",
         whereArgs: temLoja ? [lojaId.trim(), maxTentativas] : [maxTentativas],
       );
     } catch (e) {

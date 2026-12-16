@@ -399,7 +399,7 @@ class _ClientesConteudoState extends State<_ClientesConteudo> {
     );
     if (resultado == null) return;
 
-    _aplicarPagamento(
+    await _aplicarPagamento(
       cliente.id,
       devido,
       resultado.forma,
@@ -433,7 +433,7 @@ class _ClientesConteudoState extends State<_ClientesConteudo> {
     );
     if (resultado == null) return;
 
-    _aplicarPagamento(
+    await _aplicarPagamento(
       cliente.id,
       valor,
       resultado.forma,

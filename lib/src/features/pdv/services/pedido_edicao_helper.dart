@@ -1,13 +1,12 @@
+import 'package:nous/src/core/services/relogio_rede_service.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 
 /// Helper puro para recalcular totais, parcelas e quitação ao editar itens de um pedido.
 class PedidoEdicaoHelper {
   PedidoEdicaoHelper._();
 
-  static bool _ehPrazo(String forma) {
-    final f = forma.trim().toLowerCase();
-    return f == 'à prazo' || f == 'a prazo' || f.contains('prazo');
-  }
+  static bool _ehPrazo(String forma) =>
+      PedidoLoja.mesmaFormaPagamento(forma, 'À Prazo');
 
   static PedidoLoja aplicarEdicaoItens({
     required PedidoLoja pedidoOriginal,
@@ -77,15 +76,44 @@ class PedidoEdicaoHelper {
             ? novoValorPago >= novoTotal - 0.005
             : pedidoOriginal.quitado);
 
+    final subtotalItens =
+        itensAtualizados.fold<double>(0.0, (s, i) => s + i.subtotal);
+    final brutoAtual =
+        subtotalItens + pedidoOriginal.frete + pedidoOriginal.acrescimo;
+    final descontoAjustado = pedidoOriginal.desconto > brutoAtual
+        ? brutoAtual
+        : pedidoOriginal.desconto;
+
+    final temDinheiro = pagamentosExtrasAtualizados.isNotEmpty
+        ? pagamentosExtrasAtualizados
+            .any((p) => PedidoLoja.mesmaFormaPagamento(p.forma, 'Dinheiro'))
+        : PedidoLoja.mesmaFormaPagamento(
+            pedidoOriginal.formaPagamento,
+            'Dinheiro',
+          );
+    final novoValorRecebido = temPrazoAtualizado
+        ? entradaAtualizada
+        : (pedidoOriginal.valorRecebido > novoTotal && temDinheiro
+            ? pedidoOriginal.valorRecebido
+            : novoTotal);
+    final novoTroco = (!temPrazoAtualizado &&
+            temDinheiro &&
+            novoValorRecebido > novoTotal + 0.005)
+        ? (novoValorRecebido - novoTotal)
+        : 0.0;
+
     return pedidoOriginal.copyWith(
       itens: itensAtualizados,
       produtoNome: resumoItens,
       valor: novoTotal,
+      desconto: descontoAjustado,
       comentario: observacao,
       pagamentosExtras: pagamentosExtrasAtualizados,
+      valorRecebido: novoValorRecebido,
+      troco: novoTroco,
       valorPago: novoValorPago,
       quitado: novoQuitado,
-      atualizadaEm: DateTime.now().toUtc(),
+      atualizadaEm: RelogioRedeService.agora().toUtc(),
     );
   }
 }

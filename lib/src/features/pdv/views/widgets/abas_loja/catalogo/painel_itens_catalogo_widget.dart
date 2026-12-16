@@ -123,9 +123,10 @@ class PainelItensCatalogoWidget extends StatelessWidget {
       valueListenable: pesquisaItens,
       builder: (context, valorPesquisa, _) {
         final termoItens = valorPesquisa.text.trim().toLowerCase();
+        final itensAtivos = itens.where((i) => !i.excluido).toList();
         final itensFiltrados = termoItens.isEmpty
-            ? itens
-            : itens
+            ? itensAtivos
+            : itensAtivos
                 .where((i) => i.nome.toLowerCase().contains(termoItens))
                 .toList();
 

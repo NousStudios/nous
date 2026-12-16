@@ -140,6 +140,7 @@ class SeletoresMovimentoEstoque extends StatelessWidget {
           ),
         ),
         items: itens
+            .where((i) => !i.excluido)
             .map(
               (i) => DropdownMenuItem<ItemLoja>(
                 value: i,
@@ -223,7 +224,7 @@ class SeletoresMovimentoEstoque extends StatelessWidget {
               ),
             ),
           ),
-          ...fornecedores.map(
+          ...fornecedores.where((f) => !f.excluido).map(
             (f) => DropdownMenuItem<Fornecedor?>(
               value: f,
               child: Text(

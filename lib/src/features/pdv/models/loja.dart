@@ -201,6 +201,21 @@ class Loja {
   List<MesaLoja> get mesasAtivas =>
       mesas.where((m) => !m.excluido).toList();
 
+  List<ItemLoja> get itensAtivos =>
+      itensLoja.where((i) => !i.excluido).toList();
+
+  List<CategoriaLoja> get categoriasAtivas =>
+      categoriasLoja.where((c) => !c.excluido).toList();
+
+  List<GrupoComponentesLoja> get gruposComponentesAtivos =>
+      gruposComponentesLoja.where((g) => !g.excluido).toList();
+
+  List<Fornecedor> get fornecedoresAtivos =>
+      fornecedoresLoja.where((f) => !f.excluido).toList();
+
+  List<CargoLoja> get cargosAtivos =>
+      cargosPersonalizados.where((c) => !c.excluido).toList();
+
   List<GastoFixo> get gastosFixosAtivos =>
       gastosFixos.where((g) => !g.excluido).toList();
 
@@ -721,6 +736,10 @@ class Loja {
   /// auditorias e histórico de pedidos de terceiros.
   Loja toVisaoPublica() {
     return copyWith(
+      categoriasLoja: categoriasAtivas,
+      itensLoja: itensAtivos,
+      gruposComponentesLoja: gruposComponentesAtivos,
+      cargosPersonalizados: cargosAtivos,
       clientesLoja: const [],
       fornecedoresLoja: const [],
       pedidosLoja: const [],

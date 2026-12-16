@@ -75,7 +75,7 @@ class PdvGastosPontoHelper {
   }
 
   static Loja finalizarPonto(Loja loja, String pontoId, DateTime dataHoraSaida) {
-    final agora = DateTime.now().toUtc();
+    final agora = RelogioRedeService.agora().toUtc();
     final novos = loja.registrosPonto.map((p) {
       if (p.id == pontoId) {
         return p.copyWith(dataHoraSaida: dataHoraSaida, atualizadaEm: agora);
@@ -92,7 +92,7 @@ class PdvGastosPontoHelper {
   }
 
   static Loja quitarPagamentoFuncionario(Loja loja, String pagamentoId) {
-    final agora = DateTime.now().toUtc();
+    final agora = RelogioRedeService.agora().toUtc();
     final novos = loja.pagamentosFuncionarios.map((p) {
       if (p.id == pagamentoId) {
         return p.copyWith(pago: true, atualizadaEm: agora);
@@ -103,7 +103,7 @@ class PdvGastosPontoHelper {
   }
 
   static Loja quitarCompraEstoque(Loja loja, String movimentoId) {
-    final agora = DateTime.now().toUtc();
+    final agora = RelogioRedeService.agora().toUtc();
     final novos = loja.movimentosEstoque.map((m) {
       if (m.id == movimentoId) {
         return m.copyWith(pago: true, atualizadaEm: agora);

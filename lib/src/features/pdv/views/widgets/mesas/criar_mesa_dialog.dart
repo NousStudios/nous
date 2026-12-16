@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:nous/src/core/services/gerador_id.dart';
+import 'package:nous/src/core/services/relogio_rede_service.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/core/widgets/themed_text_field.dart';
 import 'package:nous/src/features/pdv/models/mesa_loja.dart';
@@ -89,15 +90,18 @@ class _CriarMesaDialogState extends State<CriarMesaDialog> {
       return;
     }
 
+    final agoraUtc = RelogioRedeService.agora().toUtc();
     final mesa = widget.mesaExistente != null
         ? widget.mesaExistente!.copyWith(
             numero: numero,
             descricao: _descricaoController.text.trim(),
+            atualizadaEm: agoraUtc,
           )
         : MesaLoja(
             id: gerarIdUnico(),
             numero: numero,
             descricao: _descricaoController.text.trim(),
+            atualizadaEm: agoraUtc,
           );
 
     widget.aoSalvar(mesa);
@@ -153,7 +157,7 @@ class _CriarMesaDialogState extends State<CriarMesaDialog> {
               textAlign: TextAlign.center,
               style: widget.theme.getTextStyle(
                 fontSize: 12,
-                color: Colors.redAccent,
+                color: widget.theme.dangerColor,
               ),
             ),
           ],

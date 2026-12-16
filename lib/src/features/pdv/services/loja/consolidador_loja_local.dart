@@ -41,6 +41,12 @@ class ConsolidadorLojaLocal {
       lojaLocal,
       manterItensAusentes: manterItensAusentes,
     );
+    final gruposConsolidados =
+        ConsolidadorLwwEMidias.consolidarGruposComponentes(
+      lojaNova,
+      lojaLocal,
+      manterItensAusentes: manterItensAusentes,
+    );
     final clientesConsolidados = ConsolidadorLwwEMidias.consolidarClientes(
       lojaNova,
       lojaLocal,
@@ -92,6 +98,7 @@ class ConsolidadorLojaLocal {
           logo: logoFinal,
           categoriasLoja: categoriasConsolidadas,
           itensLoja: itensConsolidados,
+          gruposComponentesLoja: gruposConsolidados,
           clientesLoja: clientesConsolidados,
           fornecedoresLoja: fornecedoresConsolidados,
           pedidosLoja: pedidosProtegidos,
@@ -335,8 +342,10 @@ class ConsolidadorLojaLocal {
       }
     }
 
-    if (!mudou) return loja;
-    return loja.copyWith(
+    final baseCompactada =
+        ConsolidadorConfigEOperacao.compactarTombstonesAntigos(loja);
+    if (!mudou) return baseCompactada;
+    return baseCompactada.copyWith(
       pedidosLoja: pedidosPodados,
       movimentosEstoque: movsPodados,
       pagamentosFuncionarios: pagsPodados,

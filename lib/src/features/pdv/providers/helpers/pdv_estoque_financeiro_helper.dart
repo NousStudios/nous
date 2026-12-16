@@ -38,12 +38,13 @@ class PdvEstoqueFinanceiroHelper {
       saldosPorItem.addAll(saldosCompletos);
     } else {
       for (final m in loja.movimentosEstoque) {
+        if (m.excluido) continue;
         saldosPorItem[m.itemId] =
             (saldosPorItem[m.itemId] ?? 0.0) + m.quantidadeComSinal;
       }
     }
 
-    final agora = DateTime.now();
+    final agora = RelogioRedeService.agora();
     final novosMovimentosEstoque = <MovimentoEstoque>[];
     saldosPorItem.forEach((itemId, saldo) {
       if (saldo != 0.0) {
@@ -57,6 +58,7 @@ class PdvEstoqueFinanceiroHelper {
             quantidade: saldo.abs(),
             custoUnitario: 0.0,
             dataHora: agora,
+            atualizadaEm: agora.toUtc(),
             motivo: 'Saldo preservado pós-reset financeiro',
             cpfAutor: autorCpf,
             nomeAutor: autorNome,
@@ -208,7 +210,8 @@ class PdvEstoqueFinanceiroHelper {
     String comentario = '',
     PedidoLoja? pedidoFallback,
     required FutureOr<void> Function(Loja) salvarEAtualizar,
-    required void Function(double valor, String motivo) registrarSuprimentoCaixa,
+    required FutureOr<void> Function(double valor, String motivo)
+        registrarSuprimentoCaixa,
     required void Function(RegistroAcao acao) registrarAcao,
   }) async {
     final res = quitarPedido(
@@ -222,50 +225,50 @@ class PdvEstoqueFinanceiroHelper {
     );
     if (res == null) return false;
 
-    void concluirPosSalvamento() {
-      if (formaRecebimento.trim().toLowerCase() == 'dinheiro' &&
-          res.valorQuitado > 0) {
-        registrarSuprimentoCaixa(
-          res.valorQuitado,
-          'Recebimento de prazo - Pedido #${res.pedidoQuitado?.numero}',
-        );
-      }
-
-      final pedidoQuitado = res.pedidoQuitado;
-      if (pedidoQuitado != null) {
-        if (ServidorRedeLocal().ativo) {
-          ServidorRedeLocal().notificarTodos({
-            'tipo': 'pedido_atualizado',
-            'lojaId': res.loja.id,
-            'pedido': pedidoQuitado.toJson(),
-          });
-        } else {
-          ClienteRedeLocal().enviarPedido(pedidoQuitado);
-        }
-      }
-
-      final obsAcao = comentario.trim().isNotEmpty
-          ? ' • Obs: "${comentario.trim()}"'
-          : '';
-      registrarAcao(
-        RegistroAcao.criarEncadeada(
-          dataHora: DateTime.now(),
-          tipo: TipoAcao.pagamentoPrazoRecebido,
-          descricao:
-              'Pedido #${res.pedidoQuitado?.numero} quitado ($formaRecebimento) - R\$ ${res.valorQuitado.toStringAsFixed(2).replaceAll('.', ',')}$obsAcao',
-          cpfAutor: autorCpf,
-          nomeAutor: autorNome,
-          emailAutor: autorEmail,
-          acoesExistentes: loja.acoes,
-        ),
-      );
-    }
-
     final salvamento = salvarEAtualizar(res.loja);
     if (salvamento is Future) {
       await salvamento;
     }
-    concluirPosSalvamento();
+
+    if (PedidoLoja.mesmaFormaPagamento(formaRecebimento, 'Dinheiro') &&
+        res.valorQuitado > 0) {
+      final suprimento = registrarSuprimentoCaixa(
+        res.valorQuitado,
+        'Recebimento de prazo - Pedido #${res.pedidoQuitado?.numero}',
+      );
+      if (suprimento is Future) {
+        await suprimento;
+      }
+    }
+
+    final pedidoQuitado = res.pedidoQuitado;
+    if (pedidoQuitado != null) {
+      if (ServidorRedeLocal().ativo) {
+        ServidorRedeLocal().notificarTodos({
+          'tipo': 'pedido_atualizado',
+          'lojaId': res.loja.id,
+          'pedido': pedidoQuitado.toJson(),
+        });
+      } else {
+        ClienteRedeLocal().enviarPedido(pedidoQuitado);
+      }
+    }
+
+    final obsAcao = comentario.trim().isNotEmpty
+        ? ' • Obs: "${comentario.trim()}"'
+        : '';
+    registrarAcao(
+      RegistroAcao.criarEncadeada(
+        dataHora: RelogioRedeService.agora(),
+        tipo: TipoAcao.pagamentoPrazoRecebido,
+        descricao:
+            'Pedido #${res.pedidoQuitado?.numero} quitado ($formaRecebimento) - R\$ ${res.valorQuitado.toStringAsFixed(2).replaceAll('.', ',')}$obsAcao',
+        cpfAutor: autorCpf,
+        nomeAutor: autorNome,
+        emailAutor: autorEmail,
+        acoesExistentes: loja.acoes,
+      ),
+    );
     return true;
   }
 }

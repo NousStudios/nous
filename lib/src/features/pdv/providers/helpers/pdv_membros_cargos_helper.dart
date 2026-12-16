@@ -1,3 +1,4 @@
+import 'package:nous/src/core/services/relogio_rede_service.dart';
 import 'package:nous/src/features/pdv/models/cargo_loja.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/membro_loja.dart';
@@ -96,15 +97,23 @@ class PdvMembrosCargosHelper {
   }
 
   static Loja atualizarCargoLoja(Loja loja, CargoLoja cargo) {
+    final cargoCarimbado = cargo.copyWith(
+      atualizadaEm: RelogioRedeService.agora().toUtc(),
+    );
     final novos = loja.cargosPersonalizados
-        .map((c) => c.id == cargo.id ? cargo : c)
+        .map((c) => c.id == cargo.id ? cargoCarimbado : c)
         .toList();
     return loja.copyWith(cargosPersonalizados: novos);
   }
 
   static Loja removerCargoLoja(Loja loja, String cargoId) {
-    final novos =
-        loja.cargosPersonalizados.where((c) => c.id != cargoId).toList();
+    final agoraUtc = RelogioRedeService.agora().toUtc();
+    final novos = loja.cargosPersonalizados.map((c) {
+      if (c.id == cargoId) {
+        return c.copyWith(excluido: true, atualizadaEm: agoraUtc);
+      }
+      return c;
+    }).toList();
     final membrosAtualizados = loja.membros.map((m) {
       if (m.cargoPersonalizadoId == cargoId) {
         return m.copyWith(limparCargoPersonalizado: true);

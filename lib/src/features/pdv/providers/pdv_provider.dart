@@ -32,6 +32,7 @@ import 'package:nous/src/features/pdv/providers/helpers/pdv_sessao_rede_helper.d
 import 'package:nous/src/features/pdv/providers/helpers/pdv_sincronizacao_dados_helper.dart';
 import 'package:nous/src/features/pdv/services/loja/consolidador_loja_local.dart';
 import 'package:nous/src/features/pdv/services/loja/lojas_excluidas_service.dart';
+import 'package:nous/src/features/pdv/services/loja/movimentos_repositorio_loja.dart';
 import 'package:nous/src/features/pdv/services/lojas_service.dart';
 
 class PdvProvider extends ChangeNotifier
@@ -91,14 +92,65 @@ class PdvProvider extends ChangeNotifier
   List<Loja> get lojasQueParticipo =>
       PdvGestaoLojaHelper.lojasQueParticipo(_lojas, _cpfAtual, idLojaColetivaNous);
 
+  final Map<String, Map<String, double>> _saldosEstoquePorLoja = {};
+  final Set<String> _saldosCarregando = {};
+
+  /// Garante que o cache leve de saldos reais (100% SQLite) da [lojaId] esteja
+  /// carregado, sem travar a UI.
+  Future<void> garantirSaldosEstoqueCarregados(
+    String lojaId, {
+    bool forcarRecarga = false,
+  }) async {
+    if (lojaId.isEmpty) return;
+    if (!forcarRecarga && _saldosEstoquePorLoja.containsKey(lojaId)) return;
+    if (!_saldosCarregando.add(lojaId)) return;
+    try {
+      final mapa = await MovimentosRepositorioLoja.calcularMapaSaldosPorLoja(
+        lojaId,
+      );
+      _saldosEstoquePorLoja[lojaId] = mapa;
+      notifyListeners();
+    } catch (_) {
+    } finally {
+      _saldosCarregando.remove(lojaId);
+    }
+  }
+
+  /// Retorna o saldo real de [itemId] na [lojaId] usando o cache SQLite quando
+  /// disponível, com fallback instantâneo para [movimentosRam] (filtrando excluídos).
+  double obterSaldoRealItem(
+    String lojaId,
+    String itemId,
+    List<MovimentoEstoque> movimentosRam,
+  ) {
+    final mapa = _saldosEstoquePorLoja[lojaId];
+    if (mapa != null) {
+      return mapa[itemId] ?? 0.0;
+    }
+    unawaited(garantirSaldosEstoqueCarregados(lojaId));
+    var saldo = 0.0;
+    for (final m in movimentosRam) {
+      if (!m.excluido && m.itemId == itemId) {
+        saldo += m.quantidadeComSinal;
+      }
+    }
+    return saldo;
+  }
+
   List<({ItemLoja item, double saldo, String lojaNome, String lojaId})>
-      get todosItensEstoqueBaixo =>
-          PdvSincronizacaoDadosHelper.itensEstoqueBaixo(_lojas);
+      get todosItensEstoqueBaixo => PdvSincronizacaoDadosHelper.itensEstoqueBaixo(
+            _lojas,
+            saldosReaisPorLoja: _saldosEstoquePorLoja,
+          );
 
   /// Retorna os itens com estoque baixo ou esgotado restritos a uma loja específica
   List<({ItemLoja item, double saldo, String lojaNome, String lojaId})>
       itensEstoqueBaixoPorLoja(String lojaId) =>
-          PdvSincronizacaoDadosHelper.itensEstoqueBaixo(_lojas, lojaId: lojaId);
+          PdvSincronizacaoDadosHelper.itensEstoqueBaixo(
+            _lojas,
+            lojaId: lojaId,
+            saldosReaisPorLoja: _saldosEstoquePorLoja,
+          );
 
   int get totalItensEstoqueBaixo => todosItensEstoqueBaixo.length;
 
@@ -164,6 +216,8 @@ class PdvProvider extends ChangeNotifier
   Future<void> entrarComCpf(String cpf) async {
     _modoVisitante = false;
     _cpfAtual = cpf;
+    _saldosEstoquePorLoja.clear();
+    _saldosCarregando.clear();
     final lojasCompletas = await PdvLojasCofreHelper.carregarLojasCompletas(cpf);
     _lojas
       ..clear()
@@ -194,6 +248,8 @@ class PdvProvider extends ChangeNotifier
     _modoVisitante = true;
     _cpfAtual = null;
     _lojas.clear();
+    _saldosEstoquePorLoja.clear();
+    _saldosCarregando.clear();
     notifyListeners();
 
     final lojasPublicas = await PdvSessaoRedeHelper.carregarLojasVisitante();
@@ -206,6 +262,8 @@ class PdvProvider extends ChangeNotifier
   }
 
   void limparSessao() {
+    _saldosEstoquePorLoja.clear();
+    _saldosCarregando.clear();
     _modoVisitante = false;
     _cpfAtual = null;
     _lojas.clear();
@@ -518,7 +576,7 @@ class PdvProvider extends ChangeNotifier
     final atualizada = _lojas[indice].copyWith(
       latitude: latitude,
       longitude: longitude,
-      dadosAtualizadosEm: DateTime.now(),
+      dadosAtualizadosEm: RelogioRedeService.agora().toUtc(),
     );
     _lojas[indice] = atualizada;
     notifyListeners();
@@ -632,6 +690,9 @@ class PdvProvider extends ChangeNotifier
     _lojas[indice] = atualizada;
     notifyListeners();
     await _enfileirarSalvamentoCofre(atualizada);
+    if (movimentosEstoque != null) {
+      unawaited(garantirSaldosEstoqueCarregados(id, forcarRecarga: true));
+    }
   }
 
   /// Exclui um pedido/serviço tanto da memória quanto do SQLite (inclusive registros

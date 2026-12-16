@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:nous/src/core/services/relogio_rede_service.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/features/delivery/models/corrida_frete.dart';
 import 'package:nous/src/features/delivery/views/dialogs/dialog_solicitar_motorista_mapa.dart';
@@ -274,7 +275,10 @@ class _VendaConcluidaConteudoState extends State<_VendaConcluidaConteudo> {
       ),
     );
     if (texto == null || !mounted) return false;
-    final atualizado = _pedidoAtual.copyWith(comentario: texto);
+    final atualizado = _pedidoAtual.copyWith(
+      comentario: texto,
+      atualizadaEm: RelogioRedeService.agora().toUtc(),
+    );
     setState(() {
       _pedidoAtual = atualizado;
       _comentarioFinalDefinido = true;

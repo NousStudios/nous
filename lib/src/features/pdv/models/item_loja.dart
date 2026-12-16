@@ -1,4 +1,5 @@
 import 'package:nous/src/core/services/gerador_id.dart';
+import 'package:nous/src/core/services/relogio_rede_service.dart';
 import 'package:nous/src/features/pdv/models/agendamento_funcionamento.dart';
 
 enum TipoItemLoja { produto, servico }
@@ -105,10 +106,14 @@ class ItemLoja {
   final bool ativo;
   final bool oculto;
   final AgendamentoFuncionamento agendamento;
+  final DateTime? atualizadaEm;
+  final bool excluido;
 
   /// Retorna `true` se o item está disponível agora (considerando agendamento automático).
-  bool get ativoEfetivo =>
-      agendamento.ativo ? agendamento.estaNoPeriodoAtivo(DateTime.now()) : ativo;
+  bool get ativoEfetivo => !excluido &&
+      (agendamento.ativo
+          ? agendamento.estaNoPeriodoAtivo(RelogioRedeService.agora())
+          : ativo);
 
   const ItemLoja({
     required this.id,
@@ -129,6 +134,8 @@ class ItemLoja {
     this.ativo = true,
     this.oculto = false,
     this.agendamento = const AgendamentoFuncionamento(),
+    this.atualizadaEm,
+    this.excluido = false,
   });
 
   factory ItemLoja.novo({
@@ -169,6 +176,7 @@ class ItemLoja {
       ativo: ativo,
       oculto: oculto,
       agendamento: agendamento,
+      atualizadaEm: RelogioRedeService.agora().toUtc(),
     );
   }
 
@@ -190,6 +198,8 @@ class ItemLoja {
     bool? ativo,
     bool? oculto,
     AgendamentoFuncionamento? agendamento,
+    DateTime? atualizadaEm,
+    bool? excluido,
   }) {
     return ItemLoja(
       id: id,
@@ -210,6 +220,8 @@ class ItemLoja {
       ativo: ativo ?? this.ativo,
       oculto: oculto ?? this.oculto,
       agendamento: agendamento ?? this.agendamento,
+      atualizadaEm: atualizadaEm ?? this.atualizadaEm,
+      excluido: excluido ?? this.excluido,
     );
   }
 
@@ -233,6 +245,8 @@ class ItemLoja {
       'ativo': ativo,
       'oculto': oculto,
       'agendamento': agendamento.toJson(),
+      if (atualizadaEm != null) 'atualizadaEm': atualizadaEm!.toIso8601String(),
+      if (excluido) 'excluido': true,
     };
   }
 
@@ -278,6 +292,10 @@ class ItemLoja {
               json['agendamento'] as Map<String, dynamic>,
             )
           : const AgendamentoFuncionamento(),
+      atualizadaEm: json['atualizadaEm'] != null
+          ? DateTime.tryParse(json['atualizadaEm'] as String)
+          : null,
+      excluido: json['excluido'] as bool? ?? false,
     );
   }
 

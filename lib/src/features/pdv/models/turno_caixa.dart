@@ -13,6 +13,8 @@ class MovimentoCaixa {
   final String motivo;
   final String autorCpf;
   final String autorNome;
+  final DateTime? atualizadaEm;
+  final bool excluido;
 
   const MovimentoCaixa({
     required this.id,
@@ -22,6 +24,8 @@ class MovimentoCaixa {
     this.motivo = '',
     this.autorCpf = '',
     this.autorNome = '',
+    this.atualizadaEm,
+    this.excluido = false,
   });
 
   factory MovimentoCaixa.novo({
@@ -31,14 +35,16 @@ class MovimentoCaixa {
     String autorCpf = '',
     String autorNome = '',
   }) {
+    final agora = RelogioRedeService.agora();
     return MovimentoCaixa(
       id: gerarIdUnico(),
-      dataHora: RelogioRedeService.agora(),
+      dataHora: agora,
       tipo: tipo,
       valor: valor,
       motivo: motivo,
       autorCpf: autorCpf,
       autorNome: autorNome,
+      atualizadaEm: agora.toUtc(),
     );
   }
 
@@ -50,6 +56,8 @@ class MovimentoCaixa {
     String? motivo,
     String? autorCpf,
     String? autorNome,
+    DateTime? atualizadaEm,
+    bool? excluido,
   }) {
     return MovimentoCaixa(
       id: id ?? this.id,
@@ -59,6 +67,8 @@ class MovimentoCaixa {
       motivo: motivo ?? this.motivo,
       autorCpf: autorCpf ?? this.autorCpf,
       autorNome: autorNome ?? this.autorNome,
+      atualizadaEm: atualizadaEm ?? this.atualizadaEm,
+      excluido: excluido ?? this.excluido,
     );
   }
 
@@ -71,6 +81,8 @@ class MovimentoCaixa {
       'motivo': motivo,
       'autorCpf': autorCpf,
       'autorNome': autorNome,
+      if (atualizadaEm != null) 'atualizadaEm': atualizadaEm!.toIso8601String(),
+      if (excluido) 'excluido': true,
     };
   }
 
@@ -85,12 +97,16 @@ class MovimentoCaixa {
 
     return MovimentoCaixa(
       id: json['id'] as String? ?? '',
-      dataHora: data ?? DateTime.now(),
+      dataHora: data ?? RelogioRedeService.agora(),
       tipo: tipo,
       valor: (json['valor'] as num?)?.toDouble() ?? 0.0,
       motivo: json['motivo'] as String? ?? '',
       autorCpf: json['autorCpf'] as String? ?? '',
       autorNome: json['autorNome'] as String? ?? '',
+      atualizadaEm: json['atualizadaEm'] != null
+          ? DateTime.tryParse(json['atualizadaEm'] as String)
+          : null,
+      excluido: json['excluido'] as bool? ?? false,
     );
   }
 }

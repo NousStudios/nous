@@ -4,6 +4,7 @@ import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/features/pdv/models/gasto_diario.dart';
 import 'package:nous/src/features/pdv/models/gasto_fixo.dart';
 import 'package:nous/src/features/pdv/models/membro_loja.dart';
+import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/views/widgets/financeiro/dialog_novo_gasto_fixo.dart';
 
 class SubcontainerGastosDoDiaWidget extends StatefulWidget {
@@ -72,7 +73,7 @@ class _SubcontainerGastosDoDiaWidgetState
       valor: valor,
       descricao: _descricaoController.text.trim(),
       formaPagamento: _formaPagamento,
-      pago: _formaPagamento != 'À Prazo',
+      pago: !PedidoLoja.mesmaFormaPagamento(_formaPagamento, 'À Prazo'),
     );
 
     widget.onAdicionarGasto(novo);

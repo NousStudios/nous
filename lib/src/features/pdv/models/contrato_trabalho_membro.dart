@@ -1,4 +1,5 @@
 import 'package:nous/src/core/services/gerador_id.dart';
+import 'package:nous/src/core/services/relogio_rede_service.dart';
 
 class ContratoTrabalhoMembro {
   final String id;
@@ -9,6 +10,8 @@ class ContratoTrabalhoMembro {
   final List<String> caminhosArquivos;
   final DateTime dataInicio;
   final String observacoes;
+  final DateTime? atualizadaEm;
+  final bool excluido;
 
   const ContratoTrabalhoMembro({
     required this.id,
@@ -19,6 +22,8 @@ class ContratoTrabalhoMembro {
     this.caminhosArquivos = const [],
     required this.dataInicio,
     this.observacoes = '',
+    this.atualizadaEm,
+    this.excluido = false,
   });
 
   factory ContratoTrabalhoMembro.novo({
@@ -30,6 +35,7 @@ class ContratoTrabalhoMembro {
     DateTime? dataInicio,
     String observacoes = '',
   }) {
+    final agora = RelogioRedeService.agora();
     return ContratoTrabalhoMembro(
       id: gerarIdUnico(),
       cpf: cpf,
@@ -37,8 +43,9 @@ class ContratoTrabalhoMembro {
       valorPadrao: valorPadrao,
       formaPagamentoPadrao: formaPagamentoPadrao,
       caminhosArquivos: caminhosArquivos,
-      dataInicio: dataInicio ?? DateTime.now(),
+      dataInicio: dataInicio ?? agora,
       observacoes: observacoes,
+      atualizadaEm: agora.toUtc(),
     );
   }
 
@@ -48,9 +55,11 @@ class ContratoTrabalhoMembro {
     String? tipoContrato,
     double? valorPadrao,
     String? formaPagamentoPadrao,
-    List<String> ? caminhosArquivos,
+    List<String>? caminhosArquivos,
     DateTime? dataInicio,
     String? observacoes,
+    DateTime? atualizadaEm,
+    bool? excluido,
   }) {
     return ContratoTrabalhoMembro(
       id: id ?? this.id,
@@ -61,6 +70,8 @@ class ContratoTrabalhoMembro {
       caminhosArquivos: caminhosArquivos ?? this.caminhosArquivos,
       dataInicio: dataInicio ?? this.dataInicio,
       observacoes: observacoes ?? this.observacoes,
+      atualizadaEm: atualizadaEm ?? this.atualizadaEm,
+      excluido: excluido ?? this.excluido,
     );
   }
 
@@ -74,6 +85,8 @@ class ContratoTrabalhoMembro {
       'caminhosArquivos': caminhosArquivos,
       'dataInicio': dataInicio.toIso8601String(),
       'observacoes': observacoes,
+      if (atualizadaEm != null) 'atualizadaEm': atualizadaEm!.toIso8601String(),
+      if (excluido) 'excluido': true,
     };
   }
 
@@ -89,9 +102,14 @@ class ContratoTrabalhoMembro {
       formaPagamentoPadrao: json['formaPagamentoPadrao'] as String? ?? 'Dinheiro',
       caminhosArquivos: caminhosArquivos,
       dataInicio: json['dataInicio'] != null
-          ? DateTime.tryParse(json['dataInicio'] as String) ?? DateTime.now()
-          : DateTime.now(),
+          ? DateTime.tryParse(json['dataInicio'] as String) ??
+              RelogioRedeService.agora()
+          : RelogioRedeService.agora(),
       observacoes: json['observacoes'] as String? ?? '',
+      atualizadaEm: json['atualizadaEm'] != null
+          ? DateTime.tryParse(json['atualizadaEm'] as String)
+          : null,
+      excluido: json['excluido'] as bool? ?? false,
     );
   }
 }

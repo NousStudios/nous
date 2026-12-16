@@ -21,11 +21,11 @@ class ItensCatalogoChatWidget {
     String? categoriaSelecionadaId,
     String termoBusca = '',
   }) {
-    final categorias = loja.categoriasLoja;
-    final grupos = loja.gruposComponentesLoja;
+    final categorias = loja.categoriasAtivas;
+    final grupos = loja.gruposComponentesAtivos;
 
     final idsEmCategorias = categorias.expand((c) => c.itemIds).toSet();
-    final todosItens = loja.itensLoja
+    final todosItens = loja.itensAtivos
         .where((i) => !i.oculto || idsEmCategorias.contains(i.id))
         .toList();
     final idsEmGrupos = grupos.expand((g) => g.itemIds).toSet();

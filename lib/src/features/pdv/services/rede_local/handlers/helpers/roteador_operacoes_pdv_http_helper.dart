@@ -457,28 +457,8 @@ class RoteadorOperacoesPdvHttpHelper {
         final idx = mesas.indexWhere((m) => m.id == mesa.id);
         MesaLoja mesaEfetiva = mesa;
         if (idx != -1) {
-          final existente = mesas[idx];
-          if (mesa.excluido || existente.excluido) {
-            mesaEfetiva =
-                ConsolidadorLojaLocal.mesclarDuasMesas(existente, mesa);
-          } else if (mesa.status == StatusMesa.livre && mesa.itens.isEmpty) {
-            mesaEfetiva = mesa;
-          } else {
-            final mapaItens = <String, ItemComandaMesa>{
-              for (final it in existente.itens) it.id: it,
-            };
-            for (final it in mesa.itens) {
-              mapaItens[it.id] = it;
-            }
-            final itensMesclados = mapaItens.values.toList()
-              ..sort((a, b) => a.dataHora.compareTo(b.dataHora));
-            mesaEfetiva = mesa.copyWith(
-              itens: itensMesclados,
-              status: itensMesclados.isNotEmpty
-                  ? StatusMesa.ocupada
-                  : mesa.status,
-            );
-          }
+          mesaEfetiva =
+              ConsolidadorLojaLocal.mesclarDuasMesas(mesas[idx], mesa);
           mesas[idx] = mesaEfetiva;
         } else {
           mesas.add(mesaEfetiva);

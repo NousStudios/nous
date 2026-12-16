@@ -14,19 +14,28 @@ class PdvSincronizacaoDadosHelper {
   static List<({ItemLoja item, double saldo, String lojaNome, String lojaId})> itensEstoqueBaixo(
     List<Loja> lojas, {
     String? lojaId,
+    Map<String, Map<String, double>>? saldosReaisPorLoja,
   }) {
     final alertas = <({ItemLoja item, double saldo, String lojaNome, String lojaId})>[];
     final lojasAlvo = lojaId != null ? lojas.where((l) => l.id == lojaId) : lojas;
 
     for (final loja in lojasAlvo) {
-      for (final item in loja.itensLoja) {
+      final mapaReal = saldosReaisPorLoja?[loja.id];
+      for (final item in loja.itensAtivos) {
         if (item.tipo == TipoItemLoja.servico) continue;
-        var saldo = 0.0;
-        var temMovimento = false;
-        for (final m in loja.movimentosEstoque) {
-          if (m.itemId == item.id) {
-            saldo += m.quantidadeComSinal;
+        double saldo = 0.0;
+        bool temMovimento = false;
+        if (mapaReal != null) {
+          if (mapaReal.containsKey(item.id)) {
+            saldo = mapaReal[item.id]!;
             temMovimento = true;
+          }
+        } else {
+          for (final m in loja.movimentosEstoque) {
+            if (!m.excluido && m.itemId == item.id) {
+              saldo += m.quantidadeComSinal;
+              temMovimento = true;
+            }
           }
         }
         if (temMovimento && saldo < 10) {

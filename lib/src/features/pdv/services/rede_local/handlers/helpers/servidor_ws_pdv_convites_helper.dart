@@ -9,6 +9,7 @@ import 'package:nous/src/features/notificacoes/services/convites_service.dart';
 import 'package:nous/src/features/pdv/models/cliente.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
+import 'package:nous/src/features/pdv/services/loja/consolidador/consolidador_lww_e_midias.dart';
 import 'package:nous/src/features/pdv/services/loja/consolidador_loja_local.dart';
 import 'package:nous/src/features/pdv/services/loja/lojas_excluidas_service.dart';
 import 'package:nous/src/features/pdv/services/lojas_service.dart';
@@ -223,17 +224,21 @@ class ServidorWsPdvConvitesHelper {
     if (lojaAtual != null) {
       final clientes = List<Cliente>.from(lojaAtual.clientesLoja);
       final idx = clientes.indexWhere((c) => c.id == cliente.id);
+      Cliente clienteEfetivo = cliente;
       if (idx != -1) {
-        clientes[idx] = cliente;
+        clienteEfetivo =
+            ConsolidadorLwwEMidias.mesclarDoisClientes(clientes[idx], cliente);
+        clientes[idx] = clienteEfetivo;
       } else {
-        clientes.add(cliente);
+        clientes.add(clienteEfetivo);
       }
-      ctx.pdvProvider!.atualizarListasLoja(lojaAtual.id, clientes: clientes);
+      await ctx.pdvProvider!
+          .atualizarListasLoja(lojaAtual.id, clientes: clientes);
 
       final payload = jsonEncode({
         'tipo': 'cliente_atualizado',
         'lojaId': lojaAtual.id,
-        'cliente': cliente.toJson(),
+        'cliente': clienteEfetivo.toJson(),
       });
       ctx.retransmitirParaOutros(payload, exceto: ws);
     }

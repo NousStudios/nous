@@ -194,7 +194,7 @@ class NovaVendaController extends ChangeNotifier {
       itensDisponiveis.where((i) => i.id == id).firstOrNull;
 
   double saldoDoItem(String itemId) => movimentosEstoque
-      .where((m) => m.itemId == itemId)
+      .where((m) => !m.excluido && m.itemId == itemId)
       .fold(0.0, (s, m) => s + m.quantidadeComSinal);
 
   CategoriaLoja? buscarCategoria(String id) =>

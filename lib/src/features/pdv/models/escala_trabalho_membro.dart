@@ -1,4 +1,5 @@
 import 'package:nous/src/core/services/gerador_id.dart';
+import 'package:nous/src/core/services/relogio_rede_service.dart';
 
 class EscalaTrabalhoMembro {
   final String id;
@@ -8,6 +9,8 @@ class EscalaTrabalhoMembro {
   final String horarioSaida; // Ex: "17:00"
   final bool ativo;
   final String observacoes;
+  final DateTime? atualizadaEm;
+  final bool excluido;
 
   const EscalaTrabalhoMembro({
     required this.id,
@@ -17,6 +20,8 @@ class EscalaTrabalhoMembro {
     this.horarioSaida = '17:00',
     this.ativo = true,
     this.observacoes = '',
+    this.atualizadaEm,
+    this.excluido = false,
   });
 
   factory EscalaTrabalhoMembro.novo({
@@ -35,6 +40,7 @@ class EscalaTrabalhoMembro {
       horarioSaida: horarioSaida,
       ativo: ativo,
       observacoes: observacoes,
+      atualizadaEm: RelogioRedeService.agora().toUtc(),
     );
   }
 
@@ -46,6 +52,8 @@ class EscalaTrabalhoMembro {
     String? horarioSaida,
     bool? ativo,
     String? observacoes,
+    DateTime? atualizadaEm,
+    bool? excluido,
   }) {
     return EscalaTrabalhoMembro(
       id: id ?? this.id,
@@ -55,6 +63,8 @@ class EscalaTrabalhoMembro {
       horarioSaida: horarioSaida ?? this.horarioSaida,
       ativo: ativo ?? this.ativo,
       observacoes: observacoes ?? this.observacoes,
+      atualizadaEm: atualizadaEm ?? this.atualizadaEm,
+      excluido: excluido ?? this.excluido,
     );
   }
 
@@ -95,6 +105,8 @@ class EscalaTrabalhoMembro {
       'horarioSaida': horarioSaida,
       'ativo': ativo,
       'observacoes': observacoes,
+      if (atualizadaEm != null) 'atualizadaEm': atualizadaEm!.toIso8601String(),
+      if (excluido) 'excluido': true,
     };
   }
 
@@ -110,6 +122,10 @@ class EscalaTrabalhoMembro {
       horarioSaida: json['horarioSaida'] as String? ?? '17:00',
       ativo: json['ativo'] as bool? ?? true,
       observacoes: json['observacoes'] as String? ?? '',
+      atualizadaEm: json['atualizadaEm'] != null
+          ? DateTime.tryParse(json['atualizadaEm'] as String)
+          : null,
+      excluido: json['excluido'] as bool? ?? false,
     );
   }
 }

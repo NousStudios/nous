@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
 import 'package:nous/src/features/pdv/models/membro_loja.dart';
+import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:nous/src/features/pdv/services/imagem_service.dart';
 
@@ -140,7 +141,7 @@ class _RegistrarPagamentoConteudoState
         valor: valor,
         descricao: _descricaoController.text.trim(),
         formaPagamento: _formaPagamento,
-        pago: _formaPagamento != 'À Prazo',
+        pago: !PedidoLoja.mesmaFormaPagamento(_formaPagamento, 'À Prazo'),
       ),
     );
   }

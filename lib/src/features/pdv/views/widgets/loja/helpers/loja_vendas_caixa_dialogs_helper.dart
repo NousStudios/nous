@@ -203,15 +203,14 @@ class LojaVendasCaixaDialogsHelper {
       aoSalvar: (novaMesa) {
         setState(() => obterMesas().add(novaMesa));
         persistirListasLoja();
-        if (ClienteRedeLocal().conectado) {
-          ClienteRedeLocal().enviarMesa(novaMesa, lojaId: lojaId);
-        }
         if (ServidorRedeLocal().ativo) {
           ServidorRedeLocal().notificarTodos({
             'tipo': 'mesa_atualizada',
             'lojaId': lojaId,
             'mesa': novaMesa.toJson(),
           });
+        } else {
+          ClienteRedeLocal().enviarMesa(novaMesa, lojaId: lojaId);
         }
         registrarAcao(
           TipoAcao.mesaCriada,

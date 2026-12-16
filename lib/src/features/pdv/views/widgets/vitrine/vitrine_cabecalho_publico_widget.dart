@@ -191,8 +191,8 @@ class VitrineCabecalhoPublicoWidget extends StatelessWidget {
                 MetricaPerfilPublico(
                   valor: () {
                     final idsEmCat =
-                        loja.categoriasLoja.expand((c) => c.itemIds).toSet();
-                    return '${loja.itensLoja.where((i) => !i.oculto || idsEmCat.contains(i.id)).length}';
+                        loja.categoriasAtivas.expand((c) => c.itemIds).toSet();
+                    return '${loja.itensAtivos.where((i) => !i.oculto || idsEmCat.contains(i.id)).length}';
                   }(),
                   rotulo: loja.rotuloContagemItensVitrine,
                 ),

@@ -114,8 +114,8 @@ class _FornecedoresConteudoState extends State<_FornecedoresConteudo> {
   @override
   void initState() {
     super.initState();
-    _fornecedores = List.of(widget.fornecedores);
-    _clientes = List.of(widget.clientes);
+    _fornecedores = widget.fornecedores.where((f) => !f.excluido).toList();
+    _clientes = widget.clientes.where((c) => !c.excluido).toList();
   }
 
   @override
@@ -123,8 +123,8 @@ class _FornecedoresConteudoState extends State<_FornecedoresConteudo> {
     super.didUpdateWidget(oldWidget);
     if (widget.fornecedores != oldWidget.fornecedores ||
         widget.clientes != oldWidget.clientes) {
-      _fornecedores = List.of(widget.fornecedores);
-      _clientes = List.of(widget.clientes);
+      _fornecedores = widget.fornecedores.where((f) => !f.excluido).toList();
+      _clientes = widget.clientes.where((c) => !c.excluido).toList();
     }
   }
 

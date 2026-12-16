@@ -165,7 +165,7 @@ class _CaixaConteudoState extends State<_CaixaConteudo> {
       final pdv = context.read<PdvProvider>();
       final turnosSqlite = await pdv.obterHistoricoTurnosPaginado(
         lojaId: lojaId,
-        limite: 150,
+        limite: null,
       );
       List<PedidoLoja> pedidosTurno = const [];
       final aberto = widget.turnoAberto;

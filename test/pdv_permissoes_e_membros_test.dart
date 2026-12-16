@@ -272,7 +272,11 @@ void main() {
       // Remove cargo_a e garante que apenas João perde o vínculo; Maria mantém cargo_b
       loja = PdvMembrosCargosHelper.removerCargoLoja(loja, 'cargo_a');
 
-      expect(loja.cargosPersonalizados.map((c) => c.id), ['cargo_b']);
+      expect(loja.cargosAtivos.map((c) => c.id), ['cargo_b']);
+      expect(
+        loja.cargosPersonalizados.firstWhere((c) => c.id == 'cargo_a').excluido,
+        isTrue,
+      );
       final joao = loja.membros.firstWhere((m) => m.cpf == '22233344455');
       final maria = loja.membros.firstWhere((m) => m.cpf == '33344455566');
       expect(joao.cargoPersonalizadoId, isNull);

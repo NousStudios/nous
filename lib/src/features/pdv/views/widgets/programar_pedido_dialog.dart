@@ -359,6 +359,17 @@ class _ProgramarPedidoDialogState extends State<ProgramarPedidoDialog> {
         );
         return;
       }
+      final subtotalItens =
+          _itensAdicionados.fold<double>(0.0, (s, i) => s + i.subtotal);
+      final brutoPedido = subtotalItens + _freteAtual + _acrescimoAtual;
+      if (_descontoAtual > brutoPedido + 0.005) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('O desconto não pode exceder o valor bruto do pedido.'),
+          ),
+        );
+        return;
+      }
       itensParaSalvar = _itensAdicionados;
       valorParaSalvar = _totalGeralPedido;
       enderecoParaSalvar = [

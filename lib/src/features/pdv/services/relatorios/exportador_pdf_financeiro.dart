@@ -192,8 +192,7 @@ class ExportadorPdfFinanceiro {
           blocos.add(pw.SizedBox(height: 6));
           double totalAPrazoPeriodo = 0;
           for (final forma in kFormasDePagamento) {
-            final lower = forma.trim().toLowerCase();
-            if (lower == 'à prazo' || lower == 'a prazo') {
+            if (PedidoLoja.mesmaFormaPagamento(forma, 'À Prazo')) {
               totalAPrazoPeriodo += entradasPorForma[forma] ?? 0;
               continue;
             }

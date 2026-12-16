@@ -8,6 +8,7 @@ import 'package:nous/src/features/pdv/views/widgets/estoque_container.dart';
 class EstoqueDialog {
   static Future<void> mostrar(
     BuildContext context, {
+    String? lojaId,
     required List<ItemLoja> itens,
     required List<MovimentoEstoque> movimentos,
     required bool podeEditar,
@@ -73,6 +74,7 @@ class EstoqueDialog {
                             padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                             child: EstoqueContainer(
                               theme: theme,
+                              lojaId: lojaId,
                               itens: itens,
                               movimentos: movimentos,
                               podeEditar: podeEditar,

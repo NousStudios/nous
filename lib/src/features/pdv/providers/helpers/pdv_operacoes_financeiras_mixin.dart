@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:nous/src/core/services/relogio_rede_service.dart';
 import 'package:nous/src/features/pdv/models/contrato_trabalho_membro.dart';
 import 'package:nous/src/features/pdv/models/escala_trabalho_membro.dart';
 import 'package:nous/src/features/pdv/models/gasto_diario.dart';
@@ -140,7 +141,7 @@ mixin PdvOperacoesFinanceirasMixin on ChangeNotifier {
     if (removido != null) {
       final tombstone = removido!.copyWith(
         excluido: true,
-        atualizadaEm: DateTime.now().toUtc(),
+        atualizadaEm: RelogioRedeService.agora().toUtc(),
       );
       LojasService.gravarTombstoneMovimentoEstoque(lojaId, tombstone);
       if (ServidorRedeLocal().ativo) {
@@ -184,7 +185,7 @@ mixin PdvOperacoesFinanceirasMixin on ChangeNotifier {
         }
         final tombstone = existente.copyWith(
           excluido: true,
-          atualizadaEm: DateTime.now().toUtc(),
+          atualizadaEm: RelogioRedeService.agora().toUtc(),
         );
         final atualizados = l.pagamentosFuncionarios
             .map((p) => p.id == pagamentoId ? tombstone : p)

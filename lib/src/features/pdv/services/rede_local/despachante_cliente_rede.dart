@@ -64,8 +64,8 @@ class DespachanteClienteRede {
       }
       return false;
     }
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 4);
     try {
-      final client = HttpClient()..connectionTimeout = const Duration(seconds: 4);
       final request = await client.postUrl(
         ResolvedorUrlRede.montarUriHttp(
           hostOuIp: ipServidor,
@@ -77,6 +77,7 @@ class DespachanteClienteRede {
       _aplicarHeaderRemetente(request, cpfRemetente);
       request.write(jsonEncode(payload));
       final response = await request.close();
+      await response.drain<void>();
       final ok = response.statusCode == HttpStatus.ok;
       if (!ok && enfileirarSeFalhar) {
         await OutboxPdvService.enfileirarEvento(
@@ -102,6 +103,8 @@ class DespachanteClienteRede {
         );
       }
       return false;
+    } finally {
+      client.close();
     }
   }
 
@@ -133,8 +136,8 @@ class DespachanteClienteRede {
       }
       return false;
     }
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 4);
     try {
-      final client = HttpClient()..connectionTimeout = const Duration(seconds: 4);
       final request = await client.postUrl(
         ResolvedorUrlRede.montarUriHttp(
           hostOuIp: ipServidor,
@@ -146,6 +149,7 @@ class DespachanteClienteRede {
       _aplicarHeaderRemetente(request, cpfRemetente);
       request.write(jsonEncode(payload));
       final response = await request.close();
+      await response.drain<void>();
       final ok = response.statusCode == HttpStatus.ok;
       if (!ok && enfileirarSeFalhar) {
         await OutboxPdvService.enfileirarEvento(
@@ -171,6 +175,8 @@ class DespachanteClienteRede {
         );
       }
       return false;
+    } finally {
+      client.close();
     }
   }
 
@@ -202,8 +208,8 @@ class DespachanteClienteRede {
       }
       return false;
     }
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 4);
     try {
-      final client = HttpClient()..connectionTimeout = const Duration(seconds: 4);
       final request = await client.postUrl(
         ResolvedorUrlRede.montarUriHttp(
           hostOuIp: ipServidor,
@@ -215,6 +221,7 @@ class DespachanteClienteRede {
       _aplicarHeaderRemetente(request, cpfRemetente);
       request.write(jsonEncode(payload));
       final response = await request.close();
+      await response.drain<void>();
       final ok = response.statusCode == HttpStatus.ok;
       if (!ok && enfileirarSeFalhar) {
         await OutboxPdvService.enfileirarEvento(
@@ -240,6 +247,8 @@ class DespachanteClienteRede {
         );
       }
       return false;
+    } finally {
+      client.close();
     }
   }
 
@@ -275,26 +284,38 @@ class DespachanteClienteRede {
 
     final client = HttpClient()
       ..connectionTimeout = Duration(seconds: entidadeTipo == 'loja' ? 15 : 5);
-    final request = await client.postUrl(
-      ResolvedorUrlRede.montarUriHttp(
-        hostOuIp: ipServidor,
-        porta: portaServidor,
-        caminho: caminho,
-      ),
-    );
-    request.headers.contentType = ContentType.json;
-    final cpfLimpo = (cpfRemetente ?? '').replaceAll(RegExp(r'\D'), '');
-    if (cpfLimpo.isNotEmpty) {
-      request.headers.set('x-cpf-remetente', cpfLimpo);
+    try {
+      final request = await client.postUrl(
+        ResolvedorUrlRede.montarUriHttp(
+          hostOuIp: ipServidor,
+          porta: portaServidor,
+          caminho: caminho,
+        ),
+      );
+      request.headers.contentType = ContentType.json;
+      final cpfLimpo = (cpfRemetente ?? '').replaceAll(RegExp(r'\D'), '');
+      if (cpfLimpo.isNotEmpty) {
+        request.headers.set('x-cpf-remetente', cpfLimpo);
+      }
+      final corpoFinal = (cpfLimpo.length == 11 &&
+              (corpo['assinaturaEd25519'] as String? ?? '').trim().isEmpty)
+          ? await AssinaturaRedeService.assinarPayload(corpo, cpfLimpo)
+          : corpo;
+      request.write(jsonEncode(corpoFinal));
+      final response = await request.close();
+      await response.drain<void>();
+      if (response.statusCode == HttpStatus.badRequest ||
+          response.statusCode == HttpStatus.forbidden ||
+          response.statusCode == HttpStatus.unprocessableEntity) {
+        throw OutboxErroDefinitivoException(
+          response.statusCode,
+          'Rejeição definitiva em $caminho',
+        );
+      }
+      return response.statusCode == HttpStatus.ok;
+    } finally {
+      client.close();
     }
-    final corpoFinal = (cpfLimpo.length == 11 &&
-            (corpo['assinaturaEd25519'] as String? ?? '').trim().isEmpty)
-        ? await AssinaturaRedeService.assinarPayload(corpo, cpfLimpo)
-        : corpo;
-    request.write(jsonEncode(corpoFinal));
-    final response = await request.close();
-    await response.drain<void>();
-    return response.statusCode == HttpStatus.ok;
   }
 
   /// Verifica se o balcão possui atualizações do sistema ou APK disponível para download
@@ -304,8 +325,8 @@ class DespachanteClienteRede {
   }) async {
     if (ipServidor == null || portaServidor == null) return;
 
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 4);
     try {
-      final client = HttpClient()..connectionTimeout = const Duration(seconds: 4);
       final uri = ResolvedorUrlRede.montarUriHttp(
         hostOuIp: ipServidor,
         porta: portaServidor,
@@ -416,6 +437,8 @@ class DespachanteClienteRede {
       }
     } catch (e) {
       debugPrint('[DespachanteClienteRede] Erro ao checar atualização local: $e');
+    } finally {
+      client.close();
     }
   }
 
@@ -427,10 +450,10 @@ class DespachanteClienteRede {
     required String cpf,
   }) async {
     if (ipServidor == null || portaServidor == null) return;
+    final ehNuvem = ResolvedorUrlRede.ehHostNuvem(ipServidor);
+    final client = HttpClient()
+      ..connectionTimeout = Duration(seconds: ehNuvem ? 12 : 5);
     try {
-      final ehNuvem = ResolvedorUrlRede.ehHostNuvem(ipServidor);
-      final client = HttpClient()
-        ..connectionTimeout = Duration(seconds: ehNuvem ? 12 : 5);
       final uri = ResolvedorUrlRede.montarUriHttp(
         hostOuIp: ipServidor,
         porta: portaServidor,
@@ -449,6 +472,8 @@ class DespachanteClienteRede {
       debugPrint('[DespachanteClienteRede] Saída da loja $lojaId notificada ao balcão com sucesso.');
     } catch (e) {
       debugPrint('[DespachanteClienteRede] Erro ao notificar saída da loja ao balcão: $e');
+    } finally {
+      client.close();
     }
   }
 
@@ -546,8 +571,8 @@ class DespachanteClienteRede {
     }
 
     if (ip != null) {
+      final client = HttpClient()..connectionTimeout = const Duration(seconds: 4);
       try {
-        final client = HttpClient()..connectionTimeout = const Duration(seconds: 4);
         final uri = ResolvedorUrlRede.montarUriHttp(
           hostOuIp: ip,
           porta: porta,
@@ -557,11 +582,14 @@ class DespachanteClienteRede {
         req.headers.contentType = ContentType.json;
         req.write(jsonEncode(dadosEnvio));
         final resp = await req.close();
+        await resp.drain<void>();
         if (resp.statusCode == HttpStatus.ok) {
           return true;
         }
       } catch (e) {
         debugPrint('[DespachanteClienteRede] Erro ao enviar mensagem de chat via REST: $e');
+      } finally {
+        client.close();
       }
     }
     return false;

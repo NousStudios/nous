@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
+import 'package:nous/src/core/utils/texto_utils.dart';
 import 'package:nous/src/core/widgets/themed_switch.dart';
 import 'package:nous/src/features/pdv/models/cliente.dart';
 import 'package:nous/src/features/pdv/models/mesa_loja.dart';
@@ -7,6 +8,7 @@ import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/views/widgets/mesas/cadastro_cliente_rapido_mesa_dialog.dart';
 import 'package:nous/src/features/pdv/views/widgets/mesas/painel_ajustes_totais_mesa_widget.dart';
 import 'package:nous/src/features/pdv/views/widgets/mesas/painel_dividir_pagamento_mesa_widget.dart';
+import 'package:nous/src/features/pdv/views/widgets/mesas/painel_troco_mesa_widget.dart';
 
 String _valorFormatado(double valor) =>
     'R\$ ${valor.toStringAsFixed(2).replaceAll('.', ',')}';
@@ -26,6 +28,8 @@ class ResultadoFechamentoMesa {
   final double desconto;
   final double acrescimo;
   final double valorFinal;
+  final double valorRecebido;
+  final double troco;
   final bool baixarEstoque;
   final String? clienteId;
   final String? clienteNome;
@@ -36,6 +40,8 @@ class ResultadoFechamentoMesa {
     this.desconto = 0,
     this.acrescimo = 0,
     required this.valorFinal,
+    this.valorRecebido = 0,
+    this.troco = 0,
     required this.baixarEstoque,
     this.clienteId,
     this.clienteNome,
@@ -65,7 +71,6 @@ class FecharContaMesaDialog extends StatefulWidget {
   }) {
     return showDialog<ResultadoFechamentoMesa>(
       context: context,
-      barrierColor: Colors.black.withValues(alpha: 0.5),
       builder: (context) {
         return Dialog(
           backgroundColor: theme.cardBackgroundColor,
@@ -96,9 +101,11 @@ class _FecharContaMesaDialogState extends State<FecharContaMesaDialog> {
   String _formaPagamento = 'Dinheiro';
   bool _baixarEstoque = true;
   bool _dividirPagamento = false;
+  bool _concluindo = false;
 
   final _descontoController = TextEditingController();
   final _acrescimoController = TextEditingController();
+  final _valorRecebidoController = TextEditingController();
 
   final _valorParcialController = TextEditingController();
   String _formaParcial = 'Dinheiro';
@@ -108,9 +115,16 @@ class _FecharContaMesaDialogState extends State<FecharContaMesaDialog> {
   void dispose() {
     _descontoController.dispose();
     _acrescimoController.dispose();
+    _valorRecebidoController.dispose();
     _valorParcialController.dispose();
     super.dispose();
   }
+
+  bool _ehDinheiro(String forma) =>
+      PedidoLoja.mesmaFormaPagamento(forma, 'Dinheiro');
+
+  bool _ehAPrazo(String forma) =>
+      PedidoLoja.mesmaFormaPagamento(forma, 'À Prazo');
 
   double get _totalBase => widget.mesa.totalAcumulado;
 
@@ -124,17 +138,53 @@ class _FecharContaMesaDialogState extends State<FecharContaMesaDialog> {
     return double.tryParse(t) ?? 0;
   }
 
+  double get _totalBruto => _totalBase + _acrescimo;
+
   double get _totalFinal {
-    final v = _totalBase - _desconto + _acrescimo;
+    final v = _totalBruto - _desconto;
     return v < 0 ? 0 : v;
+  }
+
+  double get _valorRecebidoUnicoInformado {
+    final t = _valorRecebidoController.text.trim().replaceAll(',', '.');
+    return double.tryParse(t) ?? 0;
+  }
+
+  double get _trocoUnico {
+    if (!_ehDinheiro(_formaPagamento)) return 0;
+    final informado = _valorRecebidoUnicoInformado;
+    if (informado <= _totalFinal + 0.005) return 0;
+    return informado - _totalFinal;
   }
 
   double get _totalPagoDividido =>
       _pagamentosParciais.fold<double>(0, (soma, p) => soma + p.valor);
 
+  double get _totalDinheiroDividido => _pagamentosParciais
+      .where((p) => _ehDinheiro(p.forma))
+      .fold<double>(0, (soma, p) => soma + p.valor);
+
+  double get _trocoDividido {
+    if (_totalDinheiroDividido <= 0) return 0;
+    final excesso = _totalPagoDividido - _totalFinal;
+    return excesso > 0.005 ? excesso : 0;
+  }
+
   double get _restantePagar {
     final r = _totalFinal - _totalPagoDividido;
     return r < 0.005 ? 0 : r;
+  }
+
+  void _mostrarAvisoErro(String mensagem) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        backgroundColor: widget.theme.cardBackgroundColor,
+        content: Text(
+          mensagem,
+          style: widget.theme.getTextStyle(color: widget.theme.dangerColor),
+        ),
+      ),
+    );
   }
 
   void _aplicarDezPorCento() {
@@ -150,15 +200,15 @@ class _FecharContaMesaDialogState extends State<FecharContaMesaDialog> {
     final valor = double.tryParse(texto);
     if (valor == null || valor <= 0) return;
 
-    if (valor > _restantePagar + 0.005) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          backgroundColor: widget.theme.cardBackgroundColor,
-          content: Text(
-            'O valor excede o saldo restante a pagar.',
-            style: widget.theme.getTextStyle(color: widget.theme.dangerColor),
-          ),
-        ),
+    if (_ehAPrazo(_formaParcial) &&
+        _pagamentosParciais.any((p) => _ehAPrazo(p.forma))) {
+      _mostrarAvisoErro('Já existe uma parcela À Prazo adicionada.');
+      return;
+    }
+
+    if (!_ehDinheiro(_formaParcial) && valor > _restantePagar + 0.005) {
+      _mostrarAvisoErro(
+        'Somente pagamento em Dinheiro pode exceder o saldo para gerar troco.',
       );
       return;
     }
@@ -182,13 +232,36 @@ class _FecharContaMesaDialogState extends State<FecharContaMesaDialog> {
   }
 
   Future<void> _concluirFechamento() async {
+    if (_concluindo) return;
+    setState(() => _concluindo = true);
+    try {
+      await _executarFechamento();
+    } finally {
+      if (mounted) setState(() => _concluindo = false);
+    }
+  }
+
+  Future<void> _executarFechamento() async {
+    if (_desconto > _totalBruto + 0.005) {
+      _mostrarAvisoErro(
+        'O desconto (${_valorFormatado(_desconto)}) não pode exceder o valor bruto da conta (${_valorFormatado(_totalBruto)}).',
+      );
+      return;
+    }
+
+    if (!_dividirPagamento &&
+        _ehDinheiro(_formaPagamento) &&
+        _valorRecebidoController.text.trim().isNotEmpty &&
+        _valorRecebidoUnicoInformado + 0.005 < _totalFinal) {
+      _mostrarAvisoErro(
+        'O valor recebido em dinheiro (${_valorFormatado(_valorRecebidoUnicoInformado)}) é menor que o total (${_valorFormatado(_totalFinal)}).',
+      );
+      return;
+    }
+
     final temAPrazo = _dividirPagamento
-        ? _pagamentosParciais.any((p) {
-            final f = p.forma.trim().toLowerCase();
-            return f == 'à prazo' || f == 'a prazo';
-          })
-        : (_formaPagamento.trim().toLowerCase() == 'à prazo' ||
-            _formaPagamento.trim().toLowerCase() == 'a prazo');
+        ? _pagamentosParciais.any((p) => _ehAPrazo(p.forma))
+        : _ehAPrazo(_formaPagamento);
 
     String? clienteIdFinal;
     String? clienteNomeFinal = widget.mesa.clienteNome;
@@ -197,15 +270,16 @@ class _FecharContaMesaDialogState extends State<FecharContaMesaDialog> {
       final nomeAtual = clienteNomeFinal.trim();
       Cliente? clienteCadastrado;
       if (nomeAtual.isNotEmpty) {
+        final nomeNorm = TextoUtils.normalizarParaBusca(nomeAtual);
         clienteCadastrado = widget.clientes.where((c) {
-          return c.nome.trim().toLowerCase() == nomeAtual.toLowerCase();
+          return !c.excluido &&
+              TextoUtils.normalizarParaBusca(c.nome) == nomeNorm;
         }).firstOrNull;
       }
 
       if (clienteCadastrado == null) {
         final novoCliente = await showDialog<Cliente>(
           context: context,
-          barrierColor: Colors.black.withValues(alpha: 0.5),
           builder: (dialogCtx) {
             return CadastroClienteRapidoMesaDialog(
               theme: widget.theme,
@@ -217,14 +291,8 @@ class _FecharContaMesaDialogState extends State<FecharContaMesaDialog> {
 
         if (novoCliente == null) {
           if (!mounted) return;
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              backgroundColor: widget.theme.cardBackgroundColor,
-              content: Text(
-                'Venda à prazo cancelada: é necessário cadastrar o cliente.',
-                style: widget.theme.getTextStyle(color: widget.theme.dangerColor),
-              ),
-            ),
+          _mostrarAvisoErro(
+            'Venda à prazo cancelada: é necessário cadastrar o cliente.',
           );
           return;
         }
@@ -244,46 +312,54 @@ class _FecharContaMesaDialogState extends State<FecharContaMesaDialog> {
 
     if (_dividirPagamento) {
       if (_restantePagar > 0.005) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            backgroundColor: widget.theme.cardBackgroundColor,
-            content: Text(
-              'Ainda restam ${_valorFormatado(_restantePagar)} a serem quitados.',
-              style: widget.theme.getTextStyle(color: widget.theme.dangerColor),
-            ),
-          ),
+        _mostrarAvisoErro(
+          'Ainda restam ${_valorFormatado(_restantePagar)} a serem quitados.',
         );
         return;
       }
 
-      if (_totalPagoDividido > _totalFinal + 0.005) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            backgroundColor: widget.theme.cardBackgroundColor,
-            content: Text(
-              'A soma dos pagamentos (${_valorFormatado(_totalPagoDividido)}) excede o total da conta (${_valorFormatado(_totalFinal)}). Ajuste os valores adicionados.',
-              style: widget.theme.getTextStyle(color: widget.theme.dangerColor),
-            ),
-          ),
-        );
-        return;
+      final excesso = _totalPagoDividido - _totalFinal;
+      if (excesso > 0.005) {
+        if (_totalDinheiroDividido <= 0 ||
+            excesso > _totalDinheiroDividido + 0.005) {
+          _mostrarAvisoErro(
+            'A soma dos pagamentos (${_valorFormatado(_totalPagoDividido)}) excede o total da conta (${_valorFormatado(_totalFinal)}) sem cobertura em dinheiro para troco.',
+          );
+          return;
+        }
       }
+
+      final valorPagoNaoPrazo = _pagamentosParciais
+          .where((p) => !_ehAPrazo(p.forma))
+          .fold<double>(0.0, (s, p) => s + p.valor);
 
       Navigator.of(context).pop(
         ResultadoFechamentoMesa(
-          formaPagamento: _pagamentosParciais.isNotEmpty
+          formaPagamento: _pagamentosParciais.length == 1
               ? _pagamentosParciais.first.forma
-              : 'Dinheiro',
-          pagamentos: _pagamentosParciais,
+              : '',
+          pagamentos: List<PagamentoParcial>.from(_pagamentosParciais),
           desconto: _desconto,
           acrescimo: _acrescimo,
           valorFinal: _totalFinal,
+          valorRecebido: valorPagoNaoPrazo,
+          troco: _trocoDividido,
           baixarEstoque: _baixarEstoque,
           clienteId: clienteIdFinal,
           clienteNome: clienteNomeFinal,
         ),
       );
     } else {
+      final double valorRecebidoFinal;
+      if (_ehAPrazo(_formaPagamento)) {
+        valorRecebidoFinal = 0.0;
+      } else if (_ehDinheiro(_formaPagamento) &&
+          _valorRecebidoController.text.trim().isNotEmpty) {
+        valorRecebidoFinal = _valorRecebidoUnicoInformado;
+      } else {
+        valorRecebidoFinal = _totalFinal;
+      }
+
       Navigator.of(context).pop(
         ResultadoFechamentoMesa(
           formaPagamento: _formaPagamento,
@@ -293,6 +369,8 @@ class _FecharContaMesaDialogState extends State<FecharContaMesaDialog> {
           desconto: _desconto,
           acrescimo: _acrescimo,
           valorFinal: _totalFinal,
+          valorRecebido: valorRecebidoFinal,
+          troco: _trocoUnico,
           baixarEstoque: _baixarEstoque,
           clienteId: clienteIdFinal,
           clienteNome: clienteNomeFinal,
@@ -514,6 +592,16 @@ class _FecharContaMesaDialogState extends State<FecharContaMesaDialog> {
                 ),
               ),
             ),
+            if (_ehDinheiro(_formaPagamento)) ...[
+              const SizedBox(height: 10),
+              PainelTrocoMesaWidget(
+                theme: theme,
+                valorRecebidoController: _valorRecebidoController,
+                totalFinal: _totalFinal,
+                troco: _trocoUnico,
+                onAlterado: () => setState(() {}),
+              ),
+            ],
           ] else ...[
             PainelDividirPagamentoMesaWidget(
               theme: theme,
@@ -521,6 +609,7 @@ class _FecharContaMesaDialogState extends State<FecharContaMesaDialog> {
               pagamentosParciais: _pagamentosParciais,
               totalPagoDividido: _totalPagoDividido,
               restantePagar: _restantePagar,
+              troco: _trocoDividido,
               formaParcial: _formaParcial,
               onFormaParcialAlterada: (nova) =>
                   setState(() => _formaParcial = nova),
@@ -608,7 +697,7 @@ class _FecharContaMesaDialogState extends State<FecharContaMesaDialog> {
                 RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
               ),
             ),
-            onPressed: _concluirFechamento,
+            onPressed: _concluindo ? null : _concluirFechamento,
             child: Text(
               'Concluir Venda e Liberar Mesa',
               style: theme.getTextStyle(

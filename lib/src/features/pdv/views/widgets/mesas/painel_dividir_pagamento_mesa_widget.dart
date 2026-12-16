@@ -13,6 +13,7 @@ class PainelDividirPagamentoMesaWidget extends StatelessWidget {
   final List<PagamentoParcial> pagamentosParciais;
   final double totalPagoDividido;
   final double restantePagar;
+  final double troco;
   final String formaParcial;
   final ValueChanged<String> onFormaParcialAlterada;
   final TextEditingController valorParcialController;
@@ -26,6 +27,7 @@ class PainelDividirPagamentoMesaWidget extends StatelessWidget {
     required this.pagamentosParciais,
     required this.totalPagoDividido,
     required this.restantePagar,
+    this.troco = 0,
     required this.formaParcial,
     required this.onFormaParcialAlterada,
     required this.valorParcialController,
@@ -60,12 +62,14 @@ class PainelDividirPagamentoMesaWidget extends StatelessWidget {
               Text(
                 restantePagar > 0.005
                     ? 'Falta: ${_valorFormatado(restantePagar)}'
-                    : 'Conta Quitada!',
+                    : (troco > 0.005
+                        ? 'Troco: ${_valorFormatado(troco)}'
+                        : 'Conta Quitada!'),
                 style: theme.getTextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.bold,
                   color: restantePagar > 0.005
-                      ? Colors.redAccent
+                      ? theme.dangerColor
                       : theme.textColor,
                 ),
               ),

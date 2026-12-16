@@ -71,6 +71,9 @@ class PdvPedidosProgramadosHelper {
                   status: p.status,
                   quitado: novoQuitado,
                   valorPago: novoValorPago,
+                  valorRecebido: p.valorRecebido,
+                  troco: p.troco,
+                  pagamentosExtras: p.pagamentosExtras,
                   pagamentosFiado: p.pagamentosFiado,
                   corridaFreteId: p.corridaFreteId,
                   entregadorNome: p.entregadorNome,
@@ -282,12 +285,22 @@ class PdvPedidosProgramadosHelper {
           );
           novosPedidosLoja.insert(0, novoPedido);
           pedidosGerados.add(novoPedido);
-          novosProgramados.add(prog.copyWith(ultimaDataGerado: agora));
+          novosProgramados.add(
+            prog.copyWith(
+              ultimaDataGerado: agora,
+              atualizadaEm: agora.toUtc(),
+            ),
+          );
           alterou = true;
           continue;
         } else if ((jaExisteHoje || jaGeradoHoje) &&
             (prog.ultimaDataGerado == null || !jaGeradoHoje)) {
-          novosProgramados.add(prog.copyWith(ultimaDataGerado: agora));
+          novosProgramados.add(
+            prog.copyWith(
+              ultimaDataGerado: agora,
+              atualizadaEm: agora.toUtc(),
+            ),
+          );
           alterou = true;
           continue;
         }
@@ -328,8 +341,7 @@ class PdvPedidosProgramadosHelper {
           'lojaId': lojaId,
           'pedido': novo.toJson(),
         });
-      }
-      if (ClienteRedeLocal().conectado) {
+      } else {
         ClienteRedeLocal().enviarPedido(novo);
       }
     }

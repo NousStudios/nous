@@ -46,6 +46,7 @@ class BancoDadosService {
     }
 
     final caminhoDb = p.join(caminhoPasta, 'nous.db');
+    await _garantirBackupSegurancaDiario(caminhoDb);
 
     final banco = await databaseFactory.openDatabase(
       caminhoDb,
@@ -95,6 +96,19 @@ class BancoDadosService {
     return banco;
   }
 
+  static Future<void> _garantirBackupSegurancaDiario(String caminhoDb) async {
+    try {
+      final arquivoDb = File(caminhoDb);
+      if (!arquivoDb.existsSync() || arquivoDb.lengthSync() == 0) return;
+      final arquivoBak = File('$caminhoDb.bak');
+      final deveAtualizar = !arquivoBak.existsSync() ||
+          DateTime.now().difference(arquivoBak.lastModifiedSync()).inHours >= 24;
+      if (deveAtualizar) {
+        await arquivoDb.copy(arquivoBak.path);
+      }
+    } catch (_) {}
+  }
+
   static void _executarManutencaoEmSegundoPlano(Database banco) {
     Future.delayed(const Duration(seconds: 20), () async {
       try {
@@ -140,9 +154,13 @@ class BancoDadosService {
         ? integridadeRes.first.values.first?.toString() ?? 'ok'
         : 'ok';
 
-    // 2. Checkpoint do WAL (evita bloqueio global de VACUUM em bancos grandes)
+    // 2. Checkpoint do WAL (PASSIVE em background para nunca travar o caixa; TRUNCATE se forçado)
     try {
-      await database.rawQuery('PRAGMA wal_checkpoint(TRUNCATE);');
+      await database.rawQuery(
+        forcar
+            ? 'PRAGMA wal_checkpoint(TRUNCATE);'
+            : 'PRAGMA wal_checkpoint(PASSIVE);',
+      );
     } catch (_) {}
 
     // 3. Otimização dos índices e tabelas
@@ -206,11 +224,15 @@ class BancoDadosService {
         tipo TEXT NOT NULL,
         data_hora TEXT NOT NULL,
         custo_total REAL NOT NULL,
+        quantidade_assinada REAL,
+        excluido INTEGER NOT NULL DEFAULT 0,
         dados_json TEXT NOT NULL
       );
     ''');
     await db.execute(
         'CREATE INDEX IF NOT EXISTS idx_estoque_loja_data ON movimentos_estoque (loja_id, data_hora DESC);');
+    await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_estoque_loja_item_excluido ON movimentos_estoque (loja_id, excluido, item_id);');
 
     await db.execute('''
       CREATE TABLE IF NOT EXISTS pagamentos_funcionarios (
@@ -547,6 +569,53 @@ class BancoDadosService {
           }
         }
       });
+    } catch (_) {}
+
+    // Migração idempotente de colunas agregáveis em movimentos_estoque para SUM SQL
+    try {
+      final colunas = await db.rawQuery('PRAGMA table_info(movimentos_estoque);');
+      final nomes = colunas.map((c) => c['name']?.toString() ?? '').toSet();
+      if (!nomes.contains('quantidade_assinada')) {
+        await db.execute(
+          'ALTER TABLE movimentos_estoque ADD COLUMN quantidade_assinada REAL;',
+        );
+      }
+      if (!nomes.contains('excluido')) {
+        await db.execute(
+          'ALTER TABLE movimentos_estoque ADD COLUMN excluido INTEGER NOT NULL DEFAULT 0;',
+        );
+      }
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_estoque_loja_item_excluido '
+        'ON movimentos_estoque (loja_id, excluido, item_id);',
+      );
+      final pendentes = await db.query(
+        'movimentos_estoque',
+        columns: ['id', 'tipo', 'dados_json'],
+        where: 'quantidade_assinada IS NULL',
+      );
+      if (pendentes.isNotEmpty) {
+        await db.transaction((txn) async {
+          for (final r in pendentes) {
+            try {
+              final mapa =
+                  jsonDecode(r['dados_json'] as String) as Map<String, dynamic>;
+              final qtd = (mapa['quantidade'] as num?)?.toDouble() ?? 0.0;
+              final tipoStr =
+                  (r['tipo'] as String?) ?? (mapa['tipo'] as String?) ?? '';
+              final ehEntrada = tipoStr == 'entrada' || tipoStr == 'ajuste';
+              final signed = ehEntrada ? qtd : -qtd;
+              final exc = (mapa['excluido'] as bool? ?? false) ? 1 : 0;
+              await txn.update(
+                'movimentos_estoque',
+                {'quantidade_assinada': signed, 'excluido': exc},
+                where: 'id = ?',
+                whereArgs: [r['id']],
+              );
+            } catch (_) {}
+          }
+        });
+      }
     } catch (_) {}
   }
 

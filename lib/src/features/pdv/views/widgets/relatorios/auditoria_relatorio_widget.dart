@@ -29,6 +29,9 @@ class AuditoriaRelatorioWidget extends StatefulWidget {
   final void Function(String pedidoId, DadosComentario dados)?
       onSalvarComentario;
   final void Function(String clienteId)? aoAbrirClientes;
+  final bool temMaisNoBanco;
+  final bool carregandoMaisNoBanco;
+  final Future<void> Function()? onCarregarMaisBanco;
 
   const AuditoriaRelatorioWidget({
     super.key,
@@ -42,6 +45,9 @@ class AuditoriaRelatorioWidget extends StatefulWidget {
     this.onExcluirPedido,
     this.onSalvarComentario,
     this.aoAbrirClientes,
+    this.temMaisNoBanco = false,
+    this.carregandoMaisNoBanco = false,
+    this.onCarregarMaisBanco,
   });
 
   @override
@@ -295,24 +301,38 @@ class _AuditoriaRelatorioWidgetState extends State<AuditoriaRelatorioWidget> {
                 controller: _acoesScrollController,
                 shrinkWrap: true,
                 itemCount: acoesExibidas.length +
-                    (_limiteExibicao < totalFiltradas ? 1 : 0),
+                    ((_limiteExibicao < totalFiltradas || widget.temMaisNoBanco)
+                        ? 1
+                        : 0),
                 separatorBuilder: (context, index) =>
                     const SizedBox(height: 8),
                 itemBuilder: (context, index) {
                   if (index == acoesExibidas.length) {
+                    final restantesLocal = totalFiltradas - acoesExibidas.length;
+                    final textoBotao = widget.carregandoMaisNoBanco
+                        ? 'Carregando histórico...'
+                        : (restantesLocal > 0
+                            ? 'Carregar mais ações ($restantesLocal carregadas${widget.temMaisNoBanco ? ' + banco' : ''})'
+                            : 'Carregar ações mais antigas do histórico');
                     return Center(
                       child: TextButton.icon(
                         style: TextButton.styleFrom(
                           foregroundColor: theme.textColor,
                         ),
-                        onPressed: () {
-                          setState(() {
-                            _limiteExibicao += _passoPaginacao;
-                          });
-                        },
+                        onPressed: widget.carregandoMaisNoBanco
+                            ? null
+                            : () async {
+                                setState(() {
+                                  _limiteExibicao += _passoPaginacao;
+                                });
+                                if (restantesLocal <= _passoPaginacao &&
+                                    widget.temMaisNoBanco) {
+                                  await widget.onCarregarMaisBanco?.call();
+                                }
+                              },
                         icon: const Icon(Icons.expand_more, size: 16),
                         label: Text(
-                          'Carregar mais ações (${totalFiltradas - acoesExibidas.length} restantes)',
+                          textoBotao,
                           style: theme.getTextStyle(
                             fontSize: 11,
                             color: theme.secondaryTextColor,

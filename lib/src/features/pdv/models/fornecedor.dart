@@ -13,6 +13,8 @@ class Fornecedor {
   final String origemClienteId;
   final String foto;
   final DateTime dataCriacao;
+  final DateTime? atualizadaEm;
+  final bool excluido;
 
   const Fornecedor({
     required this.id,
@@ -27,6 +29,8 @@ class Fornecedor {
     this.origemClienteId = '',
     this.foto = '',
     required this.dataCriacao,
+    this.atualizadaEm,
+    this.excluido = false,
   });
 
   Fornecedor copyWith({
@@ -40,6 +44,8 @@ class Fornecedor {
     String? descricao,
     String? origemClienteId,
     String? foto,
+    DateTime? atualizadaEm,
+    bool? excluido,
   }) {
     return Fornecedor(
       id: id,
@@ -54,6 +60,8 @@ class Fornecedor {
       origemClienteId: origemClienteId ?? this.origemClienteId,
       foto: foto ?? this.foto,
       dataCriacao: dataCriacao,
+      atualizadaEm: atualizadaEm ?? this.atualizadaEm,
+      excluido: excluido ?? this.excluido,
     );
   }
 
@@ -71,13 +79,15 @@ class Fornecedor {
       'origemClienteId': origemClienteId,
       'foto': foto,
       'dataCriacao': dataCriacao.toIso8601String(),
+      if (atualizadaEm != null) 'atualizadaEm': atualizadaEm!.toIso8601String(),
+      if (excluido) 'excluido': true,
     };
   }
 
   factory Fornecedor.fromJson(Map<String, dynamic> json) {
     final dataTexto = json['dataCriacao'] as String?;
     return Fornecedor(
-      id: json['id'] as String,
+      id: json['id'] as String? ?? '',
       nome: json['nome'] as String? ?? '',
       cnpj: json['cnpj'] as String? ?? '',
       telefone: json['telefone'] as String? ?? '',
@@ -91,6 +101,10 @@ class Fornecedor {
       dataCriacao: dataTexto == null
           ? DateTime.now()
           : DateTime.tryParse(dataTexto) ?? DateTime.now(),
+      atualizadaEm: json['atualizadaEm'] != null
+          ? DateTime.tryParse(json['atualizadaEm'] as String)
+          : null,
+      excluido: json['excluido'] as bool? ?? false,
     );
   }
 

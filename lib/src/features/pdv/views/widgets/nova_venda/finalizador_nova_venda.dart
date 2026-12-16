@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:nous/src/core/services/relogio_rede_service.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/features/pdv/models/cliente.dart';
 import 'package:nous/src/features/pdv/models/configuracoes_impressora.dart';
@@ -8,6 +9,7 @@ import 'package:nous/src/features/pdv/models/modelos_nova_venda.dart';
 import 'package:nous/src/features/pdv/models/movimento_estoque.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
+import 'package:nous/src/features/pdv/services/servico_finalizacao_venda.dart';
 import 'package:nous/src/features/pdv/views/widgets/baixa_estoque_dialog.dart';
 import 'package:nous/src/features/pdv/views/widgets/venda_concluida_dialog.dart';
 
@@ -137,45 +139,30 @@ class FinalizadorNovaVenda {
             ))
         .toList();
 
-    final formaUnica =
-        pagamentosPedido.length == 1 ? pagamentosPedido.first.forma : '';
-
-    final valorPagoNaoPrazo = pagamentosPedido
-        .where((p) => p.forma != formaAPrazo)
-        .fold<double>(0.0, (s, p) => s + p.valor);
-
-    final totalPagamentos =
-        pagamentosPedido.fold<double>(0.0, (s, p) => s + p.valor);
-    final trocoCalculado = totalPagamentos - total;
-    final trocoFinal = trocoCalculado > 0.005 ? trocoCalculado : 0.0;
-    final valorEntradaAVista =
-        (valorPagoNaoPrazo - trocoFinal).clamp(0.0, total);
-
-    final pedido = PedidoLoja(
-      id: DateTime.now().millisecondsSinceEpoch.toString(),
+    final agoraRede = RelogioRedeService.agora();
+    final resultadoMontagem = ServicoFinalizacaoVenda.montarPedido(
+      idCustomizado: agoraRede.millisecondsSinceEpoch.toString(),
       numero: proximoNumero,
+      lojaId: lojaId ?? '',
+      itens: itensVendidos,
+      pagamentos: pagamentosPedido,
+      statusInicial: StatusPedido.aceito,
       clienteId: clienteSelecionado?.id,
       clienteNome: cliente.isEmpty ? 'Cliente' : cliente,
       produtoNome: resumo,
-      dataHora: DateTime.now(),
-      valor: total,
-      status: StatusPedido.aceito,
       comanda: montarComanda(),
-      formaPagamento: formaUnica,
-      pagamentosExtras:
-          pagamentosPedido.length > 1 ? pagamentosPedido : const [],
-      valorRecebido: valorPagoNaoPrazo,
-      troco: trocoFinal,
-      quitado: !temAPrazo || valorEntradaAVista >= total - 0.005,
-      valorPago: !temAPrazo ? total : valorEntradaAVista,
-      itens: itensVendidos,
       frete: frete,
       desconto: desconto,
       acrescimo: acrescimo,
       nomeVendedor: nomeVendedor,
       cnpjVendedor: cnpjVendedor,
-      lojaId: lojaId ?? '',
+      agoraCustomizado: agoraRede,
     );
+    if (!resultadoMontagem.valido) {
+      onMostrarAviso(resultadoMontagem.erro ?? 'Erro ao validar a venda.');
+      return;
+    }
+    final pedido = resultadoMontagem.pedido!;
 
     final perguntarBaixaEstoque = lojaId == null
         ? true

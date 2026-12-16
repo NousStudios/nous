@@ -12,6 +12,7 @@ import 'package:nous/src/features/pdv/models/pedido_programado.dart';
 import 'package:nous/src/features/pdv/models/registro_acao.dart';
 import 'package:nous/src/features/pdv/models/registro_ponto_membro.dart';
 import 'package:nous/src/features/pdv/models/turno_caixa.dart';
+import 'package:nous/src/features/pdv/services/loja/consolidador/consolidador_config_e_operacao.dart';
 import 'package:nous/src/features/pdv/services/loja/consolidador_loja_local.dart';
 
 /// Resultado da mesclagem de entidades de negócio entre nós da rede local.
@@ -210,16 +211,25 @@ class MescladorEntidadesRede {
     }
     final programadosMesclados = mapaProgramados.values.toList();
 
-    // 6. Cargos Personalizados - Set O(1)
-    final cargosMesclados =
-        List<CargoLoja>.from(lojaMesclada.cargosPersonalizados);
-    final idsCargos = cargosMesclados.map((c) => c.id).toSet();
+    // 6. Cargos Personalizados (LWW + tombstone)
+    final mapaCargos = <String, CargoLoja>{
+      for (final c in lojaMesclada.cargosPersonalizados) c.id: c,
+    };
     for (final cLocal in lojaLocal.cargosPersonalizados) {
-      if (idsCargos.add(cLocal.id)) {
-        cargosMesclados.add(cLocal);
+      final cRemoto = mapaCargos[cLocal.id];
+      if (cRemoto == null) {
+        mapaCargos[cLocal.id] = cLocal;
         houveCura = true;
+      } else {
+        final mesclado =
+            ConsolidadorConfigEOperacao.mesclarDoisCargos(cRemoto, cLocal);
+        if (!identical(mesclado, cRemoto)) {
+          mapaCargos[cLocal.id] = mesclado;
+          houveCura = true;
+        }
       }
     }
+    final cargosMesclados = mapaCargos.values.toList();
 
     // 7. Gastos Diários Operacionais (LWW + tombstone + quitação monotônica)
     final mapaGastos = <String, GastoDiario>{
@@ -262,41 +272,65 @@ class MescladorEntidadesRede {
     }
     final gastosFixosMesclados = mapaGastosFixos.values.toList();
 
-    // 9. Contratos de Trabalho
-    final contratosMesclados =
-        List<ContratoTrabalhoMembro>.from(lojaMesclada.contratosTrabalho);
-    final cpfsContratos = contratosMesclados.map((c) => c.cpf).toSet();
+    // 9. Contratos de Trabalho (LWW + tombstone)
+    final mapaContratos = <String, ContratoTrabalhoMembro>{
+      for (final c in lojaMesclada.contratosTrabalho) c.cpf: c,
+    };
     for (final cLocal in lojaLocal.contratosTrabalho) {
-      if (cpfsContratos.add(cLocal.cpf)) {
-        contratosMesclados.add(cLocal);
+      final cRemoto = mapaContratos[cLocal.cpf];
+      if (cRemoto == null) {
+        mapaContratos[cLocal.cpf] = cLocal;
         houveCura = true;
+      } else {
+        final mesclado =
+            ConsolidadorConfigEOperacao.mesclarDoisContratos(cRemoto, cLocal);
+        if (!identical(mesclado, cRemoto)) {
+          mapaContratos[cLocal.cpf] = mesclado;
+          houveCura = true;
+        }
       }
     }
+    final contratosMesclados = mapaContratos.values.toList();
 
-    // 10. Registros de Ponto (preserva saída finalizada offline)
+    // 10. Registros de Ponto (LWW + tombstone + saída monotônica)
     final mapaPontos = <String, RegistroPontoMembro>{
       for (final p in lojaMesclada.registrosPonto) p.id: p,
     };
     for (final pLocal in lojaLocal.registrosPonto) {
       final existente = mapaPontos[pLocal.id];
-      if (existente == null ||
-          (pLocal.dataHoraSaida != null && existente.dataHoraSaida == null)) {
+      if (existente == null) {
         mapaPontos[pLocal.id] = pLocal;
         houveCura = true;
+      } else {
+        final mesclado =
+            ConsolidadorConfigEOperacao.mesclarDoisPontos(existente, pLocal);
+        if (!identical(mesclado, existente)) {
+          mapaPontos[pLocal.id] = mesclado;
+          houveCura = true;
+        }
       }
     }
     final pontosMesclados = mapaPontos.values.toList();
 
-    // 11. Escalas de Trabalho
-    final escalasMescladas =
-        List<EscalaTrabalhoMembro>.from(lojaMesclada.escalasTrabalho);
-    final cpfsEscalas = escalasMescladas.map((e) => e.cpf).toSet();
+    // 11. Escalas de Trabalho (LWW + tombstone)
+    final mapaEscalas = <String, EscalaTrabalhoMembro>{
+      for (final e in lojaMesclada.escalasTrabalho) e.cpf: e,
+    };
     for (final eLocal in lojaLocal.escalasTrabalho) {
-      if (cpfsEscalas.add(eLocal.cpf)) {
-        escalasMescladas.add(eLocal);
+      final eRemoto = mapaEscalas[eLocal.cpf];
+      if (eRemoto == null) {
+        mapaEscalas[eLocal.cpf] = eLocal;
         houveCura = true;
+      } else {
+        final mesclado =
+            ConsolidadorConfigEOperacao.mesclarDuasEscalas(eRemoto, eLocal);
+        if (!identical(mesclado, eRemoto)) {
+          mapaEscalas[eLocal.cpf] = mesclado;
+          houveCura = true;
+        }
       }
     }
+    final escalasMescladas = mapaEscalas.values.toList();
 
     lojaMesclada = lojaMesclada.copyWith(
       pedidosLoja: pedidosMesclados,

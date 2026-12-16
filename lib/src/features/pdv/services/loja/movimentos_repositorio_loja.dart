@@ -48,12 +48,41 @@ class MovimentosRepositorioLoja {
       ..sort((a, b) => b.dataHora.compareTo(a.dataHora));
   }
 
-  /// Calcula o mapa completo de saldos (`itemId -> saldo`) considerando todos
-  /// os movimentos não excluídos persistidos no SQLite para a loja.
+  /// Calcula o mapa completo de saldos (`itemId -> saldo`) diretamente no SQLite
+  /// via `SUM ... GROUP BY` (instantâneo mesmo com centenas de milhares de linhas).
   static Future<Map<String, double>> calcularMapaSaldosPorLoja(
     String lojaId, {
     DatabaseExecutor? executor,
   }) async {
+    final db = executor ?? await BancoDadosService.db;
+    try {
+      final semBackfill = await db.rawQuery(
+        'SELECT COUNT(*) as total FROM movimentos_estoque '
+        'WHERE loja_id = ? AND quantidade_assinada IS NULL',
+        [lojaId],
+      );
+      final pendentes = semBackfill.isNotEmpty
+          ? ((semBackfill.first['total'] as num?)?.toInt() ?? 0)
+          : 0;
+      if (pendentes == 0) {
+        final rows = await db.rawQuery(
+          'SELECT item_id, SUM(quantidade_assinada) AS saldo '
+          'FROM movimentos_estoque '
+          'WHERE loja_id = ? AND excluido = 0 '
+          'GROUP BY item_id',
+          [lojaId],
+        );
+        final saldos = <String, double>{};
+        for (final r in rows) {
+          final itemId = r['item_id'] as String? ?? '';
+          if (itemId.isEmpty) continue;
+          final saldo = (r['saldo'] as num?)?.toDouble() ?? 0.0;
+          saldos[itemId] = (saldo * 10000).round() / 10000;
+        }
+        return saldos;
+      }
+    } catch (_) {}
+
     final movimentos = await carregarParaMemoria(
       lojaId,
       executor: executor,
@@ -84,6 +113,8 @@ class MovimentosRepositorioLoja {
           'tipo': mov.tipo.name,
           'data_hora': mov.dataHora.toIso8601String(),
           'custo_total': mov.custoTotal,
+          'quantidade_assinada': mov.quantidadeComSinal,
+          'excluido': mov.excluido ? 1 : 0,
           'dados_json': dadosJson,
         },
         conflictAlgorithm: ConflictAlgorithm.replace,

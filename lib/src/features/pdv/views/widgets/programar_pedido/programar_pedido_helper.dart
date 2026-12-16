@@ -1,3 +1,4 @@
+import 'package:nous/src/core/services/relogio_rede_service.dart';
 import 'package:nous/src/features/pdv/models/cliente.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/models/pedido_programado.dart';
@@ -71,6 +72,7 @@ class ProgramarPedidoHelper {
         datasEspecificas: datasEspecificas,
         dataProgramada: datasEspecificas.isNotEmpty ? datasEspecificas.first : null,
         observacao: observacao,
+        atualizadaEm: RelogioRedeService.agora().toUtc(),
       );
     }
 
