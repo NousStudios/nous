@@ -228,12 +228,12 @@ Dois estados mudam o comportamento de várias telas:
 
 ## 4. Rede Wi-Fi
 
-### 4.1 Janela "Sincronização em Rede Wi-Fi"
+### 4.1 Janela "Sincronização em Rede"
 📄 `pdv/views/widgets/sincronizacao_rede_dialog.dart` · submódulos de UI em `pdv/views/widgets/sincronizacao_rede/` (`aba_servidor_balcao_widget.dart`, `aba_terminal_movel_widget.dart`, `dialog_aprovar_conexao_terminal.dart`) · serviços em `pdv/services/rede_local/` (`servidor_rede_local.dart`, `manipulador_midia_servidor.dart`, `cliente_rede_local.dart`, `reconciliador_loja_rede.dart`, `sincronizador_usuarios_rede.dart`, `transferencia_arquivos_rede.dart`)
 - Abre pelo botão em **Configurações** (2.2), no primeiro item de **Ajustes do Perfil** (6.2) ou pós-login.
 - Topo: ficha do operador ativo (foto, nome, `@apelido`, CPF).
 - Duas abas: **Servidor Balcão** e **Terminal Móvel**.
-  - **Servidor Balcão**: liga o computador como servidor (porta 8080). A máquina balcão reflete o CPF e nome do operador ativo no momento. No Windows, inclui o cartão **Link Público (Cloudflare)** (`TunelCloudflareCard`), que baixa automaticamente o `cloudflared.exe` sob demanda em `%APPDATA%\Nous\bin\`, abre o túnel em 1 clique (Modo Rápido sem conta ou Token/Domínio Fixo opcional) e oferece botões diretos para copiar o link do **Cardápio Web (WhatsApp)** e o endereço público para celulares Nous. Lista os terminais conectados/pareados com tipo de conexão (Membro / Cliente), nome do aparelho, operador, CPF protegido e IP. Exibe também uma lista de **Dispositivos Não Pareados** encontrados na rede local com botão para autorizar/parear diretamente.
+  - **Servidor Balcão**: liga o computador como servidor (porta 8080). A máquina balcão reflete o CPF e nome do operador ativo no momento. No Windows, inclui o cartão **Link Público (Cloudflare)** (`TunelCloudflareCard`), que baixa automaticamente o `cloudflared.exe` sob demanda em `%APPDATA%\Nous\bin\`, abre o túnel em 1 clique (Modo Rápido sem conta ou Token/Domínio Fixo opcional) e oferece o botão **Catálogo Web** para copiar o link público do cardápio. Lista os terminais conectados/pareados com tipo de conexão (Membro / Cliente), nome do aparelho, operador, CPF protegido e IP. Exibe também uma lista de **Dispositivos Não Pareados** encontrados na rede local com botão para autorizar/parear diretamente.
   - **Terminal Móvel**: o celular lista automaticamente os balcões achados na rede (botão **Conectar**) ou conecta por IP e porta manualmente. O computador que é servidor **não pode** se conectar a si mesmo. Quando conectado a um servidor (seja Loja ou Modo Usuário Nous), exibe status, endereço do host, botão de desconectar e a **Lista de Usuários Conectados na Rede no Nous** com badge de contagem centralizado acima da lista, campo de pesquisa em tempo real (filtra por nome, `@username` ou CPF com botão de limpar), avatares reais, horários de conexão com `TextoRolante` e atalho para abrir a `FichaUsuarioDialog`.
 - **Aprovação Obrigatória com Seletor Cliente vs Membro**: quando um terminal tenta se conectar, o balcão exibe diálogo interativo com som de alerta, detalhes do dispositivo e um seletor para aprovação:
   - **Cliente**: conecta o aparelho exclusivamente como cliente consumidor da loja (cadastrado em clientes, sem permissões de membro/gestão, pronto para auto-atendimento de pedidos).
@@ -358,7 +358,7 @@ Containers, de cima para baixo:
 > Containers de **Delivery** (`delivery_container.dart`) e **Dados Bancários** (`dados_bancarios_container.dart`) existem como arquivos, mas estão **desacoplados** desta versão. (a confirmar se ainda são usados em alguma tela)
 
 ### 6.2 Aba "Ajustes do Perfil"
-Primeiro item: botão de **Sincronização em Rede Wi-Fi** (abre 4.1). Depois:
+- **Sincronização em Rede** (abre 4.1) e, no Windows com o servidor ativo, controle direto do **Link Público (Cloudflare)** (`TunelCloudflareCard`) com o botão **Catálogo Web**. Depois:
 1. **Modo de Visualização e Layout do PDV** 📄 `pdv/views/widgets/seletor_layouts_desktop_widget.dart`
    - **Desktop**: alterna entre **Layout Desktop PDV Expandido** (barra lateral + colunas duplas) e **Layout Compacto Padrão**. É preferência da máquina, sempre disponível, sem exigir ser dono.
    - **Celular**: ocultado no celular em modo compacto sem teclado físico conectado; se houver teclado físico ou no desktop, o container fica visível.

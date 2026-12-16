@@ -2,6 +2,16 @@
 
 Uma linha por mudança, da mais recente para a mais antiga. O agente deve acrescentar aqui o que fez em cada ciclo (versão do `pubspec.yaml` + o que mudou). Este arquivo guarda **histórico**; a descrição atual do app fica em `MAPA_DO_APP.md`.
 
+## v1.2.6 (build 208) — 16/12/2026
+
+- **Catálogo Web no Padrão Visual Preto + Comanda Nous (`pdv`):**
+  - Atualizado [cardapio_web_html_template.dart](file:///d:/Nous/nous/lib/src/features/pdv/services/rede_local/handlers/helpers/cardapio_web_html_template.dart) para usar as cores puras do tema Preto do Nous (`#000000`), botões contornados, apenas 1 botão **Despachar Pedido** e a prévia visual completa da comanda no padrão **Prévia do Pedido** (com dados do cliente vazios até o preenchimento).
+  - Corrigida a soma do preço da categoria (`CategoriaLoja.preco + ItemLoja.preco`) no catálogo e na criação de pedidos web em [roteador_cardapio_web.dart](file:///d:/Nous/nous/lib/src/features/pdv/services/rede_local/handlers/roteador_cardapio_web.dart).
+- **Sincronização em Rede e Link Público (`pdv`, `core`):**
+  - Renomeado o diálogo para **Sincronização em Rede**, simplificados os botões para **Catálogo Web** e **Catálogo Local (Wi-Fi)**, adicionado o cartão [tunel_cloudflare_card.dart](file:///d:/Nous/nous/lib/src/features/pdv/views/widgets/sincronizacao_rede/tunel_cloudflare_card.dart) também dentro de **Ajustes do Perfil** ([aba_ajustes_loja_widget.dart](file:///d:/Nous/nous/lib/src/features/pdv/views/widgets/abas_loja/aba_ajustes_loja_widget.dart)), e ajustada a espera/aviso de propagação DNS em [tunel_cloudflare_service.dart](file:///d:/Nous/nous/lib/src/features/pdv/services/rede_local/tunel_cloudflare_service.dart).
+- **Catálogo e Estoque (`pdv`):**
+  - Aplicado debounce de 600 ms na edição inline de nome/preço em [gerenciador_catalogo_loja.dart](file:///d:/Nous/nous/lib/src/features/pdv/views/widgets/loja/gerenciador_catalogo_loja.dart) para evitar travamento da UI, e garantida migração automática da coluna `quantidade_assinada` em [movimentos_repositorio_loja.dart](file:///d:/Nous/nous/lib/src/features/pdv/services/loja/movimentos_repositorio_loja.dart).
+
 ## v1.2.5 (build 207) — 16/12/2026
 
 - **Túnel Cloudflare Automático em 1 Clique no Balcão Windows (`pdv`):**

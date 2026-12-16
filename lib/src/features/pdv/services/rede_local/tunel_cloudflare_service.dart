@@ -37,11 +37,14 @@ class TunelCloudflareService {
   final ValueNotifier<String?> urlPublica = ValueNotifier(null);
   final ValueNotifier<String?> erroMensagem = ValueNotifier(null);
   final ValueNotifier<double?> progressoDownload = ValueNotifier(null);
+  final ValueNotifier<bool> dnsPronto = ValueNotifier(false);
 
   Process? _processo;
   StreamSubscription<String>? _subStdout;
   StreamSubscription<String>? _subStderr;
   Completer<String?>? _aguardandoUrl;
+  String? _urlDetectada;
+  bool _conexaoRegistrada = false;
   bool _encerrandoIntencionalmente = false;
 
   /// Indica se a plataforma atual suporta hospedar o binário `cloudflared`.
@@ -136,8 +139,11 @@ class TunelCloudflareService {
 
     await parar();
     _encerrandoIntencionalmente = false;
+    _urlDetectada = null;
+    _conexaoRegistrada = false;
     erroMensagem.value = null;
     urlPublica.value = null;
+    dnsPronto.value = false;
 
     final token = (tokenFixo ?? '').trim();
     final dominio = normalizarDominioFixo(dominioFixo ?? '');
@@ -190,12 +196,19 @@ class TunelCloudflareService {
 
       if (usarTokenFixo) {
         urlPublica.value = dominio.isNotEmpty ? dominio : null;
+        dnsPronto.value = true;
         estado.value = EstadoTunelCloudflare.ativo;
         return true;
       }
 
       if (resultado != null && resultado.isNotEmpty) {
+        final propagou = await _aguardarDnsPropagar(resultado);
+        if (_encerrandoIntencionalmente ||
+            estado.value == EstadoTunelCloudflare.erro) {
+          return false;
+        }
         urlPublica.value = resultado;
+        dnsPronto.value = propagou;
         estado.value = EstadoTunelCloudflare.ativo;
         return true;
       }
@@ -237,6 +250,7 @@ class TunelCloudflareService {
 
     urlPublica.value = null;
     progressoDownload.value = null;
+    dnsPronto.value = false;
     if (!preservarErro) {
       erroMensagem.value = null;
       estado.value = EstadoTunelCloudflare.desligado;
@@ -310,6 +324,23 @@ class TunelCloudflareService {
     }
   }
 
+  Future<bool> _aguardarDnsPropagar(String url) async {
+    final host = Uri.tryParse(url)?.host ?? '';
+    if (host.isEmpty) return false;
+    // Aguarda 6s antes da 1ª consulta para não envenenar o cache negativo do Windows
+    await Future.delayed(const Duration(seconds: 6));
+    for (var i = 0; i < 13; i++) {
+      if (_encerrandoIntencionalmente) return false;
+      try {
+        final res = await InternetAddress.lookup(host)
+            .timeout(const Duration(seconds: 2));
+        if (res.isNotEmpty) return true;
+      } catch (_) {}
+      await Future.delayed(const Duration(seconds: 3));
+    }
+    return false;
+  }
+
   void _escutarSaida(
     Process proc, {
     required bool usarTokenFixo,
@@ -322,11 +353,16 @@ class TunelCloudflareService {
       if (!usarTokenFixo) {
         final url = extrairUrlTryCloudflare(linha);
         if (url != null) {
-          urlPublica.value = url;
-          estado.value = EstadoTunelCloudflare.ativo;
-          if (_aguardandoUrl != null && !_aguardandoUrl!.isCompleted) {
-            _aguardandoUrl!.complete(url);
-          }
+          _urlDetectada = url;
+        }
+        if (linha.contains('Registered tunnel connection')) {
+          _conexaoRegistrada = true;
+        }
+        if (_conexaoRegistrada &&
+            _urlDetectada != null &&
+            _aguardandoUrl != null &&
+            !_aguardandoUrl!.isCompleted) {
+          _aguardandoUrl!.complete(_urlDetectada);
         }
       } else if (linha.contains('Registered tunnel connection')) {
         if (dominioFixo.isNotEmpty) {

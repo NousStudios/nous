@@ -4,6 +4,7 @@ import 'package:nous/src/core/services/gerador_id.dart';
 import 'package:nous/src/core/services/relogio_rede_service.dart';
 import 'package:nous/src/core/services/som_service.dart';
 import 'package:nous/src/core/utils/json_isolate_utils.dart';
+import 'package:nous/src/features/pdv/models/categoria_loja.dart';
 import 'package:nous/src/features/pdv/models/cliente.dart';
 import 'package:nous/src/features/pdv/models/item_loja.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
@@ -105,11 +106,11 @@ class RoteadorCardapioWeb {
       };
 
       // Mapeia categoria por itemId a partir de CategoriaLoja.itemIds
-      final categoriaPorItem = <String, String>{};
+      final categoriaObjPorItem = <String, CategoriaLoja>{};
       final gruposPorItem = <String, Set<String>>{};
       for (final cat in categorias) {
         for (final itId in cat.itemIds) {
-          categoriaPorItem.putIfAbsent(itId, () => cat.nome);
+          categoriaObjPorItem.putIfAbsent(itId, () => cat);
           if (cat.grupoIds.isNotEmpty) {
             gruposPorItem.putIfAbsent(itId, () => <String>{}).addAll(cat.grupoIds);
           }
@@ -174,19 +175,33 @@ class RoteadorCardapioWeb {
           'Cartão de Crédito',
         ],
         'categorias': categorias
-            .map((c) => {'id': c.id, 'nome': c.nome, 'foto': c.foto})
+            .map(
+              (c) => {
+                'id': c.id,
+                'nome': c.nome,
+                'preco': _parsePreco(c.preco),
+                'foto': c.foto,
+                'itemIds': c.itemIds,
+              },
+            )
             .toList(),
         'gruposComponentes': gruposJson,
         'itens': itens
             .map(
-              (i) => {
-                'id': i.id,
-                'nome': i.nome,
-                'descricao': i.descricao,
-                'preco': _parsePreco(i.preco),
-                'categoria': categoriaPorItem[i.id] ?? '',
-                'foto': i.imagens.isNotEmpty ? i.imagens.first : '',
-                'gruposIds': (gruposPorItem[i.id] ?? const <String>{}).toList(),
+              (i) {
+                final cat = categoriaObjPorItem[i.id];
+                return {
+                  'id': i.id,
+                  'nome': i.nome,
+                  'descricao': i.descricao,
+                  'preco': _parsePreco(i.preco),
+                  'precoCategoria': cat != null ? _parsePreco(cat.preco) : 0.0,
+                  'categoriaId': cat?.id ?? '',
+                  'categoria': cat?.nome ?? '',
+                  'foto': i.imagens.isNotEmpty ? i.imagens.first : '',
+                  'gruposIds':
+                      (gruposPorItem[i.id] ?? const <String>{}).toList(),
+                };
               },
             )
             .toList(),
@@ -274,14 +289,30 @@ class RoteadorCardapioWeb {
         final mapaItens = <String, ItemLoja>{
           for (final it in loja.itensLoja) it.id: it,
         };
+        final categoriasAtivas = loja.categoriasLoja
+            .where((c) => c.ativo && !c.excluido)
+            .toList();
+
+        const duplo = '========================================';
+        const simples = '----------------------------------------';
+        String linhaFmt(String esq, String dir) {
+          const col = 40;
+          final espaco = col - dir.length;
+          if (esq.length >= espaco) {
+            return '${esq.substring(0, (espaco - 1).clamp(1, esq.length))} $dir';
+          }
+          return '${esq.padRight(espaco)}$dir';
+        }
+        String moeda(double v) => v.toStringAsFixed(2).replaceAll('.', ',');
 
         final itensPedido = <ItemVendido>[];
         double total = 0.0;
-        final comandaBuffer = StringBuffer();
+        final itensBuffer = StringBuffer();
 
         for (final raw in itensRaw) {
           if (raw is! Map) continue;
           final itemId = raw['itemId']?.toString() ?? '';
+          final categoriaIdReq = (raw['categoriaId']?.toString() ?? '').trim();
           final qtd = (raw['quantidade'] as num?)?.toInt() ?? 0;
           final obsItem = (raw['comentario']?.toString() ?? '').trim();
           final opcoesIds = (raw['opcoesIds'] as List<dynamic>? ?? const [])
@@ -296,7 +327,23 @@ class RoteadorCardapioWeb {
             continue;
           }
 
+          CategoriaLoja? catSelecionada;
+          if (categoriaIdReq.isNotEmpty) {
+            for (final c in categoriasAtivas) {
+              if (c.id == categoriaIdReq && c.itemIds.contains(itemId)) {
+                catSelecionada = c;
+                break;
+              }
+            }
+          }
+          catSelecionada ??= categoriasAtivas.cast<CategoriaLoja?>().firstWhere(
+                (c) => c!.itemIds.contains(itemId),
+                orElse: () => null,
+              );
+
           final precoItemBase = _parsePreco(itemCatalogo.preco);
+          final precoCategoria =
+              catSelecionada != null ? _parsePreco(catSelecionada.preco) : 0.0;
           final acompanhamentos = <AcompanhamentoEscolhido>[];
           double adicional = 0.0;
           for (final opId in opcoesIds) {
@@ -315,7 +362,7 @@ class RoteadorCardapioWeb {
             }
           }
 
-          final precoUnit = precoItemBase + adicional;
+          final precoUnit = precoItemBase + precoCategoria + adicional;
           final sub = precoUnit * qtd;
           total += sub;
 
@@ -327,23 +374,31 @@ class RoteadorCardapioWeb {
                   ? itemCatalogo.imagens.first
                   : '',
               precoItem: precoItemBase,
+              categoriaId: catSelecionada?.id,
+              nomeCategoria: catSelecionada?.nome,
+              precoCategoria: precoCategoria,
               quantidade: qtd,
               acompanhamentos: acompanhamentos,
               observacao: obsItem,
             ),
           );
 
-          comandaBuffer.writeln(
-            '${qtd}x ${itemCatalogo.nome} - R\$ ${sub.toStringAsFixed(2)}',
+          final subBase = (precoItemBase + precoCategoria) * qtd;
+          itensBuffer.writeln(
+            linhaFmt('${qtd}x ${itemCatalogo.nome}', moeda(subBase)),
           );
-          if (acompanhamentos.isNotEmpty) {
-            comandaBuffer.writeln(
-              '   + ${acompanhamentos.map((a) => a.nomeItem).join(', ')}',
+          for (final ac in acompanhamentos) {
+            itensBuffer.writeln(
+              linhaFmt(
+                '   ${ac.quantidadePorUnidade}x ${ac.nomeItem} por unidade',
+                moeda(ac.precoItem * ac.quantidadePorUnidade * qtd),
+              ),
             );
           }
           if (obsItem.isNotEmpty) {
-            comandaBuffer.writeln('   Obs: $obsItem');
+            itensBuffer.writeln('   Obs: $obsItem');
           }
+          itensBuffer.writeln();
         }
 
         if (itensPedido.isEmpty) {
@@ -386,19 +441,6 @@ class RoteadorCardapioWeb {
           );
         }
 
-        comandaBuffer.writeln('----------------------------');
-        comandaBuffer.writeln(
-          tipoEntrega == 'entrega'
-              ? 'Entrega: $enderecoCompleto'
-              : 'Retirada no balcão',
-        );
-        comandaBuffer.writeln('Cliente: $nomeCli • $telefoneCli');
-        comandaBuffer.writeln('Pagamento: $formaPag');
-        if (comentarioGeral.isNotEmpty) {
-          comandaBuffer.writeln('Obs: $comentarioGeral');
-        }
-        comandaBuffer.writeln('TOTAL: R\$ ${total.toStringAsFixed(2)}');
-
         final pedidos = List<PedidoLoja>.from(loja.pedidosLoja);
         var maiorNum = 0;
         for (final p in pedidos) {
@@ -408,6 +450,42 @@ class RoteadorCardapioWeb {
         final resumo = itensPedido.length > 1
             ? '${itensPedido.first.nomeItem} +${itensPedido.length - 1}'
             : itensPedido.first.nomeItem;
+
+        String dd(int n) => n.toString().padLeft(2, '0');
+        final dataFmt =
+            '${dd(agora.day)}/${dd(agora.month)}/${agora.year} ${dd(agora.hour)}:${dd(agora.minute)}';
+        final comandaBuffer = StringBuffer()
+          ..writeln(duplo)
+          ..writeln(loja.nome.isEmpty ? 'Loja' : loja.nome)
+          ..writeln('CNPJ: ${loja.cnpj}')
+          ..writeln(duplo)
+          ..writeln('Pedido #${proximoNumero.toString().padLeft(4, '0')}')
+          ..writeln('Data: $dataFmt')
+          ..writeln(simples)
+          ..writeln('Cliente: $nomeCli')
+          ..writeln('Telefone: $telefoneCli')
+          ..writeln(
+            tipoEntrega == 'entrega'
+                ? 'Endereco: $enderecoCompleto'
+                : 'Endereco: Retirada no balcao',
+          )
+          ..writeln(simples)
+          ..writeln('ITENS')
+          ..writeln()
+          ..write(itensBuffer.toString())
+          ..writeln(simples)
+          ..writeln(linhaFmt('Subtotal', moeda(total)))
+          ..writeln(linhaFmt('Frete', moeda(0)))
+          ..writeln(linhaFmt('TOTAL', moeda(total)))
+          ..writeln('Pagamentos:')
+          ..writeln(linhaFmt('  $formaPag', moeda(total)));
+        if (comentarioGeral.isNotEmpty) {
+          comandaBuffer.writeln('Obs: $comentarioGeral');
+        }
+        comandaBuffer
+          ..writeln(duplo)
+          ..writeln('linktr.ee/nous72')
+          ..write(duplo);
 
         final novoPedido = PedidoLoja(
           id: '${agora.millisecondsSinceEpoch}_${gerarIdUnico()}',

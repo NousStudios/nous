@@ -105,7 +105,7 @@ class _BarraSincronizacaoWifiSettingsState
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
-                              'Sincronização em Rede Wi-Fi',
+                              'Sincronização em Rede',
                               style: theme.getTextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,

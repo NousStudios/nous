@@ -297,7 +297,7 @@ class _SincronizacaoRedeDialogState extends State<SincronizacaoRedeDialog> {
                   Icon(Icons.wifi_rounded, size: 22, color: theme.textColor),
                   const SizedBox(width: 8),
                   Text(
-                    'Sincronização em Rede Wi-Fi',
+                    'Sincronização em Rede',
                     style: theme.getTextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,

@@ -56,12 +56,24 @@ void main() {
           nome: 'Marmitas',
           itemIds: ['item_marmita'],
         ),
+        CategoriaLoja(
+          id: 'cat_p',
+          nome: 'Marmita P',
+          preco: '18,00',
+          itemIds: ['item_frango'],
+        ),
       ],
       itensLoja: const [
         ItemLoja(
           id: 'item_marmita',
           nome: 'Marmita G',
           preco: '25,00',
+          ativo: true,
+        ),
+        ItemLoja(
+          id: 'item_frango',
+          nome: 'Frango Grelhado',
+          preco: '2,00',
           ativo: true,
         ),
       ],
@@ -103,7 +115,12 @@ void main() {
       expect(respCat.statusCode, HttpStatus.ok);
       final json = jsonDecode(await utf8.decodeStream(respCat)) as Map<String, dynamic>;
       expect(json['sucesso'], isTrue);
-      expect((json['itens'] as List).length, 1);
+      expect((json['itens'] as List).length, 2);
+      final itemFrango = (json['itens'] as List)
+          .cast<Map<String, dynamic>>()
+          .firstWhere((e) => e['id'] == 'item_frango');
+      expect(itemFrango['preco'], 2.0);
+      expect(itemFrango['precoCategoria'], 18.0);
       expect(json.containsKey('pedidosLoja'), isFalse);
     } finally {
       client.close(force: true);
@@ -148,6 +165,38 @@ void main() {
       expect(lojaAtual.clientesLoja.length, 1);
       expect(lojaAtual.clientesLoja.first.nome, 'João da Silva');
       expect(lojaAtual.clientesLoja.first.endereco, contains('15000-000'));
+    } finally {
+      client.close(force: true);
+    }
+  });
+
+  test('POST /api/web/pedido soma preco da categoria ao preco do item', () async {
+    final client = HttpClient();
+    try {
+      final req = await client.postUrl(Uri.parse('http://127.0.0.1:$porta/api/web/pedido'));
+      req.headers.contentType = ContentType.json;
+      req.write(jsonEncode({
+        'cliente': {
+          'nome': 'Maria Souza',
+          'telefone': '(17) 98888-1111',
+          'tipoEntrega': 'retirada',
+        },
+        'formaPagamento': 'Pix',
+        'itens': [
+          {
+            'itemId': 'item_frango',
+            'categoriaId': 'cat_p',
+            'quantidade': 1,
+            'opcoesIds': <String>[],
+          },
+        ],
+      }));
+
+      final resp = await req.close();
+      expect(resp.statusCode, HttpStatus.ok);
+      final body = jsonDecode(await utf8.decodeStream(resp)) as Map<String, dynamic>;
+      expect(body['sucesso'], isTrue);
+      expect(body['valor'], 20.0);
     } finally {
       client.close(force: true);
     }

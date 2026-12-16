@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:nous/src/core/services/relogio_rede_service.dart';
@@ -353,6 +355,20 @@ class GerenciadorCatalogoLoja {
     );
   }
 
+  Timer? _debounceEdicaoInline;
+  final Map<String, String> _nomeInicialPendente = {};
+  final Map<String, String> _precoInicialPendente = {};
+
+  void _agendarPersistenciaInline(VoidCallback aoConfirmar) {
+    _debounceEdicaoInline?.cancel();
+    _debounceEdicaoInline = Timer(const Duration(milliseconds: 600), () {
+      if (!estaMontado()) return;
+      setState(() {});
+      aoPersistir();
+      aoConfirmar();
+    });
+  }
+
   void editarNomeItem(String id, String novoNome) {
     if (!podeEditarAbaLoja()) return;
     final itens = obterItens();
@@ -361,18 +377,25 @@ class GerenciadorCatalogoLoja {
     final anterior = itens[indice];
     if (anterior.nome == novoNome) return;
 
-    setState(() {
-      itens[indice] = anterior.copyWith(
-        nome: novoNome,
-        atualizadaEm: RelogioRedeService.agora().toUtc(),
-      );
-    });
-    aoPersistir();
-
-    registrarAcao(
-      TipoAcao.itemAtualizado,
-      'Item "${anterior.nome}" renomeado para "$novoNome"',
+    _nomeInicialPendente.putIfAbsent(id, () => anterior.nome);
+    itens[indice] = anterior.copyWith(
+      nome: novoNome,
+      atualizadaEm: RelogioRedeService.agora().toUtc(),
     );
+
+    _agendarPersistenciaInline(() {
+      final nomeAnterior = _nomeInicialPendente.remove(id) ?? anterior.nome;
+      final nomeAtual = obterItens()
+          .where((i) => i.id == id)
+          .map((i) => i.nome)
+          .firstOrNull;
+      if (nomeAtual != null && nomeAnterior != nomeAtual) {
+        registrarAcao(
+          TipoAcao.itemAtualizado,
+          'Item "$nomeAnterior" renomeado para "$nomeAtual"',
+        );
+      }
+    });
   }
 
   void editarPrecoItem(String id, String novoPreco) {
@@ -383,19 +406,23 @@ class GerenciadorCatalogoLoja {
     final anterior = itens[indice];
     if (anterior.preco == novoPreco) return;
 
-    setState(() {
-      itens[indice] = anterior.copyWith(
-        preco: novoPreco,
-        atualizadaEm: RelogioRedeService.agora().toUtc(),
-      );
-    });
-    aoPersistir();
-
-    registrarAcao(
-      TipoAcao.itemAtualizado,
-      'Preço de "${anterior.nome}" alterado de '
-      'R\$ ${anterior.preco} para R\$ $novoPreco',
+    _precoInicialPendente.putIfAbsent(id, () => anterior.preco);
+    itens[indice] = anterior.copyWith(
+      preco: novoPreco,
+      atualizadaEm: RelogioRedeService.agora().toUtc(),
     );
+
+    _agendarPersistenciaInline(() {
+      final precoAnterior = _precoInicialPendente.remove(id) ?? anterior.preco;
+      final itemAtual = obterItens().where((i) => i.id == id).firstOrNull;
+      if (itemAtual != null && precoAnterior != itemAtual.preco) {
+        registrarAcao(
+          TipoAcao.itemAtualizado,
+          'Preço de "${itemAtual.nome}" alterado de '
+          'R\$ $precoAnterior para R\$ ${itemAtual.preco}',
+        );
+      }
+    });
   }
 
   Future<void> removerItem(String id) async {

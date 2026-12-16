@@ -253,7 +253,7 @@ class ServidorBalcaoWidget extends StatelessWidget {
                           color: theme.textColor,
                         ),
                         label: Text(
-                          'Copiar Link do Cardápio Web (WhatsApp)',
+                          'Catálogo Local (Wi-Fi)',
                           style: theme.getTextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,

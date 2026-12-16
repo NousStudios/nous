@@ -341,6 +341,22 @@ class _TunelCloudflareCardState extends State<TunelCloudflareCard> {
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        ValueListenableBuilder<bool>(
+                          valueListenable: _tunel.dnsPronto,
+                          builder: (context, pronto, _) {
+                            if (pronto) return const SizedBox.shrink();
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: Text(
+                                'Aviso: o modo gratuito (trycloudflare.com) está demorando para propagar no DNS hoje. Se não abrir no 4G/5G, aguarde 1 min ou use um Domínio Fixo.',
+                                style: widget.theme.getTextStyle(
+                                  fontSize: 11,
+                                  color: widget.theme.dangerColor,
+                                ),
+                              ),
+                            );
+                          },
+                        ),
                         SelectableText(
                           url,
                           style: widget.theme.getTextStyle(
@@ -354,7 +370,7 @@ class _TunelCloudflareCardState extends State<TunelCloudflareCard> {
                           OutlinedButton.icon(
                             onPressed: () => _copiar(
                               linkCardapio,
-                              'Link público do Cardápio copiado! Cole no WhatsApp para os clientes.',
+                              'Link do Catálogo Web copiado! Cole no WhatsApp para os clientes.',
                             ),
                             icon: Icon(
                               Icons.storefront_outlined,
@@ -362,7 +378,7 @@ class _TunelCloudflareCardState extends State<TunelCloudflareCard> {
                               color: widget.theme.textColor,
                             ),
                             label: Text(
-                              'Copiar Link do Cardápio (WhatsApp)',
+                              'Catálogo Web',
                               style: widget.theme.getTextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
@@ -373,29 +389,7 @@ class _TunelCloudflareCardState extends State<TunelCloudflareCard> {
                               side: BorderSide(color: widget.theme.borderColor),
                             ),
                           ),
-                          const SizedBox(height: 6),
                         ],
-                        OutlinedButton.icon(
-                          onPressed: () => _copiar(
-                            url,
-                            'Endereço público copiado para colar em Sincronizações!',
-                          ),
-                          icon: Icon(
-                            Icons.phonelink_setup_rounded,
-                            size: 15,
-                            color: widget.theme.textColor,
-                          ),
-                          label: Text(
-                            'Copiar Endereço para Celulares Nous',
-                            style: widget.theme.getTextStyle(
-                              fontSize: 12,
-                              color: widget.theme.textColor,
-                            ),
-                          ),
-                          style: OutlinedButton.styleFrom(
-                            side: BorderSide(color: widget.theme.borderColor),
-                          ),
-                        ),
                       ],
                     );
                   },

@@ -11,13 +11,13 @@ class CardapioWebHtmlTemplate {
   <title>Cardápio • Nous</title>
   <style>
     :root {
-      --bg: #080808;
-      --card: #111111;
-      --border: #2a2a2a;
-      --text: #f5f5f5;
+      --bg: #000000;
+      --card: #000000;
+      --border: #2f2f2f;
+      --text: #ffffff;
       --muted: #a0a0a0;
-      --accent: #f5f5f5;
-      --accent-text: #080808;
+      --accent: #ffffff;
+      --accent-text: #000000;
       --green: #22c55e;
       --red: #ef4444;
     }
@@ -72,7 +72,7 @@ class CardapioWebHtmlTemplate {
       white-space: nowrap;
     }
     .chip.ativo {
-      background: #1c1c1c; color: var(--text); border-color: var(--text); font-weight: 600;
+      background: #000000; color: var(--text); border-color: var(--text); font-weight: 600;
     }
     .busca {
       width: 100%; background: var(--card); color: var(--text);
@@ -99,7 +99,7 @@ class CardapioWebHtmlTemplate {
       border-radius: 8px; padding: 8px 14px; font-size: 12px; font-weight: 600;
       cursor: pointer; flex-shrink: 0;
     }
-    .btn-pedir:hover { border-color: var(--text); background: #1d1d1d; }
+    .btn-pedir:hover { border-color: var(--text); background: #141414; }
     .comanda-painel {
       background: var(--card); border: 1px solid var(--border);
       border-radius: 14px; padding: 14px; position: sticky; top: 16px;
@@ -119,42 +119,55 @@ class CardapioWebHtmlTemplate {
     .qtd-ctrl { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
     .btn-qtd {
       width: 24px; height: 24px; border-radius: 6px; border: 1px solid var(--border);
-      background: #1a1a1a; color: var(--text); cursor: pointer; font-weight: 700;
+      background: #000000; color: var(--text); cursor: pointer; font-weight: 700;
     }
     .comanda-obs { color: var(--muted); font-size: 11px; margin-top: 3px; font-style: italic; }
     .comanda-preview {
-      background: #0c0c0c; border: 1px solid var(--border); border-radius: 8px;
-      padding: 10px; font-family: monospace; font-size: 11px; color: #d4d4d4;
-      white-space: pre-wrap; max-height: 180px; overflow-y: auto; margin-bottom: 10px;
+      background: #000000; border: 1px solid #3a3a3a; border-radius: 12px;
+      padding: 10px; margin-bottom: 12px;
     }
-    .barra-mobile {
-      position: fixed; left: 0; right: 0; bottom: 0;
-      background: #0e0e0e; border-top: 1px solid var(--border);
-      padding: 12px 16px; z-index: 20;
+    .recibo-caixa {
+      background: #000000; border: 1px solid var(--border); border-radius: 10px;
+      padding: 16px 14px; font-size: 12px; color: var(--text); line-height: 1.45;
     }
-    @media (min-width: 820px) { .barra-mobile { display: none; } }
+    .recibo-centro { text-align: center; }
+    .recibo-loja { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.3px; }
+    .recibo-sub { font-size: 11px; color: #d4d4d4; }
+    .recibo-hr { border: none; border-top: 1px solid var(--border); margin: 10px 0; }
+    .recibo-row {
+      display: flex; justify-content: space-between; align-items: flex-start;
+      gap: 10px; margin: 4px 0; font-size: 12px;
+    }
+    .recibo-row-lbl { color: var(--muted); flex-shrink: 0; }
+    .recibo-row-val { text-align: right; word-break: break-word; }
+    .recibo-item-extra { font-size: 11px; color: #d4d4d4; padding-left: 10px; }
+    .recibo-total { font-size: 13px; font-weight: 700; margin-top: 4px; }
+    .recibo-rodape { text-align: center; font-size: 11px; color: var(--muted); margin-top: 12px; }
     .btn-primario {
-      width: 100%; background: var(--accent); color: var(--accent-text);
-      border: none; border-radius: 10px; padding: 12px; font-size: 13px;
-      font-weight: 700; cursor: pointer;
+      width: 100%; background: transparent; color: var(--text);
+      border: 1px solid var(--text); border-radius: 10px; padding: 12px;
+      font-size: 13px; font-weight: 700; cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
     }
-    .btn-primario:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primario:hover:not(:disabled) { background: #141414; }
+    .btn-primario:disabled { opacity: 0.4; border-color: var(--border); cursor: not-allowed; }
     .modal-bg {
-      position: fixed; inset: 0; background: rgba(0,0,0,0.78);
+      position: fixed; inset: 0; background: rgba(0,0,0,0.85);
       display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50;
     }
     .modal-bg.aberto { display: flex; }
     .modal {
       width: 100%; max-width: 460px; max-height: 90vh; overflow-y: auto;
-      background: #121212; border: 1px solid var(--border);
+      background: #000000; border: 1px solid #3a3a3a;
       border-radius: 16px; padding: 18px;
     }
     .modal h3 { font-size: 16px; margin-bottom: 8px; }
     .campo {
-      width: 100%; background: #0a0a0a; color: var(--text);
+      width: 100%; background: #000000; color: var(--text);
       border: 1px solid var(--border); border-radius: 8px;
-      padding: 10px 12px; font-size: 13px; margin-top: 6px; margin-bottom: 10px;
+      padding: 10px 12px; font-size: 13px; margin-top: 6px; margin-bottom: 10px; outline: none;
     }
+    .campo:focus { border-color: var(--text); }
     .label { font-size: 12px; color: var(--muted); display: block; margin-top: 6px; }
     .grupo-box {
       border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin-bottom: 10px;
@@ -202,20 +215,12 @@ class CardapioWebHtmlTemplate {
         <div id="comandaItens" class="comanda-lista">
           <div style="font-size:12px;color:var(--muted)">Nenhum item adicionado ainda.</div>
         </div>
-        <div id="comandaPreview" class="comanda-preview" style="display:none"></div>
+        <div id="comandaPreview" class="comanda-preview"></div>
         <label class="label">Comentário geral do pedido (opcional)</label>
         <input id="obsGeral" class="campo" placeholder="Ex: Troco para R$ 50, tocar campainha..." />
-        <button id="btnDespacharDesktop" class="btn-primario" disabled>Despachar Pedido</button>
+        <button id="btnDespachar" class="btn-primario" disabled>Despachar Pedido</button>
       </div>
     </div>
-  </div>
-
-  <div class="barra-mobile">
-    <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:8px">
-      <strong id="mobileTotal">Total: R$ 0,00</strong>
-      <span id="mobileQtd" style="color:var(--muted)">0 itens selecionados</span>
-    </div>
-    <button id="btnDespacharMobile" class="btn-primario" disabled>Despachar Pedido</button>
   </div>
 
   <div id="modalItem" class="modal-bg">
@@ -276,7 +281,7 @@ class CardapioWebHtmlTemplate {
     <div class="modal ok-box">
       <h3 style="color:var(--green);margin-bottom:8px">Pedido Enviado!</h3>
       <p id="confirmadoTexto" style="font-size:13px;margin-bottom:12px"></p>
-      <div id="confirmadoComanda" class="comanda-preview" style="text-align:left"></div>
+      <div id="confirmadoComanda" class="comanda-preview" style="text-align:left;white-space:pre-wrap;font-family:monospace;font-size:11.5px"></div>
       <button class="btn-primario" onclick="fecharConfirmado()">Fazer Novo Pedido</button>
     </div>
   </div>
@@ -302,6 +307,7 @@ class CardapioWebHtmlTemplate {
       renderizarCategorias();
       renderizarItens();
       carregarDadosClienteSalvos();
+      renderizarComanda();
     }
 
     function renderizarCabecalho() {
@@ -344,12 +350,36 @@ class CardapioWebHtmlTemplate {
       });
     }
 
+    function resolverCategoriaDoItem(it) {
+      const cats = catalogo.categorias || [];
+      if (categoriaAtiva !== 'Todos') {
+        const ativa = cats.find(c => c.nome === categoriaAtiva && (c.itemIds || []).includes(it.id));
+        if (ativa) return ativa;
+      }
+      if (it.categoriaId) {
+        const porId = cats.find(c => c.id === it.categoriaId);
+        if (porId) return porId;
+      }
+      return cats.find(c => (c.itemIds || []).includes(it.id)) || null;
+    }
+
+    function precoBaseComCategoria(it, cat) {
+      const precoCat = cat ? Number(cat.preco || 0) : Number(it.precoCategoria || 0);
+      return Number(it.preco || 0) + precoCat;
+    }
+
     function renderizarItens() {
       const busca = (document.getElementById('campoBusca').value || '').trim().toLowerCase();
       const box = document.getElementById('listaItens');
       box.innerHTML = '';
+      const catSel = categoriaAtiva === 'Todos'
+        ? null
+        : (catalogo.categorias || []).find(c => c.nome === categoriaAtiva) || null;
       const filtrados = (catalogo.itens || []).filter((it) => {
-        if (categoriaAtiva !== 'Todos' && (it.categoria || '') !== categoriaAtiva) return false;
+        if (catSel) {
+          const pertence = (catSel.itemIds || []).includes(it.id) || (it.categoria || '') === categoriaAtiva;
+          if (!pertence) return false;
+        }
         if (busca && !(it.nome.toLowerCase().includes(busca) || (it.descricao || '').toLowerCase().includes(busca))) return false;
         return true;
       });
@@ -358,6 +388,8 @@ class CardapioWebHtmlTemplate {
         return;
       }
       filtrados.forEach((it) => {
+        const catObj = resolverCategoriaDoItem(it);
+        const precoExibido = precoBaseComCategoria(it, catObj);
         const card = document.createElement('div');
         card.className = 'item-card';
         const imgHtml = it.foto
@@ -368,19 +400,22 @@ class CardapioWebHtmlTemplate {
           <div class="item-info">
             <div class="item-nome">${escapeHtml(it.nome)}</div>
             ${it.descricao ? `<div class="item-desc">${escapeHtml(it.descricao)}</div>` : ''}
-            <div class="item-preco">${brl(it.preco)}</div>
+            <div class="item-preco">${brl(precoExibido)}</div>
           </div>
           <button class="btn-pedir">Pedir</button>
         `;
-        card.querySelector('.btn-pedir').onclick = () => abrirModalItem(it);
+        card.querySelector('.btn-pedir').onclick = () => abrirModalItem(it, catObj);
         box.appendChild(card);
       });
     }
 
-    function abrirModalItem(it) {
+    let categoriaEmEdicao = null;
+    function abrirModalItem(it, catObj) {
       itemEmEdicao = it;
+      categoriaEmEdicao = catObj || resolverCategoriaDoItem(it);
       qtdModal = 1;
-      document.getElementById('modalItemTitulo').textContent = it.nome + ' • ' + brl(it.preco);
+      const precoBase = precoBaseComCategoria(it, categoriaEmEdicao);
+      document.getElementById('modalItemTitulo').textContent = it.nome + ' • ' + brl(precoBase);
       document.getElementById('modalItemDesc').textContent = it.descricao || '';
       document.getElementById('modalItemQtd').textContent = '1';
       document.getElementById('modalItemObs').value = '';
@@ -434,10 +469,13 @@ class CardapioWebHtmlTemplate {
           selecionados.push({ grupoId: g.id, opcaoId: m.value, nome: m.dataset.nome, precoAdicional: p });
         });
       }
+      const precoBase = precoBaseComCategoria(itemEmEdicao, categoriaEmEdicao);
       carrinho.push({
         itemId: itemEmEdicao.id,
+        categoriaId: categoriaEmEdicao ? categoriaEmEdicao.id : (itemEmEdicao.categoriaId || ''),
         nome: itemEmEdicao.nome,
-        precoUnitario: Number(itemEmEdicao.preco) + extra,
+        precoBase: precoBase,
+        precoUnitario: precoBase + extra,
         quantidade: qtdModal,
         comentario: document.getElementById('modalItemObs').value.trim(),
         opcoes: selecionados,
@@ -446,69 +484,122 @@ class CardapioWebHtmlTemplate {
       renderizarComanda();
     }
 
+    function montarComandaPadraoNous(total) {
+      const loja = (catalogo && catalogo.loja) ? catalogo.loja : {};
+      const agora = new Date();
+      const dd = String(agora.getDate()).padStart(2, '0');
+      const mm = String(agora.getMonth() + 1).padStart(2, '0');
+      const yyyy = agora.getFullYear();
+      const hh = String(agora.getHours()).padStart(2, '0');
+      const mi = String(agora.getMinutes()).padStart(2, '0');
+
+      const cliNome = (document.getElementById('cliNome')?.value || '').trim();
+      const cliTel = (document.getElementById('cliTelefone')?.value || '').trim();
+      const cliTipo = document.getElementById('cliTipoEntrega')?.value || 'entrega';
+      const cliEnd = (document.getElementById('cliEndereco')?.value || '').trim();
+      const cliCep = (document.getElementById('cliCep')?.value || '').trim();
+      const endCompleto = cliTipo === 'retirada'
+        ? 'Retirada no balcão'
+        : (cliCep && cliEnd ? `${cliEnd} (CEP ${cliCep})` : cliEnd);
+      const obsGeral = document.getElementById('obsGeral').value.trim();
+
+      let itensHtml = '';
+      if (!carrinho.length) {
+        itensHtml = '<div class="recibo-centro" style="color:var(--muted);padding:6px 0">Nenhum item selecionado</div>';
+      } else {
+        itensHtml = carrinho.map((c) => {
+          const baseItem = Number(c.precoBase != null ? c.precoBase : c.precoUnitario) * c.quantidade;
+          const opsHtml = (c.opcoes || []).map((op) => {
+            const subOp = Number(op.precoAdicional || 0) * c.quantidade;
+            return `<div class="recibo-row recibo-item-extra"><span>+ 1x ${escapeHtml(op.nome)} por unidade</span><span>${brl(subOp)}</span></div>`;
+          }).join('');
+          const obsHtml = c.comentario
+            ? `<div class="recibo-item-extra">Obs: ${escapeHtml(c.comentario)}</div>`
+            : '';
+          return `
+            <div style="margin-bottom:8px">
+              <div class="recibo-row"><span>${c.quantidade}x ${escapeHtml(c.nome)}</span><span style="flex-shrink:0">${brl(baseItem)}</span></div>
+              ${opsHtml}
+              ${obsHtml}
+            </div>
+          `;
+        }).join('');
+      }
+
+      return `
+        <div class="recibo-caixa">
+          <div class="recibo-centro">
+            <div class="recibo-loja">${escapeHtml(loja.nome || 'Loja')}</div>
+            ${loja.cnpj ? `<div class="recibo-sub">CNPJ: ${escapeHtml(loja.cnpj)}</div>` : ''}
+          </div>
+          <hr class="recibo-hr" />
+          <div class="recibo-centro">
+            <div style="font-weight:700">Novo Pedido</div>
+            <div class="recibo-sub">Data: ${dd}/${mm}/${yyyy} ${hh}:${mi}</div>
+          </div>
+          <div style="margin-top:8px">
+            <div class="recibo-row"><span class="recibo-row-lbl">Cliente:</span><span class="recibo-row-val">${escapeHtml(cliNome)}</span></div>
+            <div class="recibo-row"><span class="recibo-row-lbl">Telefone:</span><span class="recibo-row-val">${escapeHtml(cliTel)}</span></div>
+            <div class="recibo-row"><span class="recibo-row-lbl">Endereço:</span><span class="recibo-row-val">${escapeHtml(endCompleto)}</span></div>
+          </div>
+          <hr class="recibo-hr" />
+          <div class="recibo-centro" style="font-weight:700;margin-bottom:8px">ITENS</div>
+          ${itensHtml}
+          <hr class="recibo-hr" />
+          <div class="recibo-row"><span>Subtotal</span><span>${brl(total)}</span></div>
+          <div class="recibo-row"><span>Frete</span><span>${brl(0)}</span></div>
+          <div class="recibo-row recibo-total"><span>TOTAL</span><span>${brl(total)}</span></div>
+          ${obsGeral ? `<div class="recibo-item-extra" style="padding-left:0;margin-top:6px">Obs: ${escapeHtml(obsGeral)}</div>` : ''}
+          <div class="recibo-rodape">linktr.ee/nous72</div>
+        </div>
+      `;
+    }
+
     function renderizarComanda() {
       const lista = document.getElementById('comandaItens');
       const preview = document.getElementById('comandaPreview');
       let total = 0;
-      let qtdTotal = 0;
-      carrinho.forEach((c) => { total += c.precoUnitario * c.quantidade; qtdTotal += c.quantidade; });
+      carrinho.forEach((c) => { total += c.precoUnitario * c.quantidade; });
 
       document.getElementById('comandaTotalTopo').textContent = brl(total);
-      document.getElementById('mobileTotal').textContent = 'Total: ' + brl(total);
-      document.getElementById('mobileQtd').textContent = qtdTotal + (qtdTotal === 1 ? ' item selecionado' : ' itens selecionados');
 
       const podeEnviar = carrinho.length > 0 && catalogo && catalogo.loja.aberta;
-      document.getElementById('btnDespacharDesktop').disabled = !podeEnviar;
-      document.getElementById('btnDespacharMobile').disabled = !podeEnviar;
-      if (catalogo && !catalogo.loja.aberta) {
-        document.getElementById('btnDespacharDesktop').textContent = 'Loja Fechada no Momento';
-        document.getElementById('btnDespacharMobile').textContent = 'Loja Fechada no Momento';
-      } else {
-        document.getElementById('btnDespacharDesktop').textContent = 'Despachar Pedido';
-        document.getElementById('btnDespacharMobile').textContent = 'Despachar Pedido';
-      }
+      const btnDesp = document.getElementById('btnDespachar');
+      btnDesp.disabled = !podeEnviar;
+      btnDesp.textContent = (catalogo && !catalogo.loja.aberta)
+        ? 'Loja Fechada no Momento'
+        : 'Despachar Pedido';
 
       if (!carrinho.length) {
         lista.innerHTML = '<div style="font-size:12px;color:var(--muted)">Nenhum item adicionado ainda.</div>';
-        preview.style.display = 'none';
-        return;
+      } else {
+        lista.innerHTML = '';
+        carrinho.forEach((c, idx) => {
+          const sub = c.precoUnitario * c.quantidade;
+          const div = document.createElement('div');
+          div.className = 'comanda-linha';
+          const opsTexto = (c.opcoes || []).map(o => o.nome).join(', ');
+          div.innerHTML = `
+            <div class="comanda-topo">
+              <strong>${c.quantidade}x ${escapeHtml(c.nome)}</strong>
+              <span>${brl(sub)}</span>
+            </div>
+            ${opsTexto ? `<div class="comanda-obs">${escapeHtml(opsTexto)}</div>` : ''}
+            ${c.comentario ? `<div class="comanda-obs">Obs: ${escapeHtml(c.comentario)}</div>` : ''}
+            <div class="qtd-ctrl">
+              <button class="btn-qtd">-</button>
+              <span>${c.quantidade}</span>
+              <button class="btn-qtd">+</button>
+            </div>
+          `;
+          const btns = div.querySelectorAll('.btn-qtd');
+          btns[0].onclick = () => { if (c.quantidade > 1) c.quantidade--; else carrinho.splice(idx, 1); renderizarComanda(); };
+          btns[1].onclick = () => { c.quantidade++; renderizarComanda(); };
+          lista.appendChild(div);
+        });
       }
 
-      lista.innerHTML = '';
-      const linhasComanda = [];
-      carrinho.forEach((c, idx) => {
-        const sub = c.precoUnitario * c.quantidade;
-        const div = document.createElement('div');
-        div.className = 'comanda-linha';
-        const opsTexto = (c.opcoes || []).map(o => o.nome).join(', ');
-        div.innerHTML = `
-          <div class="comanda-topo">
-            <strong>${c.quantidade}x ${escapeHtml(c.nome)}</strong>
-            <span>${brl(sub)}</span>
-          </div>
-          ${opsTexto ? `<div class="comanda-obs">${escapeHtml(opsTexto)}</div>` : ''}
-          ${c.comentario ? `<div class="comanda-obs">Obs: ${escapeHtml(c.comentario)}</div>` : ''}
-          <div class="qtd-ctrl">
-            <button class="btn-qtd">-</button>
-            <span>${c.quantidade}</span>
-            <button class="btn-qtd">+</button>
-          </div>
-        `;
-        const btns = div.querySelectorAll('.btn-qtd');
-        btns[0].onclick = () => { if (c.quantidade > 1) c.quantidade--; else carrinho.splice(idx, 1); renderizarComanda(); };
-        btns[1].onclick = () => { c.quantidade++; renderizarComanda(); };
-        lista.appendChild(div);
-
-        linhasComanda.push(`${c.quantidade}x ${c.nome} - ${brl(sub)}`);
-        if (opsTexto) linhasComanda.push(`   + ${opsTexto}`);
-        if (c.comentario) linhasComanda.push(`   Obs: ${c.comentario}`);
-      });
-
-      const obsGeral = document.getElementById('obsGeral').value.trim();
-      if (obsGeral) linhasComanda.push('\nObs geral: ' + obsGeral);
-      linhasComanda.push('----------------------------');
-      linhasComanda.push('TOTAL: ' + brl(total));
-      preview.textContent = linhasComanda.join('\n');
+      preview.innerHTML = montarComandaPadraoNous(total);
       preview.style.display = 'block';
     }
 
@@ -566,6 +657,7 @@ class CardapioWebHtmlTemplate {
             comentario,
             itens: carrinho.map(c => ({
               itemId: c.itemId,
+              categoriaId: c.categoriaId || '',
               quantidade: c.quantidade,
               comentario: c.comentario,
               opcoesIds: (c.opcoes || []).map(o => o.opcaoId),
@@ -599,8 +691,7 @@ class CardapioWebHtmlTemplate {
 
     document.getElementById('campoBusca').addEventListener('input', renderizarItens);
     document.getElementById('obsGeral').addEventListener('input', renderizarComanda);
-    document.getElementById('btnDespacharDesktop').onclick = abrirModalCliente;
-    document.getElementById('btnDespacharMobile').onclick = abrirModalCliente;
+    document.getElementById('btnDespachar').onclick = abrirModalCliente;
     carregarCatalogo();
   </script>
 </body>

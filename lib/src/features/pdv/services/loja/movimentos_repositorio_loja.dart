@@ -5,6 +5,28 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 class MovimentosRepositorioLoja {
   static const int limitePadraoMemoria = 120;
+  static bool _colunasVerificadas = false;
+
+  static Future<void> _garantirColunasMigradas(DatabaseExecutor executor) async {
+    if (_colunasVerificadas) return;
+    try {
+      final colunas = await executor.rawQuery(
+        'PRAGMA table_info(movimentos_estoque);',
+      );
+      final nomes = colunas.map((c) => c['name']?.toString() ?? '').toSet();
+      if (!nomes.contains('quantidade_assinada')) {
+        await executor.execute(
+          'ALTER TABLE movimentos_estoque ADD COLUMN quantidade_assinada REAL;',
+        );
+      }
+      if (!nomes.contains('excluido')) {
+        await executor.execute(
+          'ALTER TABLE movimentos_estoque ADD COLUMN excluido INTEGER NOT NULL DEFAULT 0;',
+        );
+      }
+      _colunasVerificadas = true;
+    } catch (_) {}
+  }
 
   static Future<List<MovimentoEstoque>> carregarParaMemoria(
     String lojaId, {
@@ -102,6 +124,7 @@ class MovimentosRepositorioLoja {
   ) async {
     if (movimentos.isEmpty) return;
 
+    await _garantirColunasMigradas(executor);
     for (final mov in movimentos) {
       final dadosJson = jsonEncode(mov.toJson());
       await executor.insert(

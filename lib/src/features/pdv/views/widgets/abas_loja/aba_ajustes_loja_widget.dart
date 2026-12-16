@@ -8,6 +8,7 @@ import 'package:nous/src/features/auth/providers/auth_provider.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:nous/src/features/pdv/services/rede_local/cliente_rede_local.dart';
 import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.dart';
+import 'package:nous/src/features/pdv/views/widgets/sincronizacao_rede/tunel_cloudflare_card.dart';
 import 'package:nous/src/features/pdv/views/widgets/ajustes_loja/bloco_atalhos_teclado_widget.dart';
 import 'package:nous/src/features/pdv/views/widgets/ajustes_loja/bloco_baixa_estoque_venda_widget.dart';
 import 'package:nous/src/features/pdv/views/widgets/ajustes_loja/bloco_sons_alertas_widget.dart';
@@ -200,7 +201,7 @@ class AbaAjustesLojaWidget extends StatelessWidget {
                 Icon(Icons.wifi_rounded, size: 20, color: theme.buttonColor),
                 const SizedBox(width: 8),
                 Text(
-                  'Sincronização em Rede Wi-Fi',
+                  'Sincronização em Rede',
                   style: theme.getTextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.bold,
@@ -296,6 +297,15 @@ class AbaAjustesLojaWidget extends StatelessWidget {
                         ),
                       ],
                     ),
+                    if (ativo) ...[
+                      const SizedBox(height: 12),
+                      TunelCloudflareCard(
+                        theme: theme,
+                        servidor: servidor,
+                        lojaAtiva: servidor.lojaAtiva ??
+                            context.read<PdvProvider>().buscarPorId(lojaId),
+                      ),
+                    ],
                     if (cliente.conectado) ...[
                       const SizedBox(height: 8),
                       Container(
