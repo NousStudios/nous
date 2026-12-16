@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:printing/printing.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
+import 'package:nous/src/features/timeline/services/leitor_pdf_rsvp_service.dart';
 
 /// Leitor e gerador de prévia visual de PDFs nativo do Nous (via `printing`).
 /// - No feed (`modoFeedPreview: true`), exibe a primeira página do PDF e abre a
@@ -38,18 +39,25 @@ class LeitorPdfNousWidget extends StatefulWidget {
 }
 
 class _LeitorPdfNousWidgetState extends State<LeitorPdfNousWidget> {
+  static const int _tamanhoLote = 5;
+  static const int _maxDocsEmCache = 3;
   static final Map<String, Uint8List> _cacheCapa = {};
   static final Map<String, List<Uint8List>> _cachePaginas = {};
+  static final Map<String, int> _cacheTotalPaginas = {};
 
   final ScrollController _scrollCtrl = ScrollController();
   List<Uint8List> _paginas = [];
+  Uint8List? _bytesPdf;
   Uint8List? _capa;
+  int _totalPaginas = 0;
   bool _carregando = true;
+  bool _carregandoMais = false;
   bool _erro = false;
 
   @override
   void initState() {
     super.initState();
+    _scrollCtrl.addListener(_onScroll);
     _carregarPdf(notificarInicio: false);
   }
 
@@ -58,14 +66,36 @@ class _LeitorPdfNousWidgetState extends State<LeitorPdfNousWidget> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.caminhoArquivo != widget.caminhoArquivo ||
         oldWidget.modoFeedPreview != widget.modoFeedPreview) {
+      _bytesPdf = null;
+      _totalPaginas = 0;
+      _paginas = [];
       _carregarPdf(notificarInicio: false);
     }
   }
 
   @override
   void dispose() {
+    _scrollCtrl.removeListener(_onScroll);
     _scrollCtrl.dispose();
     super.dispose();
+  }
+
+  void _onScroll() {
+    if (!widget.modoFullScreen || _carregandoMais || _carregando) return;
+    if (_totalPaginas > 0 && _paginas.length >= _totalPaginas) return;
+    if (!_scrollCtrl.hasClients) return;
+    final pos = _scrollCtrl.position;
+    if (pos.pixels >= pos.maxScrollExtent - 320) {
+      _carregarProximoLote();
+    }
+  }
+
+  void _salvarCachePaginas(String path, List<Uint8List> lista) {
+    if (_cachePaginas.length >= _maxDocsEmCache &&
+        !_cachePaginas.containsKey(path)) {
+      _cachePaginas.remove(_cachePaginas.keys.first);
+    }
+    _cachePaginas[path] = List<Uint8List>.from(lista);
   }
 
   Future<void> _carregarPdf({bool notificarInicio = true}) async {
@@ -89,14 +119,17 @@ class _LeitorPdfNousWidgetState extends State<LeitorPdfNousWidget> {
     } else {
       final cacheTodas = _cachePaginas[path];
       if (cacheTodas != null && cacheTodas.isNotEmpty) {
+        final totalCache = _cacheTotalPaginas[path] ?? cacheTodas.length;
         if (notificarInicio && mounted) {
           setState(() {
-            _paginas = cacheTodas;
+            _paginas = List<Uint8List>.from(cacheTodas);
+            _totalPaginas = totalCache;
             _carregando = false;
             _erro = false;
           });
         } else {
-          _paginas = cacheTodas;
+          _paginas = List<Uint8List>.from(cacheTodas);
+          _totalPaginas = totalCache;
           _carregando = false;
           _erro = false;
         }
@@ -121,6 +154,7 @@ class _LeitorPdfNousWidgetState extends State<LeitorPdfNousWidget> {
         return;
       }
       final bytes = await file.readAsBytes();
+      _bytesPdf = bytes;
 
       if (widget.modoFeedPreview) {
         await for (final page in Printing.raster(bytes, pages: const [0], dpi: 140)) {
@@ -140,10 +174,60 @@ class _LeitorPdfNousWidgetState extends State<LeitorPdfNousWidget> {
         return;
       }
 
-      final lista = <Uint8List>[];
-      await for (final page in Printing.raster(bytes, dpi: 180)) {
+      final total = await LeitorPdfRsvpService.contarPaginasArquivo(path);
+      if (!mounted) return;
+      _totalPaginas = total;
+      if (total > 0) _cacheTotalPaginas[path] = total;
+
+      await _carregarProximoLote(inicial: true);
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _carregando = false;
+          _carregandoMais = false;
+          _erro = true;
+        });
+      }
+    }
+  }
+
+  Future<void> _carregarProximoLote({bool inicial = false}) async {
+    if (_carregandoMais) return;
+    final path = widget.caminhoArquivo;
+    var bytes = _bytesPdf;
+    if (bytes == null) {
+      final file = File(path);
+      if (!await file.exists()) return;
+      bytes = await file.readAsBytes();
+      _bytesPdf = bytes;
+    }
+
+    final inicio = _paginas.length;
+    if (_totalPaginas > 0 && inicio >= _totalPaginas) return;
+
+    final fimExclusivo = _totalPaginas > 0
+        ? (inicio + _tamanhoLote).clamp(0, _totalPaginas)
+        : inicio + _tamanhoLote;
+    final indices = [for (var i = inicio; i < fimExclusivo; i++) i];
+    if (indices.isEmpty) return;
+
+    if (!inicial && mounted) {
+      setState(() => _carregandoMais = true);
+    } else {
+      _carregandoMais = true;
+    }
+
+    try {
+      final lista = List<Uint8List>.from(_paginas);
+      var adicionou = 0;
+      await for (final page in Printing.raster(
+        bytes,
+        pages: indices,
+        dpi: 140,
+      )) {
         final png = await page.toPng();
         lista.add(png);
+        adicionou++;
         if (mounted) {
           setState(() {
             _paginas = List<Uint8List>.from(lista);
@@ -151,16 +235,22 @@ class _LeitorPdfNousWidgetState extends State<LeitorPdfNousWidget> {
           });
         }
       }
+      if (adicionou < indices.length && _totalPaginas == 0) {
+        _totalPaginas = lista.length;
+      }
       if (lista.isNotEmpty) {
-        _cachePaginas[path] = lista;
+        _salvarCachePaginas(path, lista);
         _cacheCapa[path] ??= lista.first;
       }
-      if (mounted) setState(() => _carregando = false);
     } catch (_) {
+      if (inicial && mounted && _paginas.isEmpty) {
+        setState(() => _erro = true);
+      }
+    } finally {
       if (mounted) {
         setState(() {
           _carregando = false;
-          _erro = true;
+          _carregandoMais = false;
         });
       }
     }
@@ -311,26 +401,56 @@ class _LeitorPdfNousWidgetState extends State<LeitorPdfNousWidget> {
                       ? const BouncingScrollPhysics()
                       : const NeverScrollableScrollPhysics(),
                   padding: const EdgeInsets.fromLTRB(10, 44, 10, 14),
-                  itemCount: _paginas.length,
+                  itemCount: _paginas.length +
+                      (_totalPaginas > _paginas.length ? 1 : 0),
                   separatorBuilder: (_, _) => const SizedBox(height: 10),
-                  itemBuilder: (_, idx) => Center(
-                    child: InteractiveViewer(
-                      panEnabled: widget.modoFullScreen,
-                      scaleEnabled: widget.modoFullScreen,
-                      minScale: 1.0,
-                      maxScale: 3.0,
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(6),
-                        child: Container(
-                          color: const Color(0xFFF7F7F7),
-                          child: Image.memory(
-                            _paginas[idx],
-                            fit: BoxFit.contain,
+                  itemBuilder: (_, idx) {
+                    if (idx >= _paginas.length) {
+                      return Center(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          child: _carregandoMais
+                              ? CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: theme.buttonColor,
+                                )
+                              : OutlinedButton.icon(
+                                  onPressed: _carregarProximoLote,
+                                  icon: Icon(
+                                    Icons.expand_more,
+                                    color: theme.textColor,
+                                    size: 18,
+                                  ),
+                                  label: Text(
+                                    'Carregar mais páginas (${_paginas.length} de $_totalPaginas)',
+                                    style: theme.getTextStyle(
+                                      fontSize: 12.5,
+                                      color: theme.textColor,
+                                    ),
+                                  ),
+                                ),
+                        ),
+                      );
+                    }
+                    return Center(
+                      child: InteractiveViewer(
+                        panEnabled: widget.modoFullScreen,
+                        scaleEnabled: widget.modoFullScreen,
+                        minScale: 1.0,
+                        maxScale: 3.0,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(6),
+                          child: Container(
+                            color: const Color(0xFFF7F7F7),
+                            child: Image.memory(
+                              _paginas[idx],
+                              fit: BoxFit.contain,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  ),
+                    );
+                  },
                 ),
               ),
 
@@ -356,6 +476,8 @@ class _LeitorPdfNousWidgetState extends State<LeitorPdfNousWidget> {
                     child: Text(
                       _paginas.isEmpty
                           ? 'Carregando PDF...'
+                          : _totalPaginas > _paginas.length
+                          ? '${_paginas.length} de $_totalPaginas páginas${widget.modoFullScreen ? ' • Role para ler' : ''}'
                           : '${_paginas.length} ${_paginas.length == 1 ? 'página' : 'páginas'}${widget.modoFullScreen ? ' • Role para ler' : ''}',
                       style: theme.getTextStyle(
                         fontSize: 11,

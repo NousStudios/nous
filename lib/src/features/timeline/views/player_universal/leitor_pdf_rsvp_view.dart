@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/core/widgets/custom_app_bar.dart';
+import 'package:nous/src/core/widgets/leitor_pdf_nous_widget.dart';
 import 'package:nous/src/features/timeline/services/leitor_pdf_rsvp_service.dart';
+import 'package:nous/src/features/timeline/views/player_universal/widgets/barra_modo_leitura_pdf_widget.dart';
 
 /// Leitor inovador de PDF em modo RSVP (Palavra por Segundo - PPS) do Player Universal Nous.
 /// Exibe uma única palavra centralizada com controles ergonômicos ao redor (voltar, avançar,
@@ -16,6 +18,7 @@ class LeitorPdfRsvpView extends StatefulWidget {
   final String autor;
   final String caminhoArquivo;
   final String chaveProgresso;
+  final bool iniciarModoTradicional;
 
   const LeitorPdfRsvpView({
     super.key,
@@ -24,6 +27,7 @@ class LeitorPdfRsvpView extends StatefulWidget {
     this.autor = '',
     required this.caminhoArquivo,
     required this.chaveProgresso,
+    this.iniciarModoTradicional = false,
   });
 
   static Future<void> abrir(
@@ -33,6 +37,7 @@ class LeitorPdfRsvpView extends StatefulWidget {
     String autor = '',
     required String caminhoArquivo,
     String? chaveProgresso,
+    bool iniciarModoTradicional = false,
   }) {
     return Navigator.of(context).push(
       MaterialPageRoute(
@@ -42,6 +47,7 @@ class LeitorPdfRsvpView extends StatefulWidget {
           autor: autor,
           caminhoArquivo: caminhoArquivo,
           chaveProgresso: chaveProgresso ?? caminhoArquivo,
+          iniciarModoTradicional: iniciarModoTradicional,
         ),
       ),
     );
@@ -65,6 +71,7 @@ class _LeitorPdfRsvpViewState extends State<LeitorPdfRsvpView> {
   bool _reproduzindo = false;
   bool _destacarFoco = true;
   bool _pausaPontuacao = true;
+  late bool _modoTradicional;
 
   Timer? _timer;
   final FocusNode _focusNode = FocusNode();
@@ -72,7 +79,16 @@ class _LeitorPdfRsvpViewState extends State<LeitorPdfRsvpView> {
   @override
   void initState() {
     super.initState();
+    _modoTradicional = widget.iniciarModoTradicional;
     _carregarDocumento();
+  }
+
+  void _alternarModoTradicional(bool tradicional) {
+    if (_modoTradicional == tradicional) return;
+    if (tradicional && _reproduzindo) {
+      _pausar();
+    }
+    setState(() => _modoTradicional = tradicional);
   }
 
   @override
@@ -286,61 +302,98 @@ class _LeitorPdfRsvpViewState extends State<LeitorPdfRsvpView> {
             title: widget.titulo,
           ),
           body: SafeArea(
-            child: _carregando
-                ? Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        CircularProgressIndicator(
-                          strokeWidth: 2.5,
-                          color: theme.textColor,
-                        ),
-                        const SizedBox(height: 14),
-                        Text(
-                          'Extraindo palavras do PDF...',
-                          style: theme.getTextStyle(
-                            fontSize: 13,
-                            color: theme.secondaryTextColor,
+            child: Column(
+              children: [
+                BarraModoLeituraPdfWidget(
+                  theme: theme,
+                  modoTradicional: _modoTradicional,
+                  onSelecionarModoTradicional: _alternarModoTradicional,
+                ),
+                Expanded(
+                  child: _modoTradicional
+                      ? Padding(
+                          padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
+                          child: LeitorPdfNousWidget(
+                            theme: theme,
+                            caminhoArquivo: widget.caminhoArquivo,
+                            nomeArquivo: widget.titulo,
+                            modoFullScreen: true,
                           ),
-                        ),
-                      ],
-                    ),
-                  )
-                : _erro != null
-                    ? Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(24),
-                          child: Container(
-                            constraints: const BoxConstraints(maxWidth: 440),
-                            padding: const EdgeInsets.all(20),
-                            decoration: BoxDecoration(
-                              color: theme.cardBackgroundColor,
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(color: theme.borderColor),
-                            ),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.picture_as_pdf_outlined,
-                                  size: 36,
-                                  color: theme.dangerColor,
+                        )
+                      : _carregando
+                      ? Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              CircularProgressIndicator(
+                                strokeWidth: 2.5,
+                                color: theme.textColor,
+                              ),
+                              const SizedBox(height: 14),
+                              Text(
+                                'Extraindo palavras do PDF...',
+                                style: theme.getTextStyle(
+                                  fontSize: 13,
+                                  color: theme.secondaryTextColor,
                                 ),
-                                const SizedBox(height: 12),
-                                Text(
-                                  _erro!,
-                                  textAlign: TextAlign.center,
-                                  style: theme.getTextStyle(
-                                    fontSize: 13.5,
-                                    color: theme.textColor,
+                              ),
+                            ],
+                          ),
+                        )
+                      : _erro != null
+                      ? Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: Container(
+                              constraints: const BoxConstraints(maxWidth: 440),
+                              padding: const EdgeInsets.all(20),
+                              decoration: BoxDecoration(
+                                color: theme.cardBackgroundColor,
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(color: theme.borderColor),
+                              ),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.picture_as_pdf_outlined,
+                                    size: 36,
+                                    color: theme.dangerColor,
                                   ),
-                                ),
-                              ],
+                                  const SizedBox(height: 12),
+                                  Text(
+                                    _erro!,
+                                    textAlign: TextAlign.center,
+                                    style: theme.getTextStyle(
+                                      fontSize: 13.5,
+                                      color: theme.textColor,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 14),
+                                  OutlinedButton.icon(
+                                    onPressed: () =>
+                                        _alternarModoTradicional(true),
+                                    icon: Icon(
+                                      Icons.menu_book_outlined,
+                                      size: 18,
+                                      color: theme.textColor,
+                                    ),
+                                    label: Text(
+                                      'Ler no Modo Tradicional',
+                                      style: theme.getTextStyle(
+                                        color: theme.textColor,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
-                        ),
-                      )
-                    : _buildCorpoLeitor(theme, ppm),
+                        )
+                      : _buildCorpoLeitor(theme, ppm),
+                ),
+              ],
+            ),
           ),
         ),
       ),

@@ -11,6 +11,61 @@ class LogDiagnosticoService {
 
   static const int maxLinhas = 500;
   static Future<void> _filaEscrita = Future<void>.value();
+  static bool _capturaInstalada = false;
+
+  /// Instala captura global de erros de interface (`FlutterError.onError`) e
+  /// exceções assíncronas não tratadas (`PlatformDispatcher.instance.onError`).
+  static void instalarCapturaGlobal() {
+    if (_capturaInstalada) return;
+    _capturaInstalada = true;
+
+    final handlerFlutterAnterior = FlutterError.onError;
+    FlutterError.onError = (FlutterErrorDetails detalhes) {
+      if (handlerFlutterAnterior != null) {
+        handlerFlutterAnterior(detalhes);
+      } else {
+        FlutterError.presentError(detalhes);
+      }
+      registrarErro(
+        'FLUTTER',
+        detalhes.exception,
+        detalhes.stack,
+      );
+    };
+
+    final handlerPlataformaAnterior = PlatformDispatcher.instance.onError;
+    PlatformDispatcher.instance.onError = (Object erro, StackTrace stack) {
+      registrarErro('DART_ASYNC', erro, stack);
+      if (handlerPlataformaAnterior != null) {
+        return handlerPlataformaAnterior(erro, stack);
+      }
+      return true;
+    };
+  }
+
+  /// Registra um erro com resumo das primeiras linhas úteis do [stack].
+  static Future<void> registrarErro(
+    String origem,
+    Object erro, [
+    StackTrace? stack,
+    Directory? diretorioBase,
+  ]) {
+    final resumoStack = _resumirStack(stack);
+    final mensagem = resumoStack.isEmpty ? '$erro' : '$erro | $resumoStack';
+    return registrar(origem, mensagem, diretorioBase: diretorioBase);
+  }
+
+  static String _resumirStack(StackTrace? stack) {
+    if (stack == null) return '';
+    final linhas = stack
+        .toString()
+        .split('\n')
+        .map((l) => l.trim())
+        .where((l) => l.isNotEmpty)
+        .take(3)
+        .toList();
+    return linhas.join(' <- ');
+  }
 
   static Future<File?> _obterArquivoLog({Directory? diretorioBase}) async {
     try {
@@ -66,5 +121,24 @@ class LogDiagnosticoService {
     } catch (_) {
       return const [];
     }
+  }
+
+  /// Retorna o caminho físico do arquivo de log para exibição ao usuário.
+  static Future<String?> obterCaminhoArquivo({Directory? diretorioBase}) async {
+    final arquivo = await _obterArquivoLog(diretorioBase: diretorioBase);
+    return arquivo?.path;
+  }
+
+  /// Limpa todas as entradas gravadas no log local.
+  static Future<void> limpar({Directory? diretorioBase}) {
+    _filaEscrita = _filaEscrita.then((_) async {
+      try {
+        final arquivo = await _obterArquivoLog(diretorioBase: diretorioBase);
+        if (arquivo != null && arquivo.existsSync()) {
+          await arquivo.writeAsString('');
+        }
+      } catch (_) {}
+    });
+    return _filaEscrita;
   }
 }

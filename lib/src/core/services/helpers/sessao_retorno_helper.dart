@@ -52,17 +52,21 @@ class SessaoRetornoHelper {
 
       if (!context.mounted) return true;
 
-      // Se o operador estava gerenciando uma loja específica, reabre diretamente a loja
+      // Se o operador estava gerenciando uma loja específica, monta a base
+      // (PerfisPdvView) e abre a loja por cima para o botão Voltar nunca esvaziar a pilha.
       if (sessao.lojaId != null && sessao.lojaId!.isNotEmpty) {
-        Navigator.pushAndRemoveUntil(
-          context,
+        final navigator = Navigator.of(context);
+        navigator.pushAndRemoveUntil(
+          MaterialPageRoute(builder: (_) => const PerfisPdvView()),
+          (route) => false,
+        );
+        navigator.push(
           MaterialPageRoute(
             builder: (_) => DadosPerfilView(
               lojaId: sessao.lojaId!,
               abaInicial: AbaLoja.gestao,
             ),
           ),
-          (route) => false,
         );
       } else {
         // Caso contrário, abre a central de perfis/lojas

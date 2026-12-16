@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:nous/src/core/services/guarda_acao_ui.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/core/widgets/app_bar/barra_sincronizacao_wifi_settings.dart';
+import 'package:nous/src/core/widgets/app_bar/log_diagnostico_dialog.dart';
 import 'package:nous/src/core/widgets/app_bar/seletor_tema_dialog.dart';
 import 'package:nous/src/core/widgets/atualizacao_dialog.dart';
 import 'package:nous/src/core/widgets/texto_rolante.dart';
@@ -121,6 +122,20 @@ class ConfiguracoesAppBarDialog {
                                       onTap: () {
                                         Navigator.pop(context);
                                         AtualizacaoDialog.mostrar(context);
+                                      },
+                                    ),
+                                    ListTile(
+                                      leading: Icon(
+                                        Icons.bug_report_outlined,
+                                        color: currentTheme.secondaryTextColor,
+                                      ),
+                                      title: Text(
+                                        'Log de Diagnóstico',
+                                        style: currentTheme.getTextStyle(),
+                                      ),
+                                      onTap: () {
+                                        Navigator.pop(context);
+                                        LogDiagnosticoDialog.mostrar(context);
                                       },
                                     ),
                                     Divider(color: currentTheme.borderColor),

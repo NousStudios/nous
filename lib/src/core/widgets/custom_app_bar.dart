@@ -10,6 +10,7 @@ import 'package:nous/src/features/auth/views/login_view.dart';
 import 'package:nous/src/features/auth/views/widgets/adicionar_email_dialog.dart';
 import 'package:nous/src/features/notificacoes/providers/notificacoes_provider.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
+import 'package:nous/src/features/pdv/views/perfis_pdv_view.dart';
 import 'package:nous/src/features/pdv/services/rede_local/cliente_rede_local.dart';
 import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.dart';
 
@@ -97,7 +98,19 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
                     if (onBackPressed != null) {
                       onBackPressed!();
                     } else {
-                      Navigator.of(context).pop();
+                      final navigator = Navigator.of(context);
+                      if (navigator.canPop()) {
+                        navigator.pop();
+                      } else {
+                        final auth = context.read<AuthProvider>();
+                        final destino =
+                            (auth.contaAtual != null || auth.modoVisitante)
+                            ? const PerfisPdvView()
+                            : const LoginView();
+                        navigator.pushReplacement(
+                          MaterialPageRoute(builder: (_) => destino),
+                        );
+                      }
                     }
                   },
                 )

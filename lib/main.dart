@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:nous/src/core/services/atualizacao_service.dart';
 import 'package:nous/src/core/services/banco_dados_service.dart';
 import 'package:nous/src/core/services/janela_windows_service.dart';
+import 'package:nous/src/core/services/log_diagnostico_service.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/core/theme/contrast_helper.dart';
 import 'package:nous/src/core/services/navigator_key_service.dart';
@@ -38,6 +39,7 @@ class AppScrollBehavior extends MaterialScrollBehavior {
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  LogDiagnosticoService.instalarCapturaGlobal();
   try {
     MediaKit.ensureInitialized();
   } catch (_) {}

@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart';
@@ -60,14 +61,39 @@ class LeitorPdfRsvpService {
 
   static const String _prefixoPref = 'nous_rsvp_pdf_';
 
-  /// Extrai todas as palavras de um arquivo PDF local, página por página.
+  /// Extrai todas as palavras de um arquivo PDF local em Isolate (sem travar a UI).
   static Future<DocumentoPdfRsvp> extrairDoArquivo(String caminhoArquivo) async {
     final file = File(caminhoArquivo);
     if (!await file.exists()) {
       return const DocumentoPdfRsvp(palavras: [], totalPaginas: 0);
     }
     final bytes = await file.readAsBytes();
-    return extrairDeBytes(bytes);
+    try {
+      return await Isolate.run(() => extrairDeBytes(bytes));
+    } catch (_) {
+      return extrairDeBytes(bytes);
+    }
+  }
+
+  /// Conta rapidamente o total de páginas de um PDF em segundo plano.
+  static Future<int> contarPaginasArquivo(String caminhoArquivo) async {
+    final file = File(caminhoArquivo);
+    if (!await file.exists()) return 0;
+    final bytes = await file.readAsBytes();
+    try {
+      return await Isolate.run(() => _contarPaginasBytes(bytes));
+    } catch (_) {
+      return _contarPaginasBytes(bytes);
+    }
+  }
+
+  static int _contarPaginasBytes(List<int> bytes) {
+    final doc = PdfDocument(inputBytes: bytes);
+    try {
+      return doc.pages.count;
+    } finally {
+      doc.dispose();
+    }
   }
 
   /// Extrai todas as palavras de um PDF em memória (usado também nos testes).

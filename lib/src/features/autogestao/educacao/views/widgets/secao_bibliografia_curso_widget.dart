@@ -8,6 +8,7 @@ import 'package:nous/src/core/widgets/themed_text_field.dart';
 import 'package:nous/src/features/autogestao/educacao/models/curso_autogerido.dart';
 import 'package:nous/src/features/autogestao/educacao/services/educacao_service.dart';
 import 'package:nous/src/features/pdv/services/imagem_service.dart';
+import 'package:nous/src/features/pdv/services/rede_local/cliente_rede_local.dart';
 import 'package:nous/src/features/timeline/services/leitor_pdf_rsvp_service.dart';
 import 'package:nous/src/features/timeline/views/player_universal/leitor_pdf_rsvp_view.dart';
 import 'package:path/path.dart' as p;
@@ -34,15 +35,35 @@ class SecaoBibliografiaCursoWidget extends StatelessWidget {
     BuildContext context,
     LivroBibliografiaCurso livro,
   ) async {
-    final caminho = ImagemService.resolverCaminhoExistente(
+    var caminho = ImagemService.resolverCaminhoExistente(
       livro.caminhoRelativo,
     );
+    if ((caminho == null || caminho.isEmpty) &&
+        livro.caminhoRelativo.trim().isNotEmpty) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(
+          backgroundColor: theme.cardBackgroundColor,
+          duration: const Duration(seconds: 2),
+          content: Text(
+            'Buscando arquivo PDF na rede local...',
+            style: theme.getTextStyle(color: theme.textColor),
+          ),
+        ),
+      );
+      final baixado = await ClienteRedeLocal().baixarImagemRemota(
+        livro.caminhoRelativo,
+      );
+      if (!context.mounted) return;
+      if (baixado.isNotEmpty) {
+        caminho = ImagemService.resolverCaminhoExistente(baixado) ?? baixado;
+      }
+    }
     if (caminho == null || caminho.isEmpty) {
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(
         SnackBar(
           backgroundColor: theme.cardBackgroundColor,
           content: Text(
-            'Arquivo PDF não encontrado neste aparelho ainda.',
+            'Arquivo PDF não encontrado neste aparelho. Conecte-se na mesma rede Wi-Fi do dispositivo onde o PDF foi enviado para sincronizá-lo.',
             style: theme.getTextStyle(color: theme.dangerColor),
           ),
         ),

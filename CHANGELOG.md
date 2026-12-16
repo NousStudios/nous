@@ -2,6 +2,19 @@
 
 Uma linha por mudança, da mais recente para a mais antiga. O agente deve acrescentar aqui o que fez em cada ciclo (versão do `pubspec.yaml` + o que mudou). Este arquivo guarda **histórico**; a descrição atual do app fica em `MAPA_DO_APP.md`.
 
+## v1.2.4 (build 206) — 15/12/2026
+
+- **Leitor de PDF em Modo PPS + Tradicional, sem travar e com busca na rede local (`timeline`, `educacao`, `core`):**
+  - Movida a extração de texto e contagem de páginas de PDFs para segundo plano (`Isolate.run`) em [leitor_pdf_rsvp_service.dart](file:///d:/Nous/nous/lib/src/features/timeline/services/leitor_pdf_rsvp_service.dart), evitando travamentos em livros grandes.
+  - Otimizado [leitor_pdf_nous_widget.dart](file:///d:/Nous/nous/lib/src/core/widgets/leitor_pdf_nous_widget.dart) com carregamento progressivo sob demanda em lotes de 5 páginas (`dpi: 140`, cache limitado a 3 documentos) para abrir livros rapidamente sem estourar memória.
+  - Adicionada alternância direta entre **Leitura PPS** e **Modo Tradicional** em [leitor_pdf_rsvp_view.dart](file:///d:/Nous/nous/lib/src/features/timeline/views/player_universal/leitor_pdf_rsvp_view.dart) ([barra_modo_leitura_pdf_widget.dart](file:///d:/Nous/nous/lib/src/features/timeline/views/player_universal/widgets/barra_modo_leitura_pdf_widget.dart)) e download automático pela rede local ao abrir PDFs de outros dispositivos em [secao_bibliografia_curso_widget.dart](file:///d:/Nous/nous/lib/src/features/autogestao/educacao/views/widgets/secao_bibliografia_curso_widget.dart).
+
+- **Captura global de erros e visualizador de Log de Diagnóstico (`core`):**
+  - Ligada a captura global (`FlutterError.onError` e `PlatformDispatcher.instance.onError`) no [main.dart](file:///d:/Nous/nous/lib/main.dart) gravando em [log_diagnostico_service.dart](file:///d:/Nous/nous/lib/src/core/services/log_diagnostico_service.dart) (`registrarErro`, `obterCaminhoArquivo`, `limpar`), com diálogo centralizado [log_diagnostico_dialog.dart](file:///d:/Nous/nous/lib/src/core/widgets/app_bar/log_diagnostico_dialog.dart) acessível em **Configurações → Log de Diagnóstico** ([configuracoes_app_bar_dialog.dart](file:///d:/Nous/nous/lib/src/core/widgets/app_bar/configuracoes_app_bar_dialog.dart)) para ler, copiar e limpar o log local.
+
+- **Correção de tela preta ao voltar de perfil profissional após retorno de sessão (`core`, `pdv`):**
+  - Empilhada `PerfisPdvView` como rota base antes de abrir `DadosPerfilView` em [sessao_retorno_helper.dart](file:///d:/Nous/nous/lib/src/core/services/helpers/sessao_retorno_helper.dart) e blindado o botão Voltar em [custom_app_bar.dart](file:///d:/Nous/nous/lib/src/core/widgets/custom_app_bar.dart) para verificar `navigator.canPop()` antes de dar `pop()`, redirecionando com segurança para `PerfisPdvView` ou `LoginView` quando não houver rota anterior.
+
 ## v1.2.3 (build 205) — 15/12/2026
 
 - **Blindagem de Sincronização LWW e Alinhamento Financeiro das Mesas e PDV (`pdv`):**
