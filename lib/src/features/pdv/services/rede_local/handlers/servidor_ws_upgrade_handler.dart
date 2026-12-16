@@ -9,6 +9,7 @@ import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/terminal_conectado_info.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:nous/src/features/pdv/services/imagem_service.dart';
+import 'package:nous/src/features/pdv/services/rede_local/seguranca_servidor_relay.dart';
 
 /// Gerencia o upgrade HTTP -> WebSocket e a recepção inicial do terminal na rede local
 class ServidorWsUpgradeHandler {
@@ -49,26 +50,27 @@ class ServidorWsUpgradeHandler {
         return;
       }
 
-      final ipRemoto = veioViaTunel
-          ? (cfIp.isNotEmpty ? cfIp : (xff.isNotEmpty ? xff : ipBruto))
-          : ipBruto;
+      final ipRemoto = SegurancaServidorRelay.extrairIpOrigem(request);
 
       final ws = await WebSocketTransformer.upgrade(request);
 
-      // Encerra imediatamente qualquer conexão órfã/zumbi anterior do mesmo IP
-      final conexoesAntigas = terminaisWs.entries
-          .where((entry) => entry.value.ip == ipRemoto)
-          .map((entry) => entry.key)
-          .toList();
-      for (final wsAntigo in conexoesAntigas) {
-        debugPrint(
-          '[ServidorWsUpgradeHandler] Encerrando socket zumbi anterior do IP: $ipRemoto',
-        );
-        clientesWs.remove(wsAntigo);
-        terminaisWs.remove(wsAntigo);
-        try {
-          wsAntigo.close();
-        } catch (_) {}
+      // Na LAN direta (sem túnel), encerra eventual socket zumbi do mesmo IP.
+      // Via túnel/NAT, múltiplos clientes podem compartilhar IP; a deduplicação ocorre na identificação.
+      if (!veioViaTunel) {
+        final conexoesAntigas = terminaisWs.entries
+            .where((entry) => entry.value.ip == ipRemoto)
+            .map((entry) => entry.key)
+            .toList();
+        for (final wsAntigo in conexoesAntigas) {
+          debugPrint(
+            '[ServidorWsUpgradeHandler] Encerrando socket zumbi anterior do IP: $ipRemoto',
+          );
+          clientesWs.remove(wsAntigo);
+          terminaisWs.remove(wsAntigo);
+          try {
+            wsAntigo.close();
+          } catch (_) {}
+        }
       }
 
       final terminal = TerminalConectadoInfo(
@@ -76,6 +78,7 @@ class ServidorWsUpgradeHandler {
         nome: 'Terminal ($ipRemoto)',
         ip: ipRemoto,
         conectadoEm: DateTime.now(),
+        tipoConexao: 'desconhecido',
       );
 
       clientesWs.add(ws);
@@ -112,8 +115,6 @@ class ServidorWsUpgradeHandler {
                 .toList() ??
             <String>[];
 
-        final todasContas = await ContasNousService.carregarTodas();
-        final contasPayload = todasContas.map((c) => c.toJson()).toList();
         final contasExcluidas = await ContasExcluidasService.carregarTodas();
         final excluidasPayload =
             contasExcluidas.map((e) => e.toJson()).toList();
@@ -133,6 +134,7 @@ class ServidorWsUpgradeHandler {
         ws.add(
           jsonEncode({
             'tipo': 'dados_iniciais',
+            'protocoloVersao': 2,
             'loja': lojaParaEnvio.toVisaoPublica().toJson(),
             if (lojaNousFiltrada != null)
               'lojaNousColetiva': lojaNousFiltrada.toJson(),
@@ -140,15 +142,12 @@ class ServidorWsUpgradeHandler {
                 obterTodasPresencas().map((p) => p.toJson()).toList(),
             'fotosUsuariosAusentes': fotosUsuariosAusentes,
             'notificacoesDispensadasLoja': dispensadasLoja,
-            'contasSincronizadas': contasPayload,
             'contasExcluidas': excluidasPayload,
           }),
         );
       } else {
         final lojaNous =
             pdvProvider?.buscarPorId(PdvProvider.idLojaColetivaNous);
-        final todasContas = await ContasNousService.carregarTodas();
-        final contasPayload = todasContas.map((c) => c.toJson()).toList();
         final contasExcluidas = await ContasExcluidasService.carregarTodas();
         final excluidasPayload =
             contasExcluidas.map((e) => e.toJson()).toList();
@@ -167,13 +166,13 @@ class ServidorWsUpgradeHandler {
         ws.add(
           jsonEncode({
             'tipo': 'dados_iniciais',
+            'protocoloVersao': 2,
             'loja': null,
             if (lojaNousFiltrada != null)
               'lojaNousColetiva': lojaNousFiltrada.toJson(),
             'presencas':
                 obterTodasPresencas().map((p) => p.toJson()).toList(),
             'fotosUsuariosAusentes': <String>[],
-            'contasSincronizadas': contasPayload,
             'contasExcluidas': excluidasPayload,
           }),
         );

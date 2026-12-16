@@ -737,8 +737,9 @@ class UsuarioNous {
       contasSilenciadas: usarOutro
           ? outro.contasSilenciadas
           : {...contasSilenciadas, ...outro.contasSilenciadas}.toList(),
-      chavePublica: escolher(chavePublica, outro.chavePublica),
-      chaveTrocaPublica: escolher(chaveTrocaPublica, outro.chaveTrocaPublica),
+      chavePublica: chavePublica.isNotEmpty ? chavePublica : outro.chavePublica,
+      chaveTrocaPublica:
+          chaveTrocaPublica.isNotEmpty ? chaveTrocaPublica : outro.chaveTrocaPublica,
       quemPodeEnviarMensagens: escolher(
         quemPodeEnviarMensagens,
         outro.quemPodeEnviarMensagens,

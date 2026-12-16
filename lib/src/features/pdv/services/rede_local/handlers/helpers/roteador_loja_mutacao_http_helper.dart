@@ -12,6 +12,7 @@ import 'package:nous/src/features/pdv/services/lojas_service.dart';
 import 'package:nous/src/features/pdv/services/rede_local/handlers/autorizador_loja_balcao.dart';
 import 'package:nous/src/features/pdv/services/rede_local/handlers/roteador_loja_pedidos.dart';
 import 'package:nous/src/features/pdv/services/rede_local/helpers/delta_loja_helper.dart';
+import 'package:nous/src/features/pdv/services/rede_local/seguranca_servidor_relay.dart';
 import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.dart';
 
 /// Atende rotas HTTP de mutação direta da entidade Loja (`POST /api/loja/atualizar`
@@ -24,7 +25,8 @@ class RoteadorLojaMutacaoHttpHelper {
     required ServidorRedeLocal servidor,
   }) async {
     try {
-      final body = await utf8.decodeStream(request);
+      final body = await SegurancaServidorRelay.lerBodyTextoComLimite(request);
+      if (body == null) return true;
       final dados = await decodificarJsonMapaSeguro(body);
       final lojaRemota = Loja.fromJson(dados);
 
@@ -66,6 +68,8 @@ class RoteadorLojaMutacaoHttpHelper {
                 request,
                 lojaAtual,
                 PermissaoLojaConst.gerenciarMembros,
+                exigirIdentificacao:
+                    SegurancaServidorRelay.veioViaTunel(request),
               )) {
             ServidorRedeLocal.responderJson(
               request,
@@ -308,7 +312,8 @@ class RoteadorLojaMutacaoHttpHelper {
     required ServidorRedeLocal servidor,
   }) async {
     try {
-      final body = await utf8.decodeStream(request);
+      final body = await SegurancaServidorRelay.lerBodyTextoComLimite(request);
+      if (body == null) return true;
       final dados = await decodificarJsonMapaSeguro(body);
       final cpf =
           (dados['cpf'] as String? ?? '').replaceAll(RegExp(r'\D'), '');

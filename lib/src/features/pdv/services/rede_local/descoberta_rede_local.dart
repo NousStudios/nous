@@ -5,11 +5,14 @@ import 'dart:io';
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:nous/src/features/pdv/models/dispositivo_loja_info.dart';
+import 'package:nous/src/features/pdv/services/rede_local/helpers/rede_interfaces_helper.dart';
 import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.dart';
 
 /// Especialista em escuta passiva UDP e radar HTTP ativo para descoberta de balcões e nós Nous na rede local.
 class DescobertaRedeLocal {
   RawDatagramSocket? _socketDescoberta;
+  StreamSubscription<RawSocketEvent>? _subSocketDescoberta;
+  Timer? _timerRevarredura;
   bool _varreduraAtiva = false;
   int _idVarredura = 0;
 
@@ -35,7 +38,7 @@ class DescobertaRedeLocal {
         reuseAddress: true,
       );
 
-      _socketDescoberta!.listen((event) {
+      _subSocketDescoberta = _socketDescoberta!.listen((event) {
         if (event == RawSocketEvent.read) {
           final datagram = _socketDescoberta?.receive();
           if (datagram != null) {
@@ -49,11 +52,24 @@ class DescobertaRedeLocal {
 
     // 2. Radar ativo HTTP pela sub-rede (imune a filtros UDP e sono do Wi-Fi)
     unawaited(_iniciarVarreduraAtivaHttp());
+
+    // 3. Se nenhum host for encontrado na primeira varredura, repete periodicamente
+    _timerRevarredura = Timer.periodic(const Duration(seconds: 8), (_) {
+      if (lojasEncontradas.value.isEmpty && !_varreduraAtiva) {
+        unawaited(_iniciarVarreduraAtivaHttp());
+      }
+    });
   }
 
   void pararDescoberta() {
+    _timerRevarredura?.cancel();
+    _timerRevarredura = null;
     _varreduraAtiva = false;
     _idVarredura++;
+    try {
+      _subSocketDescoberta?.cancel();
+    } catch (_) {}
+    _subSocketDescoberta = null;
     try {
       _socketDescoberta?.close();
     } catch (_) {}
@@ -109,81 +125,87 @@ class DescobertaRedeLocal {
     final idAtual = ++_idVarredura;
     _varreduraAtiva = true;
 
-    // 1. Testa primeiro o último IP salvo imediatamente (se existir)
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final ultimoIp = prefs.getString('nous_ultimo_ip_balcao');
-      final ultimaPorta =
-          prefs.getInt('nous_ultima_porta_balcao') ?? ServidorRedeLocal.portaPadraoHttp;
-      if (ultimoIp != null && ultimoIp.isNotEmpty) {
-        final achou = await _testarIpServidorHttp(ultimoIp, ultimaPorta);
-        if (achou || !_varreduraAtiva || idAtual != _idVarredura) return;
-      }
-    } catch (_) {}
-
-    // 2. Descobre os prefixos de sub-rede das interfaces do aparelho
-    final prefixos = <String>{};
-    try {
-      final interfaces = await NetworkInterface.list(
-        type: InternetAddressType.IPv4,
-        includeLinkLocal: false,
-      );
-      for (final iface in interfaces) {
-        final nome = iface.name.toLowerCase();
-        if (nome.contains('virtual') || nome.contains('wsl') || nome.contains('docker')) {
-          continue;
+      // 1. Testa primeiro o último IP salvo imediatamente (se existir)
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        final ultimoIp = prefs.getString('nous_ultimo_ip_balcao');
+        final ultimaPorta =
+            prefs.getInt('nous_ultima_porta_balcao') ?? ServidorRedeLocal.portaPadraoHttp;
+        if (ultimoIp != null && ultimoIp.isNotEmpty) {
+          final achou = await _testarIpServidorHttp(ultimoIp, ultimaPorta);
+          if (achou || !_varreduraAtiva || idAtual != _idVarredura) return;
         }
-        for (final addr in iface.addresses) {
-          if (!addr.isLoopback && addr.address.contains('.')) {
-            final partes = addr.address.split('.');
-            if (partes.length == 4) {
-              prefixos.add('${partes[0]}.${partes[1]}.${partes[2]}.');
+      } catch (_) {}
+
+      // 2. Descobre os prefixos de sub-rede das interfaces físicas do aparelho
+      final prefixos = <String>{};
+      try {
+        final interfaces = await NetworkInterface.list(
+          type: InternetAddressType.IPv4,
+          includeLinkLocal: false,
+        );
+        for (final iface in interfaces) {
+          if (RedeInterfacesHelper.ehInterfaceIgnorada(iface.name)) {
+            continue;
+          }
+          for (final addr in iface.addresses) {
+            if (!addr.isLoopback && addr.address.contains('.')) {
+              final partes = addr.address.split('.');
+              if (partes.length == 4) {
+                prefixos.add('${partes[0]}.${partes[1]}.${partes[2]}.');
+              }
             }
           }
         }
+      } catch (_) {}
+
+      if (prefixos.isEmpty) {
+        prefixos.addAll(['192.168.0.', '192.168.1.']);
       }
-    } catch (_) {}
 
-    if (prefixos.isEmpty) {
-      prefixos.addAll(['192.168.0.', '192.168.1.']);
-    }
+      // 3. Hosts organizados com prioridade para faixas habituais de roteadores e servidores
+      final hostsPrioritarios = <int>[
+        1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 20, 25, 30, 50,
+        100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 115, 120, 130, 140, 150,
+      ];
+      final todosHosts = <int>[
+        ...hostsPrioritarios,
+        for (int i = 1; i <= 254; i++)
+          if (!hostsPrioritarios.contains(i)) i,
+      ];
 
-    // 3. Hosts organizados com prioridade para faixas habituais de roteadores e servidores
-    final hostsPrioritarios = <int>[
-      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 20, 25, 30, 50,
-      100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 115, 120, 130, 140, 150,
-    ];
-    final todosHosts = <int>[
-      ...hostsPrioritarios,
-      for (int i = 1; i <= 254; i++)
-        if (!hostsPrioritarios.contains(i)) i,
-    ];
-
-    for (final prefixo in prefixos) {
-      if (!_varreduraAtiva || idAtual != _idVarredura) break;
-
-      const tamanhoLote = 25;
-      for (int i = 0; i < todosHosts.length; i += tamanhoLote) {
+      for (final prefixo in prefixos) {
         if (!_varreduraAtiva || idAtual != _idVarredura) break;
-        final fim = (i + tamanhoLote < todosHosts.length) ? i + tamanhoLote : todosHosts.length;
-        final lote = todosHosts.sublist(i, fim);
 
-        final futuros = lote.map((host) {
-          final ip = '$prefixo$host';
-          return _testarIpServidorHttp(ip, ServidorRedeLocal.portaPadraoHttp);
-        });
+        const tamanhoLote = 25;
+        for (int i = 0; i < todosHosts.length; i += tamanhoLote) {
+          if (!_varreduraAtiva || idAtual != _idVarredura) break;
+          final fim = (i + tamanhoLote < todosHosts.length) ? i + tamanhoLote : todosHosts.length;
+          final lote = todosHosts.sublist(i, fim);
 
-        final resultados = await Future.wait(futuros);
-        if (resultados.any((r) => r == true)) {
-          break;
+          final futuros = lote.map((host) {
+            final ip = '$prefixo$host';
+            return _testarIpServidorHttp(ip, ServidorRedeLocal.portaPadraoHttp);
+          });
+
+          final resultados = await Future.wait(futuros);
+          if (resultados.any((r) => r == true)) {
+            break;
+          }
         }
+      }
+    } finally {
+      if (idAtual == _idVarredura) {
+        _varreduraAtiva = false;
       }
     }
   }
 
   Future<bool> _testarIpServidorHttp(String ip, int porta) async {
+    HttpClient? client;
     try {
-      final client = HttpClient()..connectionTimeout = const Duration(milliseconds: 500);
+      client = HttpClient()..connectionTimeout = const Duration(milliseconds: 500);
       final uri = Uri.parse('http://$ip:$porta/api/status');
       final req = await client.getUrl(uri).timeout(const Duration(milliseconds: 500));
       final resp = await req.close().timeout(const Duration(milliseconds: 500));
@@ -205,7 +227,10 @@ class DescobertaRedeLocal {
           return true;
         }
       }
-    } catch (_) {}
+    } catch (_) {
+    } finally {
+      client?.close(force: true);
+    }
     return false;
   }
 }

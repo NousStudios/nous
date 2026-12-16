@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:nous/src/core/services/criptografia_service.dart';
+import 'package:nous/src/core/services/log_diagnostico_service.dart';
 import 'package:nous/src/features/auth/services/contas_nous_service.dart';
 
 /// Serviço de assinatura e verificação criptográfica Ed25519 para mutações
@@ -221,6 +223,12 @@ class AssinaturaRedeService {
     if (!ok) {
       debugPrint(
         '[AssinaturaRedeService] Assinatura Ed25519 inválida para CPF $assinanteCpf.',
+      );
+      unawaited(
+        LogDiagnosticoService.registrar(
+          'SEGURANCA_REDE',
+          'Assinatura Ed25519 inválida para CPF $assinanteCpf (tipo=${payload['tipo']}).',
+        ),
       );
       return false;
     }

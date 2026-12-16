@@ -365,7 +365,7 @@ class ChatAutoatendimentoService {
 
     // 3. Monta entidade soberana do pedido
     final pedido = PedidoLoja(
-      id: agora.millisecondsSinceEpoch.toString(),
+      id: '${agora.millisecondsSinceEpoch}_${gerarIdUnico()}',
       numero: proximoNumero,
       clienteId: cliente.id,
       clienteNome: cliente.nome,
@@ -413,15 +413,7 @@ class ChatAutoatendimentoService {
           'pedido': pedido.toJson(),
         });
       } else if (_servidorConectadoHospedaLoja(loja.id)) {
-        final clienteRede = ClienteRedeLocal();
-        if (clienteRede.conectado) {
-          clienteRede.enviarEventoWs({
-            'tipo': 'pedido_adicionado',
-            'lojaId': loja.id,
-            'pedido': pedido.toJson(),
-          });
-        }
-        await clienteRede.enviarPedido(pedido);
+        await ClienteRedeLocal().enviarPedido(pedido);
       }
     }
 
@@ -521,15 +513,7 @@ class ChatAutoatendimentoService {
         'pedido': pedidoAprovado.toJson(),
       });
     } else if (_servidorConectadoHospedaLoja(loja.id)) {
-      final clienteRede = ClienteRedeLocal();
-      if (clienteRede.conectado) {
-        clienteRede.enviarEventoWs({
-          'tipo': 'pedido_adicionado',
-          'lojaId': loja.id,
-          'pedido': pedidoAprovado.toJson(),
-        });
-      }
-      await clienteRede.enviarPedido(pedidoAprovado);
+      await ClienteRedeLocal().enviarPedido(pedidoAprovado);
     }
 
     // Atualiza a mensagem da comanda no chat

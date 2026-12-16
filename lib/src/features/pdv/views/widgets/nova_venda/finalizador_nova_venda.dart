@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:nous/src/core/services/gerador_id.dart';
 import 'package:nous/src/core/services/relogio_rede_service.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/features/pdv/models/cliente.dart';
@@ -141,7 +142,7 @@ class FinalizadorNovaVenda {
 
     final agoraRede = RelogioRedeService.agora();
     final resultadoMontagem = ServicoFinalizacaoVenda.montarPedido(
-      idCustomizado: agoraRede.millisecondsSinceEpoch.toString(),
+      idCustomizado: '${agoraRede.millisecondsSinceEpoch}_${gerarIdUnico()}',
       numero: proximoNumero,
       lojaId: lojaId ?? '',
       itens: itensVendidos,

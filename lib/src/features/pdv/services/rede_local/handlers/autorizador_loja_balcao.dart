@@ -90,19 +90,24 @@ class AutorizadorLojaBalcao {
   static bool remetenteTemPermissao(
     HttpRequest request,
     Loja loja,
-    String chavePermissao,
-  ) {
+    String chavePermissao, {
+    bool exigirIdentificacao = false,
+  }) {
     final cpfRemetente = extrairCpfRemetente(request);
-    if (cpfRemetente == null) return true;
+    if (cpfRemetente == null) return !exigirIdentificacao;
     return cpfTemPermissao(cpfRemetente, loja, chavePermissao);
   }
 
   /// Valida se o header `x-cpf-remetente` pertence ao dono ou a um membro ativo da [loja].
-  /// Mantém compatibilidade quando o header não é enviado por nós legados.
-  static bool remetenteHttpAutorizado(HttpRequest request, Loja loja) {
+  /// Quando [exigirIdentificacao] for `true` (ex.: túnel Cloudflare), exige o header.
+  static bool remetenteHttpAutorizado(
+    HttpRequest request,
+    Loja loja, {
+    bool exigirIdentificacao = false,
+  }) {
     final cpfRemetente =
         _normalizarCpf(request.headers.value('x-cpf-remetente') ?? '');
-    if (cpfRemetente.isEmpty) return true;
+    if (cpfRemetente.isEmpty) return !exigirIdentificacao;
     final donoNorm = _normalizarCpf(loja.cpfDonoOriginal);
     return cpfRemetente == donoNorm ||
         loja.membros.any((m) => _normalizarCpf(m.cpf) == cpfRemetente);

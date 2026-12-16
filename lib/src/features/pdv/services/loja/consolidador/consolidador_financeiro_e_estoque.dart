@@ -39,13 +39,18 @@ class ConsolidadorFinanceiroEEstoque {
     if (pagoDe(vencedor) == pagoFinal) return vencedor;
 
     final outro = identical(vencedor, a) ? b : a;
+    final tsVencedor = atualizadaEmDe(vencedor)?.toUtc();
+    final tsOutro = atualizadaEmDe(outro)?.toUtc();
+    final tsMaior = (tsVencedor != null && tsOutro != null)
+        ? (tsVencedor.isAfter(tsOutro) ? tsVencedor : tsOutro)
+        : (tsVencedor ?? tsOutro);
     return copiarComQuitacao(
       vencedor,
       pago: pagoFinal,
       formaPagamento: formaPagamentoDe(outro).isNotEmpty
           ? formaPagamentoDe(outro)
           : formaPagamentoDe(vencedor),
-      atualizadaEm: atualizadaEmDe(outro) ?? atualizadaEmDe(vencedor),
+      atualizadaEm: tsMaior,
     );
   }
 

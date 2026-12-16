@@ -17,9 +17,11 @@ import 'package:nous/src/features/pdv/services/lojas_service.dart';
 import 'package:nous/src/features/pdv/services/rede_local/helpers/delta_loja_helper.dart';
 import 'package:nous/src/features/pdv/services/rede_local/helpers/anunciador_udp_servidor.dart';
 import 'package:nous/src/features/pdv/services/rede_local/helpers/consolidador_conta_terminal.dart';
+import 'package:nous/src/features/pdv/services/rede_local/helpers/rede_interfaces_helper.dart';
 import 'package:nous/src/features/pdv/services/rede_local/helpers/sincronizador_preferencias_rede.dart';
 import 'package:nous/src/features/pdv/services/rede_local/handlers/servidor_ws_upgrade_handler.dart';
 import 'package:nous/src/features/pdv/services/rede_local/manipulador_midia_servidor.dart';
+import 'package:nous/src/features/pdv/services/rede_local/handlers/roteador_cardapio_web.dart';
 import 'package:nous/src/features/pdv/services/rede_local/handlers/roteador_chat.dart';
 import 'package:nous/src/features/pdv/services/rede_local/handlers/roteador_delivery_rede.dart';
 import 'package:nous/src/features/pdv/services/rede_local/handlers/roteador_historico_remoto.dart';
@@ -28,6 +30,7 @@ import 'package:nous/src/features/pdv/services/rede_local/handlers/roteador_usua
 import 'package:nous/src/features/pdv/models/terminal_conectado_info.dart';
 import 'package:nous/src/features/pdv/services/rede_local/handlers/servidor_ws_message_handler.dart';
 import 'package:nous/src/features/pdv/services/rede_local/seguranca_servidor_relay.dart';
+import 'package:nous/src/features/pdv/services/rede_local/tunel_cloudflare_service.dart';
 export 'package:nous/src/features/pdv/models/terminal_conectado_info.dart';
 
 /// Gerencia o Servidor da Loja em rede local Wi-Fi.
@@ -151,51 +154,7 @@ class ServidorRedeLocal {
         type: InternetAddressType.IPv4,
         includeLinkLocal: false,
       );
-
-      // Prioriza redes privadas reais (192.168.x.x, 10.x.x.x, 172.16-31.x.x),
-      // descartando adaptadores virtuais de máquinas virtuais, WSL, Docker, Hyper-V
-      for (final interface in interfaces) {
-        final nome = interface.name.toLowerCase();
-        if (nome.contains('virtual') ||
-            nome.contains('wsl') ||
-            nome.contains('docker') ||
-            nome.contains('vethernet') ||
-            nome.contains('hyper-v') ||
-            nome.contains('vmware') ||
-            nome.contains('vbox')) {
-          continue;
-        }
-        for (final addr in interface.addresses) {
-          if (!addr.isLoopback &&
-              (addr.address.startsWith('192.168.') ||
-                  addr.address.startsWith('10.') ||
-                  addr.address.startsWith('172.'))) {
-            return addr.address;
-          }
-        }
-      }
-
-      // Fallback para qualquer IPv4 não-loopback em interface não virtual
-      for (final interface in interfaces) {
-        final nome = interface.name.toLowerCase();
-        if (nome.contains('virtual') ||
-            nome.contains('wsl') ||
-            nome.contains('docker') ||
-            nome.contains('vethernet') ||
-            nome.contains('hyper-v')) {
-          continue;
-        }
-        for (final addr in interface.addresses) {
-          if (!addr.isLoopback) return addr.address;
-        }
-      }
-
-      // Último recurso: qualquer endereço não loopback
-      for (final interface in interfaces) {
-        for (final addr in interface.addresses) {
-          if (!addr.isLoopback) return addr.address;
-        }
-      }
+      return RedeInterfacesHelper.selecionarMelhorIpLocal(interfaces);
     } catch (e) {
       debugPrint('[ServidorRedeLocal] Erro ao obter IP local: $e');
     }
@@ -274,6 +233,10 @@ class ServidorRedeLocal {
     // Inicia anúncio UDP para descoberta automática no Wi-Fi
     _anunciadorUdp.iniciar(
       obterIpServidor: () => _ipServidor,
+      onIpAtualizado: (novoIp) {
+        _ipServidor = novoIp;
+        debugPrint('[ServidorRedeLocal] IP local atualizado para $novoIp');
+      },
       obterPorta: () => _porta,
       obterLojaAtiva: () => lojaAtiva,
       obterNomeHost: () {
@@ -298,11 +261,12 @@ class ServidorRedeLocal {
 
   /// Para o servidor e encerra conexões
   Future<void> parar() async {
+    await TunelCloudflareService.instancia.parar();
     _anunciadorUdp.parar();
 
     for (final ws in List<WebSocket>.from(_clientesWs)) {
       try {
-        await ws.close();
+        await ws.close().timeout(const Duration(seconds: 1));
       } catch (_) {}
     }
     _clientesWs.clear();
@@ -406,6 +370,7 @@ class ServidorRedeLocal {
         'lojaNome': nomeHost,
         'servidor': 'Nous Local Server',
         'versao': '1.0.0',
+        'protocoloVersao': 2,
         'conectados': _clientesWs.length,
       });
       return;
@@ -413,6 +378,7 @@ class ServidorRedeLocal {
 
     // 4. Roteamento modular por domínio (padrão + módulos registrados dinamicamente)
     final roteadores = <RoteadorHttpRedeFn>[
+      (req) => RoteadorCardapioWeb.atender(req, servidor: this),
       (req) => RoteadorLojaPedidos.atender(req, servidor: this),
       (req) => RoteadorHistoricoRemoto.atender(req, servidor: this),
       (req) => RoteadorDeliveryRede.atender(req, servidor: this),

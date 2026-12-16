@@ -107,10 +107,10 @@ class ServidorWsContext {
         continue;
       }
 
-      final ehCliente = terminal?.tipoConexao == 'cliente';
+      final naoEhMembro = terminal == null || terminal.tipoConexao != 'membro';
 
-      if (ehCliente && dados != null) {
-        // Clientes externos não devem receber dados de clientes, estoque interno, mesas ou caixa
+      if (naoEhMembro && dados != null) {
+        // Clientes externos e terminais não autenticados não recebem dados internos de loja
         if (tipo == 'cliente_atualizado' ||
             tipo == 'movimento_estoque' ||
             tipo == 'estoque_atualizado' ||
@@ -119,7 +119,18 @@ class ServidorWsContext {
           continue;
         }
 
-        // Se for atualização de loja, cliente recebe apenas a visão pública do cardápio
+        if (tipo == 'novo_convite_loja') {
+          final convMap = dados['convite'] as Map<String, dynamic>?;
+          final cpfConv =
+              convMap?['cpfConvidado']?.toString().replaceAll(RegExp(r'\D'), '') ?? '';
+          final cpfTerm =
+              terminal?.cpf?.replaceAll(RegExp(r'\D'), '') ?? '';
+          if (cpfTerm.isEmpty || cpfTerm != cpfConv) {
+            continue;
+          }
+        }
+
+        // Em atualização de loja, não-membro recebe apenas visão pública (fail-closed)
         if (tipo == 'loja_atualizada') {
           try {
             final lojaMap = dados['loja'] as Map<String, dynamic>?;
@@ -130,12 +141,12 @@ class ServidorWsContext {
                 'loja': lojaObj.toVisaoPublica().toJson(),
               });
               cliente.add(payloadSanitizado);
-              continue;
             }
           } catch (_) {}
+          continue;
         }
 
-        // Se for pedido adicionado ou atualizado, cliente só recebe se o pedido pertencer a ele
+        // Em pedido adicionado/atualizado, só recebe se pertencer a ele (fail-closed)
         if (tipo == 'pedido_atualizado' || tipo == 'pedido_adicionado') {
           try {
             final pedMap = dados['pedido'] as Map<String, dynamic>?;
@@ -152,11 +163,60 @@ class ServidorWsContext {
                           termId.isNotEmpty &&
                           termId == pedClienteId);
 
-              if (!ehMeuPedido) {
-                continue;
+              if (ehMeuPedido) {
+                cliente.add(payload);
               }
             }
           } catch (_) {}
+          continue;
+        }
+      }
+
+      // Isolamento multi-loja: membro da Loja A não recebe eventos internos da Loja B
+      if (!naoEhMembro &&
+          dados != null &&
+          (tipo == 'loja_atualizada' ||
+              tipo == 'pedido_atualizado' ||
+              tipo == 'pedido_adicionado' ||
+              tipo == 'cliente_atualizado' ||
+              tipo == 'movimento_estoque' ||
+              tipo == 'estoque_atualizado' ||
+              tipo == 'mesa_atualizada' ||
+              tipo == 'caixa_atualizado')) {
+        final lojaIdEvento = (dados['lojaId'] as String?)?.trim() ??
+            (dados['loja'] is Map ? (dados['loja']['id']?.toString().trim() ?? '') : '');
+        final cpfTerm = (terminal.cpf ?? '').replaceAll(RegExp(r'\D'), '');
+        if (lojaIdEvento.isNotEmpty && cpfTerm.isNotEmpty && pdvProvider != null) {
+          final lojaObj = pdvProvider!.buscarPorId(lojaIdEvento);
+          if (lojaObj != null) {
+            final ehDono =
+                lojaObj.cpfDonoOriginal.replaceAll(RegExp(r'\D'), '') == cpfTerm;
+            final ehMembroDaLoja = lojaObj.membros.any(
+              (m) => m.cpf.replaceAll(RegExp(r'\D'), '') == cpfTerm,
+            );
+            if (!ehDono && !ehMembroDaLoja) {
+              continue;
+            }
+          }
+        }
+      }
+
+      // Roteamento direcionado para mensagens privadas P2P (user_A_user_B)
+      if (dados != null && tipo == 'mensagem_chat') {
+        final msgMap = dados['mensagem'] as Map<String, dynamic>?;
+        final convId = msgMap?['conversaId']?.toString() ??
+            msgMap?['identificador']?.toString() ??
+            '';
+        if (convId.startsWith('user_') && convId.contains('_user_')) {
+          final cpfsParticipantes = RegExp(r'user_(\d{11})')
+              .allMatches(convId)
+              .map((m) => m.group(1)!)
+              .toSet();
+          final cpfTerm = (terminal?.cpf ?? '').replaceAll(RegExp(r'\D'), '');
+          if (cpfsParticipantes.isNotEmpty &&
+              (cpfTerm.isEmpty || !cpfsParticipantes.contains(cpfTerm))) {
+            continue;
+          }
         }
       }
 

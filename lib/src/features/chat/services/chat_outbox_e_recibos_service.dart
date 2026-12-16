@@ -61,12 +61,16 @@ class ChatOutboxERecibosService {
     }
   }
 
+  static bool _drenandoEventos = false;
+
   /// Drena eventos pendentes no Outbox assim que houver conexão ativa.
   static Future<int> drenarEventosPendentes() async {
+    if (_drenandoEventos) return 0;
     final servidor = ServidorRedeLocal();
     final cliente = ClienteRedeLocal();
     if (!servidor.ativo && !cliente.conectado) return 0;
 
+    _drenandoEventos = true;
     int enviados = 0;
     try {
       final db = await _obterDb();
@@ -94,10 +98,18 @@ class ChatOutboxERecibosService {
             whereArgs: [id],
           );
           enviados++;
+        } on FormatException {
+          await db.delete(
+            'outbox_eventos_chat',
+            where: 'id = ?',
+            whereArgs: [id],
+          );
         } catch (_) {}
       }
     } catch (e) {
       debugPrint('[ChatOutbox] Erro ao drenar eventos pendentes: $e');
+    } finally {
+      _drenandoEventos = false;
     }
     return enviados;
   }

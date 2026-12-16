@@ -203,31 +203,39 @@ class OutboxPdvService {
     int entregues = 0;
     int falhas = 0;
     try {
-      final pendentes = await listarPendentes(
-        lojaId: lojaId,
-        maxTentativas: maxTentativas,
-      );
-      for (final evento in pendentes) {
-        final id = evento['id']?.toString() ?? '';
-        if (id.isEmpty) continue;
-        final tentativas = (evento['tentativas'] as num?)?.toInt() ?? 0;
-        if (tentativas >= maxTentativas) continue;
+      for (int rodada = 0; rodada < 20; rodada++) {
+        final pendentes = await listarPendentes(
+          lojaId: lojaId,
+          maxTentativas: maxTentativas,
+        );
+        if (pendentes.isEmpty) break;
+        int entreguesNaRodada = 0;
+        for (final evento in pendentes) {
+          final id = evento['id']?.toString() ?? '';
+          if (id.isEmpty) continue;
+          final tentativas = (evento['tentativas'] as num?)?.toInt() ?? 0;
+          if (tentativas >= maxTentativas) continue;
 
-        try {
-          final ok = await despachante(evento);
-          if (ok) {
-            await marcarEntregue(id);
-            entregues++;
-          } else {
-            await registrarFalha(id, 'Falha no despacho ao servidor');
+          try {
+            final ok = await despachante(evento);
+            if (ok) {
+              await marcarEntregue(id);
+              entregues++;
+              entreguesNaRodada++;
+            } else {
+              await registrarFalha(id, 'Falha no despacho ao servidor');
+              falhas++;
+            }
+          } on OutboxErroDefinitivoException catch (e) {
+            await quarentenarEvento(id, e.toString());
+            falhas++;
+          } catch (e) {
+            await registrarFalha(id, e.toString());
             falhas++;
           }
-        } on OutboxErroDefinitivoException catch (e) {
-          await quarentenarEvento(id, e.toString());
-          falhas++;
-        } catch (e) {
-          await registrarFalha(id, e.toString());
-          falhas++;
+        }
+        if (entreguesNaRodada == 0 || pendentes.length < 100) {
+          break;
         }
       }
     } catch (e) {

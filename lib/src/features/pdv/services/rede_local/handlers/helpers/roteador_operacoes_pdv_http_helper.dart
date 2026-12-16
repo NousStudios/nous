@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:nous/src/core/services/banco_dados_service.dart';
@@ -17,6 +16,7 @@ import 'package:nous/src/features/pdv/services/rede_local/handlers/autorizador_l
 import 'package:nous/src/features/pdv/services/rede_local/handlers/roteador_loja_pedidos.dart';
 import 'package:nous/src/features/pdv/services/rede_local/helpers/delta_loja_helper.dart';
 import 'package:nous/src/features/pdv/services/rede_local/helpers/validador_integridade_pdv.dart';
+import 'package:nous/src/features/pdv/services/rede_local/seguranca_servidor_relay.dart';
 import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.dart';
 
 /// Atende rotas HTTP de operações do PDV no servidor local:
@@ -24,12 +24,30 @@ import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.da
 class RoteadorOperacoesPdvHttpHelper {
   RoteadorOperacoesPdvHttpHelper._();
 
+  static final Map<String, Future<void>> _filasMesaPorLoja = {};
+
+  static Future<void> _enfileirarMesaPorLoja(
+    String lojaId,
+    Future<void> Function() acao,
+  ) {
+    final anterior = _filasMesaPorLoja[lojaId] ?? Future<void>.value();
+    final proxima = anterior.catchError((_) {}).then((_) => acao());
+    _filasMesaPorLoja[lojaId] = proxima;
+    proxima.whenComplete(() {
+      if (identical(_filasMesaPorLoja[lojaId], proxima)) {
+        _filasMesaPorLoja.remove(lojaId);
+      }
+    });
+    return proxima;
+  }
+
   static Future<bool> atenderReconciliarPedidos(
     HttpRequest request, {
     required ServidorRedeLocal servidor,
   }) async {
     try {
-      final body = await utf8.decodeStream(request);
+      final body = await SegurancaServidorRelay.lerBodyTextoComLimite(request);
+      if (body == null) return true;
       final dados = await decodificarJsonMapaSeguro(body);
       final lojaIdAlvo = (dados['lojaId'] as String? ?? '').trim();
       final idsBrutos = (dados['ids'] as List<dynamic>? ?? const [])
@@ -110,7 +128,8 @@ class RoteadorOperacoesPdvHttpHelper {
     required ServidorRedeLocal servidor,
   }) async {
     try {
-      final body = await utf8.decodeStream(request);
+      final body = await SegurancaServidorRelay.lerBodyTextoComLimite(request);
+      if (body == null) return true;
       final dados = await decodificarJsonMapaSeguro(body);
       final pedido = PedidoLoja.fromJson(dados);
       final lojaIdAlvo = pedido.lojaId.isNotEmpty
@@ -168,106 +187,126 @@ class RoteadorOperacoesPdvHttpHelper {
       }
 
       if (servidor.pdvProvider != null) {
-        final pedidos = List<PedidoLoja>.from(lojaAtual.pedidosLoja);
-        final idx = pedidos.indexWhere((p) => p.id == pedido.id);
-        var pedidoParaAcao = pedido;
-        if (idx != -1) {
-          final pedidoMesclado = ConsolidadorLojaLocal.mesclarDoisPedidos(
-            pedidos[idx],
-            pedido,
-          );
-          pedidoParaAcao = pedidoMesclado;
-          if (pedidoMesclado.excluido) {
-            pedidos.removeAt(idx);
-            await LojasService.gravarTombstonePedido(
-              lojaAtual.id,
-              pedidoMesclado,
-            );
-          } else {
-            pedidos[idx] = pedidoMesclado;
-          }
-          await servidor.pdvProvider!.atualizarListasLoja(
-            lojaAtual.id,
-            pedidos: pedidos,
-          );
-
-          servidor.notificarTodos({
-            'tipo': 'pedido_atualizado',
-            'lojaId': lojaAtual.id,
-            'pedido': pedidoMesclado.toJson(),
-          });
-        } else {
-          final pedidoBanco = pedidoBancoPrecheck;
-          if (pedidoBanco != null) {
+        await _enfileirarMesaPorLoja(lojaAtual.id, () async {
+          final lojaMaisRecente = AutorizadorLojaBalcao.obterLojaHospedada(
+                lojaIdBruto: lojaAtual.id,
+                lojaAtiva: servidor.lojaAtiva,
+                pdvProvider: servidor.pdvProvider,
+                cpfOperadorBalcao: servidor.authProvider?.contaAtual?.cpf,
+              ) ??
+              lojaAtual;
+          final pedidos = List<PedidoLoja>.from(lojaMaisRecente.pedidosLoja);
+          final idx = pedidos.indexWhere((p) => p.id == pedido.id);
+          var pedidoParaAcao = pedido;
+          var ehNovoReal = false;
+          if (idx != -1) {
             final pedidoMesclado = ConsolidadorLojaLocal.mesclarDoisPedidos(
-              pedidoBanco,
+              pedidos[idx],
               pedido,
             );
+            pedidoParaAcao = pedidoMesclado;
             if (pedidoMesclado.excluido) {
+              pedidos.removeAt(idx);
               await LojasService.gravarTombstonePedido(
-                lojaAtual.id,
+                lojaMaisRecente.id,
                 pedidoMesclado,
               );
             } else {
-              pedidos.insert(0, pedidoMesclado);
-              await servidor.pdvProvider!.atualizarListasLoja(
-                lojaAtual.id,
-                pedidos: pedidos,
-              );
+              pedidos[idx] = pedidoMesclado;
             }
-            servidor.notificarTodos({
-              'tipo': 'pedido_atualizado',
-              'lojaId': lojaAtual.id,
-              'pedido': pedidoMesclado.toJson(),
-            });
-          } else if (pedido.excluido) {
-            await LojasService.gravarTombstonePedido(lojaAtual.id, pedido);
-            servidor.notificarTodos({
-              'tipo': 'pedido_atualizado',
-              'lojaId': lojaAtual.id,
-              'pedido': pedido.toJson(),
-            });
-          } else {
-            var pedidoEfetivo = pedido;
-            final existeNumero =
-                pedidos.any((p) => p.numero == pedidoEfetivo.numero);
-            if (existeNumero || pedidoEfetivo.numero <= 0) {
-              var maiorNumero = 0;
-              for (final p in pedidos) {
-                if (p.numero > maiorNumero) maiorNumero = p.numero;
-              }
-              pedidoEfetivo = pedidoEfetivo.copyWith(numero: maiorNumero + 1);
-            }
-            pedidoParaAcao = pedidoEfetivo;
-            pedidos.insert(0, pedidoEfetivo);
             await servidor.pdvProvider!.atualizarListasLoja(
-              lojaAtual.id,
+              lojaMaisRecente.id,
               pedidos: pedidos,
             );
 
-            SomService.tocarEvento(
-              SomService.eventoNovoPedido,
-              loja: lojaAtual,
-            );
-
             servidor.notificarTodos({
-              'tipo': 'pedido_adicionado',
-              'pedido': pedidoEfetivo.toJson(),
+              'tipo': 'pedido_atualizado',
+              'lojaId': lojaMaisRecente.id,
+              'pedido': pedidoMesclado.toJson(),
             });
+          } else {
+            final pedidoBanco = pedidoBancoPrecheck ??
+                await LojasService.buscarPedidoPorId(
+                  lojaMaisRecente.id,
+                  pedido.id,
+                );
+            if (pedidoBanco != null) {
+              final pedidoMesclado = ConsolidadorLojaLocal.mesclarDoisPedidos(
+                pedidoBanco,
+                pedido,
+              );
+              pedidoParaAcao = pedidoMesclado;
+              if (pedidoMesclado.excluido) {
+                await LojasService.gravarTombstonePedido(
+                  lojaMaisRecente.id,
+                  pedidoMesclado,
+                );
+              } else {
+                pedidos.insert(0, pedidoMesclado);
+                await servidor.pdvProvider!.atualizarListasLoja(
+                  lojaMaisRecente.id,
+                  pedidos: pedidos,
+                );
+              }
+              servidor.notificarTodos({
+                'tipo': 'pedido_atualizado',
+                'lojaId': lojaMaisRecente.id,
+                'pedido': pedidoMesclado.toJson(),
+              });
+            } else if (pedido.excluido) {
+              await LojasService.gravarTombstonePedido(
+                lojaMaisRecente.id,
+                pedido,
+              );
+              servidor.notificarTodos({
+                'tipo': 'pedido_atualizado',
+                'lojaId': lojaMaisRecente.id,
+                'pedido': pedido.toJson(),
+              });
+            } else {
+              ehNovoReal = true;
+              var pedidoEfetivo = pedido;
+              final existeNumero =
+                  pedidos.any((p) => p.numero == pedidoEfetivo.numero);
+              if (existeNumero || pedidoEfetivo.numero <= 0) {
+                var maiorNumero = 0;
+                for (final p in pedidos) {
+                  if (p.numero > maiorNumero) maiorNumero = p.numero;
+                }
+                pedidoEfetivo = pedidoEfetivo.copyWith(numero: maiorNumero + 1);
+              }
+              pedidoParaAcao = pedidoEfetivo;
+              pedidos.insert(0, pedidoEfetivo);
+              await servidor.pdvProvider!.atualizarListasLoja(
+                lojaMaisRecente.id,
+                pedidos: pedidos,
+              );
+
+              SomService.tocarEvento(
+                SomService.eventoNovoPedido,
+                loja: lojaMaisRecente,
+              );
+
+              servidor.notificarTodos({
+                'tipo': 'pedido_adicionado',
+                'lojaId': lojaMaisRecente.id,
+                'pedido': pedidoEfetivo.toJson(),
+              });
+            }
           }
-        }
-        await _registrarAcaoPedidoRede(
-          servidor: servidor,
-          request: request,
-          lojaId: lojaAtual.id,
-          pedido: pedidoParaAcao,
-          ehNovo: idx == -1 && !pedidoParaAcao.excluido,
-        );
-        await reconciliarTurnosFechadosSeNecessario(
-          servidor: servidor,
-          lojaId: lojaAtual.id,
-          pedido: pedidoParaAcao,
-        );
+          await _registrarAcaoPedidoRede(
+            servidor: servidor,
+            request: request,
+            lojaId: lojaMaisRecente.id,
+            pedido: pedidoParaAcao,
+            ehNovo: ehNovoReal,
+          );
+          await reconciliarTurnosFechadosSeNecessario(
+            servidor: servidor,
+            lojaId: lojaMaisRecente.id,
+            pedido: pedidoParaAcao,
+          );
+        });
       }
 
       final pedidoSalvo = servidor.pdvProvider
@@ -296,7 +335,8 @@ class RoteadorOperacoesPdvHttpHelper {
     required ServidorRedeLocal servidor,
   }) async {
     try {
-      final body = await utf8.decodeStream(request);
+      final body = await SegurancaServidorRelay.lerBodyTextoComLimite(request);
+      if (body == null) return true;
       final dados = await decodificarJsonMapaSeguro(body);
       final mov = MovimentoEstoque.fromJson(dados);
       final lojaIdParam = (dados['lojaId'] as String?)?.trim() ?? '';
@@ -341,62 +381,72 @@ class RoteadorOperacoesPdvHttpHelper {
       }
 
       if (servidor.pdvProvider != null) {
-        final movs = List<MovimentoEstoque>.from(lojaAtual.movimentosEstoque);
-        final idx = movs.indexWhere((m) => m.id == mov.id);
-        MovimentoEstoque movFinal = mov;
-        if (idx != -1) {
-          movFinal = ConsolidadorLojaLocal.mesclarDoisMovimentosEstoque(
-            movs[idx],
-            mov,
-          );
-          if (movFinal.excluido) {
-            movs.removeAt(idx);
-            await LojasService.gravarTombstoneMovimentoEstoque(
-              lojaAtual.id,
-              movFinal,
-            );
-          } else {
-            movs[idx] = movFinal;
-          }
-          await servidor.pdvProvider!.atualizarListasLoja(
-            lojaAtual.id,
-            movimentosEstoque: movs,
-          );
-        } else {
-          final movBanco = await MovimentosRepositorioLoja.buscarPorId(
-            lojaAtual.id,
-            mov.id,
-          );
-          if (movBanco != null) {
+        await _enfileirarMesaPorLoja(lojaAtual.id, () async {
+          final lojaMaisRecente = AutorizadorLojaBalcao.obterLojaHospedada(
+                lojaIdBruto: lojaAtual.id,
+                lojaAtiva: servidor.lojaAtiva,
+                pdvProvider: servidor.pdvProvider,
+                cpfOperadorBalcao: servidor.authProvider?.contaAtual?.cpf,
+              ) ??
+              lojaAtual;
+          final movs =
+              List<MovimentoEstoque>.from(lojaMaisRecente.movimentosEstoque);
+          final idx = movs.indexWhere((m) => m.id == mov.id);
+          MovimentoEstoque movFinal = mov;
+          if (idx != -1) {
             movFinal = ConsolidadorLojaLocal.mesclarDoisMovimentosEstoque(
-              movBanco,
+              movs[idx],
               mov,
             );
-          }
-          if (movFinal.excluido) {
-            await LojasService.gravarTombstoneMovimentoEstoque(
-              lojaAtual.id,
-              movFinal,
-            );
-          } else {
-            movs.insert(0, movFinal);
+            if (movFinal.excluido) {
+              movs.removeAt(idx);
+              await LojasService.gravarTombstoneMovimentoEstoque(
+                lojaMaisRecente.id,
+                movFinal,
+              );
+            } else {
+              movs[idx] = movFinal;
+            }
             await servidor.pdvProvider!.atualizarListasLoja(
-              lojaAtual.id,
+              lojaMaisRecente.id,
               movimentosEstoque: movs,
             );
+          } else {
+            final movBanco = await MovimentosRepositorioLoja.buscarPorId(
+              lojaMaisRecente.id,
+              mov.id,
+            );
+            if (movBanco != null) {
+              movFinal = ConsolidadorLojaLocal.mesclarDoisMovimentosEstoque(
+                movBanco,
+                mov,
+              );
+            }
+            if (movFinal.excluido) {
+              await LojasService.gravarTombstoneMovimentoEstoque(
+                lojaMaisRecente.id,
+                movFinal,
+              );
+            } else {
+              movs.insert(0, movFinal);
+              await servidor.pdvProvider!.atualizarListasLoja(
+                lojaMaisRecente.id,
+                movimentosEstoque: movs,
+              );
+            }
           }
-        }
-        servidor.notificarTodos({
-          'tipo': 'estoque_atualizado',
-          'lojaId': lojaAtual.id,
-          'movimento': movFinal.toJson(),
+          servidor.notificarTodos({
+            'tipo': 'estoque_atualizado',
+            'lojaId': lojaMaisRecente.id,
+            'movimento': movFinal.toJson(),
+          });
+          await _registrarAcaoMovimentoRede(
+            servidor: servidor,
+            request: request,
+            lojaId: lojaMaisRecente.id,
+            mov: movFinal,
+          );
         });
-        await _registrarAcaoMovimentoRede(
-          servidor: servidor,
-          request: request,
-          lojaId: lojaAtual.id,
-          mov: movFinal,
-        );
       }
 
       ServidorRedeLocal.responderJson(
@@ -419,7 +469,8 @@ class RoteadorOperacoesPdvHttpHelper {
     required ServidorRedeLocal servidor,
   }) async {
     try {
-      final body = await utf8.decodeStream(request);
+      final body = await SegurancaServidorRelay.lerBodyTextoComLimite(request);
+      if (body == null) return true;
       final dados = await decodificarJsonMapaSeguro(body);
       final mesa = MesaLoja.fromJson(dados);
       final lojaIdParam = (dados['lojaId'] as String?)?.trim() ?? '';
@@ -453,24 +504,33 @@ class RoteadorOperacoesPdvHttpHelper {
       if (!autorizado) return true;
 
       if (servidor.pdvProvider != null) {
-        final mesas = List<MesaLoja>.from(lojaAtual.mesas);
-        final idx = mesas.indexWhere((m) => m.id == mesa.id);
-        MesaLoja mesaEfetiva = mesa;
-        if (idx != -1) {
-          mesaEfetiva =
-              ConsolidadorLojaLocal.mesclarDuasMesas(mesas[idx], mesa);
-          mesas[idx] = mesaEfetiva;
-        } else {
-          mesas.add(mesaEfetiva);
-        }
-        await servidor.pdvProvider!.atualizarListasLoja(
-          lojaAtual.id,
-          mesas: mesas,
-        );
-        servidor.notificarTodos({
-          'tipo': 'mesa_atualizada',
-          'lojaId': lojaAtual.id,
-          'mesa': mesaEfetiva.toJson(),
+        await _enfileirarMesaPorLoja(lojaAtual.id, () async {
+          final lojaMaisRecente = AutorizadorLojaBalcao.obterLojaHospedada(
+                lojaIdBruto: lojaAtual.id,
+                lojaAtiva: servidor.lojaAtiva,
+                pdvProvider: servidor.pdvProvider,
+                cpfOperadorBalcao: servidor.authProvider?.contaAtual?.cpf,
+              ) ??
+              lojaAtual;
+          final mesas = List<MesaLoja>.from(lojaMaisRecente.mesas);
+          final idx = mesas.indexWhere((m) => m.id == mesa.id);
+          MesaLoja mesaEfetiva = mesa;
+          if (idx != -1) {
+            mesaEfetiva =
+                ConsolidadorLojaLocal.mesclarDuasMesas(mesas[idx], mesa);
+            mesas[idx] = mesaEfetiva;
+          } else {
+            mesas.add(mesaEfetiva);
+          }
+          await servidor.pdvProvider!.atualizarListasLoja(
+            lojaMaisRecente.id,
+            mesas: mesas,
+          );
+          servidor.notificarTodos({
+            'tipo': 'mesa_atualizada',
+            'lojaId': lojaMaisRecente.id,
+            'mesa': mesaEfetiva.toJson(),
+          });
         });
       }
 

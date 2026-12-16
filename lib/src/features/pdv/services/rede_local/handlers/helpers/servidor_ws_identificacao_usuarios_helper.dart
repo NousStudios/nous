@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:nous/src/core/services/assinatura_rede_service.dart';
 import 'package:nous/src/core/services/criptografia_service.dart';
@@ -13,9 +14,50 @@ import 'package:nous/src/features/notificacoes/services/convites_service.dart';
 import 'package:nous/src/features/pdv/services/imagem_service.dart';
 import 'package:nous/src/features/pdv/services/lojas_service.dart';
 import 'package:nous/src/features/pdv/services/rede_local/handlers/servidor_ws_message_handler.dart';
+import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.dart';
 
 /// Helper para processamento de identificação, desidentificação e contas de usuário no servidor WS.
 class ServidorWsIdentificacaoUsuariosHelper {
+  static final Random _rng = Random.secure();
+  static final Map<String, ({String cpf, String tipoConexao, String nome})>
+      _tokensSegundoPlano = {};
+
+  static String _gerarTokenBg(String cpf, String tipoConexao, String nome) {
+    final bytes = List<int>.generate(24, (_) => _rng.nextInt(256));
+    final token =
+        bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+    if (_tokensSegundoPlano.length >= 200) {
+      _tokensSegundoPlano.remove(_tokensSegundoPlano.keys.first);
+    }
+    _tokensSegundoPlano[token] = (
+      cpf: cpf,
+      tipoConexao: tipoConexao,
+      nome: nome,
+    );
+    return token;
+  }
+
+  /// Restaura a sessão somente-escuta de um terminal em segundo plano via token efêmero.
+  static void processarIdentificacaoSegundoPlano(
+    WebSocket ws,
+    Map<String, dynamic> dados,
+    ServidorWsContext ctx,
+  ) {
+    final terminal = ctx.terminaisWs[ws];
+    if (terminal == null) return;
+    final token = (dados['token'] as String? ?? '').trim();
+    final cpf = (dados['cpf'] as String? ?? '').replaceAll(RegExp(r'\D'), '');
+    if (token.isEmpty || cpf.length != 11) return;
+
+    final registro = _tokensSegundoPlano[token];
+    if (registro == null || registro.cpf != cpf) return;
+
+    terminal.cpf = registro.cpf;
+    terminal.tipoConexao = registro.tipoConexao;
+    terminal.nome = '${registro.nome} (2º Plano)';
+    ctx.atualizarListasTerminais();
+  }
+
   /// Tenta processar eventos de identificação, presença e usuários. Retorna `true` se tratado.
   static Future<bool> tentarProcessar(
     String? tipo,
@@ -23,6 +65,10 @@ class ServidorWsIdentificacaoUsuariosHelper {
     Map<String, dynamic> dados,
     ServidorWsContext ctx,
   ) async {
+    if (tipo == 'identificacao_bg') {
+      processarIdentificacaoSegundoPlano(ws, dados, ctx);
+      return true;
+    }
     if (tipo == 'logout' || tipo == 'desidentificacao') {
       processarDesidentificacao(ws, ctx);
       return true;
@@ -120,50 +166,86 @@ class ServidorWsIdentificacaoUsuariosHelper {
         exigirAssinatura: true,
         exigirChavePublica: exigeChaveLocal,
       );
-      if (!okAssinatura) {
-        debugPrint(
-          '[ServidorRedeLocal] Identificação rejeitada (assinatura Ed25519 inválida ou ausente) para CPF $cpfLimpoIdent.',
+      final chaveAnunciada = (dados['chavePublica'] as String? ?? '').trim();
+      final assinatura = (dados['assinaturaEd25519'] as String? ?? '').trim();
+      final assinadoEm = (dados['assinadoEm'] as String? ?? '').trim();
+
+      Future<bool> verificarChaveAnunciada() async {
+        if (chaveAnunciada.isEmpty || assinatura.isEmpty || assinadoEm.isEmpty) {
+          return false;
+        }
+        final copia = Map<String, dynamic>.from(dados)
+          ..remove('assinaturaEd25519')
+          ..remove('assinanteCpf')
+          ..remove('assinadoEm');
+        final msgCanonica =
+            '${copia['tipo'] ?? ''}|$cpfLimpoIdent|$assinadoEm|${jsonEncode(copia)}';
+        return CriptografiaService.verificarAssinatura(
+          mensagem: msgCanonica,
+          assinaturaHex: assinatura,
+          chavePublicaHex: chaveAnunciada,
         );
-        try {
-          ws.add(jsonEncode({
-            'tipo': 'identificacao_rejeitada',
-            'motivo': 'Assinatura Ed25519 inválida ou ausente para o CPF informado.',
-          }));
-        } catch (_) {}
-        return;
       }
 
-      // Se a conta ainda não tinha chave pública conhecida no servidor, mas o
-      // cliente enviou sua chavePublica no aperto de mão, verifica o vínculo
-      // criptográfico direto com a assinatura recebida (TOFU verificado).
-      if (!exigeChaveLocal) {
-        final chaveAnunciada = (dados['chavePublica'] as String? ?? '').trim();
-        final assinatura = (dados['assinaturaEd25519'] as String? ?? '').trim();
-        final assinadoEm = (dados['assinadoEm'] as String? ?? '').trim();
-        if (chaveAnunciada.isNotEmpty) {
-          final copia = Map<String, dynamic>.from(dados)
-            ..remove('assinaturaEd25519')
-            ..remove('assinanteCpf')
-            ..remove('assinadoEm');
-          final msgCanonica =
-              '${copia['tipo'] ?? ''}|$cpfLimpoIdent|$assinadoEm|${jsonEncode(copia)}';
-          final okChaveAnunciada = await CriptografiaService.verificarAssinatura(
-            mensagem: msgCanonica,
-            assinaturaHex: assinatura,
-            chavePublicaHex: chaveAnunciada,
+      if (!okAssinatura) {
+        // Caso o usuário tenha trocado/formatado o celular (chave nova != chave antiga),
+        // verifica a assinatura com a nova chave anunciada e pede autorização humana no balcão.
+        bool rotacaoAutorizada = false;
+        if (exigeChaveLocal &&
+            chaveAnunciada.isNotEmpty &&
+            chaveAnunciada != contaLocal.chavePublica.trim() &&
+            await verificarChaveAnunciada()) {
+          final decisao = await ServidorRedeLocal().solicitarAutorizacaoTerminal(
+            ip: terminal.ip,
+            nomeDispositivo:
+                '${(nome != null && nome.trim().isNotEmpty) ? nome.trim() : terminal.nome} (Novo Aparelho)',
+            nomeUsuario: nomeUsuario ?? contaLocal.nome,
+            cpf: cpfLimpoIdent,
+            jaEhMembro: true,
           );
-          if (!okChaveAnunciada) {
-            debugPrint(
-              '[ServidorRedeLocal] Identificação rejeitada: chavePublica anunciada não confere com assinatura ($cpfLimpoIdent).',
+          if (decisao != ResultadoAutorizacaoConexao.recusado) {
+            await ContasNousService.salvar(
+              contaLocal.copyWith(chavePublica: chaveAnunciada),
             );
-            try {
-              ws.add(jsonEncode({
-                'tipo': 'identificacao_rejeitada',
-                'motivo': 'Chave pública anunciada incompatível com a assinatura.',
-              }));
-            } catch (_) {}
-            return;
+            rotacaoAutorizada = true;
           }
+        }
+
+        if (!rotacaoAutorizada) {
+          debugPrint(
+            '[ServidorRedeLocal] Identificação rejeitada (assinatura Ed25519 inválida ou ausente) para CPF $cpfLimpoIdent.',
+          );
+          try {
+            ws.add(jsonEncode({
+              'tipo': 'identificacao_rejeitada',
+              'motivo':
+                  'Assinatura Ed25519 inválida ou novo aparelho aguardando autorização no balcão.',
+            }));
+          } catch (_) {}
+          return;
+        }
+      }
+
+      // Pinning TOFU: se a conta ainda não tinha chave pública conhecida no servidor,
+      // valida o vínculo criptográfico direto com a chave anunciada e persiste.
+      if (!exigeChaveLocal && chaveAnunciada.isNotEmpty) {
+        final okChaveAnunciada = await verificarChaveAnunciada();
+        if (!okChaveAnunciada) {
+          debugPrint(
+            '[ServidorRedeLocal] Identificação rejeitada: chavePublica anunciada não confere com assinatura ($cpfLimpoIdent).',
+          );
+          try {
+            ws.add(jsonEncode({
+              'tipo': 'identificacao_rejeitada',
+              'motivo': 'Chave pública anunciada incompatível com a assinatura.',
+            }));
+          } catch (_) {}
+          return;
+        }
+        if (contaLocal != null && contaLocal.chavePublica.trim().isEmpty) {
+          await ContasNousService.salvar(
+            contaLocal.copyWith(chavePublica: chaveAnunciada),
+          );
         }
       }
     }
@@ -235,6 +317,16 @@ class ServidorWsIdentificacaoUsuariosHelper {
     }
 
     ctx.atualizarListasTerminais();
+    if (cpfLimpoTerm.length == 11) {
+      try {
+        final tokenBg = _gerarTokenBg(
+          cpfLimpoTerm,
+          terminal.tipoConexao ?? 'cliente',
+          terminal.nome,
+        );
+        ws.add(jsonEncode({'tipo': 'bg_token', 'token': tokenBg}));
+      } catch (_) {}
+    }
     debugPrint(
       '[ServidorRedeLocal] Terminal identificado: "${terminal.nome}" (CPF: ${terminal.cpf}, Nome: ${terminal.nomeUsuario}, Apelido: ${terminal.apelido}, IP: ${terminal.ip})',
     );

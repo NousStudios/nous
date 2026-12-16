@@ -100,15 +100,25 @@ class ChatE2eeService {
         }
       }
 
-      final textoCifrado = await CriptografiaService.cifrarTextoPara(
+      final textoCifrado = await CriptografiaService.cifrarTextoParaEstrito(
         texto: textoParaCifrar,
         meuCpf: meuCpf,
         chavePublicaDestinatarioHex: chaveDest,
       );
 
+      if (textoCifrado == null) {
+        throw StateError(
+          'Não foi possível criptografar a mensagem para envio seguro. '
+          'Verifique suas chaves de segurança nas configurações da conta.',
+        );
+      }
+
       return mensagem.copyWith(texto: textoCifrado);
-    } catch (_) {
-      return mensagem;
+    } catch (e) {
+      if (e is StateError) rethrow;
+      throw StateError(
+        'Falha na proteção criptográfica da mensagem ($e). Envio bloqueado por segurança.',
+      );
     }
   }
 

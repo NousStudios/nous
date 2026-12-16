@@ -282,28 +282,42 @@ class DespachanteClienteRede {
       corpo = Map<String, dynamic>.from(jsonDecode(raw) as Map);
     }
 
-    final client = HttpClient()
-      ..connectionTimeout = Duration(seconds: entidadeTipo == 'loja' ? 15 : 5);
+    final ehNuvem = ResolvedorUrlRede.ehHostNuvem(ipServidor);
+    final timeout = Duration(
+      seconds: (entidadeTipo == 'loja' || ehNuvem) ? 15 : 6,
+    );
+    final client = HttpClient()..connectionTimeout = timeout;
     try {
-      final request = await client.postUrl(
-        ResolvedorUrlRede.montarUriHttp(
-          hostOuIp: ipServidor,
-          porta: portaServidor,
-          caminho: caminho,
-        ),
-      );
+      final request = await client
+          .postUrl(
+            ResolvedorUrlRede.montarUriHttp(
+              hostOuIp: ipServidor,
+              porta: portaServidor,
+              caminho: caminho,
+            ),
+          )
+          .timeout(timeout);
       request.headers.contentType = ContentType.json;
       final cpfLimpo = (cpfRemetente ?? '').replaceAll(RegExp(r'\D'), '');
       if (cpfLimpo.isNotEmpty) {
         request.headers.set('x-cpf-remetente', cpfLimpo);
       }
-      final corpoFinal = (cpfLimpo.length == 11 &&
-              (corpo['assinaturaEd25519'] as String? ?? '').trim().isEmpty)
-          ? await AssinaturaRedeService.assinarPayload(corpo, cpfLimpo)
-          : corpo;
+      // Re-assina com timestamp e nonce atuais para evitar expiração de nonce
+      // quando o evento permaneceu na Outbox offline por mais de 30 minutos.
+      final corpoSemAssinaturaAntiga = Map<String, dynamic>.from(corpo)
+        ..remove('assinaturaEd25519')
+        ..remove('assinanteCpf')
+        ..remove('assinadoEm')
+        ..remove('nonce');
+      final corpoFinal = cpfLimpo.length == 11
+          ? await AssinaturaRedeService.assinarPayload(
+              corpoSemAssinaturaAntiga,
+              cpfLimpo,
+            )
+          : corpoSemAssinaturaAntiga;
       request.write(jsonEncode(corpoFinal));
-      final response = await request.close();
-      await response.drain<void>();
+      final response = await request.close().timeout(timeout);
+      await response.drain<void>().timeout(const Duration(seconds: 5));
       if (response.statusCode == HttpStatus.badRequest ||
           response.statusCode == HttpStatus.forbidden ||
           response.statusCode == HttpStatus.unprocessableEntity) {
@@ -314,7 +328,7 @@ class DespachanteClienteRede {
       }
       return response.statusCode == HttpStatus.ok;
     } finally {
-      client.close();
+      client.close(force: true);
     }
   }
 

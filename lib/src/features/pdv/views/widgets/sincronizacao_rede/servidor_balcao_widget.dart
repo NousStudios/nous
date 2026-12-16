@@ -14,6 +14,7 @@ import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:nous/src/features/pdv/services/lojas_service.dart';
 import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.dart';
+import 'package:nous/src/features/pdv/views/widgets/sincronizacao_rede/tunel_cloudflare_card.dart';
 
 class ServidorBalcaoWidget extends StatelessWidget {
   final AppTheme theme;
@@ -225,6 +226,54 @@ class ServidorBalcaoWidget extends StatelessWidget {
                           ),
                         ),
                       ],
+                    ),
+                    if (lojaAtiva != null &&
+                        !LojasService.ehLojaHostFalsa(
+                          lojaAtiva.id,
+                          lojaAtiva.tags,
+                          lojaAtiva.nome,
+                        )) ...[
+                      const SizedBox(height: 10),
+                      OutlinedButton.icon(
+                        onPressed: () {
+                          final urlLocal =
+                              'http://${servidor.ipServidor}:${servidor.porta}/cardapio';
+                          Clipboard.setData(ClipboardData(text: urlLocal));
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'Link do Cardápio Web copiado! (Via Cloudflare, use https://seu-dominio/cardapio)',
+                              ),
+                            ),
+                          );
+                        },
+                        icon: Icon(
+                          Icons.storefront_outlined,
+                          size: 15,
+                          color: theme.textColor,
+                        ),
+                        label: Text(
+                          'Copiar Link do Cardápio Web (WhatsApp)',
+                          style: theme.getTextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: theme.textColor,
+                          ),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          side: BorderSide(color: theme.borderColor),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 12),
+                    TunelCloudflareCard(
+                      theme: theme,
+                      servidor: servidor,
+                      lojaAtiva: lojaAtiva,
                     ),
                     const SizedBox(height: 12),
                     ValueListenableBuilder<List<TerminalConectadoInfo>>(

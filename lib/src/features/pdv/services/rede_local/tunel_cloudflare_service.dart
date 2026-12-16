@@ -1,0 +1,363 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// Estados possíveis do túnel público Cloudflare gerenciado pelo Nous.
+enum EstadoTunelCloudflare {
+  desligado,
+  baixando,
+  conectando,
+  ativo,
+  erro,
+}
+
+/// Gerencia o processo `cloudflared.exe` no Windows para expor o servidor
+/// local do balcão na internet sem exigir instalação manual.
+class TunelCloudflareService {
+  TunelCloudflareService._();
+
+  static final TunelCloudflareService instancia = TunelCloudflareService._();
+
+  static const String urlDownloadWindows =
+      'https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe';
+  static const String _prefTokenKey = 'nous_cloudflare_tunnel_token';
+  static const String _prefDominioFixoKey = 'nous_cloudflare_dominio_fixo';
+
+  static final RegExp _regexTryCloudflare = RegExp(
+    r'https://[a-zA-Z0-9-]+\.trycloudflare\.com',
+  );
+
+  final ValueNotifier<EstadoTunelCloudflare> estado = ValueNotifier(
+    EstadoTunelCloudflare.desligado,
+  );
+  final ValueNotifier<String?> urlPublica = ValueNotifier(null);
+  final ValueNotifier<String?> erroMensagem = ValueNotifier(null);
+  final ValueNotifier<double?> progressoDownload = ValueNotifier(null);
+
+  Process? _processo;
+  StreamSubscription<String>? _subStdout;
+  StreamSubscription<String>? _subStderr;
+  Completer<String?>? _aguardandoUrl;
+  bool _encerrandoIntencionalmente = false;
+
+  /// Indica se a plataforma atual suporta hospedar o binário `cloudflared`.
+  static bool get plataformaSuportada => Platform.isWindows;
+
+  /// Extrai uma URL `trycloudflare.com` de uma linha de log do `cloudflared`.
+  static String? extrairUrlTryCloudflare(String linha) {
+    final match = _regexTryCloudflare.firstMatch(linha);
+    return match?.group(0);
+  }
+
+  /// Normaliza um domínio fixo informado pelo usuário para uso em links HTTPS.
+  static String normalizarDominioFixo(String raw) {
+    var texto = raw.trim();
+    if (texto.isEmpty) return '';
+    if (!texto.startsWith('http://') && !texto.startsWith('https://')) {
+      texto = 'https://$texto';
+    }
+    while (texto.endsWith('/')) {
+      texto = texto.substring(0, texto.length - 1);
+    }
+    return texto;
+  }
+
+  /// Valida formato básico de token Cloudflare (sem espaços ou quebras de linha).
+  static bool validarTokenCloudflare(String token) {
+    final limpo = token.trim();
+    if (limpo.isEmpty) return false;
+    return !RegExp(r'\s').hasMatch(limpo);
+  }
+
+  /// Carrega token e domínio fixo salvos localmente.
+  Future<({String token, String dominioFixo})> carregarConfiguracao() async {
+    final prefs = await SharedPreferences.getInstance();
+    return (
+      token: prefs.getString(_prefTokenKey) ?? '',
+      dominioFixo: prefs.getString(_prefDominioFixoKey) ?? '',
+    );
+  }
+
+  /// Salva token e domínio fixo opcionais para túneis permanentes.
+  Future<void> salvarConfiguracao({
+    required String token,
+    required String dominioFixo,
+  }) async {
+    final prefs = await SharedPreferences.getInstance();
+    final tokenLimpo = token.trim();
+    final dominioLimpo = normalizarDominioFixo(dominioFixo);
+    if (tokenLimpo.isEmpty) {
+      await prefs.remove(_prefTokenKey);
+    } else {
+      await prefs.setString(_prefTokenKey, tokenLimpo);
+    }
+    if (dominioLimpo.isEmpty) {
+      await prefs.remove(_prefDominioFixoKey);
+    } else {
+      await prefs.setString(_prefDominioFixoKey, dominioLimpo);
+    }
+  }
+
+  /// Resolve o caminho do executável `cloudflared.exe` fora do repositório Git.
+  Future<File> obterArquivoBinario() async {
+    final appData = Platform.environment['APPDATA'];
+    Directory baseDir;
+    if (appData != null && appData.trim().isNotEmpty) {
+      baseDir = Directory('${appData.trim()}${Platform.pathSeparator}Nous');
+    } else {
+      baseDir = await getApplicationSupportDirectory();
+    }
+    final binDir = Directory('${baseDir.path}${Platform.pathSeparator}bin');
+    if (!await binDir.exists()) {
+      await binDir.create(recursive: true);
+    }
+    return File('${binDir.path}${Platform.pathSeparator}cloudflared.exe');
+  }
+
+  /// Inicia o túnel Cloudflare apontando para `http://127.0.0.1:<porta>`.
+  ///
+  /// Se [tokenFixo] estiver preenchido, usa túnel nomeado permanente; caso
+  /// contrário, abre um Quick Tunnel gratuito (`trycloudflare.com`).
+  Future<bool> iniciar({
+    required int portaLocal,
+    String? tokenFixo,
+    String? dominioFixo,
+  }) async {
+    if (!plataformaSuportada) {
+      erroMensagem.value =
+          'O túnel Cloudflare automático funciona apenas no computador Windows.';
+      estado.value = EstadoTunelCloudflare.erro;
+      return false;
+    }
+
+    await parar();
+    _encerrandoIntencionalmente = false;
+    erroMensagem.value = null;
+    urlPublica.value = null;
+
+    final token = (tokenFixo ?? '').trim();
+    final dominio = normalizarDominioFixo(dominioFixo ?? '');
+    final usarTokenFixo = token.isNotEmpty;
+
+    if (usarTokenFixo && !validarTokenCloudflare(token)) {
+      erroMensagem.value =
+          'Token Cloudflare inválido. Verifique se não há espaços extras.';
+      estado.value = EstadoTunelCloudflare.erro;
+      return false;
+    }
+
+    try {
+      final binario = await _garantirBinarioInstalado();
+      if (binario == null) {
+        return false;
+      }
+
+      estado.value = EstadoTunelCloudflare.conectando;
+      final args = usarTokenFixo
+          ? ['tunnel', '--no-autoupdate', 'run', '--token', token]
+          : [
+              'tunnel',
+              '--no-autoupdate',
+              '--url',
+              'http://127.0.0.1:$portaLocal',
+            ];
+
+      _aguardandoUrl = Completer<String?>();
+      _processo = await Process.start(
+        binario.path,
+        args,
+        runInShell: false,
+      );
+
+      _escutarSaida(
+        _processo!,
+        usarTokenFixo: usarTokenFixo,
+        dominioFixo: dominio,
+      );
+
+      final resultado = await _aguardandoUrl!.future.timeout(
+        const Duration(seconds: 25),
+        onTimeout: () => null,
+      );
+
+      if (estado.value == EstadoTunelCloudflare.erro) {
+        return false;
+      }
+
+      if (usarTokenFixo) {
+        urlPublica.value = dominio.isNotEmpty ? dominio : null;
+        estado.value = EstadoTunelCloudflare.ativo;
+        return true;
+      }
+
+      if (resultado != null && resultado.isNotEmpty) {
+        urlPublica.value = resultado;
+        estado.value = EstadoTunelCloudflare.ativo;
+        return true;
+      }
+
+      erroMensagem.value =
+          'O túnel demorou para responder. Verifique sua conexão com a internet.';
+      await parar(preservarErro: true);
+      estado.value = EstadoTunelCloudflare.erro;
+      return false;
+    } catch (e) {
+      debugPrint('[TunelCloudflareService] Erro ao iniciar túnel: $e');
+      erroMensagem.value = 'Não foi possível iniciar o túnel Cloudflare.';
+      await parar(preservarErro: true);
+      estado.value = EstadoTunelCloudflare.erro;
+      return false;
+    }
+  }
+
+  /// Encerra o processo `cloudflared.exe` com segurança.
+  Future<void> parar({bool preservarErro = false}) async {
+    _encerrandoIntencionalmente = true;
+    await _subStdout?.cancel();
+    await _subStderr?.cancel();
+    _subStdout = null;
+    _subStderr = null;
+
+    if (_aguardandoUrl != null && !_aguardandoUrl!.isCompleted) {
+      _aguardandoUrl!.complete(null);
+    }
+    _aguardandoUrl = null;
+
+    final proc = _processo;
+    _processo = null;
+    if (proc != null) {
+      try {
+        proc.kill();
+      } catch (_) {}
+    }
+
+    urlPublica.value = null;
+    progressoDownload.value = null;
+    if (!preservarErro) {
+      erroMensagem.value = null;
+      estado.value = EstadoTunelCloudflare.desligado;
+    }
+  }
+
+  Future<File?> _garantirBinarioInstalado() async {
+    final destino = await obterArquivoBinario();
+    if (await destino.exists() && await destino.length() > 1024 * 1024) {
+      return destino;
+    }
+
+    estado.value = EstadoTunelCloudflare.baixando;
+    progressoDownload.value = 0.0;
+
+    final arquivoTemp = File('${destino.path}.tmp');
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 20);
+
+    try {
+      final request = await client.getUrl(Uri.parse(urlDownloadWindows));
+      final response = await request.close();
+      if (response.statusCode != HttpStatus.ok) {
+        erroMensagem.value =
+            'Falha ao baixar Cloudflare (HTTP ${response.statusCode}).';
+        estado.value = EstadoTunelCloudflare.erro;
+        return null;
+      }
+
+      final totalBytes = response.contentLength;
+      var recebidos = 0;
+      final sink = arquivoTemp.openWrite();
+      try {
+        await for (final chunk in response) {
+          sink.add(chunk);
+          recebidos += chunk.length;
+          if (totalBytes > 0) {
+            progressoDownload.value = (recebidos / totalBytes).clamp(0.0, 1.0);
+          }
+        }
+        await sink.flush();
+      } finally {
+        await sink.close();
+      }
+
+      if (await arquivoTemp.length() < 1024 * 1024) {
+        erroMensagem.value = 'Arquivo baixado da Cloudflare está incompleto.';
+        estado.value = EstadoTunelCloudflare.erro;
+        return null;
+      }
+
+      if (await destino.exists()) {
+        await destino.delete();
+      }
+      await arquivoTemp.rename(destino.path);
+      progressoDownload.value = null;
+      return destino;
+    } catch (e) {
+      debugPrint('[TunelCloudflareService] Erro no download: $e');
+      if (await arquivoTemp.exists()) {
+        try {
+          await arquivoTemp.delete();
+        } catch (_) {}
+      }
+      erroMensagem.value =
+          'Erro ao baixar componente da Cloudflare. Verifique a internet.';
+      estado.value = EstadoTunelCloudflare.erro;
+      return null;
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  void _escutarSaida(
+    Process proc, {
+    required bool usarTokenFixo,
+    required String dominioFixo,
+  }) {
+    void processarLinha(String linha) {
+      if (linha.trim().isEmpty) return;
+      debugPrint('[cloudflared] $linha');
+
+      if (!usarTokenFixo) {
+        final url = extrairUrlTryCloudflare(linha);
+        if (url != null) {
+          urlPublica.value = url;
+          estado.value = EstadoTunelCloudflare.ativo;
+          if (_aguardandoUrl != null && !_aguardandoUrl!.isCompleted) {
+            _aguardandoUrl!.complete(url);
+          }
+        }
+      } else if (linha.contains('Registered tunnel connection')) {
+        if (dominioFixo.isNotEmpty) {
+          urlPublica.value = dominioFixo;
+        }
+        estado.value = EstadoTunelCloudflare.ativo;
+        if (_aguardandoUrl != null && !_aguardandoUrl!.isCompleted) {
+          _aguardandoUrl!.complete(dominioFixo.isNotEmpty ? dominioFixo : 'ok');
+        }
+      }
+    }
+
+    _subStdout = proc.stdout
+        .transform(utf8.decoder)
+        .transform(const LineSplitter())
+        .listen(processarLinha);
+    _subStderr = proc.stderr
+        .transform(utf8.decoder)
+        .transform(const LineSplitter())
+        .listen(processarLinha);
+
+    proc.exitCode.then((codigo) {
+      if (_encerrandoIntencionalmente) return;
+      if (_aguardandoUrl != null && !_aguardandoUrl!.isCompleted) {
+        _aguardandoUrl!.complete(null);
+      }
+      _processo = null;
+      urlPublica.value = null;
+      erroMensagem.value =
+          'O túnel Cloudflare foi encerrado (código $codigo).';
+      estado.value = EstadoTunelCloudflare.erro;
+    });
+  }
+}

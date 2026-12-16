@@ -452,13 +452,26 @@ class PedidosRepositorioLoja {
     DatabaseExecutor? executor,
   }) async {
     final db = executor ?? await BancoDadosService.db;
-    final rows = await db.query(
-      'pedidos',
-      where:
-          'loja_id = ? AND (dados_json LIKE ? OR dados_json LIKE ?)',
-      whereArgs: [lojaId, '%pagamentosFiado%', '%atualizadaEm%'],
-      orderBy: 'data_hora DESC',
-    );
+    final desdeIso = desde.toUtc().toIso8601String();
+    List<Map<String, Object?>> rows;
+    try {
+      rows = await db.query(
+        'pedidos',
+        where:
+            "loja_id = ? AND (data_hora >= ? OR json_extract(dados_json, '\$.atualizadaEm') >= ? OR dados_json LIKE ?)",
+        whereArgs: [lojaId, desdeIso, desdeIso, '%pagamentosFiado%'],
+        orderBy: 'data_hora DESC',
+        limit: 500,
+      );
+    } catch (_) {
+      rows = await db.query(
+        'pedidos',
+        where: 'loja_id = ? AND (data_hora >= ? OR dados_json LIKE ?)',
+        whereArgs: [lojaId, desdeIso, '%pagamentosFiado%'],
+        orderBy: 'data_hora DESC',
+        limit: 500,
+      );
+    }
     if (rows.isEmpty) return const [];
     final resultado = <PedidoLoja>[];
     for (final r in rows) {

@@ -20,6 +20,30 @@ class TransferenciaArquivosRede {
   TransferenciaArquivosRede._interno();
 
   final Map<String, String> _mapaUploadsRealizados = {};
+  final Map<String, DateTime> _cacheNegativo404 = {};
+
+  bool _estaEmCooldown404(String chave) {
+    final ate = _cacheNegativo404[chave];
+    if (ate == null) return false;
+    if (DateTime.now().isAfter(ate)) {
+      _cacheNegativo404.remove(chave);
+      return false;
+    }
+    return true;
+  }
+
+  void _registrarCooldown404(String chave) {
+    _cacheNegativo404[chave] = DateTime.now().add(const Duration(seconds: 60));
+  }
+
+  Future<void> _gravarBytesAtomico(File destino, List<int> bytes) async {
+    final tmp = File('${destino.path}.tmp_${DateTime.now().microsecondsSinceEpoch}');
+    await tmp.writeAsBytes(bytes, flush: true);
+    if (await destino.exists()) {
+      await destino.delete();
+    }
+    await tmp.rename(destino.path);
+  }
 
   /// Registra ou recupera caminho de upload já efetuado
   Map<String, String> get mapaUploadsRealizados => _mapaUploadsRealizados;
@@ -204,50 +228,63 @@ class TransferenciaArquivosRede {
         }
       }
 
-      final clienteHttp =
-          HttpClient()..connectionTimeout = const Duration(seconds: 4);
-      final queryParams = <String, String>{};
-      if (caminhoLimpo.isNotEmpty) queryParams['caminho'] = caminhoLimpo;
-      if (cpf != null && cpf.trim().isNotEmpty) queryParams['cpf'] = cpf.trim();
+      final chaveCooldown = '$caminhoLimpo|${cpf ?? ''}';
+      if (_estaEmCooldown404(chaveCooldown)) {
+        return caminhoLimpo;
+      }
 
-      final uri = ResolvedorUrlRede.montarUriHttp(
-        hostOuIp: ip,
-        porta: porta,
-        path: '/api/imagem',
-        queryParameters: queryParams,
-      );
-      final req = await clienteHttp.getUrl(uri);
-      final resp = await req.close();
+      HttpClient? clienteHttp;
+      try {
+        clienteHttp =
+            HttpClient()..connectionTimeout = const Duration(seconds: 6);
+        final queryParams = <String, String>{};
+        if (caminhoLimpo.isNotEmpty) queryParams['caminho'] = caminhoLimpo;
+        if (cpf != null && cpf.trim().isNotEmpty) queryParams['cpf'] = cpf.trim();
 
-      if (resp.statusCode == HttpStatus.ok) {
-        final bytes =
-            await resp.fold<List<int>>([], (acc, chunk) => acc..addAll(chunk));
-        await arquivoHash.writeAsBytes(bytes);
-        if (nomeBase.isNotEmpty &&
-            nomeBase != nomeHash &&
-            !nomeBase.contains('/') &&
-            !nomeBase.contains('\\')) {
-          final arquivoNome = File('${pastaImagens.path}/$nomeBase');
-          try {
-            await arquivoNome.writeAsBytes(bytes);
-          } catch (_) {}
-        }
+        final uri = ResolvedorUrlRede.montarUriHttp(
+          hostOuIp: ip,
+          porta: porta,
+          path: '/api/imagem',
+          queryParameters: queryParams,
+        );
+        final req = await clienteHttp.getUrl(uri).timeout(const Duration(seconds: 6));
+        final resp = await req.close().timeout(const Duration(seconds: 10));
 
-        if (await arquivoHash.exists() && arquivoHash.lengthSync() > 0) {
-          final pathFinal = arquivoHash.path;
-          ResolvedorFotoChat.instancia.registrarFoto(caminhoLimpo, pathFinal);
-          if (cpf != null && cpf.trim().isNotEmpty) {
-            final cpfLimpo = cpf.replaceAll(RegExp(r'\D'), '');
-            ResolvedorFotoChat.instancia.registrarFoto(cpfLimpo, pathFinal);
-            if (onFotoUsuarioBaixada != null) {
-              try {
-                await onFotoUsuarioBaixada(cpfLimpo, pathFinal);
-              } catch (_) {}
-            }
+        if (resp.statusCode == HttpStatus.notFound) {
+          _registrarCooldown404(chaveCooldown);
+        } else if (resp.statusCode == HttpStatus.ok) {
+          final bytes = await resp
+              .fold<List<int>>([], (acc, chunk) => acc..addAll(chunk))
+              .timeout(const Duration(seconds: 15));
+          await _gravarBytesAtomico(arquivoHash, bytes);
+          if (nomeBase.isNotEmpty &&
+              nomeBase != nomeHash &&
+              !nomeBase.contains('/') &&
+              !nomeBase.contains('\\')) {
+            final arquivoNome = File('${pastaImagens.path}/$nomeBase');
+            try {
+              await _gravarBytesAtomico(arquivoNome, bytes);
+            } catch (_) {}
           }
-          ChatService.notificarAlteracao();
-          return pathFinal;
+
+          if (await arquivoHash.exists() && arquivoHash.lengthSync() > 0) {
+            final pathFinal = arquivoHash.path;
+            ResolvedorFotoChat.instancia.registrarFoto(caminhoLimpo, pathFinal);
+            if (cpf != null && cpf.trim().isNotEmpty) {
+              final cpfLimpo = cpf.replaceAll(RegExp(r'\D'), '');
+              ResolvedorFotoChat.instancia.registrarFoto(cpfLimpo, pathFinal);
+              if (onFotoUsuarioBaixada != null) {
+                try {
+                  await onFotoUsuarioBaixada(cpfLimpo, pathFinal);
+                } catch (_) {}
+              }
+            }
+            ChatService.notificarAlteracao();
+            return pathFinal;
+          }
         }
+      } finally {
+        clienteHttp?.close(force: true);
       }
     } catch (e) {
       debugPrint('[TransferenciaArquivosRede] Erro ao baixar imagem remota: $e');
@@ -279,38 +316,69 @@ class TransferenciaArquivosRede {
         await pastaAudios.create(recursive: true);
       }
 
-      final ext = caminhoLimpo.split('.').last.toLowerCase();
+      final caminhoNormalizado = caminhoLimpo.replaceAll('\\', '/');
+      final ext =
+          p.extension(caminhoNormalizado).replaceAll('.', '').toLowerCase();
       final extensaoFinal = (ext.isNotEmpty && ext.length <= 5) ? ext : 'mp3';
-      final nomeArquivoLocal =
-          'remoto_audio_${caminhoLimpo.hashCode.abs()}.$extensaoFinal';
+      final nomeArquivoLocal = ImagemService.gerarNomeRemotoDeterministico(
+        'audio_$caminhoNormalizado',
+        extensaoFinal,
+      );
       final arquivoLocal = File('${pastaAudios.path}/$nomeArquivoLocal');
 
       if (arquivoLocal.existsSync() && arquivoLocal.lengthSync() > 0) {
         return arquivoLocal.path;
       }
+      if (_estaEmCooldown404('audio|$caminhoNormalizado')) {
+        return caminhoLimpo;
+      }
 
-      final clienteHttp =
-          HttpClient()..connectionTimeout = const Duration(seconds: 15);
-      final uri = ResolvedorUrlRede.montarUriHttp(
-        hostOuIp: ipServidor,
-        porta: portaServidor,
-        caminho: '/api/audio',
-        parametros: {'caminho': caminhoLimpo},
-      );
-      final req = await clienteHttp.getUrl(uri);
-      final resp = await req.close();
+      HttpClient? clienteHttp;
+      try {
+        clienteHttp =
+            HttpClient()..connectionTimeout = const Duration(seconds: 15);
+        final uri = ResolvedorUrlRede.montarUriHttp(
+          hostOuIp: ipServidor,
+          porta: portaServidor,
+          caminho: '/api/audio',
+          parametros: {'caminho': caminhoLimpo},
+        );
+        final req = await clienteHttp.getUrl(uri).timeout(const Duration(seconds: 15));
+        final resp = await req.close().timeout(const Duration(seconds: 15));
 
-      if (resp.statusCode == HttpStatus.ok) {
-        final sink = arquivoLocal.openWrite();
-        await resp.pipe(sink);
-
-        if (await arquivoLocal.exists() && arquivoLocal.lengthSync() > 0) {
-          return arquivoLocal.path;
-        } else {
+        if (resp.statusCode == HttpStatus.notFound) {
+          _registrarCooldown404('audio|$caminhoNormalizado');
+        } else if (resp.statusCode == HttpStatus.ok) {
+          final arquivoTmp = File(
+            '${arquivoLocal.path}.tmp_${DateTime.now().microsecondsSinceEpoch}',
+          );
+          final sink = arquivoTmp.openWrite();
           try {
-            if (await arquivoLocal.exists()) await arquivoLocal.delete();
-          } catch (_) {}
+            await resp.pipe(sink).timeout(const Duration(seconds: 30));
+          } catch (_) {
+            try {
+              await sink.close();
+            } catch (_) {}
+            try {
+              if (await arquivoTmp.exists()) await arquivoTmp.delete();
+            } catch (_) {}
+            rethrow;
+          }
+
+          if (await arquivoTmp.exists() && arquivoTmp.lengthSync() > 0) {
+            if (await arquivoLocal.exists()) {
+              await arquivoLocal.delete();
+            }
+            await arquivoTmp.rename(arquivoLocal.path);
+            return arquivoLocal.path;
+          } else {
+            try {
+              if (await arquivoTmp.exists()) await arquivoTmp.delete();
+            } catch (_) {}
+          }
         }
+      } finally {
+        clienteHttp?.close(force: true);
       }
     } catch (e) {
       debugPrint('[TransferenciaArquivosRede] Erro ao baixar áudio remoto: $e');

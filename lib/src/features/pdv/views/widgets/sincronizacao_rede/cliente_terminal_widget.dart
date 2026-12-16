@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:nous/src/core/services/bateria_android_service.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
+import 'package:nous/src/core/widgets/themed_switch.dart';
 import 'package:nous/src/core/widgets/themed_text_field.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
 import 'package:nous/src/features/auth/services/cpf_validator.dart';
+import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:nous/src/features/pdv/services/rede_local/cliente_rede_local.dart';
+import 'package:nous/src/features/pdv/services/rede_local/helpers/conexao_segundo_plano_android_service.dart';
 import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.dart';
 import 'package:nous/src/features/pdv/views/widgets/sincronizacao_rede/usuarios_conectados_rede_widget.dart';
 
@@ -101,6 +105,129 @@ class ClienteTerminalWidget extends StatelessWidget {
     );
   }
 
+  Widget _buildCardSegundoPlano(BuildContext context) {
+    if (!ConexaoSegundoPlanoAndroidService.ehAndroid) {
+      return const SizedBox.shrink();
+    }
+    ConexaoSegundoPlanoAndroidService.estaHabilitado();
+    return ValueListenableBuilder<bool>(
+      valueListenable: ConexaoSegundoPlanoAndroidService.habilitadoNotifier,
+      builder: (context, habilitado, _) {
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          margin: const EdgeInsets.only(bottom: 14),
+          decoration: BoxDecoration(
+            color: theme.backgroundColor.withValues(alpha: 0.4),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: theme.borderColor.withValues(alpha: 0.6)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+              Icon(
+                Icons.notifications_active_outlined,
+                size: 18,
+                color: theme.textColor,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Manter conectado em segundo plano',
+                      style: theme.getTextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: theme.textColor,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Receba mensagens, ligações e pedidos mesmo com o app minimizado ou fechado.',
+                      style: theme.getTextStyle(
+                        fontSize: 11,
+                        color: theme.secondaryTextColor,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              ThemedSwitch(
+                theme: theme,
+                value: habilitado,
+                onChanged: (val) async {
+                  await ConexaoSegundoPlanoAndroidService.definirHabilitado(val);
+                  if (val &&
+                      cliente.conectado &&
+                      cliente.ipServidor != null &&
+                      cliente.portaServidor != null &&
+                      context.mounted) {
+                    final auth = context.read<AuthProvider>();
+                    final pdv = context.read<PdvProvider>();
+                    final cpf = auth.contaAtual?.cpf ?? pdv.cpfAtual ?? auth.cpf;
+                    await ConexaoSegundoPlanoAndroidService.iniciarPassivo(
+                      ipServidor: cliente.ipServidor!,
+                      portaServidor: cliente.portaServidor!,
+                      cpf: cpf,
+                      rotulo:
+                          cliente.lojaSincronizada?.nome ?? cliente.ipServidor!,
+                    );
+                  }
+                },
+              ),
+            ],
+          ),
+              if (habilitado)
+                FutureBuilder<bool>(
+                  future: BateriaAndroidService.estaIgnorandoOtimizacao(),
+                  builder: (context, snap) {
+                    if (snap.data != false) return const SizedBox.shrink();
+                    return Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: OutlinedButton.icon(
+                          onPressed: () async {
+                            await BateriaAndroidService
+                                .solicitarIgnorarOtimizacao();
+                          },
+                          icon: Icon(
+                            Icons.battery_alert_outlined,
+                            size: 14,
+                            color: theme.textColor,
+                          ),
+                          label: Text(
+                            'Permitir segundo plano sem restrição de bateria',
+                            style: theme.getTextStyle(
+                              fontSize: 11,
+                              color: theme.textColor,
+                            ),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            side: BorderSide(
+                              color: theme.borderColor.withValues(alpha: 0.7),
+                            ),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (servidor.ativo) {
@@ -143,6 +270,7 @@ class ClienteTerminalWidget extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _buildCardNomeDispositivo(context),
+        _buildCardSegundoPlano(context),
         ValueListenableBuilder<bool>(
           valueListenable: cliente.estaConectado,
           builder: (context, conectado, _) {
@@ -288,13 +416,48 @@ class ClienteTerminalWidget extends StatelessWidget {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  'Hosts e Lojas encontrados no Wi-Fi:',
-                  style: theme.getTextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    color: theme.textColor,
-                  ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Hosts e Lojas encontrados no Wi-Fi:',
+                        style: theme.getTextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: theme.textColor,
+                        ),
+                      ),
+                    ),
+                    TextButton.icon(
+                      onPressed: () {
+                        cliente.iniciarDescoberta(
+                          pdv: context.read<PdvProvider>(),
+                          auth: context.read<AuthProvider>(),
+                        );
+                      },
+                      icon: Icon(
+                        Icons.refresh_rounded,
+                        size: 14,
+                        color: theme.textColor,
+                      ),
+                      label: Text(
+                        'Atualizar',
+                        style: theme.getTextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: theme.textColor,
+                        ),
+                      ),
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 8),
                 ValueListenableBuilder<List<DispositivoLojaInfo>>(

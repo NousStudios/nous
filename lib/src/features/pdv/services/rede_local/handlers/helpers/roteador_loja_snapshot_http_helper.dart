@@ -27,7 +27,12 @@ class RoteadorLojaSnapshotHttpHelper {
     final apelidoParam = request.uri.queryParameters['apelido'];
     final dispositivoParam = request.uri.queryParameters['dispositivo'];
 
-    final ehLocal = request.connectionInfo?.remoteAddress.isLoopback ?? false;
+    final ehLoopback = request.connectionInfo?.remoteAddress.isLoopback ?? false;
+    final veioViaTunel = ehLoopback &&
+        ((request.headers.value('cf-connecting-ip')?.trim().isNotEmpty ?? false) ||
+            (request.headers.value('x-forwarded-for')?.trim().isNotEmpty ?? false) ||
+            request.headers.value('cf-ray') != null);
+    final ehLocal = ehLoopback && !veioViaTunel;
     final cpfParamLimpo =
         (cpfParam != null) ? ChatService.normalizarCpf(cpfParam) : '';
     final ehDono = servidor.lojaAtiva != null &&

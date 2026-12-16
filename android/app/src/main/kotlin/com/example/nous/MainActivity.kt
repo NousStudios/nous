@@ -16,11 +16,97 @@ import java.io.File
 class MainActivity : FlutterFragmentActivity() {
     private val CHANNEL = "com.nous.app/instalador"
     private val CAPTURA_TELA_CHANNEL = "com.nous.app/captura_tela"
+    private val CONEXAO_BG_CHANNEL = "com.nous.app/conexao_segundo_plano"
     private val REQ_CODE_VOZ = 9104
     private var vozResultPendente: MethodChannel.Result? = null
 
+    override fun onResume() {
+        super.onResume()
+        ConexaoSegundoPlanoService.appFlutterAtivo = true
+        val prefs = getSharedPreferences("FlutterSharedPreferences", MODE_PRIVATE)
+        if (prefs.getBoolean("flutter.nous_bg_ativo", false)) {
+            runCatching {
+                val intent = Intent(this, ConexaoSegundoPlanoService::class.java).apply {
+                    action = ConexaoSegundoPlanoService.ACAO_PAUSAR_ESCUTA
+                }
+                startService(intent)
+            }
+        }
+    }
+
+    override fun onDestroy() {
+        if (!isChangingConfigurations) {
+            ConexaoSegundoPlanoService.appFlutterAtivo = false
+            val prefs = getSharedPreferences("FlutterSharedPreferences", MODE_PRIVATE)
+            if (prefs.getBoolean("flutter.nous_bg_ativo", false)) {
+                runCatching {
+                    val intent = Intent(this, ConexaoSegundoPlanoService::class.java).apply {
+                        action = ConexaoSegundoPlanoService.ACAO_ATIVAR_ESCUTA
+                    }
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        startForegroundService(intent)
+                    } else {
+                        startService(intent)
+                    }
+                }
+            }
+        }
+        super.onDestroy()
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        ConexaoSegundoPlanoService.appFlutterAtivo = true
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CONEXAO_BG_CHANNEL).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "iniciarPassivo" -> {
+                    try {
+                        ConexaoSegundoPlanoService.appFlutterAtivo = true
+                        val wsUrl = call.argument<String>("wsUrl") ?: ""
+                        val cpf = call.argument<String>("cpf") ?: ""
+                        val rotulo = call.argument<String>("rotulo") ?: "Balcão Nous"
+                        val intent = Intent(this, ConexaoSegundoPlanoService::class.java).apply {
+                            action = ConexaoSegundoPlanoService.ACAO_INICIAR_PASSIVO
+                            putExtra(ConexaoSegundoPlanoService.EXTRA_WS_URL, wsUrl)
+                            putExtra(ConexaoSegundoPlanoService.EXTRA_CPF, cpf)
+                            putExtra(ConexaoSegundoPlanoService.EXTRA_ROTULO, rotulo)
+                        }
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            startForegroundService(intent)
+                        } else {
+                            startService(intent)
+                        }
+                        result.success(true)
+                    } catch (e: Exception) {
+                        result.error("ERRO_CONEXAO_BG", e.message, null)
+                    }
+                }
+                "pausarEscutaNativa" -> {
+                    try {
+                        ConexaoSegundoPlanoService.appFlutterAtivo = true
+                        val intent = Intent(this, ConexaoSegundoPlanoService::class.java).apply {
+                            action = ConexaoSegundoPlanoService.ACAO_PAUSAR_ESCUTA
+                        }
+                        startService(intent)
+                        result.success(true)
+                    } catch (e: Exception) {
+                        result.error("ERRO_CONEXAO_BG", e.message, null)
+                    }
+                }
+                "parar" -> {
+                    try {
+                        val intent = Intent(this, ConexaoSegundoPlanoService::class.java).apply {
+                            action = ConexaoSegundoPlanoService.ACAO_PARAR
+                        }
+                        startService(intent)
+                        result.success(true)
+                    } catch (e: Exception) {
+                        result.error("ERRO_CONEXAO_BG", e.message, null)
+                    }
+                }
+                else -> result.notImplemented()
+            }
+        }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CAPTURA_TELA_CHANNEL).setMethodCallHandler { call, result ->
             when (call.method) {
                 "iniciarServicoTela" -> {

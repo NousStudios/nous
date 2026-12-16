@@ -327,22 +327,25 @@ class CriptografiaService {
 
   /// Cifra um texto de ponta a ponta para o destinatário usando X25519 + AES-GCM (256-bit).
   /// Retorna o pacote empacotado com prefixo `e2ee:v1:`.
-  static Future<String> cifrarTextoPara({
+  /// Versão estrita (fail-closed) de [cifrarTextoPara]: retorna `null` se
+  /// não for possível obter o segredo compartilhado ou cifrar os dados.
+  static Future<String?> cifrarTextoParaEstrito({
     required String texto,
     required String meuCpf,
     required String chavePublicaDestinatarioHex,
   }) async {
-    if (texto.isEmpty || chavePublicaDestinatarioHex.isEmpty) return texto;
+    if (texto.isEmpty) return texto;
+    if (chavePublicaDestinatarioHex.isEmpty) return null;
 
     try {
       final cpfLimpo = meuCpf.replaceAll(RegExp(r'\D'), '');
-      if (cpfLimpo.isEmpty) return texto;
+      if (cpfLimpo.isEmpty) return null;
 
       final sharedSecret = await _obterSegredoCompartilhado(
         cpfLimpo: cpfLimpo,
         chavePublicaOutroHex: chavePublicaDestinatarioHex,
       );
-      if (sharedSecret == null) return texto;
+      if (sharedSecret == null) return null;
 
       final dadosBytes = utf8.encode(texto);
       final secretBox = await _aesGcm.encrypt(
@@ -353,9 +356,22 @@ class CriptografiaService {
       final concatenado = secretBox.concatenation();
       return '$prefixoE2ee${base64Encode(concatenado)}';
     } catch (e) {
-      debugPrint('[CriptografiaService] Erro ao cifrar texto E2EE: $e');
-      return texto;
+      debugPrint('[CriptografiaService] Erro estrito ao cifrar texto E2EE: $e');
+      return null;
     }
+  }
+
+  static Future<String> cifrarTextoPara({
+    required String texto,
+    required String meuCpf,
+    required String chavePublicaDestinatarioHex,
+  }) async {
+    final cifrado = await cifrarTextoParaEstrito(
+      texto: texto,
+      meuCpf: meuCpf,
+      chavePublicaDestinatarioHex: chavePublicaDestinatarioHex,
+    );
+    return cifrado ?? texto;
   }
 
   /// Decifra um texto de ponta a ponta recebido do remetente usando X25519 + AES-GCM (256-bit).

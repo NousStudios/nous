@@ -23,10 +23,16 @@ import 'package:nous/src/features/timeline/services/timeline_service.dart';
 /// reconciliação de pedidos e consultas auxiliares do cliente na rede local.
 class EnvioHttpClienteHelper {
   Timer? _timerDebounceEnvioLoja;
+  Completer<bool>? _completerDebounceEnvioLoja;
 
   void cancelarDebounceEnvioLoja() {
     _timerDebounceEnvioLoja?.cancel();
     _timerDebounceEnvioLoja = null;
+    if (_completerDebounceEnvioLoja != null &&
+        !_completerDebounceEnvioLoja!.isCompleted) {
+      _completerDebounceEnvioLoja!.complete(false);
+    }
+    _completerDebounceEnvioLoja = null;
   }
 
   /// Envia a atualização completa da loja realizada neste terminal para o servidor balcão.
@@ -48,22 +54,25 @@ class EnvioHttpClienteHelper {
       return false;
     }
 
-    _timerDebounceEnvioLoja?.cancel();
+    cancelarDebounceEnvioLoja();
 
     Future<bool> executarEnvio() async {
+      HttpClient? client;
       try {
         final lojaParaEnvio = await prepararLojaComUploads(
           DeltaLojaHelper.compactarParaRede(loja),
         );
 
-        final client = HttpClient()..connectionTimeout = const Duration(seconds: 15);
-        final request = await client.postUrl(
-          ResolvedorUrlRede.montarUriHttp(
-            hostOuIp: ipServidor,
-            porta: portaServidor,
-            caminho: '/api/loja/atualizar',
-          ),
-        );
+        client = HttpClient()..connectionTimeout = const Duration(seconds: 15);
+        final request = await client
+            .postUrl(
+              ResolvedorUrlRede.montarUriHttp(
+                hostOuIp: ipServidor,
+                porta: portaServidor,
+                caminho: '/api/loja/atualizar',
+              ),
+            )
+            .timeout(const Duration(seconds: 15));
         request.headers.contentType = ContentType.json;
         final cpfRem = (pdvProvider?.cpfAtual ?? '').replaceAll(RegExp(r'\D'), '');
         if (cpfRem.isNotEmpty) {
@@ -76,7 +85,8 @@ class EnvioHttpClienteHelper {
               )
             : lojaParaEnvio.toJson();
         request.write(jsonEncode(corpo));
-        final response = await request.close();
+        final response = await request.close().timeout(const Duration(seconds: 15));
+        await response.drain<void>().timeout(const Duration(seconds: 5));
         final ok = response.statusCode == HttpStatus.ok;
         debugPrint(
           '[ClienteRedeLocal] Sincronização da loja "${loja.nome}" enviada ao balcão: '
@@ -90,6 +100,8 @@ class EnvioHttpClienteHelper {
         debugPrint('[ClienteRedeLocal] Erro ao enviar atualização da loja ao servidor: $e');
         await _enfileirarLojaOutbox(loja);
         return false;
+      } finally {
+        client?.close(force: true);
       }
     }
 
@@ -98,9 +110,13 @@ class EnvioHttpClienteHelper {
     }
 
     final completer = Completer<bool>();
+    _completerDebounceEnvioLoja = completer;
     _timerDebounceEnvioLoja = Timer(const Duration(milliseconds: 150), () async {
       final res = await executarEnvio();
       if (!completer.isCompleted) completer.complete(res);
+      if (identical(_completerDebounceEnvioLoja, completer)) {
+        _completerDebounceEnvioLoja = null;
+      }
     });
     return completer.future;
   }
@@ -128,15 +144,15 @@ class EnvioHttpClienteHelper {
     if (ipServidor == null || portaServidor == null || ids.isEmpty) {
       return const [];
     }
+    HttpClient? client;
     try {
-      final client = HttpClient()
-        ..connectionTimeout = const Duration(seconds: 4);
+      client = HttpClient()..connectionTimeout = const Duration(seconds: 4);
       final uri = ResolvedorUrlRede.montarUriHttp(
         hostOuIp: ipServidor,
         porta: portaServidor,
         path: '/api/pedidos/reconciliar',
       );
-      final req = await client.postUrl(uri);
+      final req = await client.postUrl(uri).timeout(const Duration(seconds: 4));
       req.headers.contentType = ContentType.json;
       final cpfLimpo = (cpfRemetente ?? '').replaceAll(RegExp(r'\D'), '');
       if (cpfLimpo.isNotEmpty) {
@@ -151,7 +167,7 @@ class EnvioHttpClienteHelper {
       req.write(jsonEncode(payload));
       final resp = await req.close().timeout(const Duration(seconds: 5));
       if (resp.statusCode == HttpStatus.ok) {
-        final body = await utf8.decodeStream(resp);
+        final body = await utf8.decodeStream(resp).timeout(const Duration(seconds: 5));
         final json = jsonDecode(body) as Map<String, dynamic>;
         final lista = json['pedidos'] as List<dynamic>? ?? const [];
         return lista
@@ -163,6 +179,8 @@ class EnvioHttpClienteHelper {
       debugPrint(
         '[ClienteRedeLocal] Erro ao reconciliar pedidos no servidor: $e',
       );
+    } finally {
+      client?.close(force: true);
     }
     return const [];
   }

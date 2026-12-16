@@ -1,12 +1,14 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:nous/src/core/services/assinatura_rede_service.dart';
 import 'package:nous/src/core/services/atualizacao_service.dart';
 import 'package:nous/src/core/services/criptografia_service.dart';
+import 'package:nous/src/core/services/log_diagnostico_service.dart';
 import 'package:nous/src/core/services/relogio_rede_service.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
 import 'package:nous/src/features/auth/services/contas_nous_service.dart';
@@ -33,11 +35,13 @@ class DadosUsuarioConexao {
 /// Gerencia o ciclo de conexão WebSocket, heartbeat (ping), reconexão automática,
 /// ciclo de vida do app e envio de mensagens de controle/identificação no cliente.
 class GerenciadorWsClienteHelper {
+  static final Random _rng = Random();
   WebSocket? _ws;
   Timer? _timerPing;
   Timer? _timerReconexao;
   AppLifecycleListener? _lifecycleListener;
   bool _usuarioDesconectouManualmente = false;
+  int _tentativasReconexao = 0;
 
   WebSocket? get socket => _ws;
   bool get usuarioDesconectouManualmente => _usuarioDesconectouManualmente;
@@ -47,11 +51,22 @@ class GerenciadorWsClienteHelper {
 
   void marcarDesconexaoManual(bool manual) {
     _usuarioDesconectouManualmente = manual;
+    if (manual) {
+      _tentativasReconexao = 0;
+    }
   }
 
   void cancelarTimerReconexao() {
     _timerReconexao?.cancel();
     _timerReconexao = null;
+  }
+
+  void dispose() {
+    cancelarTimerReconexao();
+    _timerPing?.cancel();
+    _timerPing = null;
+    _lifecycleListener?.dispose();
+    _lifecycleListener = null;
   }
 
   /// Registra escuta do ciclo de vida do Flutter para reconexão imediata quando o app volta à tela.
@@ -79,6 +94,10 @@ class GerenciadorWsClienteHelper {
     if (ServidorRedeLocal().ativo) return;
     if (_usuarioDesconectouManualmente) return;
     if (pdv == null) return;
+    final temSessaoAtiva = (pdv.cpfAtual?.trim().isNotEmpty ?? false) ||
+        (auth?.contaAtual != null) ||
+        (auth?.cpf.trim().isNotEmpty ?? false);
+    if (!temSessaoAtiva) return;
 
     if (!conectado && !conectando) {
       debugPrint(
@@ -149,99 +168,146 @@ class GerenciadorWsClienteHelper {
     final wsTimeout = Duration(
       seconds: ResolvedorUrlRede.ehHostNuvem(ipServidor) ? 12 : 4,
     );
-    _ws = await WebSocket.connect(wsUrl).timeout(wsTimeout);
+    final socket = await WebSocket.connect(wsUrl).timeout(wsTimeout);
+    _ws = socket;
 
-    estaConectado.value = true;
-    debugPrint('[ClienteRedeLocal] Conectado ao servidor via WebSocket em $wsUrl');
+    try {
+      estaConectado.value = true;
+      _tentativasReconexao = 0;
+      debugPrint('[ClienteRedeLocal] Conectado ao servidor via WebSocket em $wsUrl');
 
-    await GerenciadorDispositivoLocal.salvarUltimoBalcao(ipServidor, portaServidor);
-    if (ResolvedorUrlRede.ehHostNuvem(ipServidor)) {
-      await GerenciadorDispositivoLocal.salvarServidorExterno(ipServidor);
-    }
-
-    final cpfLimpoInicial = usuario.cpf.replaceAll(RegExp(r'\D'), '');
-    final chavePubInicial = cpfLimpoInicial.length == 11
-        ? await CriptografiaService.obterOuGerarChavePublica(cpfLimpoInicial)
-        : '';
-    final identPayload = await AssinaturaRedeService.assinarPayload(
-      {
-        'tipo': 'identificacao',
-        'nomeDispositivo': nomeDispositivo,
-        'cpf': usuario.cpf,
-        'nomeUsuario': usuario.nome,
-        'apelido': usuario.apelido,
-        if (chavePubInicial.isNotEmpty) 'chavePublica': chavePubInicial,
-        'versaoApp': AtualizacaoService.versaoAtual,
-        'buildApp': AtualizacaoService.buildAtual,
-      },
-      usuario.cpf,
-    );
-    _ws!.add(jsonEncode(identPayload));
-
-    _timerPing?.cancel();
-    _timerPing = Timer.periodic(const Duration(seconds: 5), (_) {
-      if (_ws != null && estaConectado.value) {
-        try {
-          _ws!.add(jsonEncode({'tipo': 'ping'}));
-        } catch (_) {}
+      await GerenciadorDispositivoLocal.salvarUltimoBalcao(ipServidor, portaServidor);
+      if (ResolvedorUrlRede.ehHostNuvem(ipServidor)) {
+        await GerenciadorDispositivoLocal.salvarServidorExterno(ipServidor);
       }
-    });
 
-    final socketInstancia = _ws;
-    _ws!.listen(
-      onMensagem,
-      onDone: () {
-        debugPrint('[ClienteRedeLocal] WebSocket onDone recebido.');
-        if (_ws == socketInstancia) {
-          onDesconectar();
-        } else {
-          debugPrint(
-            '[ClienteRedeLocal] onDone de conexão anterior/substituída descartado.',
+      final cpfLimpoInicial = usuario.cpf.replaceAll(RegExp(r'\D'), '');
+      final chavePubInicial = cpfLimpoInicial.length == 11
+          ? await CriptografiaService.obterOuGerarChavePublica(cpfLimpoInicial)
+          : '';
+      final identPayload = await AssinaturaRedeService.assinarPayload(
+        {
+          'tipo': 'identificacao',
+          'nomeDispositivo': nomeDispositivo,
+          'cpf': usuario.cpf,
+          'nomeUsuario': usuario.nome,
+          'apelido': usuario.apelido,
+          if (chavePubInicial.isNotEmpty) 'chavePublica': chavePubInicial,
+          'versaoApp': AtualizacaoService.versaoAtual,
+          'buildApp': AtualizacaoService.buildAtual,
+        },
+        usuario.cpf,
+      );
+      socket.add(jsonEncode(identPayload));
+
+      _timerPing?.cancel();
+      _timerPing = Timer.periodic(const Duration(seconds: 5), (_) {
+        if (_ws != null && estaConectado.value) {
+          try {
+            _ws!.add(jsonEncode({'tipo': 'ping'}));
+          } catch (_) {}
+        }
+      });
+
+      socket.listen(
+        onMensagem,
+        onDone: () {
+          debugPrint('[ClienteRedeLocal] WebSocket onDone recebido.');
+          if (_ws == socket) {
+            onDesconectar();
+          } else {
+            debugPrint(
+              '[ClienteRedeLocal] onDone de conexão anterior/substituída descartado.',
+            );
+          }
+        },
+        onError: (err, st) {
+          debugPrint('[ClienteRedeLocal] WebSocket onError recebido: $err');
+          unawaited(
+            LogDiagnosticoService.registrarErro(
+              'WS_CLIENTE',
+              'Erro no WebSocket ($wsUrl): $err',
+              st,
+            ),
           );
-        }
-      },
-      onError: (err) {
-        debugPrint('[ClienteRedeLocal] WebSocket onError recebido: $err');
-        if (_ws == socketInstancia) {
-          onDesconectar();
-        }
-      },
-    );
+          if (_ws == socket) {
+            onDesconectar();
+          }
+        },
+      );
+    } catch (e) {
+      if (_ws == socket) {
+        _ws = null;
+      }
+      estaConectado.value = false;
+      try {
+        await socket.close().timeout(const Duration(seconds: 1));
+      } catch (_) {}
+      rethrow;
+    }
   }
 
-  /// Trata desconexão inesperada do WebSocket e agenda tentativa de reconexão automática.
+  /// Trata desconexão inesperada do WebSocket e agenda reconexão com backoff exponencial + jitter.
   void tratarDesconexao({
     required ValueNotifier<bool> estaConectado,
     required ValueNotifier<List<TerminalConectadoInfo>> presencasAtivas,
     required String? ipServidor,
     required int? portaServidor,
     required bool Function() podeReconectar,
-    required void Function() onReconectar,
+    required Future<bool> Function() onReconectar,
   }) {
     debugPrint('[ClienteRedeLocal] _aoDesconectar invocado.');
     estaConectado.value = false;
     presencasAtivas.value = [];
+    final wsAntigo = _ws;
     _ws = null;
+    try {
+      wsAntigo?.close().timeout(const Duration(seconds: 1));
+    } catch (_) {}
     _timerPing?.cancel();
     RelogioRedeService.instancia.desmarcarSincronizado();
 
     if (!_usuarioDesconectouManualmente && ipServidor != null && portaServidor != null) {
-      _timerReconexao?.cancel();
-      _timerReconexao = Timer(const Duration(seconds: 4), () {
-        if (podeReconectar()) {
-          debugPrint(
-            '[ClienteRedeLocal] Reconectando automaticamente ao balcão ($ipServidor:$portaServidor)...',
-          );
-          onReconectar();
-        }
-      });
+      agendarReconexao(
+        podeReconectar: podeReconectar,
+        onReconectar: onReconectar,
+      );
     }
+  }
+
+  /// Agenda nova tentativa de reconexão com backoff exponencial (2s..30s) e jitter.
+  void agendarReconexao({
+    required bool Function() podeReconectar,
+    required Future<bool> Function() onReconectar,
+  }) {
+    if (_usuarioDesconectouManualmente) return;
+    _timerReconexao?.cancel();
+    _tentativasReconexao = (_tentativasReconexao + 1).clamp(1, 5);
+    final baseSegundos = (1 << _tentativasReconexao).clamp(2, 30);
+    final jitterMs = _rng.nextInt(1500);
+    final espera = Duration(seconds: baseSegundos, milliseconds: jitterMs);
+
+    _timerReconexao = Timer(espera, () async {
+      if (_usuarioDesconectouManualmente) return;
+      if (!podeReconectar()) return;
+      debugPrint(
+        '[ClienteRedeLocal] Reconexão automática (tentativa $_tentativasReconexao, atraso ${espera.inMilliseconds}ms)...',
+      );
+      final ok = await onReconectar();
+      if (!ok && !_usuarioDesconectouManualmente) {
+        agendarReconexao(
+          podeReconectar: podeReconectar,
+          onReconectar: onReconectar,
+        );
+      }
+    });
   }
 
   /// Encerra timers e fecha o WebSocket ativo.
   Future<void> fecharConexao({bool manual = false}) async {
     if (manual) {
       _usuarioDesconectouManualmente = true;
+      _tentativasReconexao = 0;
     }
     _timerReconexao?.cancel();
     _timerReconexao = null;
@@ -251,7 +317,7 @@ class GerenciadorWsClienteHelper {
     final wsAntigo = _ws;
     _ws = null;
     try {
-      await wsAntigo?.close();
+      await wsAntigo?.close().timeout(const Duration(seconds: 2));
     } catch (_) {}
   }
 

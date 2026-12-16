@@ -187,6 +187,7 @@ class ClienteWsLojaSyncHelper {
     }
 
     if (dados['lojaNousColetiva'] != null && ctx.pdvProvider != null) {
+      ctx.definirAplicandoAtualizacaoRemota(true);
       try {
         final excluidas = await ContasExcluidasService.carregarTodas();
         final cpfsExcluidos = excluidas
@@ -228,6 +229,8 @@ class ClienteWsLojaSyncHelper {
         }
       } catch (e) {
         debugPrint('[ClienteRedeLocal] Erro ao sincronizar lojaNousColetiva: $e');
+      } finally {
+        ctx.definirAplicandoAtualizacaoRemota(false);
       }
     }
 

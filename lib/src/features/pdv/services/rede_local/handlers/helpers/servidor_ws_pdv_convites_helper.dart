@@ -341,7 +341,7 @@ class ServidorWsPdvConvitesHelper {
       final payload = jsonEncode({
         'tipo': 'novo_convite_loja',
         'convite': convite.toJson(),
-        if (lojaAnexa != null) 'loja': lojaAnexa.toJson(),
+        if (lojaAnexa != null) 'loja': lojaAnexa.toVisaoPublica().toJson(),
       });
       ctx.retransmitirParaOutros(payload, exceto: ws);
       debugPrint(

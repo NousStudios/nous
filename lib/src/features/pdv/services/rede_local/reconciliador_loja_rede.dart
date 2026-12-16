@@ -14,6 +14,7 @@ import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:nous/src/features/pdv/services/imagem_service.dart';
 import 'package:nous/src/features/pdv/services/lojas_service.dart';
+import 'package:nous/src/features/pdv/services/rede_local/helpers/delta_loja_helper.dart';
 import 'package:nous/src/features/pdv/services/rede_local/helpers/resolvedor_url_rede.dart';
 import 'package:nous/src/features/pdv/services/rede_local/mesclador_entidades_rede.dart';
 import 'package:nous/src/features/pdv/services/rede_local/sincronizador_midias_rede.dart';
@@ -38,16 +39,19 @@ class ReconciliadorLojaRede {
     required Loja lojaCurada,
   }) async {
     if (ipServidor == null || portaServidor == null) return false;
+    HttpClient? client;
     try {
-      final client =
-          HttpClient()..connectionTimeout = const Duration(seconds: 15);
-      final request = await client.postUrl(
-        ResolvedorUrlRede.montarUriHttp(
-          hostOuIp: ipServidor,
-          porta: portaServidor,
-          caminho: '/api/loja/atualizar',
-        ),
-      );
+      final lojaCompacta = DeltaLojaHelper.compactarParaRede(lojaCurada);
+      client = HttpClient()..connectionTimeout = const Duration(seconds: 15);
+      final request = await client
+          .postUrl(
+            ResolvedorUrlRede.montarUriHttp(
+              hostOuIp: ipServidor,
+              porta: portaServidor,
+              caminho: '/api/loja/atualizar',
+            ),
+          )
+          .timeout(const Duration(seconds: 15));
       request.headers.contentType = ContentType.json;
       final cpfRem = lojaCurada.cpfDonoOriginal.replaceAll(RegExp(r'\D'), '');
       if (cpfRem.isNotEmpty) {
@@ -55,12 +59,13 @@ class ReconciliadorLojaRede {
       }
       final corpo = cpfRem.length == 11
           ? await AssinaturaRedeService.assinarPayload(
-              lojaCurada.toJson(),
+              lojaCompacta.toJson(),
               cpfRem,
             )
-          : lojaCurada.toJson();
+          : lojaCompacta.toJson();
       request.write(jsonEncode(corpo));
-      final response = await request.close();
+      final response = await request.close().timeout(const Duration(seconds: 15));
+      await response.drain<void>().timeout(const Duration(seconds: 5));
       final ok = response.statusCode == HttpStatus.ok;
       debugPrint(
         '[ReconciliadorLojaRede] Cura da loja enviada com sucesso ao servidor: $ok (HTTP ${response.statusCode})',
@@ -71,6 +76,8 @@ class ReconciliadorLojaRede {
         '[ReconciliadorLojaRede] Erro ao enviar cura da loja ao servidor: $e',
       );
       return false;
+    } finally {
+      client?.close(force: true);
     }
   }
 

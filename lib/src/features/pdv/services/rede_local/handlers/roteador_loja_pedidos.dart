@@ -8,6 +8,7 @@ import 'package:nous/src/features/pdv/services/rede_local/handlers/helpers/finan
 import 'package:nous/src/features/pdv/services/rede_local/handlers/helpers/roteador_loja_mutacao_http_helper.dart';
 import 'package:nous/src/features/pdv/services/rede_local/handlers/helpers/roteador_loja_snapshot_http_helper.dart';
 import 'package:nous/src/features/pdv/services/rede_local/handlers/helpers/roteador_operacoes_pdv_http_helper.dart';
+import 'package:nous/src/features/pdv/services/rede_local/seguranca_servidor_relay.dart';
 import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.dart';
 
 /// Roteador responsável pelos endpoints REST de Loja, Pedidos, Estoque e Mesas no Servidor Local.
@@ -22,8 +23,12 @@ class RoteadorLojaPedidos {
     PedidoLoja? pedido,
     String? permissaoExigida,
   }) async {
-    final ehMembro =
-        AutorizadorLojaBalcao.remetenteHttpAutorizado(request, lojaAtual);
+    final viaTunel = SegurancaServidorRelay.veioViaTunel(request);
+    final ehMembro = AutorizadorLojaBalcao.remetenteHttpAutorizado(
+      request,
+      lojaAtual,
+      exigirIdentificacao: viaTunel,
+    );
     if (!ehMembro) {
       final podeAutoatendimento = permitirNaoMembroSePedidoNovo &&
           pedido != null &&
@@ -50,6 +55,7 @@ class RoteadorLojaPedidos {
           request,
           lojaAtual,
           permissaoExigida,
+          exigirIdentificacao: viaTunel,
         )) {
       ServidorRedeLocal.responderJson(
         request,
@@ -65,7 +71,7 @@ class RoteadorLojaPedidos {
     final temAssinatura =
         (dados['assinaturaEd25519'] as String? ?? '').trim().isNotEmpty ||
             AssinaturaRedeService.temAssinaturaParcial(dados);
-    if (temAssinatura) {
+    if (temAssinatura || viaTunel) {
       if (!AssinaturaRedeService.assinanteConfereComRemetente(
         dados,
         request.headers.value('x-cpf-remetente'),
@@ -80,7 +86,11 @@ class RoteadorLojaPedidos {
         );
         return false;
       }
-      final integra = await AssinaturaRedeService.verificarPayload(dados);
+      final integra = await AssinaturaRedeService.verificarPayload(
+        dados,
+        exigirAssinatura: viaTunel,
+        exigirChavePublica: viaTunel,
+      );
       if (!integra) {
         ServidorRedeLocal.responderJson(
           request,

@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:nous/src/core/services/log_diagnostico_service.dart';
 import 'package:nous/src/features/auth/models/usuario_nous.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
 import 'package:nous/src/features/chat/models/mensagem_chat.dart';
@@ -15,6 +17,7 @@ import 'package:nous/src/features/pdv/services/rede_local/despachante_cliente_re
 import 'package:nous/src/features/pdv/services/rede_local/handlers/cliente_pos_conexao_orquestrador.dart';
 import 'package:nous/src/features/pdv/services/rede_local/handlers/cliente_ws_message_handler.dart';
 import 'package:nous/src/features/pdv/services/rede_local/handlers/snapshot_loja_cliente_handler.dart';
+import 'package:nous/src/features/pdv/services/rede_local/helpers/conexao_segundo_plano_android_service.dart';
 import 'package:nous/src/features/pdv/services/rede_local/helpers/envio_http_cliente_helper.dart';
 import 'package:nous/src/features/pdv/services/rede_local/helpers/historico_remoto_cliente_helper.dart';
 import 'package:nous/src/features/pdv/services/rede_local/helpers/gerenciador_dispositivo_local.dart';
@@ -239,7 +242,8 @@ class ClienteRedeLocal {
         presencasAtivas.value = resultadoSnapshot.presencas!;
       }
 
-      // 2. Conecta ao WebSocket para atualizações em tempo real
+      // 2. Pausa eventual escuta nativa e conecta ao WebSocket do Flutter
+      await ConexaoSegundoPlanoAndroidService.pausarEscutaNativa();
       await _wsHelper.conectarWebSocket(
         ipServidor: _ipServidor!,
         portaServidor: _portaServidor!,
@@ -248,6 +252,15 @@ class ClienteRedeLocal {
         estaConectado: estaConectado,
         onMensagem: _processarMensagemWs,
         onDesconectar: _aoDesconectar,
+      );
+
+      unawaited(
+        ConexaoSegundoPlanoAndroidService.iniciarPassivo(
+          ipServidor: _ipServidor!,
+          portaServidor: _portaServidor!,
+          cpf: usuario.cpf,
+          rotulo: _lojaSincronizada?.nome ?? _ipServidor!,
+        ),
       );
 
       // 3. Orquestração sequencial e resiliente em background pós-conexão
@@ -272,18 +285,45 @@ class ClienteRedeLocal {
       );
 
       return true;
-    } catch (e) {
+    } catch (e, st) {
       debugPrint('[ClienteRedeLocal] Erro ao conectar ao servidor: $e');
+      unawaited(
+        LogDiagnosticoService.registrarErro(
+          'REDE_LOCAL',
+          'Falha ao conectar em $ipAlvo:$porta: $e',
+          st,
+        ),
+      );
       estaConectado.value = false;
       _ipServidor = null;
       _portaServidor = null;
-      if (ultimoErro.value == null) {
-        ultimoErro.value = 'Não foi possível conectar ao balcão.';
-      }
+      ultimoErro.value ??= _formatarErroConexao(e, ipAlvo, porta);
       return false;
     } finally {
       _conectando = false;
     }
+  }
+
+  static String _formatarErroConexao(Object erro, String ip, int porta) {
+    if (erro is TimeoutException) {
+      return 'Tempo esgotado ao conectar em $ip:$porta. '
+          'Verifique se o Firewall do Windows permite a porta $porta '
+          'e se ambos estão na mesma faixa de IP.';
+    }
+    if (erro is SocketException) {
+      final detalhe = (erro.osError?.message ?? erro.message).trim();
+      final lower = detalhe.toLowerCase();
+      if (lower.contains('refused') || lower.contains('recusou')) {
+        return 'Conexão recusada por $ip:$porta. '
+            'Confirme se o servidor do balcão está ativo no computador.';
+      }
+      if (lower.contains('unreachable') || lower.contains('no route')) {
+        return 'Endereço $ip:$porta inacessível. '
+            'Verifique se o celular e o PC estão na mesma sub-rede Wi-Fi.';
+      }
+      return 'Erro de rede em $ip:$porta${detalhe.isNotEmpty ? ': $detalhe' : '.'}';
+    }
+    return 'Não foi possível conectar ao balcão ($ip:$porta): $erro';
   }
 
   Future<void> _processarMensagemWs(dynamic msg) async {
@@ -317,23 +357,31 @@ class ClienteRedeLocal {
   }
 
   void _aoDesconectar() {
+    final ipAnterior = _ipServidor;
+    final portaAnterior = _portaServidor;
     _wsHelper.tratarDesconexao(
       estaConectado: estaConectado,
       presencasAtivas: presencasAtivas,
-      ipServidor: _ipServidor,
-      portaServidor: _portaServidor,
-      podeReconectar: () =>
-          !conectado &&
-          !_conectando &&
-          _ipServidor != null &&
-          _portaServidor != null &&
-          _pdvProvider != null,
-      onReconectar: () => conectar(
-        ip: _ipServidor!,
-        porta: _portaServidor!,
-        pdv: _pdvProvider!,
-        auth: _authProvider,
-      ),
+      ipServidor: ipAnterior,
+      portaServidor: portaAnterior,
+      podeReconectar: () => !conectado && !_conectando && _pdvProvider != null,
+      onReconectar: () async {
+        if (ipAnterior != null && portaAnterior != null) {
+          final okDireto = await conectar(
+            ip: ipAnterior,
+            porta: portaAnterior,
+            pdv: _pdvProvider!,
+            auth: _authProvider,
+          );
+          if (okDireto) return true;
+        }
+        // Failover automático LAN <-> Cloudflare caso a rede tenha mudado
+        if (_pdvProvider != null && !conectado && !_conectando) {
+          await tentarAutoConectarSeDisponivel(_pdvProvider!, _authProvider);
+          return conectado;
+        }
+        return false;
+      },
     );
   }
 
@@ -475,6 +523,9 @@ class ClienteRedeLocal {
   Future<void> desconectar({bool manual = false}) async {
     _httpHelper.cancelarDebounceEnvioLoja();
     await _wsHelper.fecharConexao(manual: manual);
+    if (manual) {
+      unawaited(ConexaoSegundoPlanoAndroidService.parar());
+    }
 
     _ipServidor = null;
     _portaServidor = null;

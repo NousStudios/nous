@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:nous/src/core/utils/json_isolate_utils.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
@@ -16,6 +18,7 @@ import 'package:nous/src/features/pdv/models/terminal_conectado_info.dart';
 import 'package:nous/src/features/pdv/providers/helpers/pdv_lojas_cofre_helper.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:nous/src/features/pdv/services/rede_local/handlers/helpers/cliente_ws_autogestao_servicos_helper.dart';
+import 'package:nous/src/features/pdv/services/rede_local/helpers/conexao_segundo_plano_android_service.dart';
 import 'package:nous/src/features/pdv/services/rede_local/handlers/helpers/cliente_ws_chamada_webrtc_helper.dart';
 import 'package:nous/src/features/pdv/services/rede_local/handlers/helpers/cliente_ws_chat_social_helper.dart';
 import 'package:nous/src/features/pdv/services/rede_local/handlers/helpers/cliente_ws_loja_sync_helper.dart';
@@ -65,6 +68,14 @@ class ClienteWsMessageHandler {
       final tipo = dados['tipo'] as String?;
 
       if (tipo == 'pong') {
+        return;
+      }
+
+      if (tipo == 'bg_token') {
+        final token = dados['token']?.toString().trim() ?? '';
+        if (token.isNotEmpty) {
+          unawaited(ConexaoSegundoPlanoAndroidService.atualizarTokenBg(token));
+        }
         return;
       }
 

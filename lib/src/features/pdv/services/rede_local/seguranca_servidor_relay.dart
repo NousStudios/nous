@@ -36,20 +36,33 @@ class SegurancaServidorRelay {
     } catch (_) {}
   }
 
+  /// Indica se a requisição TCP chegou através de um túnel reverso local (ex.: `cloudflared`).
+  static bool veioViaTunel(HttpRequest request) {
+    try {
+      final ehLoopback = request.connectionInfo?.remoteAddress.isLoopback ?? false;
+      if (!ehLoopback) return false;
+      final cfIp = request.headers.value('cf-connecting-ip')?.trim() ?? '';
+      final xff = request.headers.value('x-forwarded-for')?.trim() ?? '';
+      return cfIp.isNotEmpty ||
+          xff.isNotEmpty ||
+          request.headers.value('cf-ray') != null;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Extrai o IP de origem confiável considerando headers de proxy/túnel
   /// somente quando a conexão TCP direta vier de loopback local (ex.: cloudflared).
   static String extrairIpOrigem(HttpRequest request) {
     try {
-      final ehLoopbackDireto =
-          request.connectionInfo?.remoteAddress.isLoopback ?? false;
-      if (ehLoopbackDireto) {
+      if (veioViaTunel(request)) {
         final cfIp = request.headers.value('cf-connecting-ip');
         if (cfIp != null && cfIp.trim().isNotEmpty) {
           return cfIp.trim();
         }
         final xForwarded = request.headers.value('x-forwarded-for');
         if (xForwarded != null && xForwarded.trim().isNotEmpty) {
-          return xForwarded.split(',').first.trim();
+          return xForwarded.split(',').last.trim();
         }
       }
       return request.connectionInfo?.remoteAddress.address ?? '127.0.0.1';
@@ -313,6 +326,24 @@ class SegurancaServidorRelay {
       builder.add(chunk);
     }
     return builder.takeBytes();
+  }
+
+  /// Lê o corpo textual UTF-8 de uma requisição HTTP respeitando o limite [maxBytes]
+  /// (inclusive em `Transfer-Encoding: chunked`). Se exceder o limite, responde HTTP 413 e retorna `null`.
+  static Future<String?> lerBodyTextoComLimite(
+    HttpRequest request, {
+    int maxBytes = limiteBytesHttpGeral,
+  }) async {
+    final bytes = await lerBytesComLimite(request, maxBytes);
+    if (bytes == null) {
+      _responderErro(
+        request,
+        statusCode: HttpStatus.requestEntityTooLarge,
+        mensagem: 'Tamanho da carga excede o limite soberano permitido.',
+      );
+      return null;
+    }
+    return utf8.decode(bytes);
   }
 
   /// Sanitiza o nome sugerido de um arquivo enviado por upload, arrancando qualquer

@@ -41,8 +41,9 @@ class SincronizadorMidiasRede {
       }
 
       final clienteHttp =
-          HttpClient()..connectionTimeout = const Duration(seconds: 4);
+          HttpClient()..connectionTimeout = const Duration(seconds: 6);
       final Map<String, String> mapaCaminhos = {};
+      try {
 
       Future<String> resolverCaminhoImagem(
         String? caminhoRemoto, {
@@ -111,15 +112,21 @@ class SincronizadorMidiasRede {
             path: '/api/imagem',
             queryParameters: queryParams,
           );
-          final req = await clienteHttp.getUrl(uri);
-          final resp = await req.close();
+          final req = await clienteHttp.getUrl(uri).timeout(const Duration(seconds: 6));
+          final resp = await req.close().timeout(const Duration(seconds: 10));
 
           if (resp.statusCode == HttpStatus.ok) {
-            final bytes = await resp.fold<List<int>>(
-              [],
-              (acc, chunk) => acc..addAll(chunk),
+            final bytes = await resp
+                .fold<List<int>>([], (acc, chunk) => acc..addAll(chunk))
+                .timeout(const Duration(seconds: 15));
+            final tmp = File(
+              '${arquivoLocal.path}.tmp_${DateTime.now().microsecondsSinceEpoch}',
             );
-            await arquivoLocal.writeAsBytes(bytes);
+            await tmp.writeAsBytes(bytes, flush: true);
+            if (await arquivoLocal.exists()) {
+              await arquivoLocal.delete();
+            }
+            await tmp.rename(arquivoLocal.path);
 
             if (await arquivoLocal.exists() && arquivoLocal.lengthSync() > 0) {
               mapaCaminhos[caminhoLimpo] = arquivoLocal.path;
@@ -357,6 +364,9 @@ class SincronizadorMidiasRede {
         arquivosAudio: novosAudios,
         configuracaoMotorista: novaCfgMot,
       );
+      } finally {
+        clienteHttp.close(force: true);
+      }
     } catch (e) {
       debugPrint('[SincronizadorMidiasRede] Erro ao sincronizar imagens: $e');
       return lojaRemota;
