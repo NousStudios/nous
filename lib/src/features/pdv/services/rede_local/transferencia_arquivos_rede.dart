@@ -63,29 +63,37 @@ class TransferenciaArquivosRede {
         return entry.key;
       }
     }
+    if (p.basename(limpo).startsWith('remota_')) {
+      return limpo;
+    }
 
     final resolvido =
         ImagemService.resolverCaminhoExistente(limpo) ?? limpo;
     final arquivo = File(resolvido);
     if (!arquivo.existsSync() || arquivo.lengthSync() == 0) return limpo;
 
+    HttpClient? client;
     try {
       final nome = p.basename(limpo);
-      final client =
-          HttpClient()..connectionTimeout = const Duration(seconds: 15);
-      final req = await client.postUrl(
-        ResolvedorUrlRede.montarUriHttp(
-          hostOuIp: ipServidor,
-          porta: portaServidor,
-          caminho: '/api/upload_imagem',
-          parametros: {'nome': nome},
-        ),
-      );
+      client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
+      final req = await client
+          .postUrl(
+            ResolvedorUrlRede.montarUriHttp(
+              hostOuIp: ipServidor,
+              porta: portaServidor,
+              caminho: '/api/upload_imagem',
+              parametros: {'nome': nome},
+            ),
+          )
+          .timeout(const Duration(seconds: 10));
       req.headers.contentType = ContentType.binary;
-      await req.addStream(arquivo.openRead());
-      final resp = await req.close();
+      await req.addStream(arquivo.openRead()).timeout(const Duration(seconds: 20));
+      final resp = await req.close().timeout(const Duration(seconds: 15));
       if (resp.statusCode == HttpStatus.ok) {
-        final body = await utf8.decoder.bind(resp).join();
+        final body = await utf8.decoder
+            .bind(resp)
+            .join()
+            .timeout(const Duration(seconds: 10));
         final json = jsonDecode(body) as Map<String, dynamic>;
         final caminhoServidor = json['caminho'] as String?;
         if (caminhoServidor != null && caminhoServidor.isNotEmpty) {
@@ -100,6 +108,8 @@ class TransferenciaArquivosRede {
       debugPrint(
         '[TransferenciaArquivosRede] Erro ao enviar imagem "$limpo" para o servidor: $e',
       );
+    } finally {
+      client?.close(force: true);
     }
     return limpo;
   }
@@ -120,28 +130,36 @@ class TransferenciaArquivosRede {
         return entry.key;
       }
     }
+    if (p.basename(limpo).startsWith('remota_')) {
+      return limpo;
+    }
 
     final resolvido = ImagemService.resolverCaminhoExistente(limpo) ?? limpo;
     final arquivo = File(resolvido);
     if (!arquivo.existsSync() || arquivo.lengthSync() == 0) return limpo;
 
+    HttpClient? client;
     try {
       final nome = p.basename(limpo);
-      final client =
-          HttpClient()..connectionTimeout = const Duration(seconds: 30);
-      final req = await client.postUrl(
-        ResolvedorUrlRede.montarUriHttp(
-          hostOuIp: ipServidor,
-          porta: portaServidor,
-          caminho: '/api/upload_anexo',
-          parametros: {'nome': nome, 'pasta': subpasta},
-        ),
-      );
+      client = HttpClient()..connectionTimeout = const Duration(seconds: 15);
+      final req = await client
+          .postUrl(
+            ResolvedorUrlRede.montarUriHttp(
+              hostOuIp: ipServidor,
+              porta: portaServidor,
+              caminho: '/api/upload_anexo',
+              parametros: {'nome': nome, 'pasta': subpasta},
+            ),
+          )
+          .timeout(const Duration(seconds: 15));
       req.headers.contentType = ContentType.binary;
-      await req.addStream(arquivo.openRead());
-      final resp = await req.close();
+      await req.addStream(arquivo.openRead()).timeout(const Duration(seconds: 30));
+      final resp = await req.close().timeout(const Duration(seconds: 20));
       if (resp.statusCode == HttpStatus.ok) {
-        final body = await utf8.decoder.bind(resp).join();
+        final body = await utf8.decoder
+            .bind(resp)
+            .join()
+            .timeout(const Duration(seconds: 10));
         final json = jsonDecode(body) as Map<String, dynamic>;
         final caminhoServidor = json['caminho'] as String?;
         if (caminhoServidor != null && caminhoServidor.isNotEmpty) {
@@ -156,6 +174,8 @@ class TransferenciaArquivosRede {
       debugPrint(
         '[TransferenciaArquivosRede] Erro ao enviar anexo "$limpo" para o servidor: $e',
       );
+    } finally {
+      client?.close(force: true);
     }
     return limpo;
   }
@@ -186,6 +206,7 @@ class TransferenciaArquivosRede {
 
     final resolvido = ImagemService.resolverCaminhoExistente(caminhoLimpo);
     if (resolvido != null && File(resolvido).existsSync()) {
+      _mapaUploadsRealizados.putIfAbsent(caminhoLimpo, () => resolvido);
       return resolvido;
     }
 

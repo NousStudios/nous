@@ -14,6 +14,19 @@ import 'package:nous/src/features/pdv/views/widgets/formulario_dados_loja.dart';
 /// Utilitário especialista responsável por calcular diferenças e sincronizar
 /// em lote o estado de uma loja ativa com os controladores da view.
 class SincronizadorEstadoLoja {
+  static bool _colecaoMudou<T>(
+    List<T> atual,
+    List<T> nova,
+    bool Function(T a, T b) mesmoItem,
+  ) {
+    if (identical(atual, nova)) return false;
+    if (atual.length != nova.length) return true;
+    for (var i = 0; i < atual.length; i++) {
+      if (!mesmoItem(atual[i], nova[i])) return true;
+    }
+    return false;
+  }
+
   static bool sincronizar({
     required Loja lojaAtual,
     required ControllersDadosLoja controllers,
@@ -59,103 +72,148 @@ class SincronizadorEstadoLoja {
     }) aplicarMudancas,
   }) {
     final novosMovs = lojaAtual.movimentosEstoque;
-    final movsMudaram = movimentosEstoque.length != novosMovs.length ||
-        !listEquals(
-          movimentosEstoque
-              .map((m) => '${m.id}_${m.pago}_${m.quantidade}_${m.custoUnitario}')
-              .toList(),
-          novosMovs
-              .map((m) => '${m.id}_${m.pago}_${m.quantidade}_${m.custoUnitario}')
-              .toList(),
-        );
+    final movsMudaram = _colecaoMudou(
+      movimentosEstoque,
+      novosMovs,
+      (a, b) =>
+          a.id == b.id &&
+          a.pago == b.pago &&
+          a.quantidade == b.quantidade &&
+          a.custoUnitario == b.custoUnitario,
+    );
 
     final novosPedidos = lojaAtual.pedidosLoja;
-    String assinaturaPedido(PedidoLoja p) =>
-        '${p.id}_${p.excluido}_${p.status.name}_${p.valor}_${p.formaPagamento}_${p.pagamentosExtras.length}_${p.itens.length}_${p.desconto}_${p.acrescimo}_${p.frete}_${p.quitado}_${p.valorPago}_${p.pagamentosFiado.length}_${p.atualizadaEm?.millisecondsSinceEpoch ?? 0}_${p.motivoCancelamento}_${p.comentario}';
+    final pedidosMudaram = _colecaoMudou(
+      pedidos,
+      novosPedidos,
+      (a, b) =>
+          a.id == b.id &&
+          a.excluido == b.excluido &&
+          a.status == b.status &&
+          a.valor == b.valor &&
+          a.formaPagamento == b.formaPagamento &&
+          a.pagamentosExtras.length == b.pagamentosExtras.length &&
+          a.itens.length == b.itens.length &&
+          a.desconto == b.desconto &&
+          a.acrescimo == b.acrescimo &&
+          a.frete == b.frete &&
+          a.quitado == b.quitado &&
+          a.valorPago == b.valorPago &&
+          a.pagamentosFiado.length == b.pagamentosFiado.length &&
+          a.atualizadaEm == b.atualizadaEm &&
+          a.motivoCancelamento == b.motivoCancelamento &&
+          a.comentario == b.comentario,
+    );
 
-    final pedidosMudaram = pedidos.length != novosPedidos.length ||
-        !listEquals(
-          pedidos.map(assinaturaPedido).toList(),
-          novosPedidos.map(assinaturaPedido).toList(),
-        );
-
-    final membrosMudaram = membros.length != lojaAtual.membros.length ||
-        !listEquals(
-          membros
-              .map(
-                (m) =>
-                    '${m.cpf}_${m.papel.name}_${m.cargoPersonalizadoId}_${m.ehPerfilProfissional}_${m.perfilVinculadoId}_${m.nome}',
-              )
-              .toList(),
-          lojaAtual.membros
-              .map(
-                (m) =>
-                    '${m.cpf}_${m.papel.name}_${m.cargoPersonalizadoId}_${m.ehPerfilProfissional}_${m.perfilVinculadoId}_${m.nome}',
-              )
-              .toList(),
-        );
+    final membrosMudaram = _colecaoMudou(
+      membros,
+      lojaAtual.membros,
+      (a, b) =>
+          a.cpf == b.cpf &&
+          a.papel == b.papel &&
+          a.cargoPersonalizadoId == b.cargoPersonalizadoId &&
+          a.ehPerfilProfissional == b.ehPerfilProfissional &&
+          a.perfilVinculadoId == b.perfilVinculadoId &&
+          a.nome == b.nome,
+    );
 
     final novasMesas = lojaAtual.mesas;
-    final mesasMudaram = mesas.length != novasMesas.length ||
-        !listEquals(
-          mesas
-              .map((m) =>
-                  '${m.id}_${m.excluido}_${m.status.name}_${m.itens.length}_${m.totalAcumulado}_${m.clienteNome}')
-              .toList(),
-          novasMesas
-              .map((m) =>
-                  '${m.id}_${m.excluido}_${m.status.name}_${m.itens.length}_${m.totalAcumulado}_${m.clienteNome}')
-              .toList(),
-        );
+    final mesasMudaram = _colecaoMudou(
+      mesas,
+      novasMesas,
+      (a, b) =>
+          a.id == b.id &&
+          a.excluido == b.excluido &&
+          a.status == b.status &&
+          a.itens.length == b.itens.length &&
+          a.totalAcumulado == b.totalAcumulado &&
+          a.clienteNome == b.clienteNome,
+    );
 
     final novosItens = lojaAtual.itensLoja;
-    final itensMudaram = itens.length != novosItens.length ||
-        !listEquals(
-          itens
-              .map((i) =>
-                  '${i.id}_${i.excluido}_${i.nome}_${i.preco}_${i.precoCusto}_${i.ativo}_${i.oculto}_${i.possuiDelivery}_${i.freteGratisAte}_${i.valorPorKm}_${i.descricao}_${i.variantes.length}_${i.imagens.join(",")}')
-              .toList(),
-          novosItens
-              .map((i) =>
-                  '${i.id}_${i.excluido}_${i.nome}_${i.preco}_${i.precoCusto}_${i.ativo}_${i.oculto}_${i.possuiDelivery}_${i.freteGratisAte}_${i.valorPorKm}_${i.descricao}_${i.variantes.length}_${i.imagens.join(",")}')
-              .toList(),
-        );
+    final itensMudaram = _colecaoMudou(
+      itens,
+      novosItens,
+      (a, b) =>
+          a.id == b.id &&
+          a.excluido == b.excluido &&
+          a.nome == b.nome &&
+          a.preco == b.preco &&
+          a.precoCusto == b.precoCusto &&
+          a.ativo == b.ativo &&
+          a.oculto == b.oculto &&
+          a.possuiDelivery == b.possuiDelivery &&
+          a.freteGratisAte == b.freteGratisAte &&
+          a.valorPorKm == b.valorPorKm &&
+          a.descricao == b.descricao &&
+          a.variantes.length == b.variantes.length &&
+          listEquals(a.imagens, b.imagens),
+    );
 
     final novasCategorias = lojaAtual.categoriasLoja;
-    final categoriasMudaram = categorias.length != novasCategorias.length ||
-        !listEquals(
-          categorias
-              .map((c) => '${c.id}_${c.excluido}_${c.nome}_${c.preco}_${c.tipo}_${c.ativo}_${c.foto}_${c.grupoIds.join(",")}_${c.itemIds.join(",")}')
-              .toList(),
-          novasCategorias
-              .map((c) => '${c.id}_${c.excluido}_${c.nome}_${c.preco}_${c.tipo}_${c.ativo}_${c.foto}_${c.grupoIds.join(",")}_${c.itemIds.join(",")}')
-              .toList(),
-        );
+    final categoriasMudaram = _colecaoMudou(
+      categorias,
+      novasCategorias,
+      (a, b) =>
+          a.id == b.id &&
+          a.excluido == b.excluido &&
+          a.nome == b.nome &&
+          a.preco == b.preco &&
+          a.tipo == b.tipo &&
+          a.ativo == b.ativo &&
+          a.foto == b.foto &&
+          listEquals(a.grupoIds, b.grupoIds) &&
+          listEquals(a.itemIds, b.itemIds),
+    );
 
     final novosGrupos = lojaAtual.gruposComponentesLoja;
-    final gruposMudaram = gruposComponentes.length != novosGrupos.length ||
-        !listEquals(
-          gruposComponentes
-              .map((g) => '${g.id}_${g.excluido}_${g.nome}_${g.ativo}_${g.foto}_${g.itemIds.join(",")}')
-              .toList(),
-          novosGrupos
-              .map((g) => '${g.id}_${g.excluido}_${g.nome}_${g.ativo}_${g.foto}_${g.itemIds.join(",")}')
-              .toList(),
-        );
+    final gruposMudaram = _colecaoMudou(
+      gruposComponentes,
+      novosGrupos,
+      (a, b) =>
+          a.id == b.id &&
+          a.excluido == b.excluido &&
+          a.nome == b.nome &&
+          a.ativo == b.ativo &&
+          a.foto == b.foto &&
+          listEquals(a.itemIds, b.itemIds),
+    );
 
     final novosClientes = lojaAtual.clientesLoja;
-    final clientesMudaram = clientes.length != novosClientes.length ||
-        !listEquals(
-          clientes.map((c) => '${c.id}_${c.excluido}_${c.nome}_${c.cnpj}_${c.telefone}_${c.endereco}_${c.numero}_${c.email}_${c.redesSociais}_${c.descricao}_${c.foto}').toList(),
-          novosClientes.map((c) => '${c.id}_${c.excluido}_${c.nome}_${c.cnpj}_${c.telefone}_${c.endereco}_${c.numero}_${c.email}_${c.redesSociais}_${c.descricao}_${c.foto}').toList(),
-        );
+    final clientesMudaram = _colecaoMudou(
+      clientes,
+      novosClientes,
+      (a, b) =>
+          a.id == b.id &&
+          a.excluido == b.excluido &&
+          a.nome == b.nome &&
+          a.cnpj == b.cnpj &&
+          a.telefone == b.telefone &&
+          a.endereco == b.endereco &&
+          a.numero == b.numero &&
+          a.email == b.email &&
+          a.redesSociais == b.redesSociais &&
+          a.descricao == b.descricao &&
+          a.foto == b.foto,
+    );
 
     final novosFornecedores = lojaAtual.fornecedoresLoja;
-    final fornecedoresMudaram = fornecedores.length != novosFornecedores.length ||
-        !listEquals(
-          fornecedores.map((f) => '${f.id}_${f.excluido}_${f.nome}_${f.cnpj}_${f.telefone}_${f.endereco}_${f.numero}_${f.email}_${f.redesSociais}_${f.descricao}_${f.foto}').toList(),
-          novosFornecedores.map((f) => '${f.id}_${f.excluido}_${f.nome}_${f.cnpj}_${f.telefone}_${f.endereco}_${f.numero}_${f.email}_${f.redesSociais}_${f.descricao}_${f.foto}').toList(),
-        );
+    final fornecedoresMudaram = _colecaoMudou(
+      fornecedores,
+      novosFornecedores,
+      (a, b) =>
+          a.id == b.id &&
+          a.excluido == b.excluido &&
+          a.nome == b.nome &&
+          a.cnpj == b.cnpj &&
+          a.telefone == b.telefone &&
+          a.endereco == b.endereco &&
+          a.numero == b.numero &&
+          a.email == b.email &&
+          a.redesSociais == b.redesSociais &&
+          a.descricao == b.descricao &&
+          a.foto == b.foto,
+    );
 
     final logoMudou = logoAtual != lojaAtual.logo;
     final onlineMudou = lojaAtual.aberta != lojaOnlineAtual;

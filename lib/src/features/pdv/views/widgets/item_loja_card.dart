@@ -151,6 +151,7 @@ class _ItemLojaCardState extends State<ItemLojaCard> {
                 child: Image.file(
                   File(caminhoResolvido),
                   fit: BoxFit.cover,
+                  cacheWidth: 240,
                   errorBuilder: (context, error, stackTrace) => Center(
                     child: Icon(_iconeDoTipo(),
                         size: 30, color: theme.secondaryTextColor),

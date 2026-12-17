@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
@@ -60,6 +62,7 @@ class _GestaoFretesViewState extends State<GestaoFretesView> {
     super.initState();
     DeliveryService.atualizacoesCorridasNotifier.addListener(_carregarCorridas);
     DeliveryService.novaOfertaNotifier.addListener(_aoChegarNovaOferta);
+    DeliveryService.solicitarSincronizacaoCorridasRede();
     _carregarCorridas();
   }
 
@@ -133,30 +136,44 @@ class _GestaoFretesViewState extends State<GestaoFretesView> {
     }
   }
 
+  bool _recarregarPendente = false;
+
   Future<void> _carregarCorridas() async {
+    if (_carregandoCorridas) {
+      _recarregarPendente = true;
+      return;
+    }
     setState(() => _carregandoCorridas = true);
-    DeliveryService.solicitarSincronizacaoCorridasRede();
-    final meuCpf = context.read<AuthProvider>().cpf;
-    final abertas = await DeliveryService.listarCorridasAbertas(limit: 20);
-    final ativas = await DeliveryService.listarCorridasPaginado(
-      motoristaCpf: meuCpf,
-      statusIn: const [
-        StatusCorridaFrete.aceita,
-        StatusCorridaFrete.coletando,
-        StatusCorridaFrete.emRota,
-      ],
-      limit: 5,
-    );
-    if (!mounted) return;
-    final loja = context.read<PdvProvider>().buscarPorId(widget.lojaId);
-    final abertasFiltradas = loja == null
-        ? abertas
-        : abertas.where((c) => _ofertaEhParaEstaLoja(c, loja, meuCpf)).toList();
-    setState(() {
-      _corridasAbertas = abertasFiltradas;
-      _corridaAtiva = ativas.firstOrNull;
-      _carregandoCorridas = false;
-    });
+    try {
+      final meuCpf = context.read<AuthProvider>().cpf;
+      final abertas = await DeliveryService.listarCorridasAbertas(limit: 20);
+      final ativas = await DeliveryService.listarCorridasPaginado(
+        motoristaCpf: meuCpf,
+        statusIn: const [
+          StatusCorridaFrete.aceita,
+          StatusCorridaFrete.coletando,
+          StatusCorridaFrete.emRota,
+        ],
+        limit: 5,
+      );
+      if (!mounted) return;
+      final loja = context.read<PdvProvider>().buscarPorId(widget.lojaId);
+      final abertasFiltradas = loja == null
+          ? abertas
+          : abertas.where((c) => _ofertaEhParaEstaLoja(c, loja, meuCpf)).toList();
+      setState(() {
+        _corridasAbertas = abertasFiltradas;
+        _corridaAtiva = ativas.firstOrNull;
+      });
+    } finally {
+      if (mounted) {
+        setState(() => _carregandoCorridas = false);
+      }
+      if (_recarregarPendente && mounted) {
+        _recarregarPendente = false;
+        unawaited(_carregarCorridas());
+      }
+    }
   }
 
   Future<void> _atualizarConfig(ConfiguracaoMotorista nova) async {

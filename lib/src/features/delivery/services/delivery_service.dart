@@ -155,6 +155,8 @@ class DeliveryService {
     motoristasOnlineGpsNotifier.value = mapa;
   }
 
+  static bool _sincronizandoRest = false;
+
   static void solicitarSincronizacaoCorridasRede() {
     if (ClienteRedeLocal().estaConectado.value) {
       ClienteRedeLocal().enviarEventoWs({'tipo': 'solicitar_corridas_abertas'});
@@ -163,23 +165,28 @@ class DeliveryService {
   }
 
   static Future<void> sincronizarCorridasViaRest({DateTime? desde}) async {
-    if (!ClienteRedeLocal().estaConectado.value) return;
-    await drenarOutboxCorridas();
-    final resposta =
-        await ClienteRedeLocal().sincronizarCorridasDelivery(desde: desde);
-    if (resposta == null) return;
-    final corridas = resposta['corridas'] as List<dynamic>? ?? const [];
-    for (final c in corridas) {
-      if (c is Map<String, dynamic>) {
-        await processarRecepcaoRede(c);
+    if (!ClienteRedeLocal().estaConectado.value || _sincronizandoRest) return;
+    _sincronizandoRest = true;
+    try {
+      await drenarOutboxCorridas();
+      final resposta =
+          await ClienteRedeLocal().sincronizarCorridasDelivery(desde: desde);
+      if (resposta == null) return;
+      final corridas = resposta['corridas'] as List<dynamic>? ?? const [];
+      for (final c in corridas) {
+        if (c is Map<String, dynamic>) {
+          await processarRecepcaoRede(c);
+        }
       }
-    }
-    final motoristas =
-        resposta['motoristasOnline'] as List<dynamic>? ?? const [];
-    for (final m in motoristas) {
-      if (m is Map<String, dynamic>) {
-        receberPosicaoMotoristaRede(m);
+      final motoristas =
+          resposta['motoristasOnline'] as List<dynamic>? ?? const [];
+      for (final m in motoristas) {
+        if (m is Map<String, dynamic>) {
+          receberPosicaoMotoristaRede(m);
+        }
       }
+    } finally {
+      _sincronizandoRest = false;
     }
   }
 
@@ -549,9 +556,19 @@ class DeliveryService {
       final recebida = CorridaFrete.fromJson(dados);
       if (recebida.id.isEmpty) return;
       final local = await CorridasRepositorio.buscarPorId(recebida.id);
-      if (local != null &&
-          local.atualizadaEm.isAfter(recebida.atualizadaEm)) {
-        return;
+      if (local != null) {
+        if (local.atualizadaEm.isAfter(recebida.atualizadaEm)) {
+          return;
+        }
+        final mesmaData =
+            local.atualizadaEm.isAtSameMomentAs(recebida.atualizadaEm);
+        final mesmoEstado = local.status == recebida.status &&
+            local.motoristaCpf == recebida.motoristaCpf &&
+            (local.valorEfetivo - recebida.valorEfetivo).abs() < 0.009 &&
+            local.excluido == recebida.excluido;
+        if (mesmaData && mesmoEstado) {
+          return;
+        }
       }
       await CorridasRepositorio.salvar(recebida);
       if (corridaAtivaNotifier.value?.id == recebida.id) {

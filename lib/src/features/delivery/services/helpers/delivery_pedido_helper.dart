@@ -71,23 +71,21 @@ class DeliveryPedidoHelper {
       acoesExistentes: loja.acoes,
     );
 
-    final acoesNovas = <RegistroAcao>[acao, ...loja.acoes];
-    final gastosAtualizados = List<GastoDiario>.from(loja.gastosDiarios);
+    final acoesCriadas = <RegistroAcao>[acao];
+    GastoDiario? gastoCriado;
     if (gastoValor > 0) {
       final descGasto = gastoDescricao.trim().isNotEmpty
           ? '$gastoCategoria • ${gastoDescricao.trim()} (Rota ${corrida.codigoExibicao})'
           : '$gastoCategoria (Rota ${corrida.codigoExibicao})';
-      gastosAtualizados.add(
-        GastoDiario.novo(
-          valor: gastoValor,
-          descricao: descGasto,
-          autorNome: motoristaNome,
-          autorCpf: motoristaCpf,
-          formaPagamento: 'Dinheiro',
-          pago: true,
-        ),
+      gastoCriado = GastoDiario.novo(
+        valor: gastoValor,
+        descricao: descGasto,
+        autorNome: motoristaNome,
+        autorCpf: motoristaCpf,
+        formaPagamento: 'Dinheiro',
+        pago: true,
       );
-      acoesNovas.insert(
+      acoesCriadas.insert(
         0,
         RegistroAcao.criarEncadeada(
           id: 'acao_gasto_${corrida.id}',
@@ -98,18 +96,17 @@ class DeliveryPedidoHelper {
           descricao:
               'Gasto na rota ${corrida.codigoExibicao}: $descGasto — R\$ ${gastoValor.toStringAsFixed(2).replaceAll('.', ',')}',
           dataHora: DateTime.now(),
-          acoesExistentes: acoesNovas,
+          acoesExistentes: [acao, ...loja.acoes],
         ),
       );
     }
 
-    await pdv.adicionarOuAtualizarLoja(
-      loja.copyWith(
-        pedidosLoja: [...loja.pedidosLoja, pedido],
-        gastosDiarios: gastosAtualizados,
-        acoes: acoesNovas,
-        atualizadaEm: agora,
-      ),
+    await pdv.registrarPedidoRotaIncremental(
+      lojaId: loja.id,
+      pedido: pedido,
+      acoesCriadas: acoesCriadas,
+      gasto: gastoCriado,
+      atualizadaEm: agora,
     );
     despacharEventoRede('pedido_adicionado', {
       'lojaId': loja.id,

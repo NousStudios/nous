@@ -2,6 +2,18 @@
 
 Uma linha por mudança, da mais recente para a mais antiga. O agente deve acrescentar aqui o que fez em cada ciclo (versão do `pubspec.yaml` + o que mudou). Este arquivo guarda **histórico**; a descrição atual do app fica em `MAPA_DO_APP.md`.
 
+## v1.2.11 (build 213) — 17/12/2026
+
+- **Fretes e Viagens — Fim do Loop na Rede e Salvamento Incremental (`delivery`, `pdv`):**
+  - Eliminado loop exponencial de sincronização entre [gestao_fretes_view.dart](file:///d:/Nous/nous/lib/src/features/delivery/views/gestao_fretes_view.dart) e `DeliveryService.processarRecepcaoRede` ([delivery_service.dart](file:///d:/Nous/nous/lib/src/features/delivery/services/delivery_service.dart)): o listener da tela agora não dispara novo pull de rede a cada atualização local, possui trava de reentrância, e `processarRecepcaoRede` ignora corridas idênticas sem regravar nem re-notificar.
+  - Adicionada persistência incremental (`registrarPedidoRotaIncremental` em [pdv_provider.dart](file:///d:/Nous/nous/lib/src/features/pdv/providers/pdv_provider.dart) e `salvarPedidoRotaIncremental` em [lojas_service.dart](file:///d:/Nous/nous/lib/src/features/pdv/services/lojas_service.dart)) para [delivery_pedido_helper.dart](file:///d:/Nous/nous/lib/src/features/delivery/services/helpers/delivery_pedido_helper.dart), gravando apenas pedido, ações e gasto opcional no SQLite sem reescrever a loja inteira nem travar o celular com upload completo de mídias.
+  - Adicionados `.timeout(...)` e `client.close()` em [transferencia_arquivos_rede.dart](file:///d:/Nous/nous/lib/src/features/pdv/services/rede_local/transferencia_arquivos_rede.dart) e [historico_remoto_cliente_helper.dart](file:///d:/Nous/nous/lib/src/features/pdv/services/rede_local/helpers/historico_remoto_cliente_helper.dart), evitando re-upload de mídias já baixadas (`remota_`) do servidor.
+- **Gestão do Perfil — Aba "Concluídos" do Dia e Busca Completa (`pdv`):**
+  - Atualizado [bloco_pedidos_gestao_widget.dart](file:///d:/Nous/nous/lib/src/features/pdv/views/widgets/gestao_loja/bloco_pedidos_gestao_widget.dart) para exibir por padrão apenas os pedidos concluídos de hoje; pedidos anteriores permanecem preservados no SQLite e na ficha de fiado/dívida dos clientes e reaparecem normalmente ao pesquisar no input (por nome, `#número` inclusive 1 dígito, item, comanda, forma de pagamento ou data `dd/mm`/`dd/mm/aaaa`).
+- **Otimização de RAM, GC e Redundâncias (`pdv`):**
+  - Eliminada a alocação de 18 listas temporárias de strings por notificação em [sincronizador_estado_loja.dart](file:///d:/Nous/nous/lib/src/features/pdv/views/widgets/loja/sincronizador_estado_loja.dart), adicionados `cacheWidth` nas miniaturas `Image.file` de [item_loja_card.dart](file:///d:/Nous/nous/lib/src/features/pdv/views/widgets/item_loja_card.dart) e [bloco_pedidos_gestao_widget.dart](file:///d:/Nous/nous/lib/src/features/pdv/views/widgets/gestao_loja/bloco_pedidos_gestao_widget.dart), e removidas gravações duplicadas na rede em [sincronizador_usuarios_rede.dart](file:///d:/Nous/nous/lib/src/features/pdv/services/rede_local/sincronizador_usuarios_rede.dart) e [roteador_loja_mutacao_http_helper.dart](file:///d:/Nous/nous/lib/src/features/pdv/services/rede_local/handlers/helpers/roteador_loja_mutacao_http_helper.dart).
+  - Adicionados testes automatizados em [fretes_e_aba_concluidos_test.dart](file:///d:/Nous/nous/test/fretes_e_aba_concluidos_test.dart).
+
 ## v1.2.10 (build 212) — 17/12/2026
 
 - **Sincronização Bidirecional de Pedidos, Fiados e Modo Usuário (`pdv`, `rede_local`):**

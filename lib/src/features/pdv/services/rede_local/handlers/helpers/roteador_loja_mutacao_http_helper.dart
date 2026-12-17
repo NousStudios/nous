@@ -148,13 +148,13 @@ class RoteadorLojaMutacaoHttpHelper {
                       .toList(),
                 );
 
+          await servidor.pdvProvider!.adicionarOuAtualizarLoja(lojaConsolidada);
           final lojaPersistida =
-              await LojasService.salvarLojaIndividual(lojaConsolidada) ??
+              servidor.pdvProvider!.buscarPorId(lojaConsolidada.id) ??
                   lojaConsolidada;
           if (servidor.lojaAtiva?.id == lojaPersistida.id) {
             servidor.lojaAtiva = lojaPersistida;
           }
-          await servidor.pdvProvider!.adicionarOuAtualizarLoja(lojaPersistida);
           if (lojaPersistida.pedidosProgramados.isNotEmpty) {
             servidor.pdvProvider!
                 .verificarEGerarPedidosProgramados(lojaPersistida.id)

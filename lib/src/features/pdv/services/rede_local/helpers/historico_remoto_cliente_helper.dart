@@ -155,19 +155,19 @@ class HistoricoRemotoClienteHelper {
       return false;
     }
 
+    HttpClient? client;
     try {
-      final client = HttpClient()
-        ..connectionTimeout = const Duration(seconds: 4);
+      client = HttpClient()..connectionTimeout = const Duration(seconds: 4);
       final uri = ResolvedorUrlRede.montarUriHttp(
         hostOuIp: ipServidor,
         porta: portaServidor,
         path: '/api/delivery/corrida',
       );
-      final req = await client.postUrl(uri);
+      final req = await client.postUrl(uri).timeout(const Duration(seconds: 4));
       req.headers.contentType = ContentType.json;
       req.write(jsonEncode(payload));
       final resp = await req.close().timeout(const Duration(seconds: 5));
-      await resp.drain<void>();
+      await resp.drain<void>().timeout(const Duration(seconds: 4));
       final ok = resp.statusCode == HttpStatus.ok;
       if (!ok) await enfileirar();
       return ok;
@@ -175,6 +175,8 @@ class HistoricoRemotoClienteHelper {
       debugPrint('[HistoricoRemotoCliente] Erro ao enviar corrida REST: $e');
       await enfileirar();
       return false;
+    } finally {
+      client?.close(force: true);
     }
   }
 
@@ -184,27 +186,31 @@ class HistoricoRemotoClienteHelper {
     DateTime? desde,
   }) async {
     if (ipServidor == null || portaServidor == null) return null;
+    HttpClient? client;
     try {
-      final client = HttpClient()
-        ..connectionTimeout = const Duration(seconds: 4);
+      client = HttpClient()..connectionTimeout = const Duration(seconds: 4);
       final uri = ResolvedorUrlRede.montarUriHttp(
         hostOuIp: ipServidor,
         porta: portaServidor,
         path: '/api/delivery/sincronizar',
       );
-      final req = await client.postUrl(uri);
+      final req = await client.postUrl(uri).timeout(const Duration(seconds: 4));
       req.headers.contentType = ContentType.json;
       req.write(jsonEncode({
         'desde': desde?.toUtc().toIso8601String(),
       }));
       final resp = await req.close().timeout(const Duration(seconds: 6));
       if (resp.statusCode == HttpStatus.ok) {
-        final body = await utf8.decodeStream(resp);
+        final body = await utf8
+            .decodeStream(resp)
+            .timeout(const Duration(seconds: 6));
         return jsonDecode(body) as Map<String, dynamic>;
       }
     } catch (e) {
       debugPrint(
           '[HistoricoRemotoCliente] Erro ao sincronizar corridas REST: $e');
+    } finally {
+      client?.close(force: true);
     }
     return null;
   }

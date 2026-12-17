@@ -82,7 +82,6 @@ class _BlocoPedidosGestaoWidgetState extends State<BlocoPedidosGestaoWidget> {
   final TextEditingController _buscaPedidosController = TextEditingController();
   final List<PedidoLoja> _pedidosExtrasBanco = [];
   bool _carregandoMaisBanco = false;
-  bool _temMaisConcluidos = true;
   bool _temMaisCancelados = true;
   Timer? _debounceBuscaBanco;
 
@@ -115,9 +114,7 @@ class _BlocoPedidosGestaoWidgetState extends State<BlocoPedidosGestaoWidget> {
             _pedidosExtrasBanco.add(p);
           }
         }
-        if (status == StatusPedido.concluido) {
-          _temMaisConcluidos = lote.length >= 100;
-        } else if (status == StatusPedido.cancelado) {
+        if (status == StatusPedido.cancelado) {
           _temMaisCancelados = lote.length >= 100;
         }
         _carregandoMaisBanco = false;
@@ -131,7 +128,9 @@ class _BlocoPedidosGestaoWidgetState extends State<BlocoPedidosGestaoWidget> {
     setState(() {});
     _debounceBuscaBanco?.cancel();
     final termo = texto.trim();
-    if (termo.length < 2) return;
+    final limpo = termo.replaceAll('#', '');
+    final ehNumero = limpo.isNotEmpty && int.tryParse(limpo) != null;
+    if (!ehNumero && termo.length < 2) return;
     _debounceBuscaBanco = Timer(const Duration(milliseconds: 300), () async {
       try {
         final encontrados =
@@ -371,6 +370,7 @@ class _BlocoPedidosGestaoWidgetState extends State<BlocoPedidosGestaoWidget> {
           width: 26,
           height: 26,
           fit: BoxFit.cover,
+          cacheWidth: 80,
           errorBuilder: (context, error, stackTrace) => Icon(
             Icons.inventory_2_outlined,
             size: 22,
@@ -404,6 +404,7 @@ class _BlocoPedidosGestaoWidgetState extends State<BlocoPedidosGestaoWidget> {
                     width: 26,
                     height: 26,
                     fit: BoxFit.cover,
+                    cacheWidth: 80,
                     errorBuilder: (context, error, stackTrace) => Icon(
                       Icons.account_circle,
                       size: 26,
@@ -496,12 +497,23 @@ class _BlocoPedidosGestaoWidgetState extends State<BlocoPedidosGestaoWidget> {
       AbaPedidos.cancelados => StatusPedido.cancelado,
     };
     final agora = DateTime.now();
-    bool mesmoDia(DateTime a, DateTime b) =>
-        a.year == b.year && a.month == b.month && a.day == b.day;
+    bool mesmoDia(DateTime a, DateTime b) {
+      final da = a.toLocal();
+      final db = b.toLocal();
+      return da.year == db.year && da.month == db.month && da.day == db.day;
+    }
+
+    final termo = _buscaPedidosController.text.trim();
+    final aplicarBusca = termo.isNotEmpty;
+    final filtroData =
+        aplicarBusca ? TextoUtils.extrairFiltroDataHumana(termo) : null;
 
     final pedidosDaAba = _todosPedidosCombinados().where((pedido) {
       if (pedido.excluido || pedido.status != statusDaAba) return false;
       if (statusDaAba == StatusPedido.novo) {
+        return mesmoDia(pedido.dataHora, agora);
+      }
+      if (statusDaAba == StatusPedido.concluido && !aplicarBusca) {
         return mesmoDia(pedido.dataHora, agora);
       }
       return true;
@@ -513,11 +525,6 @@ class _BlocoPedidosGestaoWidgetState extends State<BlocoPedidosGestaoWidget> {
       return b.numero.compareTo(a.numero);
     });
 
-    final termo = _buscaPedidosController.text.trim();
-    final aplicarBusca = termo.isNotEmpty;
-    final filtroData =
-        aplicarBusca ? TextoUtils.extrairFiltroDataHumana(termo) : null;
-
     final pedidosFiltrados = aplicarBusca
         ? pedidosDaAba.where((p) {
             if (filtroData != null) {
@@ -526,15 +533,23 @@ class _BlocoPedidosGestaoWidgetState extends State<BlocoPedidosGestaoWidget> {
             final numStr = p.numero.toString();
             final numFormatado = _numeroFormatado(p.numero).toLowerCase();
             final termoLower = termo.toLowerCase();
+            final termoNum = termoLower.replaceAll('#', '');
             final itensStr = p.itens
-                .map((i) => '${i.nomeItem} ${i.nomeCategoria ?? ''}')
+                .map((i) =>
+                    '${i.nomeItem} ${i.nomeCategoria ?? ''} ${i.varianteNome}')
                 .join(' ');
-            return numStr.contains(termoLower) ||
+            final formasStr =
+                p.todosPagamentos.map((pg) => pg.forma).join(' ');
+            return (termoNum.isNotEmpty && numStr.contains(termoNum)) ||
                 numFormatado.contains(termoLower) ||
                 TextoUtils.contemTodasPalavrasIgnorandoAcentos(
                     p.clienteNome, termo) ||
                 TextoUtils.contemTodasPalavrasIgnorandoAcentos(
                     p.produtoNome, termo) ||
+                TextoUtils.contemTodasPalavrasIgnorandoAcentos(
+                    p.comanda, termo) ||
+                TextoUtils.contemTodasPalavrasIgnorandoAcentos(
+                    formasStr, termo) ||
                 TextoUtils.contemTodasPalavrasIgnorandoAcentos(itensStr, termo);
           }).toList()
         : pedidosDaAba;
@@ -549,15 +564,15 @@ class _BlocoPedidosGestaoWidgetState extends State<BlocoPedidosGestaoWidget> {
       final mensagem = switch (abaEfetiva) {
         AbaPedidos.novos => 'Nenhum pedido novo.',
         AbaPedidos.aceitos => 'Nenhum pedido aceito.',
-        AbaPedidos.concluidos => 'Nenhum pedido concluído.',
+        AbaPedidos.concluidos => 'Nenhum pedido concluído hoje.',
         AbaPedidos.cancelados => 'Nenhum pedido cancelado.',
       };
       return EstadoVazioContainer(theme: theme, mensagem: mensagem);
     }
 
     final podeCarregarMais = !aplicarBusca &&
-        ((abaEfetiva == AbaPedidos.concluidos && _temMaisConcluidos) ||
-            (abaEfetiva == AbaPedidos.cancelados && _temMaisCancelados));
+        abaEfetiva == AbaPedidos.cancelados &&
+        _temMaisCancelados;
 
     return SizedBox(
       height: _alturaListaPedidos,
@@ -662,6 +677,7 @@ class _BlocoPedidosGestaoWidgetState extends State<BlocoPedidosGestaoWidget> {
                             color: theme.secondaryTextColor,
                           ),
                           onPressed: () {
+                            _debounceBuscaBanco?.cancel();
                             _buscaPedidosController.clear();
                             setState(() {});
                           },

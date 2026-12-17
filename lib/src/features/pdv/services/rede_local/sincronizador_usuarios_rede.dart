@@ -473,9 +473,10 @@ class SincronizadorUsuariosRede {
                 lojaExistente,
                 manterItensAusentes: true,
               );
-              await LojasService.salvarLojaIndividual(lojaConsolidada);
               if (pdvProvider != null) {
                 await pdvProvider.adicionarOuAtualizarLoja(lojaConsolidada);
+              } else {
+                await LojasService.salvarLojaIndividual(lojaConsolidada);
               }
               await SincronizadorUsuariosMesclagemHelper
                   .extrairContasNousDeLoja(lojaConsolidada);

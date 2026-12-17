@@ -633,6 +633,32 @@ class LojasService {
     return lojaSalva;
   }
 
+  /// Grava incrementalmente apenas o pedido, ações e gasto opcional de uma rota,
+  /// evitando reescrever as 7 tabelas completas da loja no SQLite.
+  static Future<void> salvarPedidoRotaIncremental({
+    required String lojaId,
+    required PedidoLoja pedido,
+    required List<RegistroAcao> acoes,
+    GastoDiario? gasto,
+  }) async {
+    await LojasCicloVidaHelper.enfileirarPorLoja(lojaId, () async {
+      final db = await BancoDadosService.db;
+      await db.transaction((txn) async {
+        await PedidosRepositorioLoja.salvarIndividual(
+          pedido,
+          lojaIdFallback: lojaId,
+          executor: txn,
+        );
+        if (acoes.isNotEmpty) {
+          await AcoesRepositorioLoja.salvarLote(txn, lojaId, acoes);
+        }
+        if (gasto != null) {
+          await GastosDiariosRepositorioLoja.salvarLote(txn, lojaId, [gasto]);
+        }
+      });
+    });
+  }
+
   static Future<void> excluirLojaFisicamenteDoBanco(String lojaId) =>
       LojasCicloVidaHelper.excluirLojaFisicamenteDoBanco(lojaId);
 

@@ -9,6 +9,7 @@ import 'package:nous/src/features/pdv/models/categoria_loja.dart';
 import 'package:nous/src/features/pdv/models/cliente.dart';
 import 'package:nous/src/features/pdv/models/configuracoes_impressora.dart';
 import 'package:nous/src/features/pdv/models/fornecedor.dart';
+import 'package:nous/src/features/pdv/models/gasto_diario.dart';
 import 'package:nous/src/features/pdv/models/grupo_componentes_loja.dart';
 import 'package:nous/src/features/pdv/models/item_loja.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
@@ -527,6 +528,41 @@ class PdvProvider extends ChangeNotifier
     if (lojaConsolidada == null) return;
     notifyListeners();
     await _salvarLojaNoCofreCorreto(lojaConsolidada);
+  }
+
+  /// Registra pedido, ações e gasto opcional de uma rota de fretes/viagens
+  /// de forma incremental no SQLite, sem reescrever todas as coleções da loja.
+  Future<void> registrarPedidoRotaIncremental({
+    required String lojaId,
+    required PedidoLoja pedido,
+    required List<RegistroAcao> acoesCriadas,
+    GastoDiario? gasto,
+    DateTime? atualizadaEm,
+  }) async {
+    final idx = _lojas.indexWhere((l) => l.id == lojaId);
+    if (idx != -1) {
+      final atual = _lojas[idx];
+      final pedidosNovos = List<PedidoLoja>.from(atual.pedidosLoja)
+        ..removeWhere((p) => p.id == pedido.id)
+        ..add(pedido);
+      final acoesNovas = <RegistroAcao>[...acoesCriadas, ...atual.acoes];
+      final gastosNovos = gasto != null
+          ? <GastoDiario>[...atual.gastosDiarios, gasto]
+          : atual.gastosDiarios;
+      _lojas[idx] = atual.copyWith(
+        pedidosLoja: pedidosNovos,
+        acoes: acoesNovas,
+        gastosDiarios: gastosNovos,
+        atualizadaEm: atualizadaEm ?? DateTime.now(),
+      );
+      notifyListeners();
+    }
+    await LojasService.salvarPedidoRotaIncremental(
+      lojaId: lojaId,
+      pedido: pedido,
+      acoes: acoesCriadas,
+      gasto: gasto,
+    );
   }
 
   static String normalizarIdLoja(String id) =>
