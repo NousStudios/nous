@@ -39,8 +39,38 @@ class CardapioWebHtmlTemplate {
     .logo {
       width: 82px; height: 82px; border-radius: 50%;
       object-fit: cover; border: 2px solid var(--border);
-      background: #181818; margin: 0 auto 10px; display: block;
+      background: #000000; margin: 0 auto 10px; display: block;
+      cursor: zoom-in; transition: transform 0.15s, border-color 0.15s;
     }
+    .logo:hover { transform: scale(1.04); border-color: var(--text); }
+    .header-top {
+      display: flex; justify-content: flex-end; margin-bottom: 6px;
+    }
+    .btn-perfil {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: #000000; color: var(--text); border: 1px solid var(--border);
+      border-radius: 999px; padding: 6px 12px; font-size: 12px; cursor: pointer;
+    }
+    .btn-perfil:hover { border-color: var(--text); }
+    .btn-perfil.reconhecido { border-color: var(--green); }
+    .logo-fullscreen-bg {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.94);
+      display: none; align-items: center; justify-content: center; padding: 20px; z-index: 80;
+      cursor: zoom-out;
+    }
+    .logo-fullscreen-bg.aberto { display: flex; }
+    .logo-fullscreen-img {
+      max-width: 92vw; max-height: 88vh; border-radius: 16px;
+      border: 1px solid var(--border); object-fit: contain;
+    }
+    .footer-nous {
+      text-align: center; margin-top: 28px; padding-top: 14px;
+      border-top: 1px solid var(--border); font-size: 12px;
+    }
+    .footer-nous a {
+      color: var(--muted); text-decoration: none;
+    }
+    .footer-nous a:hover { color: var(--text); text-decoration: underline; }
     .segmento { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
     .nome-loja { font-size: 22px; font-weight: 700; margin-bottom: 8px; }
     .meta-row {
@@ -65,6 +95,7 @@ class CardapioWebHtmlTemplate {
     }
     .chips {
       display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 10px;
+      justify-content: center; flex-wrap: wrap;
     }
     .chip {
       background: transparent; color: var(--muted); border: 1px solid var(--border);
@@ -106,7 +137,8 @@ class CardapioWebHtmlTemplate {
     }
     .comanda-titulo {
       font-size: 14px; font-weight: 700; margin-bottom: 10px;
-      display: flex; justify-content: space-between; align-items: center;
+      display: flex; justify-content: center; align-items: center; gap: 10px;
+      text-align: center;
     }
     .comanda-lista { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
     .comanda-linha {
@@ -189,10 +221,16 @@ class CardapioWebHtmlTemplate {
 <body>
   <div class="container">
     <div class="header">
-      <img id="lojaLogo" class="logo" alt="Logo" style="display:none" />
+      <div class="header-top">
+        <button id="btnPerfilCliente" class="btn-perfil" onclick="abrirModalClienteSomentePerfil()">
+          <span>👤</span>
+          <span id="btnPerfilTexto">Meu Perfil</span>
+        </button>
+      </div>
+      <img id="lojaLogo" class="logo" alt="Logo" style="display:none" onclick="abrirLogoFullscreen()" />
       <div id="lojaSegmento" class="segmento">Restaurante</div>
-      <div id="lojaNome" class="nome-loja">Carregando cardápio...</div>
-      <div class="meta-row">
+      <div id="lojaNome" class="nome-loja">Carregando catálogo...</div>
+      <div class="meta-row" style="flex-direction:column;gap:4px">
         <span id="lojaStatus" class="badge">...</span>
         <span id="lojaHorario"></span>
       </div>
@@ -203,14 +241,14 @@ class CardapioWebHtmlTemplate {
     <div class="layout">
       <div>
         <div id="chipsCategorias" class="chips"></div>
-        <input id="campoBusca" class="busca" placeholder="Pesquisar itens no cardápio..." />
+        <input id="campoBusca" class="busca" placeholder="Pesquisar itens no catálogo..." />
         <div id="listaItens" class="itens"></div>
       </div>
 
       <div class="comanda-painel">
         <div class="comanda-titulo">
-          <span>Comanda em Tempo Real</span>
-          <span id="comandaTotalTopo">R$ 0,00</span>
+          <span>Comanda</span>
+          <span id="comandaTotalTopo" style="color:var(--muted)">• R$ 0,00</span>
         </div>
         <div id="comandaItens" class="comanda-lista">
           <div style="font-size:12px;color:var(--muted)">Nenhum item adicionado ainda.</div>
@@ -221,6 +259,14 @@ class CardapioWebHtmlTemplate {
         <button id="btnDespachar" class="btn-primario" disabled>Despachar Pedido</button>
       </div>
     </div>
+
+    <div class="footer-nous">
+      <a href="https://linktr.ee/nous72" target="_blank" rel="noopener noreferrer">linktr.ee/nous72</a>
+    </div>
+  </div>
+
+  <div id="modalLogoFullscreen" class="logo-fullscreen-bg" onclick="fecharLogoFullscreen()">
+    <img id="logoFullscreenImg" class="logo-fullscreen-img" alt="Logo em tela cheia" />
   </div>
 
   <div id="modalItem" class="modal-bg">
@@ -288,7 +334,7 @@ class CardapioWebHtmlTemplate {
 
   <script>
     let catalogo = null;
-    let categoriaAtiva = 'Todos';
+    let categoriaAtiva = 'Destaques';
     let carrinho = [];
     let itemEmEdicao = null;
     let qtdModal = 1;
@@ -337,9 +383,19 @@ class CardapioWebHtmlTemplate {
       });
     }
 
+    function abrirLogoFullscreen() {
+      const src = document.getElementById('lojaLogo').src;
+      if (!src) return;
+      document.getElementById('logoFullscreenImg').src = src;
+      document.getElementById('modalLogoFullscreen').classList.add('aberto');
+    }
+    function fecharLogoFullscreen() {
+      document.getElementById('modalLogoFullscreen').classList.remove('aberto');
+    }
+
     function renderizarCategorias() {
       const box = document.getElementById('chipsCategorias');
-      const nomes = ['Todos', ...(catalogo.categorias || []).map(c => c.nome)];
+      const nomes = ['Destaques', ...(catalogo.categorias || []).map(c => c.nome)];
       box.innerHTML = '';
       nomes.forEach((nome) => {
         const btn = document.createElement('button');
@@ -352,7 +408,7 @@ class CardapioWebHtmlTemplate {
 
     function resolverCategoriaDoItem(it) {
       const cats = catalogo.categorias || [];
-      if (categoriaAtiva !== 'Todos') {
+      if (categoriaAtiva !== 'Destaques') {
         const ativa = cats.find(c => c.nome === categoriaAtiva && (c.itemIds || []).includes(it.id));
         if (ativa) return ativa;
       }
@@ -372,19 +428,25 @@ class CardapioWebHtmlTemplate {
       const busca = (document.getElementById('campoBusca').value || '').trim().toLowerCase();
       const box = document.getElementById('listaItens');
       box.innerHTML = '';
-      const catSel = categoriaAtiva === 'Todos'
+      const catSel = categoriaAtiva === 'Destaques'
         ? null
         : (catalogo.categorias || []).find(c => c.nome === categoriaAtiva) || null;
       const filtrados = (catalogo.itens || []).filter((it) => {
-        if (catSel) {
+        if (busca) {
+          if (!(it.nome.toLowerCase().includes(busca) || (it.descricao || '').toLowerCase().includes(busca))) return false;
+        } else if (categoriaAtiva === 'Destaques') {
+          if (!it.destaque) return false;
+        } else if (catSel) {
           const pertence = (catSel.itemIds || []).includes(it.id) || (it.categoria || '') === categoriaAtiva;
           if (!pertence) return false;
         }
-        if (busca && !(it.nome.toLowerCase().includes(busca) || (it.descricao || '').toLowerCase().includes(busca))) return false;
         return true;
       });
       if (!filtrados.length) {
-        box.innerHTML = '<div style="text-align:center;color:var(--muted);padding:24px;font-size:13px">Nenhum item encontrado.</div>';
+        const msg = (!busca && categoriaAtiva === 'Destaques')
+          ? 'Nenhum item em destaque no momento. Escolha uma categoria acima ou pesquise.'
+          : 'Nenhum item encontrado.';
+        box.innerHTML = `<div style="text-align:center;color:var(--muted);padding:24px;font-size:13px">${msg}</div>`;
         return;
       }
       filtrados.forEach((it) => {
@@ -603,6 +665,18 @@ class CardapioWebHtmlTemplate {
       preview.style.display = 'block';
     }
 
+    function atualizarBotaoPerfil(nome) {
+      const btn = document.getElementById('btnPerfilCliente');
+      const txt = document.getElementById('btnPerfilTexto');
+      if (nome && nome.trim()) {
+        btn.classList.add('reconhecido');
+        txt.textContent = nome.trim().split(' ')[0];
+      } else {
+        btn.classList.remove('reconhecido');
+        txt.textContent = 'Meu Perfil';
+      }
+    }
+
     function carregarDadosClienteSalvos() {
       try {
         const salvo = JSON.parse(localStorage.getItem('nous_web_cliente') || '{}');
@@ -611,6 +685,7 @@ class CardapioWebHtmlTemplate {
         if (salvo.endereco) document.getElementById('cliEndereco').value = salvo.endereco;
         if (salvo.cep) document.getElementById('cliCep').value = salvo.cep;
         if (salvo.tipoEntrega) document.getElementById('cliTipoEntrega').value = salvo.tipoEntrega;
+        atualizarBotaoPerfil(salvo.nome || '');
         alternarCamposEntrega();
       } catch (_) {}
     }
@@ -620,9 +695,19 @@ class CardapioWebHtmlTemplate {
       document.getElementById('boxEndereco').style.display = tipo === 'entrega' ? 'block' : 'none';
     }
 
+    let modoSomentePerfil = false;
+    function abrirModalClienteSomentePerfil() {
+      modoSomentePerfil = true;
+      document.getElementById('modalClienteErro').textContent = '';
+      document.getElementById('btnConfirmarEnvio').textContent = 'Salvar Meus Dados';
+      document.getElementById('modalCliente').classList.add('aberto');
+    }
+
     function abrirModalCliente() {
+      modoSomentePerfil = false;
       document.getElementById('cliObsFinal').value = document.getElementById('obsGeral').value;
       document.getElementById('modalClienteErro').textContent = '';
+      document.getElementById('btnConfirmarEnvio').textContent = 'Enviar ao Balcão';
       document.getElementById('modalCliente').classList.add('aberto');
     }
     function fecharModalCliente() { document.getElementById('modalCliente').classList.remove('aberto'); }
@@ -643,7 +728,14 @@ class CardapioWebHtmlTemplate {
 
       try {
         localStorage.setItem('nous_web_cliente', JSON.stringify({ nome, telefone, endereco, cep, tipoEntrega }));
+        atualizarBotaoPerfil(nome);
+        renderizarComanda();
       } catch (_) {}
+
+      if (modoSomentePerfil) {
+        fecharModalCliente();
+        return;
+      }
 
       const btn = document.getElementById('btnConfirmarEnvio');
       btn.disabled = true; btn.textContent = 'Enviando...';

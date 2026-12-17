@@ -36,7 +36,7 @@ class CatalogoBalcaoWidget extends StatelessWidget {
           child: Row(
             children: [
               _buildChipCategoria(
-                titulo: 'Todos',
+                titulo: 'Destaques',
                 selecionado: categoriaFiltroId == null,
                 onTap: () => onSelecionarCategoria(null),
               ),

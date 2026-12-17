@@ -118,8 +118,18 @@ class NovaVendaController extends ChangeNotifier {
 
     buscaController.addListener(_aoAlterarTextoBusca);
 
+    final configCampos = configuracoesImpressora.camposClienteComanda;
+    final ehPadraoAntigoCompleto = !configuracoesImpressora.camposClientePersonalizados &&
+        configCampos.length == kCamposClienteComanda.length &&
+        kCamposClienteComanda.every((ch) => configCampos.contains(ch));
+    camposClienteComanda = ehPadraoAntigoCompleto
+        ? List.of(kCamposClienteComandaPadrao)
+        : List.of(configCampos);
+
     _restaurarRascunhoSeHouver();
   }
+
+  late List<String> camposClienteComanda;
 
   void _aoAlterarTextoBusca() {
     if (buscaFocusNode.hasFocus) {
@@ -347,10 +357,16 @@ class NovaVendaController extends ChangeNotifier {
       );
 
   bool deveMostrarCampoCliente(String chave) =>
-      NovaVendaBuscaHelper.deveMostrarCampoCliente(
-        config: configuracoesImpressora,
-        chave: chave,
-      );
+      camposClienteComanda.contains(chave);
+
+  void alternarCampoClienteComanda(String chave) {
+    if (camposClienteComanda.contains(chave)) {
+      camposClienteComanda.remove(chave);
+    } else {
+      camposClienteComanda.add(chave);
+    }
+    notifyListeners();
+  }
 
   String montarComanda() => NovaVendaFinalizacaoHelper.montarComanda(this);
 

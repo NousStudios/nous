@@ -142,7 +142,12 @@ class RoteadorCardapioWeb {
           .toList();
 
       final itens = publica.itensLoja
-          .where((i) => !i.oculto && i.ativoEfetivo)
+          .where(
+            (i) =>
+                !i.oculto &&
+                i.ativoEfetivo &&
+                categoriaObjPorItem.containsKey(i.id),
+          )
           .toList();
 
       final enderecoTexto = [
@@ -198,6 +203,7 @@ class RoteadorCardapioWeb {
                   'precoCategoria': cat != null ? _parsePreco(cat.preco) : 0.0,
                   'categoriaId': cat?.id ?? '',
                   'categoria': cat?.nome ?? '',
+                  'destaque': i.destaque,
                   'foto': i.imagens.isNotEmpty ? i.imagens.first : '',
                   'gruposIds':
                       (gruposPorItem[i.id] ?? const <String>{}).toList(),

@@ -33,6 +33,8 @@ class ColunaOperacaoEstoqueItemWidget extends StatelessWidget {
   final ValueChanged<bool> onAtivoAlterado;
   final bool oculto;
   final ValueChanged<bool> onOcultoAlterado;
+  final bool destaque;
+  final ValueChanged<bool> onDestaqueAlterado;
   final AgendamentoFuncionamento agendamento;
   final VoidCallback onConfigurarAgendamento;
 
@@ -62,6 +64,8 @@ class ColunaOperacaoEstoqueItemWidget extends StatelessWidget {
     required this.onAtivoAlterado,
     required this.oculto,
     required this.onOcultoAlterado,
+    required this.destaque,
+    required this.onDestaqueAlterado,
     required this.agendamento,
     required this.onConfigurarAgendamento,
   });
@@ -224,6 +228,34 @@ class ColunaOperacaoEstoqueItemWidget extends StatelessWidget {
               theme: theme,
               value: oculto,
               onChanged: onOcultoAlterado,
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Destaque na loja',
+                    style: theme.getTextStyle(fontSize: 13),
+                  ),
+                  Text(
+                    'Exibe na aba "Destaques" da loja e do catálogo web.',
+                    style: theme.getTextStyle(
+                      fontSize: 11,
+                      color: theme.secondaryTextColor,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            ThemedSwitch(
+              theme: theme,
+              value: destaque,
+              onChanged: onDestaqueAlterado,
             ),
           ],
         ),

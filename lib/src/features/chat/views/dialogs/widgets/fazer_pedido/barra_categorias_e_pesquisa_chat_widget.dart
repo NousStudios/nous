@@ -41,7 +41,7 @@ class BarraCategoriasEPesquisaChatWidget extends StatelessWidget {
                   padding: const EdgeInsets.only(right: 6),
                   child: ChoiceChip(
                     selected: categoriaSelecionadaId == null,
-                    label: const Text('Todos'),
+                    label: const Text('Destaques'),
                     labelStyle: theme.getTextStyle(
                       fontSize: 11.5,
                       fontWeight: categoriaSelecionadaId == null

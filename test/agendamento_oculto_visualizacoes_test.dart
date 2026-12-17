@@ -96,10 +96,15 @@ void main() {
       expect(restaurado.agendamento, equals(ag));
     });
 
-    test('BuscaMapaFiltrosHelper esconde apenas itens ocultos avulsos e preserva em categorias', () {
-      final embalagemOculta = ItemLoja.novo(
+    test('BuscaMapaFiltrosHelper exibe apenas itens visiveis dentro de categorias e oculta avulsos e ocultos', () {
+      final itemNaCategoria = ItemLoja.novo(
         nome: 'Embalagem Pequena',
         preco: '2,00',
+        oculto: false,
+      );
+      final itemOcultoNaCategoria = ItemLoja.novo(
+        nome: 'Embalagem Oculta',
+        preco: '3,00',
         oculto: true,
       );
       final itemOcultoAvulso = ItemLoja.novo(
@@ -121,13 +126,13 @@ void main() {
           CategoriaLoja.nova(
             nome: 'Marmita',
             preco: '20,00',
-            itemIds: [embalagemOculta.id],
+            itemIds: [itemNaCategoria.id, itemOcultoNaCategoria.id],
           ),
         ],
         itensLoja: [
-          ItemLoja.novo(nome: 'Item Visivel Ativo', preco: '10,00', ativo: true),
-          ItemLoja.novo(nome: 'Item Indisponivel', preco: '15,00', ativo: false),
-          embalagemOculta,
+          ItemLoja.novo(nome: 'Item Visivel Avulso', preco: '10,00', ativo: true),
+          itemNaCategoria,
+          itemOcultoNaCategoria,
           itemOcultoAvulso,
         ],
       );
@@ -138,11 +143,11 @@ void main() {
         const {FiltroBuscaMapa.todos},
       );
       final nomes = resultados.map((r) => r.item.nome).toList();
-      expect(nomes, contains('Item Visivel Ativo'));
-      expect(nomes, contains('Item Indisponivel'));
-      expect(nomes, contains('Embalagem Pequena'));
+      expect(nomes, isNot(contains('Item Visivel Avulso')));
+      expect(nomes, isNot(contains('Embalagem Oculta')));
       expect(nomes, isNot(contains('Item Oculto Avulso')));
-      final combinado = resultados.firstWhere((r) => r.item.id == embalagemOculta.id);
+      expect(nomes, contains('Embalagem Pequena'));
+      final combinado = resultados.firstWhere((r) => r.item.id == itemNaCategoria.id);
       expect(combinado.categoria?.nome, 'Marmita');
       expect(combinado.precoTotal, 22.0);
     });

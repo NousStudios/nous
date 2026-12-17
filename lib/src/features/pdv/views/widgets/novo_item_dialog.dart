@@ -121,6 +121,7 @@ class _NovoItemDialogState extends State<NovoItemDialog> {
   bool _possuiDelivery = false;
   bool _ativo = true;
   bool _oculto = false;
+  bool _destaque = false;
   AgendamentoFuncionamento _agendamento = const AgendamentoFuncionamento();
   UnidadeItemLoja _unidadeBase = UnidadeItemLoja.un;
 
@@ -168,6 +169,7 @@ class _NovoItemDialogState extends State<NovoItemDialog> {
       _possuiDelivery = item.possuiDelivery;
       _ativo = item.ativo;
       _oculto = item.oculto;
+      _destaque = item.destaque;
       _agendamento = item.agendamento;
       _unidadeBase = item.unidadeBase;
       _consumoController.text = _formatarNumero(item.consumoPorVenda);
@@ -403,6 +405,7 @@ class _NovoItemDialogState extends State<NovoItemDialog> {
             consumoPorVenda: consumo,
             ativo: _ativo,
             oculto: _oculto,
+            destaque: _destaque,
             agendamento: _agendamento,
             atualizadaEm: RelogioRedeService.agora().toUtc(),
           )
@@ -423,6 +426,7 @@ class _NovoItemDialogState extends State<NovoItemDialog> {
             consumoPorVenda: consumo,
             ativo: _ativo,
             oculto: _oculto,
+            destaque: _destaque,
             agendamento: _agendamento,
           );
 
@@ -583,6 +587,8 @@ class _NovoItemDialogState extends State<NovoItemDialog> {
       onAtivoAlterado: (v) => setState(() => _ativo = v),
       oculto: _oculto,
       onOcultoAlterado: (v) => setState(() => _oculto = v),
+      destaque: _destaque,
+      onDestaqueAlterado: (v) => setState(() => _destaque = v),
       agendamento: _agendamento,
       onConfigurarAgendamento: () async {
         final novo = await DialogAgendamentoFuncionamento.mostrar(

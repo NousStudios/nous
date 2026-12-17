@@ -23,6 +23,13 @@ void main() {
       cidade: 'São Paulo',
       latitude: -23.5614,
       longitude: -46.6559,
+      categoriasLoja: const [
+        CategoriaLoja(
+          id: 'cat_sp',
+          nome: 'Cafés',
+          itemIds: ['item_cafe_sp'],
+        ),
+      ],
       itensLoja: const [
         ItemLoja(
           id: 'item_cafe_sp',
@@ -46,6 +53,13 @@ void main() {
       cidade: 'Salvador',
       latitude: -12.9714,
       longitude: -38.5014,
+      categoriasLoja: const [
+        CategoriaLoja(
+          id: 'cat_ba',
+          nome: 'Empório',
+          itemIds: ['item_cafe_ba', 'item_acaraje_ba'],
+        ),
+      ],
       itensLoja: const [
         ItemLoja(
           id: 'item_cafe_ba',
@@ -105,6 +119,13 @@ void main() {
         endereco: 'Rua das Flores',
         numero: '12',
         cidade: 'São Paulo',
+        categoriasLoja: const [
+          CategoriaLoja(
+            id: 'cat_serv',
+            nome: 'Serviços',
+            itemIds: ['serv_1'],
+          ),
+        ],
         itensLoja: const [
           ItemLoja(
             id: 'serv_1',
@@ -237,10 +258,9 @@ void main() {
           'copo 300ml',
           {FiltroBuscaMapa.produtos},
         );
-        expect(resultadosCopo.length, 2);
+        expect(resultadosCopo.length, 1);
         expect(resultadosCopo.first.nomeExibicao, 'Açaí - Copo 300ml');
-        expect(resultadosCopo.last.nomeExibicao, 'Copo 300ml');
-        expect(resultadosCopo.last.precoTotal, 2.0);
+        expect(resultadosCopo.first.precoTotal, 22.0);
       },
     );
   });

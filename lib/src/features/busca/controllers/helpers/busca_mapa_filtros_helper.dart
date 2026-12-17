@@ -102,16 +102,13 @@ class BuscaMapaFiltrosHelper {
 
       final itensAtivos = loja.itensAtivos;
       final itensPorId = {for (final i in itensAtivos) i.id: i};
-      final idsEmCategorias = <String>{};
-      final idsEmGrupos = <String>{
-        for (final g in loja.gruposComponentesAtivos) ...g.itemIds,
-      };
 
-      // 1. Produtos e Serviços combinados com Categorias (ex: Açaí + Copo de 300ml = R$ 22,00)
+      // 1. Apenas Produtos e Serviços vinculados a categorias ativas (sem itens avulsos)
       for (final categoria in loja.categoriasAtivas) {
+        if (!categoria.ativo) continue;
         for (final itemId in categoria.itemIds) {
           final item = itensPorId[itemId];
-          if (item == null) continue;
+          if (item == null || item.oculto) continue;
 
           final ehServico = item.tipo == TipoItemLoja.servico ||
               categoria.tipo == TipoItemLoja.servico;
@@ -120,40 +117,12 @@ class BuscaMapaFiltrosHelper {
             if (filtraProd && ehServico) continue;
           }
 
-          idsEmCategorias.add(item.id);
           candidatos.add(
             ProdutoMapaItem(
               item: item,
               loja: loja,
               distanciaKm: distKm,
               categoria: categoria,
-            ),
-          );
-        }
-      }
-
-      // 2. Itens avulsos ou não vinculados a categorias (oculta o que existe APENAS em Grupos de Componentes)
-      for (final item in itensAtivos) {
-        if (item.oculto) continue;
-        final apenasGrupoComponentes =
-            idsEmGrupos.contains(item.id) && !idsEmCategorias.contains(item.id);
-        if (apenasGrupoComponentes) continue;
-
-        final ehServico = item.tipo == TipoItemLoja.servico;
-        if (restringirTipo) {
-          if (filtraServ && !ehServico) continue;
-          if (filtraProd && ehServico) continue;
-        }
-
-        // Se o item não está em nenhuma categoria, ou se foi cadastrado com preço próprio para venda avulsa
-        final jaInseridoComCategoria = idsEmCategorias.contains(item.id);
-        if (!jaInseridoComCategoria || item.preco.trim().isNotEmpty) {
-          candidatos.add(
-            ProdutoMapaItem(
-              item: item,
-              loja: loja,
-              distanciaKm: distKm,
-              categoria: null,
             ),
           );
         }

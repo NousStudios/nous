@@ -105,6 +105,7 @@ class ItemLoja {
   final double consumoPorVenda;
   final bool ativo;
   final bool oculto;
+  final bool destaque;
   final AgendamentoFuncionamento agendamento;
   final DateTime? atualizadaEm;
   final bool excluido;
@@ -133,6 +134,7 @@ class ItemLoja {
     this.consumoPorVenda = 1.0,
     this.ativo = true,
     this.oculto = false,
+    this.destaque = false,
     this.agendamento = const AgendamentoFuncionamento(),
     this.atualizadaEm,
     this.excluido = false,
@@ -155,6 +157,7 @@ class ItemLoja {
     double consumoPorVenda = 1.0,
     bool ativo = true,
     bool oculto = false,
+    bool destaque = false,
     AgendamentoFuncionamento agendamento = const AgendamentoFuncionamento(),
   }) {
     return ItemLoja(
@@ -175,6 +178,7 @@ class ItemLoja {
       consumoPorVenda: consumoPorVenda,
       ativo: ativo,
       oculto: oculto,
+      destaque: destaque,
       agendamento: agendamento,
       atualizadaEm: RelogioRedeService.agora().toUtc(),
     );
@@ -197,6 +201,7 @@ class ItemLoja {
     double? consumoPorVenda,
     bool? ativo,
     bool? oculto,
+    bool? destaque,
     AgendamentoFuncionamento? agendamento,
     DateTime? atualizadaEm,
     bool? excluido,
@@ -219,6 +224,7 @@ class ItemLoja {
       consumoPorVenda: consumoPorVenda ?? this.consumoPorVenda,
       ativo: ativo ?? this.ativo,
       oculto: oculto ?? this.oculto,
+      destaque: destaque ?? this.destaque,
       agendamento: agendamento ?? this.agendamento,
       atualizadaEm: atualizadaEm ?? this.atualizadaEm,
       excluido: excluido ?? this.excluido,
@@ -244,6 +250,7 @@ class ItemLoja {
       'consumoPorVenda': consumoPorVenda,
       'ativo': ativo,
       'oculto': oculto,
+      if (destaque) 'destaque': true,
       'agendamento': agendamento.toJson(),
       if (atualizadaEm != null) 'atualizadaEm': atualizadaEm!.toIso8601String(),
       if (excluido) 'excluido': true,
@@ -287,6 +294,7 @@ class ItemLoja {
           (json['consumoPorVenda'] as num?)?.toDouble() ?? 1.0,
       ativo: json['ativo'] as bool? ?? true,
       oculto: json['oculto'] as bool? ?? false,
+      destaque: json['destaque'] as bool? ?? false,
       agendamento: json['agendamento'] is Map<String, dynamic>
           ? AgendamentoFuncionamento.fromJson(
               json['agendamento'] as Map<String, dynamic>,

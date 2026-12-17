@@ -108,7 +108,10 @@ void main() {
       final respHtml = await reqHtml.close();
       expect(respHtml.statusCode, HttpStatus.ok);
       final html = await utf8.decodeStream(respHtml);
-      expect(html, contains('Comanda em Tempo Real'));
+      expect(html, contains('<span>Comanda</span>'));
+      expect(html, contains('Pesquisar itens no catálogo...'));
+      expect(html, contains('linktr.ee/nous72'));
+      expect(html, contains('Destaques'));
 
       final reqCat = await client.getUrl(Uri.parse('http://127.0.0.1:$porta/api/web/catalogo'));
       final respCat = await reqCat.close();

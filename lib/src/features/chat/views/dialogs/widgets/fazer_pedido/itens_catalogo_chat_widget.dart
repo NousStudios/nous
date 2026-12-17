@@ -21,21 +21,18 @@ class ItensCatalogoChatWidget {
     String? categoriaSelecionadaId,
     String termoBusca = '',
   }) {
-    final categorias = loja.categoriasAtivas;
-    final grupos = loja.gruposComponentesAtivos;
-
+    final categorias = loja.categoriasAtivas.where((c) => c.ativo).toList();
     final idsEmCategorias = categorias.expand((c) => c.itemIds).toSet();
     final todosItens = loja.itensAtivos
-        .where((i) => !i.oculto || idsEmCategorias.contains(i.id))
+        .where((i) => !i.oculto && idsEmCategorias.contains(i.id))
         .toList();
-    final idsEmGrupos = grupos.expand((g) => g.itemIds).toSet();
-    final idsApenasAcompanhamento = idsEmGrupos.difference(idsEmCategorias);
 
+    final termo = termoBusca.trim().toLowerCase();
     final List<ItemLoja> itensFiltrados;
     if (categoriaSelecionadaId == null) {
-      itensFiltrados = todosItens
-          .where((i) => !idsApenasAcompanhamento.contains(i.id))
-          .toList();
+      itensFiltrados = termo.isEmpty
+          ? todosItens.where((i) => i.destaque).toList()
+          : todosItens;
     } else {
       final categoriaAtiva = categorias
           .where((c) => c.id == categoriaSelecionadaId)
@@ -49,7 +46,6 @@ class ItensCatalogoChatWidget {
       }
     }
 
-    final termo = termoBusca.trim().toLowerCase();
     if (termo.isEmpty) {
       return itensFiltrados;
     }

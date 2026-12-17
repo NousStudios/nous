@@ -2,6 +2,15 @@
 
 Uma linha por mudança, da mais recente para a mais antiga. O agente deve acrescentar aqui o que fez em cada ciclo (versão do `pubspec.yaml` + o que mudou). Este arquivo guarda **histórico**; a descrição atual do app fica em `MAPA_DO_APP.md`.
 
+## v1.2.7 (build 209) — 16/12/2026
+
+- **Catálogo Web (Cabeçalho, Perfil, Logo Fullscreen, Destaques e Rodapé) (`pdv`):**
+  - Status **Aberta / Fechada** movido para cima do horário de funcionamento, título centralizado **"Comanda"**, busca **"Pesquisar itens no catálogo..."**, rodapé centralizado **`linktr.ee/nous72`** abrindo em nova aba, clique na **logo** em tela cheia (`#modalLogoFullscreen`), ícone de perfil no topo que reconhece cliente recorrente (`localStorage`) e preenche a comanda automaticamente em [cardapio_web_html_template.dart](file:///d:/Nous/nous/lib/src/features/pdv/services/rede_local/handlers/helpers/cardapio_web_html_template.dart).
+- **Destaques, Filtro Estrito por Categorias e Checkboxes na Nova Venda (`pdv`, `busca`, `chat`):**
+  - Adicionado o campo persistido `destaque` em [item_loja.dart](file:///d:/Nous/nous/lib/src/features/pdv/models/item_loja.dart) e interruptor **"Destaque na loja"** em [coluna_operacao_estoque_item_widget.dart](file:///d:/Nous/nous/lib/src/features/pdv/views/widgets/novo_item/coluna_operacao_estoque_item_widget.dart).
+  - Substituído **"Todos"** por **"Destaques"** nas buscas das lojas ([cardapio_web_html_template.dart](file:///d:/Nous/nous/lib/src/features/pdv/services/rede_local/handlers/helpers/cardapio_web_html_template.dart), [catalogo_balcao_widget.dart](file:///d:/Nous/nous/lib/src/features/pdv/views/widgets/modo_balcao/catalogo_balcao_widget.dart), [barra_categorias_e_pesquisa_chat_widget.dart](file:///d:/Nous/nous/lib/src/features/chat/views/dialogs/widgets/fazer_pedido/barra_categorias_e_pesquisa_chat_widget.dart)) e bloqueada a exibição de itens avulsos sem categoria em todo o app (inclusive em [busca_mapa_filtros_helper.dart](file:///d:/Nous/nous/lib/src/features/busca/controllers/helpers/busca_mapa_filtros_helper.dart), [itens_catalogo_chat_widget.dart](file:///d:/Nous/nous/lib/src/features/chat/views/dialogs/widgets/fazer_pedido/itens_catalogo_chat_widget.dart), [balcao_logica_helper.dart](file:///d:/Nous/nous/lib/src/features/pdv/views/widgets/modo_balcao/balcao_logica_helper.dart) e [roteador_cardapio_web.dart](file:///d:/Nous/nous/lib/src/features/pdv/services/rede_local/handlers/roteador_cardapio_web.dart)).
+  - Adicionado [campos_cliente_comanda_checkbox_widget.dart](file:///d:/Nous/nous/lib/src/features/pdv/views/widgets/nova_venda/campos_cliente_comanda_checkbox_widget.dart) em [nova_venda_dialog.dart](file:///d:/Nous/nous/lib/src/features/pdv/views/widgets/nova_venda_dialog.dart) e [nova_venda_controller.dart](file:///d:/Nous/nous/lib/src/features/pdv/views/widgets/nova_venda/nova_venda_controller.dart) para ajustar em tempo real os dados do cliente na comanda antes de concluir o pedido.
+
 ## v1.2.6 (build 208) — 16/12/2026
 
 - **Catálogo Web no Padrão Visual Preto + Comanda Nous (`pdv`):**

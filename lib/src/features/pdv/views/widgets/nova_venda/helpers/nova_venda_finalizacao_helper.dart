@@ -65,7 +65,9 @@ class NovaVendaFinalizacaoHelper {
       proximoNumero: c.proximoNumero,
       cpfAutor: c.cpfAutor,
       nomeAutor: c.nomeAutor,
-      configuracoesImpressora: c.configuracoesImpressora,
+      configuracoesImpressora: c.configuracoesImpressora.copyWith(
+        camposClienteComanda: List.of(c.camposClienteComanda),
+      ),
       itensDisponiveis: c.itensDisponiveis,
       onMostrarAviso: c.mostrarAviso,
       onConcluir: c.onConcluir,

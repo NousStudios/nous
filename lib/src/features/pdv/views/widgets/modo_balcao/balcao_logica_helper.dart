@@ -85,15 +85,20 @@ class BalcaoLogicaHelper {
     required String termo,
   }) {
     final termoLimpo = termo.trim().toLowerCase();
+    final catsAtivas =
+        categorias.where((c) => !c.excluido && c.ativo).toList();
+    final idsEmCategorias = catsAtivas.expand((c) => c.itemIds).toSet();
     return itens.where((i) {
-      if (i.excluido) return false;
+      if (i.excluido || !idsEmCategorias.contains(i.id)) return false;
       if (categoriaFiltroId != null) {
-        final cat = categorias
-            .where((c) => !c.excluido && c.id == categoriaFiltroId)
+        final cat = catsAtivas
+            .where((c) => c.id == categoriaFiltroId)
             .firstOrNull;
         if (cat != null && !cat.itemIds.contains(i.id)) {
           return false;
         }
+      } else if (termoLimpo.isEmpty && !i.destaque) {
+        return false;
       }
       if (termoLimpo.isEmpty) return true;
       final codigo = i.codigoBarras.trim().toLowerCase();

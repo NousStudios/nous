@@ -13,6 +13,7 @@ import 'package:nous/src/features/pdv/models/movimento_estoque.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/views/widgets/nova_venda/nova_venda_controller.dart';
 import 'package:nous/src/features/pdv/views/widgets/nova_venda/bloco_produtos_nova_venda_widget.dart';
+import 'package:nous/src/features/pdv/views/widgets/nova_venda/campos_cliente_comanda_checkbox_widget.dart';
 import 'package:nous/src/features/pdv/views/widgets/nova_venda/cliente_seletor_nova_venda_widget.dart';
 import 'package:nous/src/features/pdv/views/widgets/nova_venda/comanda_resumo_nova_venda_widget.dart';
 import 'package:nous/src/features/pdv/views/widgets/nova_venda/pagamento_nova_venda_widget.dart';
@@ -513,6 +514,14 @@ class _NovaVendaConteudoState extends State<_NovaVendaConteudo> {
                               children: [
                                 _blocoComanda(),
                                 const SizedBox(height: 12),
+                                CamposClienteComandaCheckboxWidget(
+                                  theme: theme,
+                                  cliente: _c.clienteSelecionado,
+                                  camposSelecionados: _c.camposClienteComanda,
+                                  onAlternarCampo:
+                                      _c.alternarCampoClienteComanda,
+                                ),
+                                const SizedBox(height: 12),
                                 _blocoPagamento(),
                                 const SizedBox(height: 12),
                                 if (_c.aviso != null) ...[
@@ -541,6 +550,13 @@ class _NovaVendaConteudoState extends State<_NovaVendaConteudo> {
                         _blocoProduto(),
                         const SizedBox(height: 12),
                         _blocoComanda(),
+                        const SizedBox(height: 12),
+                        CamposClienteComandaCheckboxWidget(
+                          theme: theme,
+                          cliente: _c.clienteSelecionado,
+                          camposSelecionados: _c.camposClienteComanda,
+                          onAlternarCampo: _c.alternarCampoClienteComanda,
+                        ),
                         const SizedBox(height: 12),
                         _blocoAjustes(),
                         const SizedBox(height: 12),
