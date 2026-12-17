@@ -13,6 +13,8 @@ import 'package:nous/src/features/pdv/models/item_loja.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:nous/src/features/pdv/services/imagem_service.dart';
+import 'package:nous/src/features/pdv/services/loja/consolidador_loja_local.dart';
+import 'package:nous/src/features/pdv/services/loja/pedidos_repositorio_loja.dart';
 import 'package:nous/src/features/pdv/services/lojas_service.dart';
 import 'package:nous/src/features/pdv/services/rede_local/helpers/delta_loja_helper.dart';
 import 'package:nous/src/features/pdv/services/rede_local/helpers/resolvedor_url_rede.dart';
@@ -37,6 +39,7 @@ class ReconciliadorLojaRede {
     required String? ipServidor,
     required int? portaServidor,
     required Loja lojaCurada,
+    String? cpfRemetente,
   }) async {
     if (ipServidor == null || portaServidor == null) return false;
     HttpClient? client;
@@ -53,7 +56,9 @@ class ReconciliadorLojaRede {
           )
           .timeout(const Duration(seconds: 15));
       request.headers.contentType = ContentType.json;
-      final cpfRem = lojaCurada.cpfDonoOriginal.replaceAll(RegExp(r'\D'), '');
+      final cpfOp = (cpfRemetente ?? '').replaceAll(RegExp(r'\D'), '');
+      final cpfDono = lojaCurada.cpfDonoOriginal.replaceAll(RegExp(r'\D'), '');
+      final cpfRem = cpfOp.length == 11 ? cpfOp : cpfDono;
       if (cpfRem.isNotEmpty) {
         request.headers.set('x-cpf-remetente', cpfRem);
       }
@@ -290,6 +295,7 @@ class ReconciliadorLojaRede {
     required List<String> imagensAusentesNoServidor,
     PdvProvider? pdvProvider,
     Loja? lojaSincronizada,
+    String? cpfRemetente,
   }) async {
     // 1. Carrega o estado da loja gravado localmente neste dispositivo
     Loja? lojaLocal = pdvProvider?.buscarPorId(lojaRemota.id);
@@ -571,10 +577,39 @@ class ReconciliadorLojaRede {
     lojaParaServidor =
         lojaParaServidor.copyWith(fornecedoresLoja: novosFornecedoresServidor);
 
-    // F-P. Reconciliação e Mesclagem de Entidades de Negócio (Mesas, Auditoria, Pedidos, Turnos, Ponto, etc.)
+    // F-P. Enriquecimento com pedidos modificados/quitados recentemente no SQLite (últimos 30 dias)
+    // Garante que quitações de dívidas antigas fora da janela de 80 da RAM participem da cura.
+    var lojaLocalEnriquecida = lojaLocal;
+    try {
+      final recentesDb =
+          await PedidosRepositorioLoja.carregarAtualizadosRecentemente(
+        lojaLocal.id,
+        desde: DateTime.now().subtract(const Duration(days: 30)),
+      );
+      if (recentesDb.isNotEmpty) {
+        final mapaPedidos = {
+          for (final p in lojaLocal.pedidosLoja) p.id: p,
+        };
+        for (final pDb in recentesDb) {
+          final existente = mapaPedidos[pDb.id];
+          mapaPedidos[pDb.id] = existente == null
+              ? pDb
+              : ConsolidadorLojaLocal.mesclarDoisPedidos(existente, pDb);
+        }
+        lojaLocalEnriquecida = lojaLocal.copyWith(
+          pedidosLoja: mapaPedidos.values.toList(),
+        );
+      }
+    } catch (e) {
+      debugPrint(
+        '[ReconciliadorLojaRede] Aviso ao enriquecer pedidos recentes do SQLite: $e',
+      );
+    }
+
+    // Reconciliação e Mesclagem de Entidades de Negócio (Mesas, Auditoria, Pedidos, Turnos, Ponto, etc.)
     final resultadoEntidades = MescladorEntidadesRede.mesclarEntidades(
       lojaBase: lojaParaServidor,
-      lojaLocal: lojaLocal,
+      lojaLocal: lojaLocalEnriquecida,
     );
     lojaParaServidor = resultadoEntidades.loja;
     if (resultadoEntidades.houveCuraNoServidor) {
@@ -590,6 +625,7 @@ class ReconciliadorLojaRede {
         ipServidor: ipServidor,
         portaServidor: portaServidor,
         lojaCurada: lojaParaServidor,
+        cpfRemetente: cpfRemetente,
       );
     }
 

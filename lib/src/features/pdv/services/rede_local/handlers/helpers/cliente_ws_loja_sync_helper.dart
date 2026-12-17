@@ -17,6 +17,7 @@ import 'package:nous/src/features/pdv/services/loja/consolidador/consolidador_lw
 import 'package:nous/src/features/pdv/services/loja/consolidador_loja_local.dart';
 import 'package:nous/src/features/pdv/services/loja/lojas_excluidas_service.dart';
 import 'package:nous/src/features/pdv/services/loja/movimentos_repositorio_loja.dart';
+import 'package:nous/src/features/pdv/services/loja/pedidos_repositorio_loja.dart';
 import 'package:nous/src/features/pdv/services/lojas_service.dart';
 import 'package:nous/src/features/pdv/services/rede_local/handlers/cliente_ws_message_handler.dart';
 import 'package:nous/src/features/pdv/services/rede_local/helpers/sincronizador_usuarios_mesclagem_helper.dart';
@@ -116,14 +117,64 @@ class ClienteWsLojaSyncHelper {
               )
               .toList();
 
-          var enviarParaCura = false;
-          if (pedidosAtivosAusentesNoSnapshot.isNotEmpty) {
-            final idsAusentes =
-                pedidosAtivosAusentesNoSnapshot.map((p) => p.id).toList();
-            final reconciliados = await ctx.reconciliarPedidosNoServidor(
+          // Reconciliação bidirecional de pedidos modificados/quitados nos últimos 30 dias
+          // + pedidos em aberto locais, garantindo que abates de fiado feitos em outro
+          // aparelho subam para o servidor mesmo após rotação de chave no WebSocket.
+          final mapaParaEnviar = <String, PedidoLoja>{
+            for (final p in lojaLocalExistente.pedidosLoja)
+              if (!p.excluido &&
+                  (p.aPrazoEmAberto ||
+                      p.status == StatusPedido.novo ||
+                      p.status == StatusPedido.aceito ||
+                      p.pagamentosFiado.isNotEmpty))
+                p.id: p,
+          };
+          try {
+            final recentesDb =
+                await PedidosRepositorioLoja.carregarAtualizadosRecentemente(
               lojaConsolidada.id,
-              idsAusentes,
+              desde: DateTime.now().subtract(const Duration(days: 30)),
             );
+            for (final pDb in recentesDb) {
+              if (pDb.excluido) continue;
+              final atual = mapaParaEnviar[pDb.id];
+              mapaParaEnviar[pDb.id] = atual == null
+                  ? pDb
+                  : ConsolidadorLojaLocal.mesclarDoisPedidos(atual, pDb);
+            }
+          } catch (_) {}
+
+          final idsAusentes =
+              pedidosAtivosAusentesNoSnapshot.map((p) => p.id).toList();
+          final pedidosParaEnviar = mapaParaEnviar.values.toList();
+
+          var enviarParaCura = false;
+          if (idsAusentes.isNotEmpty || pedidosParaEnviar.isNotEmpty) {
+            final reconciliados = <PedidoLoja>[];
+            const tamanhoLote = 60;
+            if (pedidosParaEnviar.isEmpty) {
+              reconciliados.addAll(
+                await ctx.reconciliarPedidosNoServidor(
+                  lojaConsolidada.id,
+                  idsAusentes,
+                ),
+              );
+            } else {
+              for (var i = 0; i < pedidosParaEnviar.length; i += tamanhoLote) {
+                final fim = (i + tamanhoLote > pedidosParaEnviar.length)
+                    ? pedidosParaEnviar.length
+                    : i + tamanhoLote;
+                final lote = pedidosParaEnviar.sublist(i, fim);
+                final idsLote = i == 0 ? idsAusentes : const <String>[];
+                reconciliados.addAll(
+                  await ctx.reconciliarPedidosNoServidor(
+                    lojaConsolidada.id,
+                    idsLote,
+                    pedidos: lote,
+                  ),
+                );
+              }
+            }
 
             if (reconciliados.isNotEmpty && ctx.pdvProvider != null) {
               final lojaAtualizada =
@@ -133,7 +184,9 @@ class ClienteWsLojaSyncHelper {
                 for (final p in reconciliados) p.id: p,
               };
               final novaLista = <PedidoLoja>[];
+              final idsProcessados = <String>{};
               for (final p in lojaAtualizada.pedidosLoja) {
+                idsProcessados.add(p.id);
                 final rec = mapaReconciliados[p.id];
                 if (rec != null) {
                   final mesclado =
@@ -148,6 +201,11 @@ class ClienteWsLojaSyncHelper {
                   novaLista.add(p);
                 }
               }
+              for (final rec in reconciliados) {
+                if (idsProcessados.add(rec.id) && !rec.excluido) {
+                  novaLista.add(rec);
+                }
+              }
               await ctx.pdvProvider!.atualizarListasLoja(
                 lojaAtualizada.id,
                 pedidos: novaLista,
@@ -155,7 +213,8 @@ class ClienteWsLojaSyncHelper {
             }
 
             final idsEncontrados = reconciliados.map((p) => p.id).toSet();
-            enviarParaCura = idsAusentes.any((id) => !idsEncontrados.contains(id));
+            enviarParaCura =
+                idsAusentes.any((id) => !idsEncontrados.contains(id));
           }
 
           if (enviarParaCura) {

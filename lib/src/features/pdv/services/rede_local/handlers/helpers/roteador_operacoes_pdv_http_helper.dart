@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:nous/src/core/services/banco_dados_service.dart';
 import 'package:nous/src/core/services/som_service.dart';
 import 'package:nous/src/core/utils/json_isolate_utils.dart';
-import 'package:nous/src/features/pdv/models/cargo_loja.dart';
 import 'package:nous/src/features/pdv/models/mesa_loja.dart';
 import 'package:nous/src/features/pdv/models/movimento_estoque.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
@@ -53,8 +52,20 @@ class RoteadorOperacoesPdvHttpHelper {
       final idsBrutos = (dados['ids'] as List<dynamic>? ?? const [])
           .map((e) => e.toString().trim())
           .where((id) => id.isNotEmpty)
-          .toSet()
-          .toList();
+          .toSet();
+      final pedidosCliente = <PedidoLoja>[];
+      final pedidosBrutos = dados['pedidos'] as List<dynamic>? ?? const [];
+      for (final raw in pedidosBrutos) {
+        if (raw is Map<String, dynamic>) {
+          try {
+            final p = PedidoLoja.fromJson(raw);
+            if (p.id.isNotEmpty) {
+              pedidosCliente.add(p);
+              idsBrutos.add(p.id);
+            }
+          } catch (_) {}
+        }
+      }
 
       final lojaAtual = AutorizadorLojaBalcao.obterLojaHospedada(
         lojaIdBruto: lojaIdAlvo,
@@ -75,7 +86,6 @@ class RoteadorOperacoesPdvHttpHelper {
         request,
         lojaAtual,
         dados,
-        permissaoExigida: PermissaoLojaConst.editarAbaLoja,
       );
       if (!autorizado) return true;
 
@@ -105,6 +115,89 @@ class RoteadorOperacoesPdvHttpHelper {
             final ped = PedidoLoja.fromJson(mapa);
             encontrados[ped.id] = ped;
           } catch (_) {}
+        }
+      }
+
+      if (pedidosCliente.isNotEmpty) {
+        final pedidosParaPersistir = <PedidoLoja>[];
+        for (final pedCliente in pedidosCliente) {
+          final existente = encontrados[pedCliente.id];
+          if (existente == null) {
+            if (!pedCliente.excluido) {
+              encontrados[pedCliente.id] = pedCliente;
+              pedidosParaPersistir.add(pedCliente);
+            }
+            continue;
+          }
+          final mesclado =
+              ConsolidadorLojaLocal.mesclarDoisPedidos(existente, pedCliente);
+          final mudou = mesclado.status != existente.status ||
+              mesclado.quitado != existente.quitado ||
+              (mesclado.valorPago - existente.valorPago).abs() > 0.009 ||
+              mesclado.pagamentosFiado.length !=
+                  existente.pagamentosFiado.length ||
+              mesclado.excluido != existente.excluido ||
+              (mesclado.atualizadaEm != null &&
+                  (existente.atualizadaEm == null ||
+                      mesclado.atualizadaEm!
+                          .isAfter(existente.atualizadaEm!)));
+          if (mudou) {
+            encontrados[pedCliente.id] = mesclado;
+            pedidosParaPersistir.add(mesclado);
+          }
+        }
+
+        if (pedidosParaPersistir.isNotEmpty) {
+          final mapaNovos = {for (final p in pedidosParaPersistir) p.id: p};
+          final listaAtualizada = <PedidoLoja>[];
+          final idsProcessados = <String>{};
+          for (final p in lojaAtual.pedidosLoja) {
+            final novo = mapaNovos[p.id];
+            if (novo != null) {
+              idsProcessados.add(p.id);
+              if (!novo.excluido) {
+                listaAtualizada.add(novo);
+              } else {
+                await LojasService.gravarTombstonePedido(lojaAtual.id, novo);
+              }
+            } else {
+              listaAtualizada.add(p);
+            }
+          }
+          for (final novo in pedidosParaPersistir) {
+            if (idsProcessados.add(novo.id)) {
+              if (!novo.excluido) {
+                listaAtualizada.add(novo);
+              } else {
+                await LojasService.gravarTombstonePedido(lojaAtual.id, novo);
+              }
+            }
+          }
+
+          if (servidor.pdvProvider != null) {
+            await servidor.pdvProvider!.atualizarListasLoja(
+              lojaAtual.id,
+              pedidos: listaAtualizada,
+            );
+            final lojaRecente =
+                servidor.pdvProvider!.buscarPorId(lojaAtual.id) ??
+                    lojaAtual.copyWith(pedidosLoja: listaAtualizada);
+            if (servidor.lojaAtiva?.id == lojaRecente.id) {
+              servidor.lojaAtiva = lojaRecente;
+            }
+            servidor.notificarLojaAtualizada(
+              DeltaLojaHelper.compactarParaRede(lojaRecente),
+            );
+          } else {
+            final lojaNova = lojaAtual.copyWith(pedidosLoja: listaAtualizada);
+            await LojasService.salvarLojaIndividual(lojaNova);
+            if (servidor.lojaAtiva?.id == lojaNova.id) {
+              servidor.lojaAtiva = lojaNova;
+            }
+            servidor.notificarLojaAtualizada(
+              DeltaLojaHelper.compactarParaRede(lojaNova),
+            );
+          }
         }
       }
 
@@ -365,7 +458,6 @@ class RoteadorOperacoesPdvHttpHelper {
         request,
         lojaAtual,
         dados,
-        permissaoExigida: PermissaoLojaConst.editarAbaLoja,
       );
       if (!autorizado) return true;
 
@@ -499,7 +591,6 @@ class RoteadorOperacoesPdvHttpHelper {
         request,
         lojaAtual,
         dados,
-        permissaoExigida: PermissaoLojaConst.editarAbaLoja,
       );
       if (!autorizado) return true;
 

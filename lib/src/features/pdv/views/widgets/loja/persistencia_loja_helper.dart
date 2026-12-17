@@ -35,11 +35,6 @@ class PersistenciaLojaHelper {
       mesas: mesas,
       movimentosEstoque: movimentosEstoque,
     );
-
-    final lojaAtual = pdv.buscarPorId(lojaId);
-    if (lojaAtual != null) {
-      notificarLojaAtualizada(lojaAtual);
-    }
   }
 
   static void notificarLojaAtualizada(Loja loja) {

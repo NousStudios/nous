@@ -134,9 +134,10 @@ class MovimentosRepositorioLoja {
     if (movimentos.isEmpty) return;
 
     await _garantirColunasMigradas(executor);
+    final batch = executor.batch();
     for (final mov in movimentos) {
       final dadosJson = jsonEncode(mov.toJson());
-      await executor.insert(
+      batch.insert(
         'movimentos_estoque',
         {
           'id': mov.id,
@@ -152,6 +153,7 @@ class MovimentosRepositorioLoja {
         conflictAlgorithm: ConflictAlgorithm.replace,
       );
     }
+    await batch.commit(noResult: true);
   }
 
   static Future<MovimentoEstoque?> buscarPorId(

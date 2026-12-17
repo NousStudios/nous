@@ -8,7 +8,9 @@ import 'package:nous/src/features/auth/services/contas_nous_service.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/referencia_loja.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
+import 'package:nous/src/features/pdv/services/loja/consolidador_loja_local.dart';
 import 'package:nous/src/features/pdv/services/loja/lojas_excluidas_service.dart';
+import 'package:nous/src/features/pdv/services/loja/pedidos_repositorio_loja.dart';
 import 'package:nous/src/features/pdv/services/lojas_service.dart';
 import 'package:nous/src/features/pdv/services/rede_local/helpers/resolvedor_url_rede.dart';
 import 'package:nous/src/features/pdv/services/rede_local/helpers/sincronizador_usuarios_fotos_helper.dart';
@@ -345,14 +347,37 @@ class SincronizadorUsuariosRede {
       final referenciasLocais = await LojasService.carregarReferencias(cpf);
       final lojasAEnviar = <Map<String, dynamic>>[];
 
+      Future<Loja> enriquecerPedidosRecentes(Loja loja) async {
+        try {
+          final recentes =
+              await PedidosRepositorioLoja.carregarAtualizadosRecentemente(
+            loja.id,
+            desde: DateTime.now().subtract(const Duration(days: 30)),
+          );
+          if (recentes.isEmpty) return loja;
+          final mapa = {for (final p in loja.pedidosLoja) p.id: p};
+          for (final p in recentes) {
+            final atual = mapa[p.id];
+            mapa[p.id] = atual == null
+                ? p
+                : ConsolidadorLojaLocal.mesclarDoisPedidos(atual, p);
+          }
+          return loja.copyWith(pedidosLoja: mapa.values.toList());
+        } catch (_) {
+          return loja;
+        }
+      }
+
       for (final ref in referenciasLocais) {
-        final loja = await LojasService.carregarLojaPorId(ref.lojaId);
+        final loja = pdvProvider?.buscarPorId(ref.lojaId) ??
+            await LojasService.carregarLojaPorId(ref.lojaId);
         if (loja != null) {
+          final lojaEnriquecida = await enriquecerPedidosRecentes(loja);
           final lojaPronta =
               await _reconciliador.prepararLojaComUploadsParaServidor(
             ipServidor: ipServidor,
             portaServidor: portaServidor,
-            loja: loja,
+            loja: lojaEnriquecida,
           );
           lojasAEnviar.add(
             LojasService.sanitizarCaminhosImagens(lojaPronta).toJson(),
@@ -363,11 +388,13 @@ class SincronizadorUsuariosRede {
       final lojasProprias = await LojasService.carregar(cpf);
       for (final lp in lojasProprias) {
         if (!lojasAEnviar.any((m) => m['id'] == lp.id)) {
+          final lpBase = pdvProvider?.buscarPorId(lp.id) ?? lp;
+          final lpEnriquecida = await enriquecerPedidosRecentes(lpBase);
           final lpPronta =
               await _reconciliador.prepararLojaComUploadsParaServidor(
             ipServidor: ipServidor,
             portaServidor: portaServidor,
-            loja: lp,
+            loja: lpEnriquecida,
           );
           lojasAEnviar.add(
             LojasService.sanitizarCaminhosImagens(lpPronta).toJson(),
@@ -376,13 +403,13 @@ class SincronizadorUsuariosRede {
       }
 
       final client =
-          HttpClient()..connectionTimeout = const Duration(seconds: 5);
+          HttpClient()..connectionTimeout = const Duration(seconds: 15);
       final uri = ResolvedorUrlRede.montarUriHttp(
         hostOuIp: ipServidor,
         porta: portaServidor,
         caminho: '/api/sincronizar_perfis_usuario',
       );
-      final req = await client.postUrl(uri);
+      final req = await client.postUrl(uri).timeout(const Duration(seconds: 15));
       req.headers.contentType = ContentType.json;
 
       final lojasExcluidasLocais = await LojasExcluidasService.carregarTodas();
@@ -395,7 +422,7 @@ class SincronizadorUsuariosRede {
       };
 
       req.write(jsonEncode(payload));
-      final resp = await req.close();
+      final resp = await req.close().timeout(const Duration(seconds: 20));
 
       if (resp.statusCode == HttpStatus.ok) {
         final body = await utf8.decodeStream(resp);

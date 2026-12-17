@@ -39,8 +39,11 @@ class ClienteWsContext {
   final Future<void> Function() sincronizarPerfisLojasComServidor;
   final void Function(Map<String, dynamic>) processarSinalChamada;
   final Future<String> Function(String) baixarImagemRemota;
-  final Future<List<PedidoLoja>> Function(String lojaId, List<String> ids)
-      reconciliarPedidosNoServidor;
+  final Future<List<PedidoLoja>> Function(
+    String lojaId,
+    List<String> ids, {
+    List<PedidoLoja> pedidos,
+  }) reconciliarPedidosNoServidor;
 
   const ClienteWsContext({
     required this.pdvProvider,

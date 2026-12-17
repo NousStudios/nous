@@ -107,37 +107,54 @@ class _DialogRegistrarRotaState extends State<DialogRegistrarRota> {
     }
 
     setState(() => _salvando = true);
-    final km =
-        double.tryParse(_kmCtrl.text.trim().replaceAll(',', '.')) ?? 0.0;
-    final gastoValor =
-        double.tryParse(_gastoValorCtrl.text.trim().replaceAll(',', '.')) ??
-            0.0;
-    final pdv = context.read<PdvProvider>();
-    final auth = context.read<AuthProvider>();
+    try {
+      final km =
+          double.tryParse(_kmCtrl.text.trim().replaceAll(',', '.')) ?? 0.0;
+      final gastoValor =
+          double.tryParse(_gastoValorCtrl.text.trim().replaceAll(',', '.')) ??
+              0.0;
+      final pdv = context.read<PdvProvider>();
+      final auth = context.read<AuthProvider>();
 
-    final corrida = await DeliveryService.registrarRotaExterna(
-      pdv: pdv,
-      lojaMotorista: widget.loja,
-      motoristaCpf: auth.cpf,
-      motoristaNome: auth.contaAtual?.nome ?? widget.loja.nome,
-      tipo: _tipo,
-      canalOrigem: _canal,
-      clienteSelecionado: _clienteSelecionado,
-      clienteNomeAvulso: _clienteBuscaCtrl.text.trim(),
-      origemEndereco: _origemCtrl.text.trim(),
-      destinoEndereco: _destinoCtrl.text.trim(),
-      distanciaKm: km < 0 ? 0.0 : km,
-      valor: valor,
-      formaPagamento: _formaPagamento,
-      veiculo: _veiculoSelecionado,
-      observacoes: _obsCtrl.text.trim(),
-      gastoValor: gastoValor < 0 ? 0.0 : gastoValor,
-      gastoCategoria: _gastoCategoria,
-      gastoDescricao: _gastoDescCtrl.text.trim(),
-    );
+      final corrida = await DeliveryService.registrarRotaExterna(
+        pdv: pdv,
+        lojaMotorista: widget.loja,
+        motoristaCpf: auth.cpf,
+        motoristaNome: auth.contaAtual?.nome ?? widget.loja.nome,
+        tipo: _tipo,
+        canalOrigem: _canal,
+        clienteSelecionado: _clienteSelecionado,
+        clienteNomeAvulso: _clienteBuscaCtrl.text.trim(),
+        origemEndereco: _origemCtrl.text.trim(),
+        destinoEndereco: _destinoCtrl.text.trim(),
+        distanciaKm: km < 0 ? 0.0 : km,
+        valor: valor,
+        formaPagamento: _formaPagamento,
+        veiculo: _veiculoSelecionado,
+        observacoes: _obsCtrl.text.trim(),
+        gastoValor: gastoValor < 0 ? 0.0 : gastoValor,
+        gastoCategoria: _gastoCategoria,
+        gastoDescricao: _gastoDescCtrl.text.trim(),
+      ).timeout(const Duration(seconds: 25));
 
-    if (!mounted) return;
-    Navigator.of(context).pop(corrida);
+      if (!mounted) return;
+      Navigator.of(context).pop(corrida);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: widget.theme.cardBackgroundColor,
+          content: Text(
+            'Não foi possível salvar a rota: $e',
+            style: widget.theme.getTextStyle(color: widget.theme.dangerColor),
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _salvando = false);
+      }
+    }
   }
 
   @override

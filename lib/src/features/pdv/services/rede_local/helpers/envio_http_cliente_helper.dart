@@ -133,41 +133,49 @@ class EnvioHttpClienteHelper {
     );
   }
 
-  /// Consulta no servidor balcão o status atualizado de pedidos locais ausentes no snapshot.
+  /// Consulta e reconcilia bidirecionalmente no servidor balcão o status
+  /// atualizado de pedidos locais (por IDs ausentes ou por envio direto de pedidos modificados).
   Future<List<PedidoLoja>> reconciliarPedidosNoServidor({
     required String? ipServidor,
     required int? portaServidor,
     required String lojaId,
     required List<String> ids,
+    List<PedidoLoja> pedidos = const [],
     String? cpfRemetente,
   }) async {
-    if (ipServidor == null || portaServidor == null || ids.isEmpty) {
+    if (ipServidor == null ||
+        portaServidor == null ||
+        (ids.isEmpty && pedidos.isEmpty)) {
       return const [];
     }
     HttpClient? client;
     try {
-      client = HttpClient()..connectionTimeout = const Duration(seconds: 4);
+      client = HttpClient()..connectionTimeout = const Duration(seconds: 6);
       final uri = ResolvedorUrlRede.montarUriHttp(
         hostOuIp: ipServidor,
         porta: portaServidor,
         path: '/api/pedidos/reconciliar',
       );
-      final req = await client.postUrl(uri).timeout(const Duration(seconds: 4));
+      final req = await client.postUrl(uri).timeout(const Duration(seconds: 6));
       req.headers.contentType = ContentType.json;
       final cpfLimpo = (cpfRemetente ?? '').replaceAll(RegExp(r'\D'), '');
       if (cpfLimpo.isNotEmpty) {
         req.headers.set('x-cpf-remetente', cpfLimpo);
       }
+      final mapaBase = <String, dynamic>{
+        'lojaId': lojaId,
+        'ids': ids,
+        if (pedidos.isNotEmpty)
+          'pedidos': pedidos.map((p) => p.toJson()).toList(),
+        if (cpfLimpo.length == 11) 'cpfRemetente': cpfLimpo,
+      };
       final payload = cpfLimpo.length == 11
-          ? await AssinaturaRedeService.assinarPayload(
-              {'lojaId': lojaId, 'ids': ids, 'cpfRemetente': cpfLimpo},
-              cpfLimpo,
-            )
-          : {'lojaId': lojaId, 'ids': ids};
+          ? await AssinaturaRedeService.assinarPayload(mapaBase, cpfLimpo)
+          : mapaBase;
       req.write(jsonEncode(payload));
-      final resp = await req.close().timeout(const Duration(seconds: 5));
+      final resp = await req.close().timeout(const Duration(seconds: 10));
       if (resp.statusCode == HttpStatus.ok) {
-        final body = await utf8.decodeStream(resp).timeout(const Duration(seconds: 5));
+        final body = await utf8.decodeStream(resp).timeout(const Duration(seconds: 8));
         final json = jsonDecode(body) as Map<String, dynamic>;
         final lista = json['pedidos'] as List<dynamic>? ?? const [];
         return lista

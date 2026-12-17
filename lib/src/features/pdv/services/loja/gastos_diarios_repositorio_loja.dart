@@ -89,8 +89,9 @@ class GastosDiariosRepositorioLoja {
     List<GastoDiario> gastos,
   ) async {
     if (gastos.isEmpty) return;
+    final batch = txn.batch();
     for (final gasto in gastos) {
-      await txn.insert(
+      batch.insert(
         'gastos_diarios_loja',
         {
           'id': gasto.id,
@@ -101,6 +102,7 @@ class GastosDiariosRepositorioLoja {
         conflictAlgorithm: ConflictAlgorithm.replace,
       );
     }
+    await batch.commit(noResult: true);
   }
 
   static Future<Map<String, GastoDiario>> buscarPorIds(

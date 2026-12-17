@@ -100,9 +100,10 @@ class RegistrosPontoRepositorioLoja {
     List<RegistroPontoMembro> registros,
   ) async {
     if (registros.isEmpty) return;
+    final batch = txn.batch();
     for (final reg in registros) {
       if (reg.id.isEmpty) continue;
-      await txn.insert(
+      batch.insert(
         'registros_ponto_loja',
         {
           'id': reg.id,
@@ -114,6 +115,7 @@ class RegistrosPontoRepositorioLoja {
         conflictAlgorithm: ConflictAlgorithm.replace,
       );
     }
+    await batch.commit(noResult: true);
   }
 
   static Future<Map<String, RegistroPontoMembro>> buscarPorIds(

@@ -197,6 +197,8 @@ class TunelCloudflareService {
         return false;
       }
 
+      await _encerrarOrfaos(binario.path);
+
       estado.value = EstadoTunelCloudflare.conectando;
       final args = usarTokenFixo
           ? ['tunnel', '--no-autoupdate', 'run', '--token', token]
@@ -289,6 +291,29 @@ class TunelCloudflareService {
     if (!preservarErro) {
       erroMensagem.value = null;
       estado.value = EstadoTunelCloudflare.desligado;
+    }
+  }
+
+  /// Encerra instâncias órfãs de `cloudflared.exe` do Nous que tenham ficado
+  /// abertas após fechamento abrupto do aplicativo, evitando conflito de túnel.
+  Future<void> _encerrarOrfaos(String caminhoBinario) async {
+    if (!Platform.isWindows) return;
+    try {
+      final caminhoEscapado = caminhoBinario.replaceAll("'", "''");
+      await Process.run(
+        'powershell',
+        [
+          '-NoProfile',
+          '-NonInteractive',
+          '-Command',
+          "Get-Process -Name cloudflared -ErrorAction SilentlyContinue | "
+              "Where-Object { \$_.Path -eq '$caminhoEscapado' } | "
+              "Stop-Process -Force -ErrorAction SilentlyContinue",
+        ],
+        runInShell: false,
+      ).timeout(const Duration(seconds: 4));
+    } catch (_) {
+      // Falha silenciosa: não deve impedir a tentativa de iniciar o túnel.
     }
   }
 

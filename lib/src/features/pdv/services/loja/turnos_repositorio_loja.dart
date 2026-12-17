@@ -46,9 +46,10 @@ class TurnosRepositorioLoja {
   ) async {
     if (turnos.isEmpty) return;
 
+    final batch = executor.batch();
     for (final turno in turnos) {
       final dadosJson = jsonEncode(turno.toJson());
-      await executor.insert(
+      batch.insert(
         'turnos_caixa',
         {
           'id': turno.id,
@@ -60,6 +61,7 @@ class TurnosRepositorioLoja {
         conflictAlgorithm: ConflictAlgorithm.replace,
       );
     }
+    await batch.commit(noResult: true);
   }
 
   static Future<void> excluirPorId(

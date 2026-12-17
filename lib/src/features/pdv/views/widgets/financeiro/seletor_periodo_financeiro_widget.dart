@@ -136,7 +136,9 @@ class SeletorPeriodoFinanceiroWidget extends StatelessWidget {
     if (atual != null) {
       base = atual.add(Duration(days: delta));
     } else {
-      base = DateTime.now();
+      base = delta < 0
+          ? DateTime.now().add(Duration(days: delta))
+          : DateTime.now();
     }
     controller.text = formatarDataBR(base);
     onPeriodoAlterado(PeriodoFinanceiro.personalizado);

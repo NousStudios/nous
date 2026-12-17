@@ -371,8 +371,10 @@ class PedidosRepositorioLoja {
     String lojaId,
     List<PedidoLoja> pedidos,
   ) async {
+    if (pedidos.isEmpty) return;
+    final batch = txn.batch();
     for (final p in pedidos) {
-      await txn.insert(
+      batch.insert(
         'pedidos',
         {
           'id': p.id,
@@ -387,6 +389,7 @@ class PedidosRepositorioLoja {
         conflictAlgorithm: ConflictAlgorithm.replace,
       );
     }
+    await batch.commit(noResult: true);
   }
 
   /// Busca um pedido específico no SQLite pelo [pedidoId], incluindo
@@ -452,22 +455,25 @@ class PedidosRepositorioLoja {
     DatabaseExecutor? executor,
   }) async {
     final db = executor ?? await BancoDadosService.db;
-    final desdeIso = desde.toUtc().toIso8601String();
+    // Margem de 14h para cobrir comparações entre timestamps gravados em hora local e UTC.
+    final desdeSqlMargem =
+        desde.subtract(const Duration(hours: 14)).toIso8601String();
     List<Map<String, Object?>> rows;
     try {
       rows = await db.query(
         'pedidos',
         where:
             "loja_id = ? AND (data_hora >= ? OR json_extract(dados_json, '\$.atualizadaEm') >= ? OR dados_json LIKE ?)",
-        whereArgs: [lojaId, desdeIso, desdeIso, '%pagamentosFiado%'],
-        orderBy: 'data_hora DESC',
+        whereArgs: [lojaId, desdeSqlMargem, desdeSqlMargem, '%pagamentosFiado%'],
+        orderBy:
+            "COALESCE(json_extract(dados_json, '\$.atualizadaEm'), data_hora) DESC",
         limit: 500,
       );
     } catch (_) {
       rows = await db.query(
         'pedidos',
         where: 'loja_id = ? AND (data_hora >= ? OR dados_json LIKE ?)',
-        whereArgs: [lojaId, desdeIso, '%pagamentosFiado%'],
+        whereArgs: [lojaId, desdeSqlMargem, '%pagamentosFiado%'],
         orderBy: 'data_hora DESC',
         limit: 500,
       );

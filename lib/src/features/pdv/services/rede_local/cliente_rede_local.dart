@@ -497,6 +497,7 @@ class ClienteRedeLocal {
         ipServidor: _ipServidor,
         portaServidor: _portaServidor,
         lojaCurada: lojaCurada,
+        cpfRemetente: _authProvider?.cpf ?? _pdvProvider?.cpfAtual,
       );
 
   Future<Loja> _prepararLojaComUploadsParaServidor(Loja loja) =>
@@ -546,6 +547,7 @@ class ClienteRedeLocal {
         imagensAusentesNoServidor: imagensAusentesNoServidor,
         pdvProvider: _pdvProvider,
         lojaSincronizada: _lojaSincronizada,
+        cpfRemetente: _authProvider?.cpf ?? _pdvProvider?.cpfAtual,
       );
 
   Future<Loja> _sincronizarImagensRemotas(Loja lojaRemota) =>
@@ -587,16 +589,19 @@ class ClienteRedeLocal {
         portaServidor: _portaServidor,
       );
 
-  /// Consulta no servidor balcão o status atualizado de pedidos locais ausentes no snapshot.
+  /// Consulta e reconcilia bidirecionalmente no servidor balcão o status de pedidos locais.
   Future<List<PedidoLoja>> reconciliarPedidosNoServidor(
     String lojaId,
-    List<String> ids,
-  ) =>
+    List<String> ids, {
+    List<PedidoLoja> pedidos = const [],
+  }) =>
       _httpHelper.reconciliarPedidosNoServidor(
         ipServidor: _ipServidor,
         portaServidor: _portaServidor,
         lojaId: lojaId,
         ids: ids,
+        pedidos: pedidos,
+        cpfRemetente: _authProvider?.cpf ?? _pdvProvider?.cpfAtual,
       );
 
   Future<List<PedidoLoja>> consultarPedidosRemotos({

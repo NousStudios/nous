@@ -191,6 +191,25 @@ class RoteadorLojaMutacaoHttpHelper {
     }
   }
 
+  static bool _listaContemAlteracao<T>(
+    List<T> remota,
+    List<T> atual,
+    String Function(T) idOf,
+    Map<String, dynamic> Function(T) toJson,
+  ) {
+    final mapaAtual = <String, String>{
+      for (final item in atual) idOf(item): jsonEncode(toJson(item)),
+    };
+    for (final item in remota) {
+      final id = idOf(item);
+      final jsonAtual = mapaAtual[id];
+      if (jsonAtual == null || jsonAtual != jsonEncode(toJson(item))) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   static String? _validarPermissoesGranularesAtualizar(
     HttpRequest request,
     Loja atual,
@@ -239,49 +258,65 @@ class RoteadorLojaMutacaoHttpHelper {
     }
 
     final alterouCatalogoOuEstoque =
-        jsonEncode(remota.itensLoja.map((i) => i.toJson()).toList()) !=
-                jsonEncode(atual.itensLoja.map((i) => i.toJson()).toList()) ||
-            jsonEncode(remota.categoriasLoja.map((c) => c.toJson()).toList()) !=
-                jsonEncode(
-                  atual.categoriasLoja.map((c) => c.toJson()).toList(),
-                ) ||
-            jsonEncode(remota.movimentosEstoque.map((m) => m.toJson()).toList()) !=
-                jsonEncode(
-                  atual.movimentosEstoque.map((m) => m.toJson()).toList(),
-                ) ||
-            jsonEncode(remota.fornecedoresLoja.map((f) => f.toJson()).toList()) !=
-                jsonEncode(
-                  atual.fornecedoresLoja.map((f) => f.toJson()).toList(),
-                ) ||
-            jsonEncode(
-                  remota.gruposComponentesLoja.map((g) => g.toJson()).toList(),
-                ) !=
-                jsonEncode(
-                  atual.gruposComponentesLoja.map((g) => g.toJson()).toList(),
-                );
+        _listaContemAlteracao(
+              remota.itensLoja,
+              atual.itensLoja,
+              (i) => i.id,
+              (i) => i.toJson(),
+            ) ||
+            _listaContemAlteracao(
+              remota.categoriasLoja,
+              atual.categoriasLoja,
+              (c) => c.id,
+              (c) => c.toJson(),
+            ) ||
+            _listaContemAlteracao(
+              remota.movimentosEstoque,
+              atual.movimentosEstoque,
+              (m) => m.id,
+              (m) => m.toJson(),
+            ) ||
+            _listaContemAlteracao(
+              remota.fornecedoresLoja,
+              atual.fornecedoresLoja,
+              (f) => f.id,
+              (f) => f.toJson(),
+            ) ||
+            _listaContemAlteracao(
+              remota.gruposComponentesLoja,
+              atual.gruposComponentesLoja,
+              (g) => g.id,
+              (g) => g.toJson(),
+            );
     if (alterouCatalogoOuEstoque && !temPerm(PermissaoLojaConst.editarAbaLoja)) {
       return 'Seu papel na loja não tem permissão para alterar itens, categorias, fornecedores ou estoque.';
     }
 
     final alterouFinanceiro =
-        jsonEncode(remota.turnosCaixa.map((t) => t.toJson()).toList()) !=
-                jsonEncode(
-                  atual.turnosCaixa.map((t) => t.toJson()).toList(),
-                ) ||
-            jsonEncode(remota.gastosDiarios.map((g) => g.toJson()).toList()) !=
-                jsonEncode(
-                  atual.gastosDiarios.map((g) => g.toJson()).toList(),
-                ) ||
-            jsonEncode(remota.gastosFixos.map((g) => g.toJson()).toList()) !=
-                jsonEncode(
-                  atual.gastosFixos.map((g) => g.toJson()).toList(),
-                ) ||
-            jsonEncode(
-                  remota.pagamentosFuncionarios.map((p) => p.toJson()).toList(),
-                ) !=
-                jsonEncode(
-                  atual.pagamentosFuncionarios.map((p) => p.toJson()).toList(),
-                );
+        _listaContemAlteracao(
+              remota.turnosCaixa,
+              atual.turnosCaixa,
+              (t) => t.id,
+              (t) => t.toJson(),
+            ) ||
+            _listaContemAlteracao(
+              remota.gastosDiarios,
+              atual.gastosDiarios,
+              (g) => g.id,
+              (g) => g.toJson(),
+            ) ||
+            _listaContemAlteracao(
+              remota.gastosFixos,
+              atual.gastosFixos,
+              (g) => g.id,
+              (g) => g.toJson(),
+            ) ||
+            _listaContemAlteracao(
+              remota.pagamentosFuncionarios,
+              atual.pagamentosFuncionarios,
+              (p) => p.id,
+              (p) => p.toJson(),
+            );
     if (alterouFinanceiro && !temPerm(PermissaoLojaConst.usarFinanceiro)) {
       return 'Seu papel na loja não tem permissão para alterar turnos ou registros financeiros.';
     }

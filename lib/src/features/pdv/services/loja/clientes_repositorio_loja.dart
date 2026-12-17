@@ -54,9 +54,10 @@ class ClientesRepositorioLoja {
     List<Cliente> clientes,
   ) async {
     if (clientes.isEmpty) return;
+    final batch = txn.batch();
     for (final cliente in clientes) {
       if (cliente.id.isEmpty) continue;
-      await txn.insert(
+      batch.insert(
         'clientes_loja',
         {
           'id': cliente.id,
@@ -68,6 +69,7 @@ class ClientesRepositorioLoja {
         conflictAlgorithm: ConflictAlgorithm.replace,
       );
     }
+    await batch.commit(noResult: true);
   }
 
   static Future<Map<String, Cliente>> buscarPorIds(

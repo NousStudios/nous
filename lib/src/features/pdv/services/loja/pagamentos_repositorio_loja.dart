@@ -56,9 +56,10 @@ class PagamentosRepositorioLoja {
   ) async {
     if (pagamentos.isEmpty) return;
 
+    final batch = executor.batch();
     for (final pag in pagamentos) {
       final dadosJson = jsonEncode(pag.toJson());
-      await executor.insert(
+      batch.insert(
         'pagamentos_funcionarios',
         {
           'id': pag.id,
@@ -70,6 +71,7 @@ class PagamentosRepositorioLoja {
         conflictAlgorithm: ConflictAlgorithm.replace,
       );
     }
+    await batch.commit(noResult: true);
   }
 
   static Future<void> excluirPorId(

@@ -103,7 +103,9 @@ class FiltrosRelatorioWidget extends StatelessWidget {
     if (atual != null) {
       base = atual.add(Duration(days: delta));
     } else {
-      base = DateTime.now();
+      base = delta < 0
+          ? DateTime.now().add(Duration(days: delta))
+          : DateTime.now();
     }
     dataController.text =
         '${_doisDigitos(base.day)}/${_doisDigitos(base.month)}/${base.year}';

@@ -2,8 +2,26 @@
 
 Uma linha por mudança, da mais recente para a mais antiga. O agente deve acrescentar aqui o que fez em cada ciclo (versão do `pubspec.yaml` + o que mudou). Este arquivo guarda **histórico**; a descrição atual do app fica em `MAPA_DO_APP.md`.
 
+## v1.2.10 (build 212) — 17/12/2026
+
+- **Sincronização Bidirecional de Pedidos, Fiados e Modo Usuário (`pdv`, `rede_local`):**
+  - Expandido `POST /api/pedidos/reconciliar` em [roteador_operacoes_pdv_http_helper.dart](file:///d:/Nous/nous/lib/src/features/pdv/services/rede_local/handlers/helpers/roteador_operacoes_pdv_http_helper.dart) e [envio_http_cliente_helper.dart](file:///d:/Nous/nous/lib/src/features/pdv/services/rede_local/helpers/envio_http_cliente_helper.dart) para aceitar pedidos do cliente, mesclar monotonicamente pagamentos/quitações e persistir evoluções no servidor (inclusive para funcionários e em Modo Usuário `lojaAtiva == null`).
+  - Atualizado [cliente_ws_loja_sync_helper.dart](file:///d:/Nous/nous/lib/src/features/pdv/services/rede_local/handlers/helpers/cliente_ws_loja_sync_helper.dart), [reconciliador_loja_rede.dart](file:///d:/Nous/nous/lib/src/features/pdv/services/rede_local/reconciliador_loja_rede.dart), [sincronizador_usuarios_rede.dart](file:///d:/Nous/nous/lib/src/features/pdv/services/rede_local/sincronizador_usuarios_rede.dart) e [roteador_usuarios.dart](file:///d:/Nous/nous/lib/src/features/pdv/services/rede_local/handlers/roteador_usuarios.dart) para enriquecer a reconciliação com pedidos modificados/quitados nos últimos 30 dias e assinar com o CPF do operador logado.
+  - Eliminado falso positivo HTTP 403 em `_validarPermissoesGranularesAtualizar` ([roteador_loja_mutacao_http_helper.dart](file:///d:/Nous/nous/lib/src/features/pdv/services/rede_local/handlers/helpers/roteador_loja_mutacao_http_helper.dart)) quando a loja vem compactada por `DeltaLojaHelper`.
+- **Relatórios Diários, Financeiro e Fuso Horário (`pdv`):**
+  - Corrigido o botão `<` ("Dia anterior") com campo vazio em [filtros_relatorio_widget.dart](file:///d:/Nous/nous/lib/src/features/pdv/views/widgets/relatorios/filtros_relatorio_widget.dart) e [seletor_periodo_financeiro_widget.dart](file:///d:/Nous/nous/lib/src/features/pdv/views/widgets/financeiro/seletor_periodo_financeiro_widget.dart) para preencher com a data de ontem.
+  - Corrigida a atribuição de `_turnosPeriodoBanco` no carregamento local de [financeiro_view.dart](file:///d:/Nous/nous/lib/src/features/pdv/views/financeiro_view.dart) e a margem de fuso horário + ordenação por `atualizadaEm` em `PedidosRepositorioLoja.carregarAtualizadosRecentemente` ([pedidos_repositorio_loja.dart](file:///d:/Nous/nous/lib/src/features/pdv/services/loja/pedidos_repositorio_loja.dart)).
+- **Fretes e Viagens (`delivery`):**
+  - Adicionado `try / catch / finally` com `.timeout(25s)` e feedback visual em [dialog_registrar_rota.dart](file:///d:/Nous/nous/lib/src/features/delivery/views/dialogs/dialog_registrar_rota.dart) para impedir que o botão fique travado em `"Salvando..."`.
+- **Performance SQLite, Imagens e Rede (`pdv`):**
+  - Convertidos os 8 métodos `salvarLote` dos repositórios SQLite para `txn.batch()` (`acoes`, `clientes`, `gastos_diarios`, `movimentos`, `pagamentos`, `pedidos`, `registros_ponto`, `turnos`).
+  - Otimizado o cache positivo/negativo em [imagem_caminhos_helper.dart](file:///d:/Nous/nous/lib/src/features/pdv/services/helpers/imagem_caminhos_helper.dart) e removida notificação duplicada de rede em [persistencia_loja_helper.dart](file:///d:/Nous/nous/lib/src/features/pdv/views/widgets/loja/persistencia_loja_helper.dart).
+  - Adicionada suíte de regressão em [reconciliacao_fiado_e_relatorios_test.dart](file:///d:/Nous/nous/test/reconciliacao_fiado_e_relatorios_test.dart).
+
 ## v1.2.9 (build 211) — 17/12/2026
 
+- **Limpeza de `cloudflared.exe` Órfão ao Iniciar Túnel (`pdv`):**
+  - Adicionado `_encerrarOrfaos` em [tunel_cloudflare_service.dart](file:///d:/Nous/nous/lib/src/features/pdv/services/rede_local/tunel_cloudflare_service.dart) para encerrar instâncias antigas do `cloudflared.exe` do Nous que tenham ficado abertas em segundo plano após fechamento abrupto, evitando conflito de rota (erro 502) com outro computador usando o mesmo token.
 - **Blindagem contra Perda Silenciosa de Vendas no SQLite (`pdv`, `test`):**
   - Isolada a gravação das coleções auxiliares (movimentos de estoque, ações, turnos de caixa, gastos, pagamentos, clientes e ponto) por meio de `SAVEPOINT` individuais em [lojas_persistencia_helper.dart](file:///d:/Nous/nous/lib/src/features/pdv/services/loja/lojas_persistencia_helper.dart), garantindo que nenhuma falha em tabela secundária cause rollback nos pedidos/vendas já gravados.
   - Adicionado alerta visual imediato na UI em [pdv_persistencia_alerta_helper.dart](file:///d:/Nous/nous/lib/src/features/pdv/providers/helpers/pdv_persistencia_alerta_helper.dart) (acionado por [pdv_provider.dart](file:///d:/Nous/nous/lib/src/features/pdv/providers/pdv_provider.dart)) caso ocorra falha total ou parcial ao gravar no SQLite, orientando o operador a exportar um Backup JSON antes de fechar o app.

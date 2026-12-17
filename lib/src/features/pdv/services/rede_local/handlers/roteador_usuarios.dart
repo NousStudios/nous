@@ -353,6 +353,28 @@ class RoteadorUsuarios {
           final lojasDoServidor = <Map<String, dynamic>>[];
           final idsLojasColetadas = <String>{};
 
+          Future<Map<String, dynamic>> prepararLojaResposta(Loja loja) async {
+            var lojaEnvio = loja;
+            try {
+              final recentes =
+                  await PedidosRepositorioLoja.carregarAtualizadosRecentemente(
+                loja.id,
+                desde: DateTime.now().subtract(const Duration(days: 30)),
+              );
+              if (recentes.isNotEmpty) {
+                final mapa = {for (final p in loja.pedidosLoja) p.id: p};
+                for (final p in recentes) {
+                  final atual = mapa[p.id];
+                  mapa[p.id] = atual == null
+                      ? p
+                      : ConsolidadorLojaLocal.mesclarDoisPedidos(atual, p);
+                }
+                lojaEnvio = loja.copyWith(pedidosLoja: mapa.values.toList());
+              }
+            } catch (_) {}
+            return LojasService.sanitizarCaminhosImagens(lojaEnvio).toJson();
+          }
+
           for (final r in referenciasLocais) {
             final l = await LojasService.carregarLojaPorId(r.lojaId);
             if (l != null) {
@@ -364,9 +386,7 @@ class RoteadorUsuarios {
               if (ehMembro || cpfDonoDigitos == cpf) {
                 referenciasValidas.add(r);
                 idsLojasColetadas.add(l.id);
-                lojasDoServidor.add(
-                  LojasService.sanitizarCaminhosImagens(l).toJson(),
-                );
+                lojasDoServidor.add(await prepararLojaResposta(l));
               } else {
                 await LojasService.removerReferencia(cpf, r.lojaId);
               }
@@ -378,9 +398,7 @@ class RoteadorUsuarios {
           final lojasProprias = await LojasService.carregar(cpf);
           for (final lp in lojasProprias) {
             if (idsLojasColetadas.add(lp.id)) {
-              lojasDoServidor.add(
-                LojasService.sanitizarCaminhosImagens(lp).toJson(),
-              );
+              lojasDoServidor.add(await prepararLojaResposta(lp));
             }
           }
 
@@ -407,9 +425,7 @@ class RoteadorUsuarios {
             final ehDono = ls.cpfDonoOriginal.replaceAll(RegExp(r'\D'), '') == cpf;
             if (ehMembro || ehDono) {
               if (idsLojasColetadas.add(ls.id)) {
-                lojasDoServidor.add(
-                  LojasService.sanitizarCaminhosImagens(ls).toJson(),
-                );
+                lojasDoServidor.add(await prepararLojaResposta(ls));
                 final novaRef = ReferenciaLoja(
                   lojaId: ls.id,
                   cpfDonoOriginal: ls.cpfDonoOriginal,

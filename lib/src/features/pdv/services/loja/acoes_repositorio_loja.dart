@@ -65,8 +65,9 @@ class AcoesRepositorioLoja {
     List<RegistroAcao> acoes,
   ) async {
     if (acoes.isEmpty) return;
+    final batch = txn.batch();
     for (final acao in acoes) {
-      await txn.insert(
+      batch.insert(
         'acoes_loja',
         {
           'id': acao.id,
@@ -77,6 +78,7 @@ class AcoesRepositorioLoja {
         conflictAlgorithm: ConflictAlgorithm.ignore,
       );
     }
+    await batch.commit(noResult: true);
   }
 
   static Future<void> excluirTodasDaLoja(

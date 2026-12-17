@@ -120,6 +120,7 @@ class _FinanceiroViewState extends State<FinanceiroView> {
         _movimentosPeriodoBanco = local.movimentos;
         _pagamentosPeriodoBanco = local.pagamentos;
         _gastosPeriodoBanco = local.gastos;
+        _turnosPeriodoBanco = local.turnos;
       });
 
       final mesclado = await FinanceiroAcoesHelper.buscarEMesclarRemoto(

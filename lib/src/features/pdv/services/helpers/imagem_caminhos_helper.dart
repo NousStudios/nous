@@ -19,16 +19,19 @@ class ImagemCaminhosHelper {
 
   static Directory? _diretorioBaseCache;
   static final Map<String, String?> _cacheResolucaoCaminhos = {};
+  static final Map<String, DateTime> _cachePositivoEm = {};
   static final Map<String, DateTime> _cacheNegativoCaminhos = {};
 
   /// Limpa o cache em memória de resolução de caminhos (todo ou para uma chave).
   static void invalidarCache([String? caminho]) {
     if (caminho == null) {
       _cacheResolucaoCaminhos.clear();
+      _cachePositivoEm.clear();
       _cacheNegativoCaminhos.clear();
     } else {
       final limpo = caminho.trim();
       _cacheResolucaoCaminhos.remove(limpo);
+      _cachePositivoEm.remove(limpo);
       _cacheNegativoCaminhos.remove(limpo);
     }
   }
@@ -150,15 +153,24 @@ class ImagemCaminhosHelper {
 
     if (_cacheResolucaoCaminhos.containsKey(limpo)) {
       final emCache = _cacheResolucaoCaminhos[limpo];
-      if (emCache != null && File(emCache).existsSync()) {
-        return emCache;
+      if (emCache != null) {
+        final cacheadoEm = _cachePositivoEm[limpo];
+        if (cacheadoEm != null &&
+            DateTime.now().difference(cacheadoEm).inSeconds < 15) {
+          return emCache;
+        }
+        if (File(emCache).existsSync()) {
+          _cachePositivoEm[limpo] = DateTime.now();
+          return emCache;
+        }
       }
       _cacheResolucaoCaminhos.remove(limpo);
+      _cachePositivoEm.remove(limpo);
     }
 
     final negativoEm = _cacheNegativoCaminhos[limpo];
     if (negativoEm != null &&
-        DateTime.now().difference(negativoEm).inSeconds < 5) {
+        DateTime.now().difference(negativoEm).inSeconds < 45) {
       return null;
     }
 
@@ -216,12 +228,20 @@ class ImagemCaminhosHelper {
     if (resolvido != null) {
       _cacheNegativoCaminhos.remove(limpo);
       if (_cacheResolucaoCaminhos.length > 500) {
-        _cacheResolucaoCaminhos.clear();
+        final antigas = _cacheResolucaoCaminhos.keys.take(100).toList();
+        for (final k in antigas) {
+          _cacheResolucaoCaminhos.remove(k);
+          _cachePositivoEm.remove(k);
+        }
       }
       _cacheResolucaoCaminhos[limpo] = resolvido;
+      _cachePositivoEm[limpo] = DateTime.now();
     } else {
       if (_cacheNegativoCaminhos.length > 500) {
-        _cacheNegativoCaminhos.clear();
+        final antigas = _cacheNegativoCaminhos.keys.take(100).toList();
+        for (final k in antigas) {
+          _cacheNegativoCaminhos.remove(k);
+        }
       }
       _cacheNegativoCaminhos[limpo] = DateTime.now();
     }
