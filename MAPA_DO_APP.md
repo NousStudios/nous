@@ -10,7 +10,7 @@ Este documento descreve o Nous **por tela**: Tela → Container → Botão → o
 ## Mapa Rápido de Reatividade, Persistência e Ponteiros (para economia de buscas)
 | Domínio | Fonte Reativa / Notifier | Persistência Local & Outbox | Handshake / Sync Principal |
 |---|---|---|---|
-| **PDV / Lojas / Estoque / Mesas** | `PdvProvider` (`context.watch`) | SQLite (`lojas`, `pedidos`, `turnos_caixa`, `lojas_excluidas_nous`, `outbox_eventos` via `OutboxPdvService`) | `ServidorRedeLocal`, `ClienteRedeLocal`, `ConsolidadorLojaLocal`, `SincronizadorEstadoLoja` |
+| **PDV / Lojas / Estoque / Mesas** | `PdvProvider` (`context.watch`), `PdvPersistenciaAlertaHelper` | SQLite (`lojas`, `pedidos`, `turnos_caixa`, `lojas_excluidas_nous`, `outbox_eventos` via `OutboxPdvService`, `LojasPersistenciaHelper` com `SAVEPOINT`) | `ServidorRedeLocal`, `ClienteRedeLocal`, `ConsolidadorLojaLocal`, `SincronizadorEstadoLoja` |
 | **Conta / Perfil / Preferências** | `AuthProvider` (`context.watch`), `ThemeController` | SQLite (`contas_usuarios`, `preferencias_usuario` via `PreferenciasSoberanasService`, `validacoes_identidade`) + `SharedPreferences` (hardware/login) | `ContasNousService`, `SincronizadorPreferenciasRede`, `GerenciadorWsClienteHelper` |
 | **Timeline / Posts / Stories / Player** | `TimelineService.alteracoesTimelineNotifier` | SQLite (`publicacoes_sociais`, `stories_sociais`, `outbox_midias` via `OutboxMidiaService`) | `TimelineSyncRepositorio`, `TimelineSyncService` |
 | **Chat / Salas / Participantes** | `ChatService.alteracoesChatNotifier` | SQLite (`conversas_chat`, `mensagens_chat`, `outbox_eventos_chat` via `ChatOutboxERecibosService`) | `ChatProcessadorRedeService`, `SincronizadorChatBalcao` |

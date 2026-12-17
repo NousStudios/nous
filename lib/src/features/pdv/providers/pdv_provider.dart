@@ -28,10 +28,12 @@ import 'package:nous/src/features/pdv/providers/helpers/pdv_membros_cargos_helpe
 import 'package:nous/src/features/pdv/providers/helpers/pdv_operacoes_financeiras_mixin.dart';
 import 'package:nous/src/features/pdv/providers/helpers/pdv_operacoes_pedidos_helper.dart';
 import 'package:nous/src/features/pdv/providers/helpers/pdv_permissoes_helper.dart';
+import 'package:nous/src/features/pdv/providers/helpers/pdv_persistencia_alerta_helper.dart';
 import 'package:nous/src/features/pdv/providers/helpers/pdv_sessao_rede_helper.dart';
 import 'package:nous/src/features/pdv/providers/helpers/pdv_sincronizacao_dados_helper.dart';
 import 'package:nous/src/features/pdv/services/loja/consolidador_loja_local.dart';
 import 'package:nous/src/features/pdv/services/loja/lojas_excluidas_service.dart';
+import 'package:nous/src/features/pdv/services/loja/lojas_persistencia_helper.dart';
 import 'package:nous/src/features/pdv/services/loja/movimentos_repositorio_loja.dart';
 import 'package:nous/src/features/pdv/services/lojas_service.dart';
 
@@ -273,15 +275,26 @@ class PdvProvider extends ChangeNotifier
   final Map<String, Future<void>> _filasMutacaoPorLoja = {};
 
   Future<void> _salvarLojaNoCofreCorreto(Loja loja) async {
-    final lojaSalva =
-        await PdvLojasCofreHelper.salvarLojaNoCofreCorreto(loja, _cpfAtual);
-    if (lojaSalva == null) return;
-    final indice = _lojas.indexWhere((l) => l.id == lojaSalva.id);
+    final Loja? lojaSalva;
+    try {
+      lojaSalva =
+          await PdvLojasCofreHelper.salvarLojaNoCofreCorreto(loja, _cpfAtual);
+    } catch (e, st) {
+      PdvPersistenciaAlertaHelper.notificarFalhaTotal(loja.nome, e, st);
+      rethrow;
+    }
+    final errosParciais = LojasPersistenciaHelper.consumirErrosParciais(loja.id);
+    if (errosParciais.isNotEmpty) {
+      PdvPersistenciaAlertaHelper.notificarFalhaParcial(loja.nome, errosParciais);
+    }
+    final salva = lojaSalva;
+    if (salva == null) return;
+    final indice = _lojas.indexWhere((l) => l.id == salva.id);
     if (indice == -1) return;
     final atualMemoria = _lojas[indice];
     final protegidos = ConsolidadorLojaLocal.protegerPedidosNaoMesclados(
       novos: atualMemoria.pedidosLoja,
-      locais: lojaSalva.pedidosLoja,
+      locais: salva.pedidosLoja,
     );
     var alterou = false;
     for (var i = 0; i < protegidos.length; i++) {

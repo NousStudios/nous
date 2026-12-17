@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:nous/src/core/services/banco_dados_service.dart';
+import 'package:nous/src/core/services/log_diagnostico_service.dart';
 import 'package:nous/src/features/pdv/models/movimento_estoque.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -25,7 +27,14 @@ class MovimentosRepositorioLoja {
         );
       }
       _colunasVerificadas = true;
-    } catch (_) {}
+    } catch (e, st) {
+      unawaited(
+        LogDiagnosticoService.registrar(
+          'DB_MIGRACAO',
+          'Falha ao garantir colunas de movimentos_estoque: $e | $st',
+        ),
+      );
+    }
   }
 
   static Future<List<MovimentoEstoque>> carregarParaMemoria(

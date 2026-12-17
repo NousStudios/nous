@@ -22,6 +22,7 @@ import 'package:nous/src/features/pdv/services/loja/consolidador_loja_local.dart
 import 'package:nous/src/features/pdv/services/loja/gastos_diarios_repositorio_loja.dart';
 import 'package:nous/src/features/pdv/services/loja/lojas_ciclo_vida_helper.dart';
 import 'package:nous/src/features/pdv/services/loja/lojas_excluidas_service.dart';
+import 'package:nous/src/features/pdv/services/loja/lojas_persistencia_helper.dart';
 import 'package:nous/src/features/pdv/services/loja/lojas_protecao_colecoes_helper.dart';
 import 'package:nous/src/features/pdv/services/loja/movimentos_repositorio_loja.dart';
 import 'package:nous/src/features/pdv/services/loja/pagamentos_repositorio_loja.dart';
@@ -154,46 +155,13 @@ class LojasService {
     DatabaseExecutor txn,
     Loja lojaBruta,
     String cpfDono,
-  ) async {
-    final loja = sanitizarCaminhosImagens(lojaBruta);
-    final lojaBaseMap = loja.toJson(incluirColecoesExtraidas: false);
-
-    await txn.insert(
-      'lojas',
-      {
-        'id': loja.id,
-        'cpf_dono': cpfDono,
-        'nome': loja.nome,
-        'dados_json': jsonEncode(lojaBaseMap),
-      },
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
-
-    await PedidosRepositorioLoja.salvarLote(txn, loja.id, loja.pedidosLoja);
-    await MovimentosRepositorioLoja.salvarLote(
-      txn,
-      loja.id,
-      loja.movimentosEstoque,
-    );
-    await PagamentosRepositorioLoja.salvarLote(
-      txn,
-      loja.id,
-      loja.pagamentosFuncionarios,
-    );
-    await TurnosRepositorioLoja.salvarLote(txn, loja.id, loja.turnosCaixa);
-    await AcoesRepositorioLoja.salvarLote(txn, loja.id, loja.acoes);
-    await GastosDiariosRepositorioLoja.salvarLote(
-      txn,
-      loja.id,
-      loja.gastosDiarios,
-    );
-    await ClientesRepositorioLoja.salvarLote(txn, loja.id, loja.clientesLoja);
-    await RegistrosPontoRepositorioLoja.salvarLote(
-      txn,
-      loja.id,
-      loja.registrosPonto,
-    );
-  }
+  ) =>
+      LojasPersistenciaHelper.persistirLojaBaseEColecoes(
+        txn,
+        lojaBruta,
+        cpfDono,
+        sanitizarCaminhosImagens: sanitizarCaminhosImagens,
+      );
 
   static Future<List<Loja>> carregar(
     String cpf, {

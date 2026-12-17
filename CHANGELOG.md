@@ -2,6 +2,13 @@
 
 Uma linha por mudança, da mais recente para a mais antiga. O agente deve acrescentar aqui o que fez em cada ciclo (versão do `pubspec.yaml` + o que mudou). Este arquivo guarda **histórico**; a descrição atual do app fica em `MAPA_DO_APP.md`.
 
+## v1.2.9 (build 211) — 17/12/2026
+
+- **Blindagem contra Perda Silenciosa de Vendas no SQLite (`pdv`, `test`):**
+  - Isolada a gravação das coleções auxiliares (movimentos de estoque, ações, turnos de caixa, gastos, pagamentos, clientes e ponto) por meio de `SAVEPOINT` individuais em [lojas_persistencia_helper.dart](file:///d:/Nous/nous/lib/src/features/pdv/services/loja/lojas_persistencia_helper.dart), garantindo que nenhuma falha em tabela secundária cause rollback nos pedidos/vendas já gravados.
+  - Adicionado alerta visual imediato na UI em [pdv_persistencia_alerta_helper.dart](file:///d:/Nous/nous/lib/src/features/pdv/providers/helpers/pdv_persistencia_alerta_helper.dart) (acionado por [pdv_provider.dart](file:///d:/Nous/nous/lib/src/features/pdv/providers/pdv_provider.dart)) caso ocorra falha total ou parcial ao gravar no SQLite, orientando o operador a exportar um Backup JSON antes de fechar o app.
+  - Registradas eventuais falhas de migração de `movimentos_estoque` no log de diagnóstico em [movimentos_repositorio_loja.dart](file:///d:/Nous/nous/lib/src/features/pdv/services/loja/movimentos_repositorio_loja.dart) e adicionado teste automatizado em [persistencia_pedidos_savepoint_test.dart](file:///d:/Nous/nous/test/persistencia_pedidos_savepoint_test.dart).
+
 ## v1.2.8 (build 210) — 17/12/2026
 
 - **Domínio Fixo e Token Cloudflare Isolados por Loja (`pdv`, `docs`):**
