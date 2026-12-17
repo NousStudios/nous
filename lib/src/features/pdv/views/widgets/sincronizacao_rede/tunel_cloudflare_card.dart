@@ -35,8 +35,18 @@ class _TunelCloudflareCardState extends State<TunelCloudflareCard> {
     _carregarConfig();
   }
 
+  @override
+  void didUpdateWidget(covariant TunelCloudflareCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.lojaAtiva?.id != widget.lojaAtiva?.id) {
+      _carregarConfig();
+    }
+  }
+
   Future<void> _carregarConfig() async {
-    final cfg = await _tunel.carregarConfiguracao();
+    final cfg = await _tunel.carregarConfiguracao(
+      lojaId: widget.lojaAtiva?.id,
+    );
     if (!mounted) return;
     setState(() {
       _tokenFixo = cfg.token;
@@ -97,7 +107,7 @@ class _TunelCloudflareCardState extends State<TunelCloudflareCard> {
                     color: widget.theme.textColor,
                   ),
                   decoration: InputDecoration(
-                    labelText: 'Domínio Fixo (ex: https://cardapio.sualoja.com)',
+                    labelText: 'Domínio Fixo (ex: https://providence.nousstudios.com.br)',
                     labelStyle: widget.theme.getTextStyle(
                       fontSize: 12,
                       color: widget.theme.secondaryTextColor,
@@ -173,6 +183,7 @@ class _TunelCloudflareCardState extends State<TunelCloudflareCard> {
 
     if (salvou == true) {
       await _tunel.salvarConfiguracao(
+        lojaId: widget.lojaAtiva?.id,
         token: tokenCtrl.text,
         dominioFixo: dominioCtrl.text,
       );

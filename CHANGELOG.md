@@ -2,6 +2,12 @@
 
 Uma linha por mudança, da mais recente para a mais antiga. O agente deve acrescentar aqui o que fez em cada ciclo (versão do `pubspec.yaml` + o que mudou). Este arquivo guarda **histórico**; a descrição atual do app fica em `MAPA_DO_APP.md`.
 
+## v1.2.8 (build 210) — 17/12/2026
+
+- **Domínio Fixo e Token Cloudflare Isolados por Loja (`pdv`, `docs`):**
+  - Isolada a persistência de `dominioFixo` e `token` por `lojaId` em [tunel_cloudflare_service.dart](file:///d:/Nous/nous/lib/src/features/pdv/services/rede_local/tunel_cloudflare_service.dart) e [tunel_cloudflare_card.dart](file:///d:/Nous/nous/lib/src/features/pdv/views/widgets/sincronizacao_rede/tunel_cloudflare_card.dart), permitindo que cada perfil profissional tenha seu próprio subdomínio e token sem sobrescrever outras lojas.
+  - Adicionada limpeza automática de sufixos `/catalogo` ou `/cardapio` ao salvar o **Domínio Fixo**, e documentado o passo a passo completo da Cloudflare Zero Trust em [rede-local.md](file:///d:/Nous/nous/docs/rede-local.md).
+
 ## v1.2.7 (build 209) — 16/12/2026
 
 - **Catálogo Web (Cabeçalho, Perfil, Logo Fullscreen, Destaques e Rodapé) (`pdv`):**

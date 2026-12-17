@@ -141,8 +141,26 @@ Para evitar pontos cegos entre dispositivos, todo dado persistido no Nous perten
 
 ## 11. Túnel Público Cloudflare Integrado (Windows)
 
-- `TunelCloudflareService` (`lib/src/features/pdv/services/rede_local/tunel_cloudflare_service.dart`) permite que o próprio computador Windows do balcão exponha seu servidor HTTP/WebSocket e o Cardápio Web (`/` e `/cardapio`) na internet sem instalação manual externa.
+- `TunelCloudflareService` (`lib/src/features/pdv/services/rede_local/tunel_cloudflare_service.dart`) permite que o próprio computador Windows do balcão exponha seu servidor HTTP/WebSocket e o Catálogo Web (`/`, `/catalogo` e `/cardapio`) na internet sem instalação manual externa.
 - Na primeira ativação, o serviço baixa `cloudflared-windows-amd64.exe` de forma atômica (`.tmp` → `cloudflared.exe`) em `%APPDATA%\Nous\bin\` (fora do repositório Git).
-- Suporta **Quick Tunnel** (gratuito, sem conta, gera `https://*.trycloudflare.com` por sessão) e **Token Fixo opcional** (`SharedPreferences`, para domínio próprio permanente).
+- Suporta **Quick Tunnel** (gratuito, sem conta, gera `https://*.trycloudflare.com` por sessão) e **Token/Domínio Fixo por Loja** (`SharedPreferences` isolado por `lojaId` em `nous_cloudflare_tunnel_token_<lojaId>` e `nous_cloudflare_dominio_fixo_<lojaId>`).
+- `TunelCloudflareService.normalizarDominioFixo` remove `/catalogo` ou `/cardapio` finais se o usuário colar o caminho completo no campo **Domínio Fixo**, evitando duplicação ao gerar o link pelo botão **Catálogo Web** (`<dominio>/catalogo`).
+- `TunelCloudflareService.extrairTokenCloudflare` aceita tanto o token puro `eyJ...` quanto o comando completo copiado do painel da Cloudflare (`cloudflared.exe service install eyJ...`).
 - O processo `cloudflared.exe` é encerrado automaticamente quando `ServidorRedeLocal.parar()` é chamado.
 - No Android, o app atua como cliente conectado ao túnel ou servidor na rede Wi-Fi local (não hospeda o binário `cloudflared` por restrições de execução/ciclo de vida do sistema móvel).
+
+### Passo a passo para criar um novo Domínio Fixo de Loja na Cloudflare (`nousstudios.com.br`)
+
+1. No painel da Cloudflare, abra **Zero Trust** (menu lateral esquerdo) → **Networks** → **Connectors** (ou **Tunnels**) → **Create a tunnel** → **Cloudflared**.
+2. Dê o nome da loja (ex.: `providence`, `laricas`) e salve.
+3. Na tela do túnel, copie o **Token** (`eyJ...` ou o comando `cloudflared.exe service install eyJ...`).
+4. Na aba **Published application routes** (ou **Public Hostname**) → **Add published application**:
+   - **Subdomain:** nome da loja (ex.: `providence`)
+   - **Domain:** `nousstudios.com.br`
+   - **Path:** *(deixar em branco)*
+   - **Service Type:** **`HTTP`** *(obrigatório: não usar HTTPS, pois o servidor local do Nous na porta 8080 fala HTTP e a Cloudflare fornece o HTTPS na borda)*
+   - **Service URL:** `127.0.0.1:8080`
+5. No Nous (PC Windows da loja), dentro do perfil da loja desejada, abra **Sincronização em Rede** (ou **Ajustes do Perfil**) → **Usar Domínio Fixo (Opcional)**:
+   - **Domínio Fixo:** `https://<subdominio>.nousstudios.com.br` (sem `/catalogo` no final)
+   - **Token:** cole o token copiado e clique em **Salvar**.
+6. Ligue **Servidor Balcão** + **Link Público (Cloudflare)** e clique em **Catálogo Web** para copiar `https://<subdominio>.nousstudios.com.br/catalogo`.

@@ -28,6 +28,18 @@ void main() {
         TunelCloudflareService.normalizarDominioFixo('https://loja.com///'),
         'https://loja.com',
       );
+      expect(
+        TunelCloudflareService.normalizarDominioFixo(
+          'https://providence.nousstudios.com.br/catalogo/',
+        ),
+        'https://providence.nousstudios.com.br',
+      );
+      expect(
+        TunelCloudflareService.normalizarDominioFixo(
+          'https://providence.nousstudios.com.br/cardapio',
+        ),
+        'https://providence.nousstudios.com.br',
+      );
       expect(TunelCloudflareService.normalizarDominioFixo('   '), '');
     });
 
@@ -49,22 +61,32 @@ void main() {
       );
     });
 
-    test('salvarConfiguracao e carregarConfiguracao persistem e limpam dados', () async {
+    test('salvarConfiguracao e carregarConfiguracao isolam por lojaId e limpam dados', () async {
       SharedPreferences.setMockInitialValues({});
       final srv = TunelCloudflareService.instancia;
 
       await srv.salvarConfiguracao(
-        token: 'abc123token',
-        dominioFixo: 'providence.com.br/',
+        lojaId: 'loja_a',
+        token: 'abc123tokenA',
+        dominioFixo: 'providence.nousstudios.com.br/cardapio',
       );
-      var cfg = await srv.carregarConfiguracao();
-      expect(cfg.token, 'abc123token');
-      expect(cfg.dominioFixo, 'https://providence.com.br');
+      await srv.salvarConfiguracao(
+        lojaId: 'loja_b',
+        token: 'xyz999tokenB',
+        dominioFixo: 'laricas.nousstudios.com.br',
+      );
 
-      await srv.salvarConfiguracao(token: '', dominioFixo: '');
-      cfg = await srv.carregarConfiguracao();
-      expect(cfg.token, '');
-      expect(cfg.dominioFixo, '');
+      var cfgA = await srv.carregarConfiguracao(lojaId: 'loja_a');
+      final cfgB = await srv.carregarConfiguracao(lojaId: 'loja_b');
+      expect(cfgA.token, 'abc123tokenA');
+      expect(cfgA.dominioFixo, 'https://providence.nousstudios.com.br');
+      expect(cfgB.token, 'xyz999tokenB');
+      expect(cfgB.dominioFixo, 'https://laricas.nousstudios.com.br');
+
+      await srv.salvarConfiguracao(lojaId: 'loja_a', token: '', dominioFixo: '');
+      cfgA = await srv.carregarConfiguracao(lojaId: 'loja_a');
+      expect(cfgA.token, '');
+      expect(cfgA.dominioFixo, '');
     });
   });
 }

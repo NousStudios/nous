@@ -56,7 +56,8 @@ class TunelCloudflareService {
     return match?.group(0);
   }
 
-  /// Normaliza um domínio fixo informado pelo usuário para uso em links HTTPS.
+  /// Normaliza um domínio fixo informado pelo usuário para uso em links HTTPS,
+  /// removendo `/catalogo` ou `/cardapio` finais para evitar duplicação.
   static String normalizarDominioFixo(String raw) {
     var texto = raw.trim();
     if (texto.isEmpty) return '';
@@ -65,6 +66,11 @@ class TunelCloudflareService {
     }
     while (texto.endsWith('/')) {
       texto = texto.substring(0, texto.length - 1);
+    }
+    for (final sufixo in ['/catalogo', '/cardapio']) {
+      if (texto.toLowerCase().endsWith(sufixo)) {
+        texto = texto.substring(0, texto.length - sufixo.length);
+      }
     }
     return texto;
   }
@@ -90,32 +96,47 @@ class TunelCloudflareService {
     return !RegExp(r'\s').hasMatch(limpo);
   }
 
-  /// Carrega token e domínio fixo salvos localmente.
-  Future<({String token, String dominioFixo})> carregarConfiguracao() async {
+  static String _chaveToken(String? lojaId) {
+    final id = (lojaId ?? '').trim();
+    return id.isEmpty ? _prefTokenKey : '${_prefTokenKey}_$id';
+  }
+
+  static String _chaveDominio(String? lojaId) {
+    final id = (lojaId ?? '').trim();
+    return id.isEmpty ? _prefDominioFixoKey : '${_prefDominioFixoKey}_$id';
+  }
+
+  /// Carrega token e domínio fixo salvos localmente (isolados por [lojaId]).
+  Future<({String token, String dominioFixo})> carregarConfiguracao({
+    String? lojaId,
+  }) async {
     final prefs = await SharedPreferences.getInstance();
     return (
-      token: prefs.getString(_prefTokenKey) ?? '',
-      dominioFixo: prefs.getString(_prefDominioFixoKey) ?? '',
+      token: prefs.getString(_chaveToken(lojaId)) ?? '',
+      dominioFixo: prefs.getString(_chaveDominio(lojaId)) ?? '',
     );
   }
 
-  /// Salva token e domínio fixo opcionais para túneis permanentes.
+  /// Salva token e domínio fixo opcionais para túneis permanentes (por [lojaId]).
   Future<void> salvarConfiguracao({
+    String? lojaId,
     required String token,
     required String dominioFixo,
   }) async {
     final prefs = await SharedPreferences.getInstance();
     final tokenLimpo = extrairTokenCloudflare(token);
     final dominioLimpo = normalizarDominioFixo(dominioFixo);
+    final chaveT = _chaveToken(lojaId);
+    final chaveD = _chaveDominio(lojaId);
     if (tokenLimpo.isEmpty) {
-      await prefs.remove(_prefTokenKey);
+      await prefs.remove(chaveT);
     } else {
-      await prefs.setString(_prefTokenKey, tokenLimpo);
+      await prefs.setString(chaveT, tokenLimpo);
     }
     if (dominioLimpo.isEmpty) {
-      await prefs.remove(_prefDominioFixoKey);
+      await prefs.remove(chaveD);
     } else {
-      await prefs.setString(_prefDominioFixoKey, dominioLimpo);
+      await prefs.setString(chaveD, dominioLimpo);
     }
   }
 
