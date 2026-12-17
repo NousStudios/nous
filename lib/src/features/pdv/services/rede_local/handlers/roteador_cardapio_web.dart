@@ -75,7 +75,8 @@ class RoteadorCardapioWeb {
     final path = request.uri.path;
     final method = request.method;
 
-    if ((path == '/' || path == '/cardapio') && method == 'GET') {
+    if ((path == '/' || path == '/catalogo' || path == '/cardapio') &&
+        method == 'GET') {
       request.response.statusCode = HttpStatus.ok;
       request.response.headers.contentType = ContentType.html;
       request.response.write(CardapioWebHtmlTemplate.html);

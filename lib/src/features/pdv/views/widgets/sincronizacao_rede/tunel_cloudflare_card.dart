@@ -337,7 +337,7 @@ class _TunelCloudflareCardState extends State<TunelCloudflareCard> {
                         ),
                       );
                     }
-                    final linkCardapio = '$url/cardapio';
+                    final linkCardapio = '$url/catalogo';
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [

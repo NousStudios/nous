@@ -237,7 +237,7 @@ class ServidorBalcaoWidget extends StatelessWidget {
                       OutlinedButton.icon(
                         onPressed: () {
                           final urlLocal =
-                              'http://${servidor.ipServidor}:${servidor.porta}/cardapio';
+                              'http://${servidor.ipServidor}:${servidor.porta}/catalogo';
                           Clipboard.setData(ClipboardData(text: urlLocal));
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(

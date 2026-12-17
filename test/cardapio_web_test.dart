@@ -113,6 +113,11 @@ void main() {
       expect(html, contains('linktr.ee/nous72'));
       expect(html, contains('Destaques'));
 
+      final reqCatHtml = await client.getUrl(Uri.parse('http://127.0.0.1:$porta/catalogo'));
+      final respCatHtml = await reqCatHtml.close();
+      expect(respCatHtml.statusCode, HttpStatus.ok);
+      await respCatHtml.drain();
+
       final reqCat = await client.getUrl(Uri.parse('http://127.0.0.1:$porta/api/web/catalogo'));
       final respCat = await reqCat.close();
       expect(respCat.statusCode, HttpStatus.ok);

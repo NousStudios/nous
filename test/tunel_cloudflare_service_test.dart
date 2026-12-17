@@ -41,6 +41,12 @@ void main() {
         TunelCloudflareService.validarTokenCloudflare('eyJhIjoiMTIzIn0='),
         isTrue,
       );
+      expect(
+        TunelCloudflareService.extrairTokenCloudflare(
+          'cloudflared.exe service install eyJhIjoiMTIzNDU2Nzg5MDEyMzQ1Njc4OTAxMiJ9',
+        ),
+        'eyJhIjoiMTIzNDU2Nzg5MDEyMzQ1Njc4OTAxMiJ9',
+      );
     });
 
     test('salvarConfiguracao e carregarConfiguracao persistem e limpam dados', () async {

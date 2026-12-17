@@ -69,9 +69,23 @@ class TunelCloudflareService {
     return texto;
   }
 
+  /// Extrai o token `eyJ...` mesmo se o usuário colar o comando completo
+  /// copiado do painel da Cloudflare (ex.: `cloudflared.exe service install eyJ...`).
+  static String extrairTokenCloudflare(String raw) {
+    final limpo = raw.trim();
+    if (limpo.isEmpty) return '';
+    final partes = limpo.split(RegExp(r'\s+'));
+    for (final parte in partes.reversed) {
+      if (parte.startsWith('eyJ') && parte.length > 20) {
+        return parte;
+      }
+    }
+    return limpo;
+  }
+
   /// Valida formato básico de token Cloudflare (sem espaços ou quebras de linha).
   static bool validarTokenCloudflare(String token) {
-    final limpo = token.trim();
+    final limpo = extrairTokenCloudflare(token);
     if (limpo.isEmpty) return false;
     return !RegExp(r'\s').hasMatch(limpo);
   }
@@ -91,7 +105,7 @@ class TunelCloudflareService {
     required String dominioFixo,
   }) async {
     final prefs = await SharedPreferences.getInstance();
-    final tokenLimpo = token.trim();
+    final tokenLimpo = extrairTokenCloudflare(token);
     final dominioLimpo = normalizarDominioFixo(dominioFixo);
     if (tokenLimpo.isEmpty) {
       await prefs.remove(_prefTokenKey);
@@ -145,7 +159,7 @@ class TunelCloudflareService {
     urlPublica.value = null;
     dnsPronto.value = false;
 
-    final token = (tokenFixo ?? '').trim();
+    final token = extrairTokenCloudflare(tokenFixo ?? '');
     final dominio = normalizarDominioFixo(dominioFixo ?? '');
     final usarTokenFixo = token.isNotEmpty;
 
@@ -385,12 +399,13 @@ class TunelCloudflareService {
         .listen(processarLinha);
 
     proc.exitCode.then((codigo) {
-      if (_encerrandoIntencionalmente) return;
+      if (_encerrandoIntencionalmente || _processo != proc) return;
       if (_aguardandoUrl != null && !_aguardandoUrl!.isCompleted) {
         _aguardandoUrl!.complete(null);
       }
       _processo = null;
       urlPublica.value = null;
+      dnsPronto.value = false;
       erroMensagem.value =
           'O túnel Cloudflare foi encerrado (código $codigo).';
       estado.value = EstadoTunelCloudflare.erro;
