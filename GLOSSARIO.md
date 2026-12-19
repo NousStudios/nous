@@ -30,7 +30,8 @@ Dicas:
 | **Container** | Um quadro/bloco dentro de uma tela, com título e conteúdo (ex.: "Usuários Participantes"). |
 | **Card** | Um quadrinho que representa uma coisa (um produto, uma conta). |
 | **Barra** | Uma linha de lista (um membro, um cliente, um pedido). |
-| **Aba** | Uma "página" dentro de uma tela, escolhida por botões no topo ou lateral (Dados, Ajustes do Perfil, Loja, Gestão). |
+| **Aba** | Uma "página" dentro de uma tela, escolhida por botões no topo ou lateral (ex.: Dados, Ajustes do Perfil, Loja, Gestão, Cursos, Educação, Agendas/Saúde). |
+| **Barra flutuante (5 slots)** | Navegação inferior com 5 ícones duplos que alternam entre os módulos principais (Compras/Perfis, Perfil/Mensagens, Busca e Mapa/Player Universal, Descoberta/Amigos, Ágora/Autogestão). |
 | **Barra superior (AppBar)** | Faixa no topo com título, sino de notificações, atualização e engrenagem. |
 | **Barra lateral (Sidebar)** | Menu fixo à esquerda no layout desktop expandido. |
 | **Sino** | O botão de Notificações. |
@@ -47,7 +48,7 @@ Dicas:
 
 | Termo | O que é |
 |---|---|
-| **Loja / Perfil profissional** | Um negócio cadastrado. Tipos: Loja Padrão, Restaurante, Fretes e Viagens. |
+| **Loja / Perfil profissional** | Um negócio, projeto ou espaço cadastrado. Hoje existem **6 tipos**: `Loja Padrão`, `Restaurante`, `Fretes e Viagens`, `Educação / Professor`, `Saúde / Clínica` e `Serviço Público / Coletivo`. |
 | **Dono, Sócio, Administrador, Funcionário** | Papéis de quem participa da loja. Dono e Sócio são os fundadores e têm poder igual. |
 | **Cargo** | Papel personalizado criado pela loja (estilo Discord), com permissões escolhidas. |
 | **Cofre** | Onde os dados de uma loja ficam guardados, ligado ao CPF do dono original. |
@@ -74,6 +75,16 @@ Dicas:
 | **Fila de Saída (Outbox)** | Mensagens enviadas sem sinal ficam salvas no aparelho e são transmitidas sozinhas ao reconectar. |
 | **Confirmação em 4 Estágios** | Relógio (pendente), 1 check cinza (enviada), 2 checks cinzas (entregue) e 2 checks azuis (lida). |
 | **Fixação de Conversas** | Manter conversas importantes no topo da lista com um alfinete discreto. |
+| **Ágora** | Espaço de democracia direta para votar e justificar votos em projetos comunitários e propostas. |
+| **Pastas Sociais** | Agrupamentos temáticos de serviços públicos e iniciativas comunitárias com orçamento transparente. |
+| **Trindade Dialética** | Modelo dos Serviços Públicos que separa os papéis de *Solicitante ↔ Prestador ↔ Gerência*. |
+| **Timeline de Cargos** | Feed específico de atuação em cargos públicos e comunitários vinculados ao CPF ou perfil profissional. |
+| **Catálogo Web (`/catalogo`)** | Página pública servida pela própria loja (via rede local ou túnel Cloudflare) para clientes fazerem pedidos pelo navegador. |
+| **Túnel Cloudflare (`cloudflared`)** | Conexão de 1 clique que publica o Catálogo Web da loja em um endereço público HTTPS, com domínio e token isolados por loja. |
+| **Faixa de Frete por km** | Tabela de valores de entrega calculada automaticamente pela distância em quilômetros. |
+| **Leitor PDF PPS (RSVP)** | Modo de leitura rápida palavra por palavra em PDF, alternável com o Modo Tradicional paginado. |
+| **E2EE / Ed25519 / Cofre Nativo** | Criptografia ponta a ponta, assinatura digital de mensagens na rede e proteção das chaves no cofre seguro do próprio aparelho (Android Keystore / Windows DPAPI). |
+| **Segundo plano (Android)** | Serviço que mantém a conexão com o balcão viva no celular mesmo com a tela apagada. |
 
 ## Termos de programação
 

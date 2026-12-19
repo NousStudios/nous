@@ -407,4 +407,110 @@ class TransferenciaArquivosRede {
 
     return caminhoLimpo;
   }
+
+  /// Baixa um anexo/documento remoto (ex.: PDF de bibliografia) do servidor da rede local,
+  /// preservando o nome e extensão originais em `anexos/<subpasta>/`.
+  Future<String> baixarAnexoRemoto({
+    required String caminhoRemoto,
+    String subpasta = 'bibliografia',
+    String? ipServidor,
+    int? portaServidor,
+  }) async {
+    String? ip = ipServidor;
+    int? porta = portaServidor;
+
+    if (ip == null) {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        ip = prefs.getString('nous_ultimo_ip_balcao');
+        porta = prefs.getInt('nous_ultima_porta_balcao') ??
+            ServidorRedeLocal.portaPadraoHttp;
+      } catch (_) {}
+    }
+
+    if (ip == null || porta == null) return '';
+    final caminhoLimpo = caminhoRemoto.trim();
+    if (caminhoLimpo.isEmpty) return '';
+
+    final resolvido = ImagemService.resolverCaminhoExistente(caminhoLimpo);
+    if (resolvido != null && File(resolvido).existsSync()) {
+      return resolvido;
+    }
+
+    try {
+      final dirBase = await ImagemService.obterDiretorioBase();
+      final pasta = Directory('${dirBase.path}/anexos/$subpasta');
+      if (!await pasta.exists()) {
+        await pasta.create(recursive: true);
+      }
+
+      final caminhoNormalizado = caminhoLimpo.replaceAll('\\', '/');
+      final nomeArquivo = p.basename(caminhoNormalizado);
+      if (nomeArquivo.isEmpty) return '';
+
+      final arquivoLocal = File('${pasta.path}/$nomeArquivo');
+      if (arquivoLocal.existsSync() && arquivoLocal.lengthSync() > 0) {
+        return arquivoLocal.path;
+      }
+
+      final chaveCooldown = 'anexo|$subpasta|$caminhoNormalizado';
+      if (_estaEmCooldown404(chaveCooldown)) {
+        return '';
+      }
+
+      HttpClient? clienteHttp;
+      try {
+        clienteHttp =
+            HttpClient()..connectionTimeout = const Duration(seconds: 12);
+        final uri = ResolvedorUrlRede.montarUriHttp(
+          hostOuIp: ip,
+          porta: porta,
+          path: '/api/imagem',
+          queryParameters: {'caminho': caminhoLimpo},
+        );
+        final req = await clienteHttp
+            .getUrl(uri)
+            .timeout(const Duration(seconds: 12));
+        final resp = await req.close().timeout(const Duration(seconds: 20));
+
+        if (resp.statusCode == HttpStatus.notFound) {
+          _registrarCooldown404(chaveCooldown);
+        } else if (resp.statusCode == HttpStatus.ok) {
+          final arquivoTmp = File(
+            '${arquivoLocal.path}.tmp_${DateTime.now().microsecondsSinceEpoch}',
+          );
+          final sink = arquivoTmp.openWrite();
+          try {
+            await resp.pipe(sink).timeout(const Duration(seconds: 60));
+          } catch (_) {
+            try {
+              await sink.close();
+            } catch (_) {}
+            try {
+              if (await arquivoTmp.exists()) await arquivoTmp.delete();
+            } catch (_) {}
+            rethrow;
+          }
+
+          if (await arquivoTmp.exists() && arquivoTmp.lengthSync() > 0) {
+            if (await arquivoLocal.exists()) {
+              await arquivoLocal.delete();
+            }
+            await arquivoTmp.rename(arquivoLocal.path);
+            return arquivoLocal.path;
+          } else {
+            try {
+              if (await arquivoTmp.exists()) await arquivoTmp.delete();
+            } catch (_) {}
+          }
+        }
+      } finally {
+        clienteHttp?.close(force: true);
+      }
+    } catch (e) {
+      debugPrint('[TransferenciaArquivosRede] Erro ao baixar anexo remoto: $e');
+    }
+
+    return '';
+  }
 }

@@ -12,7 +12,7 @@
 
 <img src="https://raw.githubusercontent.com/lipis/flag-icons/main/flags/4x3/br.svg" alt="Brasil" width="20" /> An open-source Brazilian SuperApp for commercial and social self-management — built on Brazilian Platformism 🏴‍☠️
 
-🔗 **Links:** [linktr.ee/nous72](https://linktr.ee/nous72)
+🔗 **Links:** [linktr.ee/nous72](https://linktr.ee/nous72) · **Versão atual:** `v1.2.12 (Build 214)` · **Releases:** [GitHub Releases](https://github.com/NousStudios/nous/releases)
 
 ---
 
@@ -78,9 +78,9 @@ What matters most is **securing each piece**. You can support financially or by 
 
 - **Identity & Privacy (`auth`):** CPF-anchored accounts, universal privacy masking (`123.•••.•••-••`) with eye toggle, multiple accounts per device, mobile biometric unlock, `@username`, Google OAuth e-mail verification, and granular data privacy with deliberative access requests.
 - **Search, Map & Community (`busca`):** OpenStreetMap + Photon geocoding + OSRM 3D turn-by-turn routing, voice search, marketplace product/service search sorted by distance, live opt-in user sharing, product reviews, and community projects pinned directly on the map.
-- **Social Network & Universal Player (`timeline`):** Multi-format posts (photo carousels, `media_kit` videos/Reels, music with chords/tabs, native PDF reader, books, writings, quotes/reposts), 24h stories & highlights, Discovery ("Para você" / "Seguindo") feeds, Post Insights, and persistent mini-player.
+- **Social Network & Universal Player (`timeline`):** Multi-format posts (photo carousels, `media_kit` videos/Reels, music with chords/tabs, native PDF reader with **PPS/RSVP speed-reading + paginated Traditional mode**, books, writings, quotes/reposts), 24h stories & highlights, Discovery ("Para você" / "Seguindo") feeds, Post Insights, and persistent mini-player.
 - **Messaging & Self-Service (`chat`):** 0ms optimistic send, offline outbox, 4-stage delivery/read checkmarks, star/pin/react/edit/60s-delete, strict Store vs. Personal scope isolation, WebRTC calls, communities/broadcast lists, and interactive in-chat store ordering.
-- **Participatory PDV (`pdv`):** Standard Store, Restaurant (tables, tabs, bill splitting, cash change), and Freight/Rides profiles; variants, component groups, multi-unit stock (`un`/`g`/`ml`) with full SQLite Kardex, scheduled recurring orders (`PedidosProgramados`), cash drawer shifts (`TurnoCaixa`), cooperative DRE with PDF & CSV export, 58mm/80mm thermal printing, and full-screen Cashier Counter Mode (`Modo Balcão`).
+- **Participatory PDV (`pdv`):** 6 profile types (**Standard Store**, **Restaurant**, **Freight/Rides**, **Education/Teacher**, **Health/Clinic**, and **Public Service/Collective**); variants, component groups, featured items (`Destaques na loja`), multi-unit stock (`un`/`g`/`ml`) with full SQLite Kardex, scheduled recurring orders (`PedidosProgramados`), "Concluídos" daily tab, cash drawer shifts (`TurnoCaixa`), cooperative DRE with PDF & CSV export, 58mm/80mm thermal printing, full-screen Cashier Counter Mode (`Modo Balcão`), **public Web Catalog (`/catalogo` / `/cardapio`)** with km-based delivery fee tiers, required CPF, web scheduling & provisional order chat, and **1-click Cloudflare Tunnel** (domain & token isolated per store).
 - **Autonomous Freight & Rides (`delivery`):** Digital CNH & CRLV-e validation, exclusive online toggle per CPF, live map dispatch with 4-digit confirmation code, and route expense/receivable tracking.
 - **Deliberative Notifications (`notificacoes`) & Cart (`compras`):** Store-isolated alerts, interactive low-stock replenishment, mutual-consent governance requests, and unified multi-store cart & purchase history.
 - **Ágora, Self-Management & Public Services (`autogestao`):** Direct democracy Ágora (justified public voting on community projects and proposals), Social Folders (`Pastas Sociais`) with transparent budgets, **Cargos Timeline** (`TipoFeedSocial.cargos`) and composite Professional Profiles, plus the **Dialectical Trinity** (*Requester ↔ Provider ↔ Management*) across 16 Public Service areas — with full **Education** (Alura + Discord-style courses, WebRTC screen sharing, private grades) and **Health** (scheduling, teleconsultation, strictly confidential medical records) modules.
@@ -95,7 +95,7 @@ What matters most is **securing each piece**. You can support financially or by 
   1. **Device-Local (Hardware/Infra):** Stored in `SharedPreferences` or local-only `preferencias_usuario` keys (last login CPF, last server IP/port, device name, biometrics, OAuth secrets, sync cursors, and physical printer hardware `tipoConexao`/`nomeImpressora`/`enderecoRede`). Never overwritten by remote devices.
   2. **Citizen / CPF Scope (Real-Time):** `UsuarioNous` (`/api/usuario`, `usuario_atualizado`) and `PreferenciasSoberanasService` (`preferencias_cpf_sync` via `SincronizadorPreferenciasRede` + `aoAtualizarRemotas` stream), syncing themes/fonts (`ThemeController`), revealed private fields, map preferences, pending cart, muted threads, accepted chat requests, and notification dismissals live across all devices of the same CPF.
   3. **Store / Collective Scope (Mesh + Outbox):** `ConsolidadorLojaLocal` merges store updates with **LWW (`dadosAtualizadosEm`) + tombstones (`LojasExcluidasService` / `lojas_excluidas_nous`) + monotonic `PagamentoFiado` summation** (parallel partial debt payments never regress). Offline mutations queue in `OutboxPdvService` (multi-store), `ChatOutboxERecibosService`, and `OutboxMidiaService`, draining automatically on reconnect.
-- **Local-First vs. Blockchain Separation:** Daily operations run at 60 fps on SQLite WAL + WebSockets. Cryptographic ledger/voting is reserved exclusively for the future `features/autogestao` module.
+- **Local-First vs. Future Federated Ledger:** Daily operations run at 60 fps on SQLite WAL + WebSockets (with continuous Android background sync service). A future federated/cryptographic ledger layer builds on top of the active `autogestao` module and planned `banco` module.
 
 ### Project Structure
 
@@ -109,7 +109,7 @@ lib/
         ├── autogestao/    # Ágora voting, Social Folders, Cargos timeline, Public Services (Education & Health)
         ├── busca/         # OpenStreetMap, Photon/OSRM routing, marketplace search, community projects
         ├── chat/          # WebSocket/SQLite messaging, outbox, WebRTC calls, self-service ordering
-        ├── compras/       # Multi-store cart, wallet shell, purchase history
+        ├── compras/       # Multi-store cart service & package effect helper (UI/wallet currently under pdv/)
         ├── delivery/      # Autonomous freight & rides, CNH/CRLV-e, live dispatch
         ├── notificacoes/  # Deliberative governance, store-isolated alerts, invites
         ├── pdv/           # POS, stock, cash drawer, finance, thermal printing, Wi-Fi mesh
@@ -118,9 +118,16 @@ lib/
 
 *(Planned module: `banco/`.)*
 
+## Running Locally & Build Requirements
+
+- **Requirements:** Flutter SDK with **Dart `^3.11.4`** (see `pubspec.yaml`), Windows (primary desktop target) and/or Android.
+- **Run in dev mode:** `flutter pub get` then `flutter run`.
+- **Verification scripts:** `scripts/verificar.ps1` and `scripts/verificar_padrao_visual.ps1`.
+- **Release installers (Windows `.exe`/`.zip` + Android `.apk`):** `powershell -ExecutionPolicy Bypass -File "scripts/gerar_instalador.ps1"` (see `docs/build-e-distribuicao.md`).
+
 ## Nerd Trivia & Project Stats
 
-- **Production Codebase (`lib/`):** **261,800 lines of Dart** across **927 source files**.
+- **Production Codebase (`lib/`):** **265,055 lines of Dart** across **935 source files**.
 - **Automated Test Suite (`test/`):** **524 automated tests** passing across **87 test files**, covering SQLite WAL persistence, store deletion tombstones, monotonic partial credit (`À Prazo`) and cash drawer closing merging, real-time preference/theme sync, thermal printer hardware/config separation, E2EE/Ed25519 signatures, and concurrent REST/WebSocket stress tests.
 - **Zero-Cloud Runtime:** Runs 100% offline with automatic daily JSON backups, self-healing P2P media mesh, and zero Big Tech API dependencies.
 
@@ -142,7 +149,7 @@ lib/
 
 <img src="https://raw.githubusercontent.com/lipis/flag-icons/main/flags/4x3/br.svg" alt="Brasil" width="20" /> Um SuperApp brasileiro livre e de código aberto para autogestão comercial e social — construído sobre o Plataformismo Brasileiro 🏴‍☠️
 
-🔗 **Links:** [linktr.ee/nous72](https://linktr.ee/nous72)
+🔗 **Links:** [linktr.ee/nous72](https://linktr.ee/nous72) · **Versão atual:** `v1.2.12 (Build 214)` · **Releases:** [GitHub Releases](https://github.com/NousStudios/nous/releases)
 
 ---
 
@@ -208,9 +215,9 @@ O que mais importa é **conquistarmos cada item dessa lista**. Você pode contri
 
 - **Identidade e Privacidade (`auth`):** Conta ancorada no CPF, máscara universal (`123.•••.•••-••`) com olho interativo, múltiplas contas por aparelho, biometria no celular, `@username`, verificação de e-mail via Google OAuth e privacidade granular com pedidos de acesso deliberativos.
 - **Busca, Mapa e Comunidade (`busca`):** OpenStreetMap + busca fuzzy (Photon) + rotas 3D (OSRM), busca por voz, catálogo comercial ordenado por distância, compartilhamento de localização opcional ao vivo, avaliações de produtos e projetos comunitários no mapa.
-- **Rede Social e Player Universal (`timeline`):** Fotos em carrossel, vídeos/Reels (`media_kit`), músicas com letra/cifra/tablatura, leitor nativo de PDF, livros, escritos e republicações, stories de 24h com destaques, feeds "Para você" e "Seguindo", Insights de publicação e mini-player contínuo.
+- **Rede Social e Player Universal (`timeline`):** Fotos em carrossel, vídeos/Reels (`media_kit`), músicas com letra/cifra/tablatura, leitor nativo de PDF com **modo PPS (RSVP de leitura rápida) + Modo Tradicional paginado**, livros, escritos e republicações, stories de 24h com destaques, feeds "Para você" e "Seguindo", Insights de publicação e mini-player contínuo.
 - **Mensageria e Autoatendimento (`chat`):** Envio instantâneo (0 ms) com fila offline, 4 estágios de confirmação (relógio, 1 check, 2 checks cinzas, 2 checks azuis `#34B7F1`), favoritar/fixar/reagir/editar/excluir em até 60s, isolamento estrito entre chat da Loja e chat Pessoal, chamadas WebRTC, comunidades/transmissão e pedidos completos dentro do chat.
-- **PDV Participativo (`pdv`):** Perfis de Loja Padrão, Restaurante (mesas, comandas, divisão de conta e troco em dinheiro) e Fretes/Viagens; variantes, grupos de componentes, estoque multivariado (`un`/`g`/`ml`) com Kardex completo no SQLite e baixa automática configurável por loja (`perguntarBaixaEstoqueAoVender`), pedidos programados recorrentes (`PedidosProgramados`), controle de turno de caixa (`TurnoCaixa`), financeiro igualitário com DRE, extrato PDF e exportação CSV, impressão térmica 58mm/80mm, Modo Balcão em tela cheia e operação ágil por teclado (`Tab`, `Enter` com avanço automático de foco, atalhos `F1–F12` e `Ctrl+Enter`).
+- **PDV Participativo (`pdv`):** **6 tipos de perfil** (**Loja Padrão**, **Restaurante**, **Fretes/Viagens**, **Educação/Professor**, **Saúde/Clínica** e **Serviço Público/Coletivo**); variantes, grupos de componentes, destaques na loja (`Destaques`), estoque multivariado (`un`/`g`/`ml`) com Kardex completo no SQLite e baixa automática configurável por loja (`perguntarBaixaEstoqueAoVender`), pedidos programados recorrentes (`PedidosProgramados`), aba **Concluídos** do dia na Gestão, controle de turno de caixa (`TurnoCaixa`), financeiro igualitário com DRE, extrato PDF e exportação CSV, impressão térmica 58mm/80mm, Modo Balcão em tela cheia, operação ágil por teclado (`Tab`, `Enter` com avanço automático de foco, atalhos `F1–F12` e `Ctrl+Enter`), **Catálogo Web público (`/catalogo` / `/cardapio`)** com frete por km, CPF obrigatório, agendamento web e chat provisório por pedido, além de **Túnel Cloudflare em 1 clique** (domínio e token isolados por loja).
 - **Fretes e Viagens Autônomos (`delivery`):** Validação de CNH Digital e CRLV-e, alternador online exclusivo por CPF, despacho ao vivo no mapa com código de confirmação de 4 dígitos e relatórios de corridas/gastos.
 - **Notificações Deliberativas (`notificacoes`) e Compras (`compras`):** Avisos isolados por loja, reposição de estoque ao toque, aprovações mútuas entre sócios/donos, carrinho unificado por loja e histórico de compras.
 - **Ágora, Autogestão e Serviços Públicos (`autogestao`):** Ágora de democracia direta (votação pública justificada em projetos comunitários), Pastas Sociais com orçamento transparente, **Timeline de Cargos** (`TipoFeedSocial.cargos`) e Perfis Profissionais compostos, além da **Trindade Dialética** (*Solicitante ↔ Prestador ↔ Gerência*) nas 16 áreas de Serviços Públicos — com módulos completos de **Educação** (salas estilo Alura + Discord, WebRTC com compartilhamento de tela, notas sigilosas) e **Saúde** (agendamento, teleconsulta e prontuário sob sigilo estrito).
@@ -225,7 +232,7 @@ O que mais importa é **conquistarmos cada item dessa lista**. Você pode contri
   1. **Local do Aparelho (Hardware/Infra):** Fica em `SharedPreferences` ou chaves locais em `preferencias_usuario` (`ultimo_cpf_login`, IP/porta do balcão, nome do dispositivo, biometria, OAuth, cursores de sync e hardware físico da impressora `tipoConexao`/`nomeImpressora`/`enderecoRede`). Nunca é sobrescrito por outro dispositivo.
   2. **Usuário / CPF em Tempo Real:** `UsuarioNous` (`/api/usuario`, `usuario_atualizado`) e `PreferenciasSoberanasService` (`preferencias_cpf_sync` via `SincronizadorPreferenciasRede` + stream reativa `aoAtualizarRemotas`), sincronizando ao vivo tema/fontes (`ThemeController`), dados privados revelados, preferências do mapa, carrinho pendente, silenciamentos, solicitações aceitas e notificações pessoais dispensadas.
   3. **Loja / Coletivo (Malha Wi-Fi + Outbox):** `ConsolidadorLojaLocal` consolida atualizações usando **LWW (`dadosAtualizadosEm`) + tombstones de lojas (`LojasExcluidasService` / `lojas_excluidas_nous`) + monotonicidade aditiva de `PagamentoFiado`** (abatimentos parciais feitos em paralelo em aparelhos distintos são somados sem nunca perder valor pago). Mutações offline entram nas filas `OutboxPdvService` (multi-loja), `ChatOutboxERecibosService` e `OutboxMidiaService`, drenadas na reconexão.
-- **Separação Local-First vs. Blockchain:** O dia a dia roda em 60 fps sobre SQLite WAL + WebSockets. Imutabilidade criptográfica/blockchain fica reservada exclusivamente para o futuro módulo `features/autogestao`.
+- **Separação Local-First vs. Camada Federada Futura:** O dia a dia roda em 60 fps sobre SQLite WAL + WebSockets (com serviço de conexão contínua em segundo plano no Android). Uma camada federada/criptográfica futura se apoia sobre o módulo `autogestao` já ativo e sobre o módulo planejado `banco`.
 
 ### Estrutura do Projeto
 
@@ -239,7 +246,7 @@ lib/
         ├── autogestao/    # Ágora, Pastas Sociais, Timeline de Cargos, Serviços Públicos (Educação e Saúde)
         ├── busca/         # Mapa OpenStreetMap, rotas Photon/OSRM, busca comercial, projetos
         ├── chat/          # Mensageria WebSocket/SQLite, outbox, chamadas WebRTC, autoatendimento
-        ├── compras/       # Carrinho multi-loja, carteira, histórico de compras
+        ├── compras/       # Serviço de carrinho multi-loja e efeito de pacote (tela/carteira hoje em pdv/)
         ├── delivery/      # Fretes e viagens autônomos, CNH/CRLV-e, despacho ao vivo
         ├── notificacoes/  # Governança deliberativa, alertas isolados por loja, convites
         ├── pdv/           # PDV, estoque, caixa, financeiro, impressão térmica, malha Wi-Fi
@@ -248,8 +255,15 @@ lib/
 
 *(Módulo futuro planejado: `banco/`.)*
 
+## Requisitos e Como Rodar Localmente
+
+- **Requisitos:** Flutter SDK com **Dart `^3.11.4`** (ver `pubspec.yaml`), Windows (foco principal desktop) e/ou Android.
+- **Rodar em desenvolvimento:** `flutter pub get` e depois `flutter run`.
+- **Scripts de verificação:** `scripts/verificar.ps1` e `scripts/verificar_padrao_visual.ps1`.
+- **Gerar instaladores (`.exe`/`.zip` Windows + `.apk` Android):** `powershell -ExecutionPolicy Bypass -File "scripts/gerar_instalador.ps1"` (detalhes em `docs/build-e-distribuicao.md`).
+
 ## Curiosidades para Nerds (Nerd Trivia)
 
-- **Tamanho do Código em Produção (`lib/`):** **261.800 linhas de código Dart** distribuídas em **927 arquivos** dentro de `lib/`.
+- **Tamanho do Código em Produção (`lib/`):** **265.055 linhas de código Dart** distribuídas em **935 arquivos** dentro de `lib/`.
 - **Suíte de Testes Automatizados (`test/`):** **524 testes automatizados** passando em **87 arquivos de teste**, validando persistência SQLite WAL, tombstones de lojas excluídas, soma monotônica de abatimentos parciais no fiado (`À Prazo`) e fechamento de caixa, sincronização em tempo real de preferências e tema, separação entre hardware local e opções compartilhadas de impressora, assinaturas Ed25519 e estresse concorrente REST/WebSocket.
 - **Execução 100% Soberana:** Zero dependência de nuvem no uso diário, backups JSON automáticos locais, autocura simétrica de mídias entre aparelhos na mesma rede Wi-Fi e zero APIs de Big Techs.

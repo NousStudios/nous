@@ -5,6 +5,8 @@ import 'package:nous/src/features/chat/services/chamada_historico_service.dart';
 import 'package:nous/src/features/chat/services/chamada_webrtc_service.dart';
 import 'package:nous/src/features/chat/views/dialogs/dialog_participantes_chamada.dart';
 import 'package:nous/src/features/chat/views/widgets/barra_controles_chamada.dart';
+import 'package:nous/src/features/chat/views/widgets/chamada/palco_chamada_discord.dart';
+import 'package:nous/src/features/chat/views/widgets/chamada/pip_camera_local_arrastavel.dart';
 import 'package:nous/src/features/pdv/services/imagem_service.dart';
 
 class ChamadaAtivaView extends StatefulWidget {
@@ -31,6 +33,10 @@ class ChamadaAtivaView extends StatefulWidget {
 class _ChamadaAtivaViewState extends State<ChamadaAtivaView> {
   final _service = ChamadaWebRtcService.instancia;
 
+  bool _modoGrade = false;
+  bool _pipRecolhido = false;
+  String? _idParticipanteFocado;
+
   @override
   void initState() {
     super.initState();
@@ -55,286 +61,301 @@ class _ChamadaAtivaViewState extends State<ChamadaAtivaView> {
     super.dispose();
   }
 
+  int _contarOnline(
+    ChamadaSessao sessao,
+    List<({String id, RTCVideoRenderer renderer})> streams,
+  ) {
+    final idsRemotos = <String>{
+      if (sessao.destinatarioId.isNotEmpty) sessao.destinatarioId,
+      ...sessao.participantesIds,
+      ...streams.map((s) => s.id),
+    };
+    return 1 + idsRemotos.length;
+  }
+
+  void _alternarFoco(String? novoId) {
+    setState(() {
+      if (novoId == null) {
+        _idParticipanteFocado = null;
+      } else if (_modoGrade) {
+        _idParticipanteFocado = novoId;
+        _modoGrade = false;
+      } else if (_idParticipanteFocado == novoId && novoId == 'local') {
+        _idParticipanteFocado = null;
+      } else {
+        _idParticipanteFocado = novoId;
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<ChamadaSessao?>(
       valueListenable: _service.sessaoAtiva,
       builder: (context, sessao, _) {
         final sessaoAtual = sessao ?? widget.sessao;
-        final ehVideo = sessaoAtual.tipo == TipoChamada.video ||
-            sessaoAtual.videoHabilitado ||
+        final temVideoLocal = sessaoAtual.videoHabilitado ||
             sessaoAtual.compartilhandoTela;
+        final ehVideo = sessaoAtual.tipo == TipoChamada.video || temVideoLocal;
         final estaConectada = sessaoAtual.estado == EstadoChamada.conectada;
 
         return Scaffold(
           backgroundColor: const Color(0xFF0F141C),
           body: SafeArea(
-            child: Stack(
-              children: [
-                // 1. Área Principal (Vídeo/Tela Remoto ou Avatar Central de Voz)
-                ValueListenableBuilder<bool>(
-                  valueListenable: _service.videoRemotoAtivo,
-                  builder: (context, videoRemoto, _) {
-                    if ((ehVideo || videoRemoto) && estaConectada) {
-                      return Positioned.fill(
-                        child: ValueListenableBuilder<
-                            List<({String id, RTCVideoRenderer renderer})>>(
-                          valueListenable: _service.streamsVideoRemotos,
-                          builder: (context, streams, _) {
-                            if (streams.length > 1) {
-                              return Padding(
-                                padding: const EdgeInsets.fromLTRB(
-                                  12,
-                                  80,
-                                  12,
-                                  110,
-                                ),
-                                child: GridView.builder(
-                                  gridDelegate:
-                                      const SliverGridDelegateWithFixedCrossAxisCount(
-                                    crossAxisCount: 2,
-                                    crossAxisSpacing: 10,
-                                    mainAxisSpacing: 10,
-                                    childAspectRatio: 16 / 10,
-                                  ),
-                                  itemCount: streams.length,
-                                  itemBuilder: (_, idx) => ClipRRect(
-                                    borderRadius: BorderRadius.circular(12),
-                                    child: Container(
-                                      color: Colors.black,
-                                      child: InteractiveViewer(
-                                        minScale: 1.0,
-                                        maxScale: 4.0,
-                                        child: RTCVideoView(
-                                          streams[idx].renderer,
-                                          mirror: false,
-                                          objectFit: RTCVideoViewObjectFit
-                                              .RTCVideoViewObjectFitContain,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              );
-                            }
+            child: ValueListenableBuilder<bool>(
+              valueListenable: _service.videoRemotoAtivo,
+              builder: (context, videoRemoto, _) => ValueListenableBuilder<
+                  List<({String id, RTCVideoRenderer renderer})>>(
+                valueListenable: _service.streamsVideoRemotos,
+                builder: (context, streams, _) {
+                  final mostrarPalcoVideo =
+                      (ehVideo || videoRemoto) && estaConectada;
+                  final mostrarPipLocal = temVideoLocal &&
+                      (!mostrarPalcoVideo ||
+                          (!_modoGrade && _idParticipanteFocado != 'local'));
+                  final totalOnline = _contarOnline(sessaoAtual, streams);
 
-                            return ValueListenableBuilder<bool>(
-                              valueListenable: _service.telaRemotaAtiva,
-                              builder: (context, telaRemota, _) {
-                                final videoView = RTCVideoView(
-                                  streams.isNotEmpty
-                                      ? streams.first.renderer
-                                      : _service.renderizadorRemoto,
-                                  mirror: false,
-                                  objectFit: telaRemota
-                                      ? RTCVideoViewObjectFit
-                                          .RTCVideoViewObjectFitContain
-                                      : RTCVideoViewObjectFit
-                                          .RTCVideoViewObjectFitCover,
-                                );
-                                if (telaRemota) {
-                                  return InteractiveViewer(
-                                    minScale: 1.0,
-                                    maxScale: 4.0,
-                                    child: videoView,
-                                  );
-                                }
-                                return videoView;
-                              },
-                            );
-                          },
-                        ),
-                      );
-                    }
-                    return _buildFundoVoz(sessaoAtual, estaConectada);
-                  },
-                ),
-
-                // 2. PiP do Vídeo Local (Câmera ou Prévia da Tela Transmitida)
-                if (sessaoAtual.videoHabilitado ||
-                    sessaoAtual.compartilhandoTela)
-                  Positioned(
-                    top: 20,
-                    right: 20,
-                    width: 110,
-                    height: 160,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: Colors.black54,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.3),
-                          width: 1.5,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.5),
-                            blurRadius: 10,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: ValueListenableBuilder<bool>(
-                        valueListenable: _service.cameraFrontalAtiva,
-                        builder: (context, ehFrontal, _) {
-                          return RTCVideoView(
-                            _service.renderizadorLocal,
-                            mirror: ehFrontal && !sessaoAtual.compartilhandoTela,
-                            objectFit: sessaoAtual.compartilhandoTela
-                                ? RTCVideoViewObjectFit
-                                    .RTCVideoViewObjectFitContain
-                                : RTCVideoViewObjectFit
-                                    .RTCVideoViewObjectFitCover,
-                          );
-                        },
-                      ),
-                    ),
-                  ),
-
-                // 3. Barra Superior com Botão Minimizar, Nome e Status/Qualidade
-                Positioned(
-                  top: 20,
-                  left: 12,
-                  right: ehVideo ? 140 : 20,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  return Stack(
                     children: [
-                      IconButton(
-                        tooltip: 'Minimizar Chamada',
-                        onPressed: () {
-                          _service.chamadaMinimizada.value = true;
-                          Navigator.of(context).maybePop();
-                        },
-                        icon: const Icon(
-                          Icons.keyboard_arrow_down_rounded,
-                          color: Colors.white,
-                          size: 30,
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              sessaoAtual.destinatarioNome.isNotEmpty
-                                  ? sessaoAtual.destinatarioNome
-                                  : sessaoAtual.remetenteNome,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 20,
-                                fontWeight: FontWeight.bold,
-                                shadows: [
-                                  Shadow(color: Colors.black87, blurRadius: 6),
-                                ],
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                      // 1. Área Principal (Palco manipulável estilo Discord ou Fundo de Voz)
+                      if (mostrarPalcoVideo)
+                        Positioned.fill(
+                          child: ValueListenableBuilder<bool>(
+                            valueListenable: _service.telaRemotaAtiva,
+                            builder: (_, telaRemota, _) => PalcoChamadaDiscord(
+                              sessao: sessaoAtual,
+                              service: _service,
+                              streamsRemotos: streams,
+                              telaRemotaAtiva: telaRemota,
+                              modoGrade: _modoGrade,
+                              idFocado: _idParticipanteFocado,
+                              onSelecionarFoco: _alternarFoco,
                             ),
-                            const SizedBox(height: 4),
-                            ValueListenableBuilder<String>(
-                              valueListenable: _service.statusConexao,
-                              builder: (context, statusRede, _) {
-                                final reconectando = statusRede == 'reconectando';
-                                return Row(
-                                  children: [
-                                    Container(
-                                      width: 8,
-                                      height: 8,
-                                      decoration: BoxDecoration(
-                                        color: reconectando
-                                            ? Colors.orangeAccent
-                                            : (estaConectada
-                                                ? Colors.greenAccent
-                                                : Colors.amberAccent),
-                                        shape: BoxShape.circle,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    if (reconectando)
-                                      Text(
-                                        'Reconectando Wi-Fi...',
-                                        style: TextStyle(
-                                          color: Colors.orangeAccent
-                                              .withValues(alpha: 0.95),
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w600,
-                                          shadows: const [
-                                            Shadow(
-                                              color: Colors.black87,
-                                              blurRadius: 6,
-                                            ),
-                                          ],
-                                        ),
-                                      )
-                                    else
-                                      ValueListenableBuilder<int>(
-                                        valueListenable:
-                                            _service.segundosChamada,
-                                        builder: (context, segundos, _) {
-                                          return Text(
-                                            estaConectada
-                                                ? ChamadaHistoricoService
-                                                    .formatarDuracao(segundos)
-                                                : (sessaoAtual.estado ==
-                                                        EstadoChamada.chamando
-                                                    ? 'Chamando...'
-                                                    : 'Conectando na rede local...'),
-                                            style: TextStyle(
-                                              color: Colors.white
-                                                  .withValues(alpha: 0.8),
-                                              fontSize: 13,
-                                              fontWeight: FontWeight.w500,
-                                              shadows: const [
-                                                Shadow(
-                                                  color: Colors.black87,
-                                                  blurRadius: 6,
-                                                ),
-                                              ],
-                                            ),
-                                          );
-                                        },
-                                      ),
-                                  ],
-                                );
-                              },
-                            ),
-                          ],
+                          ),
+                        )
+                      else
+                        _buildFundoVoz(sessaoAtual, estaConectada),
+
+                      // 2. Mini tela (PiP) local arrastável, redimensionável e recolhível
+                      if (mostrarPipLocal)
+                        Positioned.fill(
+                          child: PipCameraLocalArrastavel(
+                            sessao: sessaoAtual,
+                            service: _service,
+                            recolhido: _pipRecolhido,
+                            emFoco: _idParticipanteFocado == 'local',
+                            onAlternarRecolhido: () =>
+                                setState(() => _pipRecolhido = !_pipRecolhido),
+                            onFocarLocal: () => _alternarFoco('local'),
+                          ),
                         ),
-                      ),
-                      IconButton(
-                        tooltip: 'Participantes e Mute',
-                        onPressed: () => DialogParticipantesChamada.mostrar(
+
+                      // 3. Barra Superior com Minimizar, Nome, Status, Layout e Badge Online
+                      Positioned(
+                        top: 14,
+                        left: 10,
+                        right: 12,
+                        child: _buildBarraSuperior(
                           context,
+                          sessaoAtual: sessaoAtual,
+                          estaConectada: estaConectada,
+                          mostrarPalcoVideo: mostrarPalcoVideo,
+                          totalOnline: totalOnline,
+                        ),
+                      ),
+
+                      // 4. Barra Inferior de Controles da Chamada
+                      Positioned(
+                        left: 20,
+                        right: 20,
+                        bottom: 28,
+                        child: BarraControlesChamada(
                           sessao: sessaoAtual,
                           service: _service,
                         ),
-                        icon: const Icon(
-                          Icons.people_outline_rounded,
-                          color: Colors.white,
-                          size: 24,
-                        ),
                       ),
                     ],
-                  ),
-                ),
-
-                // 4. Barra Inferior de Controles da Chamada (Estilo WhatsApp)
-                Positioned(
-                  left: 20,
-                  right: 20,
-                  bottom: 30,
-                  child: BarraControlesChamada(
-                    sessao: sessaoAtual,
-                    service: _service,
-                  ),
-                ),
-              ],
+                  );
+                },
+              ),
             ),
           ),
         );
       },
+    );
+  }
+
+  Widget _buildBarraSuperior(
+    BuildContext context, {
+    required ChamadaSessao sessaoAtual,
+    required bool estaConectada,
+    required bool mostrarPalcoVideo,
+    required int totalOnline,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+      decoration: BoxDecoration(
+        color: const Color(0xFF0F141C).withValues(alpha: 0.42),
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          IconButton(
+            tooltip: 'Minimizar Chamada',
+            onPressed: () {
+              _service.chamadaMinimizada.value = true;
+              Navigator.of(context).maybePop();
+            },
+            icon: const Icon(
+              Icons.keyboard_arrow_down_rounded,
+              color: Colors.white,
+              size: 28,
+            ),
+          ),
+          const SizedBox(width: 2),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  sessaoAtual.destinatarioNome.isNotEmpty
+                      ? sessaoAtual.destinatarioNome
+                      : sessaoAtual.remetenteNome,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 17,
+                    fontWeight: FontWeight.bold,
+                    shadows: [Shadow(color: Colors.black87, blurRadius: 6)],
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 2),
+                ValueListenableBuilder<String>(
+                  valueListenable: _service.statusConexao,
+                  builder: (context, statusRede, _) {
+                    final reconectando = statusRede == 'reconectando';
+                    return Row(
+                      children: [
+                        Container(
+                          width: 7,
+                          height: 7,
+                          decoration: BoxDecoration(
+                            color: reconectando
+                                ? Colors.orangeAccent
+                                : (estaConectada
+                                    ? Colors.greenAccent
+                                    : Colors.amberAccent),
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        if (reconectando)
+                          Text(
+                            'Reconectando...',
+                            style: TextStyle(
+                              color: Colors.orangeAccent.withValues(alpha: 0.95),
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          )
+                        else
+                          ValueListenableBuilder<int>(
+                            valueListenable: _service.segundosChamada,
+                            builder: (_, segundos, _) => Text(
+                              estaConectada
+                                  ? ChamadaHistoricoService.formatarDuracao(
+                                      segundos,
+                                    )
+                                  : (sessaoAtual.estado == EstadoChamada.chamando
+                                      ? 'Chamando...'
+                                      : 'Conectando...'),
+                              style: TextStyle(
+                                color: Colors.white.withValues(alpha: 0.85),
+                                fontSize: 12,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                      ],
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
+          if (mostrarPalcoVideo)
+            IconButton(
+              tooltip: _modoGrade
+                  ? 'Alternar para Foco (Palco)'
+                  : 'Alternar para Grade',
+              onPressed: () => setState(() => _modoGrade = !_modoGrade),
+              icon: Icon(
+                _modoGrade
+                    ? Icons.crop_free_rounded
+                    : Icons.grid_view_rounded,
+                color: Colors.white,
+                size: 22,
+              ),
+            ),
+          const SizedBox(width: 4),
+          // Badge Online estilo Discord com contagem de participantes
+          Tooltip(
+            message: 'Participantes online e foco',
+            child: InkWell(
+              onTap: () => DialogParticipantesChamada.mostrar(
+                context,
+                sessao: sessaoAtual,
+                service: _service,
+                idFocado: _idParticipanteFocado,
+                onSelecionarFoco: _alternarFoco,
+              ),
+              borderRadius: BorderRadius.circular(18),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF1E2838).withValues(alpha: 0.88),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.2),
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 7,
+                      height: 7,
+                      decoration: const BoxDecoration(
+                        color: Colors.greenAccent,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 5),
+                    const Icon(
+                      Icons.people_alt_rounded,
+                      color: Colors.white,
+                      size: 16,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      '$totalOnline',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -362,7 +383,6 @@ class _ChamadaAtivaViewState extends State<ChamadaAtivaView> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // Avatar Pulsante com anéis de onda
             Stack(
               alignment: Alignment.center,
               children: [

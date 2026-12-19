@@ -701,6 +701,30 @@ class ClienteRedeLocal {
         portaServidor: _portaServidor,
       );
 
+  /// Envia um anexo local (ex.: PDF de bibliografia) para o servidor da rede local.
+  Future<String> enviarAnexoRemoto(
+    String caminhoLocal, {
+    String subpasta = 'bibliografia',
+  }) =>
+      _transferencia.enviarUploadAnexoParaServidor(
+        ipServidor: _ipServidor,
+        portaServidor: _portaServidor,
+        caminhoLocal: caminhoLocal,
+        subpasta: subpasta,
+      );
+
+  /// Baixa um anexo/documento remoto (ex.: PDF de bibliografia) da rede local.
+  Future<String> baixarAnexoRemoto(
+    String caminhoRemoto, {
+    String subpasta = 'bibliografia',
+  }) =>
+      _transferencia.baixarAnexoRemoto(
+        caminhoRemoto: caminhoRemoto,
+        subpasta: subpasta,
+        ipServidor: _ipServidor,
+        portaServidor: _portaServidor,
+      );
+
   /// Envia a Identidade do Usuário (dados cadastrais, apelido e foto) atualizada para o servidor balcão.
   Future<bool> enviarUsuario(UsuarioNous usuario) => _sincronizador.enviarUsuario(
         ipServidor: _ipServidor,

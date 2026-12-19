@@ -62,6 +62,18 @@ class _GestaoEducacaoPerfilViewState extends State<GestaoEducacaoPerfilView> {
   }
 
   @override
+  void didUpdateWidget(covariant GestaoEducacaoPerfilView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.abaInicial != widget.abaInicial) {
+      _aba = widget.abaInicial;
+    }
+    if (oldWidget.loja.id != widget.loja.id ||
+        oldWidget.cpfLogado != widget.cpfLogado) {
+      _carregar();
+    }
+  }
+
+  @override
   void dispose() {
     EducacaoService.versaoAtualizacao.removeListener(_aoAtualizar);
     super.dispose();
@@ -386,11 +398,14 @@ class _GestaoEducacaoPerfilViewState extends State<GestaoEducacaoPerfilView> {
           padding: const EdgeInsets.only(bottom: 10),
           child: CardHoverNous(
             theme: theme,
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => PainelProfessorCursoView(cursoId: c.id),
-              ),
-            ),
+            onTap: () async {
+              await Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => PainelProfessorCursoView(cursoId: c.id),
+                ),
+              );
+              if (mounted) _carregar();
+            },
             child: Padding(
               padding: const EdgeInsets.all(14),
               child: Column(

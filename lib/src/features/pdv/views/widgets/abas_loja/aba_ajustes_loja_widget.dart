@@ -9,9 +9,11 @@ import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:nous/src/features/pdv/services/rede_local/cliente_rede_local.dart';
 import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.dart';
 import 'package:nous/src/features/pdv/views/widgets/sincronizacao_rede/tunel_cloudflare_card.dart';
+import 'package:nous/src/features/pdv/views/widgets/ajustes_loja/bloco_agendamento_web_widget.dart';
 import 'package:nous/src/features/pdv/views/widgets/ajustes_loja/bloco_atalhos_teclado_widget.dart';
 import 'package:nous/src/features/pdv/views/widgets/ajustes_loja/bloco_baixa_estoque_venda_widget.dart';
 import 'package:nous/src/features/pdv/views/widgets/ajustes_loja/bloco_sons_alertas_widget.dart';
+import 'package:nous/src/features/pdv/views/widgets/ajustes_loja/bloco_tabela_frete_km_widget.dart';
 import 'package:nous/src/features/pdv/views/widgets/ajustes_loja/bloco_tempo_conclusao_widget.dart';
 import 'package:nous/src/features/pdv/views/widgets/seletor_layouts_desktop_widget.dart';
 import 'package:nous/src/features/pdv/views/widgets/sincronizacao_rede_dialog.dart';
@@ -491,6 +493,24 @@ class AbaAjustesLojaWidget extends StatelessWidget {
       onSalvarTempoConclusao: onSalvarTempoConclusao,
     );
 
+    final lojaObs = context.watch<PdvProvider>().buscarPorId(lojaId);
+    final blocoAgendamentoWeb = BlocoAgendamentoWebWidget(
+      theme: theme,
+      decoracaoBloco: decoracaoBloco,
+      podeEditar: possoEditarDados,
+      permitirAgendamentoWeb: lojaObs?.permitirAgendamentoWeb ?? false,
+      onAlterar: (v) =>
+          context.read<PdvProvider>().atualizarPermitirAgendamentoWeb(lojaId, v),
+    );
+    final blocoTabelaFreteKm = BlocoTabelaFreteKmWidget(
+      theme: theme,
+      decoracaoBloco: decoracaoBloco,
+      podeEditar: possoEditarDados,
+      faixas: lojaObs?.faixasFreteKm ?? const [],
+      onSalvarFaixas: (faixas) =>
+          context.read<PdvProvider>().atualizarFaixasFreteKm(lojaId, faixas),
+    );
+
     final blocoSons = BlocoSonsAlertasWidget(
       theme: theme,
       decoracaoBloco: decoracaoBloco,
@@ -534,6 +554,10 @@ class AbaAjustesLojaWidget extends StatelessWidget {
                     if (!ehEducacao) ...[
                       blocoBaixaEstoque,
                       const SizedBox(height: 16),
+                      blocoTabelaFreteKm,
+                      const SizedBox(height: 16),
+                      blocoAgendamentoWeb,
+                      const SizedBox(height: 16),
                       blocoTempo,
                       const SizedBox(height: 16),
                     ],
@@ -566,6 +590,10 @@ class AbaAjustesLojaWidget extends StatelessWidget {
         if (!ehEducacao) ...[
           const SizedBox(height: 16),
           blocoBaixaEstoque,
+          const SizedBox(height: 16),
+          blocoTabelaFreteKm,
+          const SizedBox(height: 16),
+          blocoAgendamentoWeb,
           const SizedBox(height: 16),
           blocoTempo,
         ],

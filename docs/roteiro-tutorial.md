@@ -39,7 +39,7 @@
   2. **Cadastrar produtos e estoque (`Aba Loja`):** preço, variantes, categorias, baixa em unidades, gramas (`g`) ou mililitros (`ml`) — o sistema propõe, o humano confirma.
   3. **Fazer uma venda (`Aba Gestão` → `Nova Venda`):** escolher cliente, itens, forma de pagamento (inclusive Fiado/À Prazo com histórico auditável), comentário final com prévia em tempo real e impressão térmica ou compartilhamento da comanda como imagem no chat.
   4. **Equipe e Transparência (`Dados` e `Financeiro`):** convidar membros por **CPF, CNPJ ou Nome** (inclusive vinculando outro Perfil Profissional!), ver o caixa aberto para todos os trabalhadores e conferir a sugestão de divisão igualitária com auditoria completa (`RegistroAcao`).
-  5. **Rede Local Wi-Fi:** mostrar computador (balcão) e celular sincronizando o pedido em tempo real sem nuvem.
+  5. **Rede Local Wi-Fi, Catálogo Web e Túnel Cloudflare:** mostrar computador (balcão) e celular sincronizando o pedido em tempo real sem nuvem, além do **Catálogo Web público (`/catalogo`)** com frete por km (`FaixaFreteKm`), agendamento web e publicação em 1 clique via **Túnel Cloudflare** isolado por loja.
 
 ---
 
@@ -61,7 +61,7 @@
 - **Gancho (0:00–0:06):** *"Um único player para ler livros em PDF, ouvir música com letra e cifra e assistir vídeos — tudo dentro do mesmo app."*
 - **Tutorial Passo a Passo na Tela:**
   1. Girar o **Slot 2** da barra inferior de *Busca e Mapa* para **Player Universal**.
-  2. Navegar pelas 3 abas: **PDF** (leitor multipágina com zoom), **Música** (mini-player contínuo, fila `A SEGUIR`, abas `LETRA` e `CIFRA` com zoom de fonte) e **Vídeo**.
+  2. Navegar pelas 3 abas: **PDF** (leitor multipágina paginado com zoom **e Modo PPS / leitura rápida palavra por segundo** em `LeitorPdfRsvpView`), **Música** (mini-player contínuo, fila `A SEGUIR`, abas `LETRA` e `CIFRA` com zoom de fonte) e **Vídeo**.
   3. Interagir diretamente do player (curtir, comentar, compartilhar no chat ou republicar).
 
 ---
@@ -109,5 +109,5 @@
 ## Próximos Episódios Previstos (Backlog Vivo)
 
 - **Episódio 8:** Outros Serviços Públicos (Balcão de Empregos, Transporte, Veterinário, Saneamento, Cultura e Meio Ambiente) usando o motor universal da Trindade.
-- **Episódio 9:** Banco Comunitário, Crédito Mútuo e Carteira Soberana (`features/banco`).
+- **Episódio 9:** Banco Comunitário, Crédito Mútuo e Carteira Soberana (módulo futuro planejado: `features/banco`).
 - **Episódio 10:** Servidor Particular da Cooperativa e Federação com o Servidor Mãe.

@@ -6,6 +6,7 @@ import 'package:nous/src/features/pdv/models/cargo_loja.dart';
 import 'package:nous/src/features/pdv/models/categoria_loja.dart';
 import 'package:nous/src/features/pdv/models/cliente.dart';
 import 'package:nous/src/features/pdv/models/configuracoes_impressora.dart';
+import 'package:nous/src/features/pdv/models/faixa_frete_km.dart';
 import 'package:nous/src/features/pdv/models/fornecedor.dart';
 import 'package:nous/src/features/pdv/models/gasto_diario.dart';
 import 'package:nous/src/features/pdv/models/gasto_fixo.dart';
@@ -71,6 +72,8 @@ class Loja {
   final ConfiguracoesImpressora configuracoesImpressora;
   final int tempoConclusaoMinutos;
   final bool perguntarBaixaEstoqueAoVender;
+  final List<FaixaFreteKm> faixasFreteKm;
+  final bool permitirAgendamentoWeb;
   final Map<String, String> sonsAlertas;
   final Map<String, String> atalhosTeclado;
   final bool layoutExpandido;
@@ -79,9 +82,13 @@ class Loja {
   final AgendamentoFuncionamento agendamento;
   final String biografiaPublica;
 
-  /// Retorna `true` se a loja está aberta agora (considerando agendamento automático se ativo).
-  bool get abertaEfetiva =>
-      agendamento.ativo ? agendamento.estaNoPeriodoAtivo(DateTime.now()) : aberta;
+  /// Retorna `true` se a loja está aberta agora (respeitando sobrescrita manual e agendamento automático).
+  bool get abertaEfetiva {
+    if (!agendamento.ativo) return aberta;
+    final agora = DateTime.now();
+    if (agendamento.temSobrescritaManualAtiva(agora)) return aberta;
+    return agendamento.estaNoPeriodoAtivo(agora);
+  }
   final List<String> linksPublicos;
   final String corFundoPerfilHex;
   final String corDestaquePerfilHex;
@@ -276,6 +283,8 @@ class Loja {
     this.configuracoesImpressora = const ConfiguracoesImpressora(),
     this.tempoConclusaoMinutos = 0,
     this.perguntarBaixaEstoqueAoVender = true,
+    this.faixasFreteKm = const [],
+    this.permitirAgendamentoWeb = false,
     this.sonsAlertas = const {},
     this.atalhosTeclado = const {},
     this.layoutExpandido = false,
@@ -344,6 +353,8 @@ class Loja {
     ConfiguracoesImpressora? configuracoesImpressora,
     int? tempoConclusaoMinutos,
     bool? perguntarBaixaEstoqueAoVender,
+    List<FaixaFreteKm>? faixasFreteKm,
+    bool? permitirAgendamentoWeb,
     Map<String, String>? sonsAlertas,
     Map<String, String>? atalhosTeclado,
     bool? layoutExpandido,
@@ -418,6 +429,9 @@ class Loja {
           tempoConclusaoMinutos ?? this.tempoConclusaoMinutos,
       perguntarBaixaEstoqueAoVender:
           perguntarBaixaEstoqueAoVender ?? this.perguntarBaixaEstoqueAoVender,
+      faixasFreteKm: faixasFreteKm ?? this.faixasFreteKm,
+      permitirAgendamentoWeb:
+          permitirAgendamentoWeb ?? this.permitirAgendamentoWeb,
       sonsAlertas: sonsAlertas ?? this.sonsAlertas,
       atalhosTeclado: atalhosTeclado ?? this.atalhosTeclado,
       layoutExpandido: layoutExpandido ?? this.layoutExpandido,
@@ -514,6 +528,8 @@ class Loja {
       'configuracoesImpressora': configuracoesImpressora.toJson(),
       'tempoConclusaoMinutos': tempoConclusaoMinutos,
       'perguntarBaixaEstoqueAoVender': perguntarBaixaEstoqueAoVender,
+      'faixasFreteKm': faixasFreteKm.map((f) => f.toJson()).toList(),
+      'permitirAgendamentoWeb': permitirAgendamentoWeb,
       'sonsAlertas': sonsAlertas,
       'atalhosTeclado': atalhosTeclado,
       'layoutExpandido': layoutExpandido,
@@ -664,6 +680,12 @@ class Loja {
           (json['tempoConclusaoMinutos'] as num?)?.toInt() ?? 0,
       perguntarBaixaEstoqueAoVender:
           json['perguntarBaixaEstoqueAoVender'] as bool? ?? true,
+      faixasFreteKm: (json['faixasFreteKm'] as List<dynamic>?)
+              ?.whereType<Map>()
+              .map((e) => FaixaFreteKm.fromJson(Map<String, dynamic>.from(e)))
+              .toList() ??
+          const [],
+      permitirAgendamentoWeb: json['permitirAgendamentoWeb'] as bool? ?? false,
       sonsAlertas:
           (json['sonsAlertas'] as Map<dynamic, dynamic>? ?? const {})
               .map((k, v) => MapEntry(k.toString(), v.toString())),

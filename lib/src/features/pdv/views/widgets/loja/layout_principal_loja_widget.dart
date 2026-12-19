@@ -143,6 +143,9 @@ class LayoutPrincipalLojaWidget extends StatelessWidget {
                 : ehEducacao
                     ? const [AbaLoja.dados, AbaLoja.interface, AbaLoja.loja]
                     : AbaLoja.values;
+            final abaEfetiva = abasDisponiveis.contains(abaSelecionada)
+                ? abaSelecionada
+                : (ehEducacao ? AbaLoja.loja : abasDisponiveis.first);
 
             if (expandido) {
               return Scaffold(
@@ -160,7 +163,7 @@ class LayoutPrincipalLojaWidget extends StatelessWidget {
                         loja: lojaAtual,
                         nomeLoja: lojaAtual?.nomeExibicaoPublica ?? '',
                         logoLoja: lojaAtual?.logo ?? '',
-                        abaSelecionada: abaSelecionada,
+                        abaSelecionada: abaEfetiva,
                         onTrocarAba: onTrocarAba,
                         onExecutarAtalho: onExecutarAtalho,
                         onExecutarAcao: onExecutarAcao,
@@ -186,7 +189,7 @@ class LayoutPrincipalLojaWidget extends StatelessWidget {
                             Expanded(
                               child: TransicaoAbaDeslizante<AbaLoja>(
                                 abas: abasDisponiveis,
-                                abaAtual: abaSelecionada,
+                                abaAtual: abaEfetiva,
                                 onTrocarAba: onTrocarAba,
                                 itemBuilder: (context, aba) =>
                                     SingleChildScrollView(
@@ -216,7 +219,7 @@ class LayoutPrincipalLojaWidget extends StatelessWidget {
               body: SafeArea(
                 child: TransicaoAbaDeslizante<AbaLoja>(
                   abas: abasDisponiveis,
-                  abaAtual: abaSelecionada,
+                  abaAtual: abaEfetiva,
                   onTrocarAba: onTrocarAba,
                   itemBuilder: (context, aba) => Center(
                     child: ConstrainedBox(
@@ -239,7 +242,7 @@ class LayoutPrincipalLojaWidget extends StatelessWidget {
                     construtorBarraAcoes(theme, larguraDinamica),
                   BarraDeAbasDaLojaWidget(
                     theme: theme,
-                    abaSelecionada: abaSelecionada,
+                    abaSelecionada: abaEfetiva,
                     aoTrocarAba: onTrocarAba,
                     maxWidth: larguraDinamica,
                     ehLojaColetivaNous:

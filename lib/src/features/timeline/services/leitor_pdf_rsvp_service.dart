@@ -106,11 +106,7 @@ class LeitorPdfRsvpService {
       var indice = 0;
 
       for (var p = 0; p < totalPaginas; p++) {
-        final textoPagina = extractor.extractText(
-          startPageIndex: p,
-          endPageIndex: p,
-        );
-        final tokens = tokenizarTexto(textoPagina);
+        final tokens = _extrairTokensMelhorEstrategia(extractor, p);
         for (final t in tokens) {
           final fimFrase = RegExp(r'[.!?…]["”»\)\]]*$').hasMatch(t);
           final pausaLeve = !fimFrase && RegExp(r'[,;:—–-]$').hasMatch(t);
@@ -135,11 +131,108 @@ class LeitorPdfRsvpService {
     }
   }
 
-  /// Normaliza quebras de linha e hifenizações simples de PDF em palavras limpas.
+  /// Compara estratégias do Syncfusion (linhas/palavras, layoutText e extração simples)
+  /// e escolhe a que preserva mais separações reais entre palavras sem colar frases.
+  static List<String> _extrairTokensMelhorEstrategia(
+    PdfTextExtractor extractor,
+    int pageIndex,
+  ) {
+    final candidatos = <List<String>>[];
+
+    // Estratégia 1: extractTextLines com wordCollection (melhor para PDFs com kerning)
+    try {
+      final linhas = extractor.extractTextLines(
+        startPageIndex: pageIndex,
+        endPageIndex: pageIndex,
+      );
+      if (linhas.isNotEmpty) {
+        final buffer = StringBuffer();
+        for (final linha in linhas) {
+          final palavrasLinha = linha.wordCollection;
+          if (palavrasLinha.isNotEmpty) {
+            for (var i = 0; i < palavrasLinha.length; i++) {
+              final w = palavrasLinha[i].text.trim();
+              if (w.isEmpty) continue;
+              if (i > 0) buffer.write(' ');
+              buffer.write(w);
+            }
+            buffer.writeln();
+          } else if (linha.text.trim().isNotEmpty) {
+            buffer.writeln(linha.text);
+          }
+        }
+        final t1 = tokenizarTexto(buffer.toString());
+        if (t1.isNotEmpty) candidatos.add(t1);
+      }
+    } catch (_) {}
+
+    // Estratégia 2: extractText com layoutText=true
+    try {
+      final txtLayout = extractor.extractText(
+        startPageIndex: pageIndex,
+        endPageIndex: pageIndex,
+        layoutText: true,
+      );
+      final t2 = tokenizarTexto(txtLayout);
+      if (t2.isNotEmpty) candidatos.add(t2);
+    } catch (_) {}
+
+    // Estratégia 3: extractText padrão
+    try {
+      final txtPadrao = extractor.extractText(
+        startPageIndex: pageIndex,
+        endPageIndex: pageIndex,
+      );
+      final t3 = tokenizarTexto(txtPadrao);
+      if (t3.isNotEmpty) candidatos.add(t3);
+    } catch (_) {}
+
+    if (candidatos.isEmpty) return const [];
+
+    // Escolhe a estratégia com mais palavras (penalizando tokens gigantes colados)
+    List<String> melhor = candidatos.first;
+    var melhorPontuacao = _pontuarTokens(melhor);
+    for (var i = 1; i < candidatos.length; i++) {
+      final p = _pontuarTokens(candidatos[i]);
+      if (p > melhorPontuacao) {
+        melhor = candidatos[i];
+        melhorPontuacao = p;
+      }
+    }
+    return melhor;
+  }
+
+  static double _pontuarTokens(List<String> tokens) {
+    if (tokens.isEmpty) return 0;
+    var palavrasNormais = 0;
+    var tokensColados = 0;
+    for (final t in tokens) {
+      if (t.length >= 24 && !t.contains('http')) {
+        tokensColados++;
+      } else {
+        palavrasNormais++;
+      }
+    }
+    return palavrasNormais - (tokensColados * 8.0);
+  }
+
+  /// Normaliza quebras de linha, espaços invisíveis e hifenizações de PDF em palavras limpas.
   static List<String> tokenizarTexto(String textoBruto) {
     if (textoBruto.trim().isEmpty) return const [];
-    final semHifenQuebra = textoBruto.replaceAll(RegExp(r'-\s*\r?\n\s*'), '');
-    final limpo = semHifenQuebra.replaceAll(RegExp(r'\s+'), ' ').trim();
+    final normalizado = textoBruto
+        .replaceAll(RegExp(r'[\u00A0\u2007\u202F\u200B\uFEFF\t]'), ' ')
+        .replaceAll(RegExp(r'-\s*\r?\n\s*'), '')
+        // Separa pontuação seguida imediatamente de letra maiúscula/minúscula sem espaço
+        // (comum em PDFs cuja matriz de texto omite espaço após ponto/vírgula/ponto-e-vírgula)
+        .replaceAllMapped(
+          RegExp(r'([a-zA-ZÀ-ÿ])([.!?;:])([A-ZÀ-ÖØ-Þa-zà-öø-ÿ])'),
+          (m) => '${m[1]}${m[2]} ${m[3]}',
+        )
+        .replaceAllMapped(
+          RegExp(r'([a-zA-ZÀ-ÿ])(,)([A-Za-zÀ-ÿ])'),
+          (m) => '${m[1]}${m[2]} ${m[3]}',
+        );
+    final limpo = normalizado.replaceAll(RegExp(r'\s+'), ' ').trim();
     if (limpo.isEmpty) return const [];
     return limpo.split(' ').where((w) => w.trim().isNotEmpty).toList();
   }

@@ -4,7 +4,7 @@ Este documento explica por que o sistema é como é. O agente não precisa ler i
 
 ## 1. O projeto
 
-O Nous é um SuperApp brasileiro, livre e de código aberto (Flutter/Dart), multiplataforma, com foco inicial no Windows. É um Software Universal de Autogestão Comercial e Social. Hoje reúne um PDV completo; os módulos futuros têm pastas reservadas: chat interno (`features/chat`), timeline social (`features/timeline`), gestão de entregadores e delivery (`features/delivery`), banco comunitário e crédito mútuo (`features/banco`) e autogestão e deliberação coletiva (`features/autogestao`).
+O Nous é um SuperApp brasileiro, livre e de código aberto (Flutter/Dart), multiplataforma, com foco inicial no Windows e Android. É um Software Universal de Autogestão Comercial e Social. Hoje já reúne **PDV completo (`pdv`)**, **chat e chamadas WebRTC (`chat`)**, **timeline social e Player Universal (`timeline`)**, **busca, mapa e rotas (`busca`)**, **carrinho/compras (`compras`)**, **fretes e entregas autônomas (`delivery`)**, **identidade soberana (`auth`)**, **notificações deliberativas (`notificacoes`)** e **Ágora, autogestão e serviços públicos com Educação e Saúde (`autogestao`)**. O único módulo futuro reservado sem pasta criada é o banco comunitário e crédito mútuo (`features/banco`).
 
 O Nous não é neutro: é uma ferramenta prática para colocar a economia e os meios de produção na mão da classe trabalhadora.
 
@@ -72,4 +72,4 @@ A fundamentação completa está no livro *Nous* (obra em produção, em portugu
 
 ## 4. Pergunta em aberto
 
-Escala para milhões de usuários é um problema de backend e infraestrutura (bancos, mensageria em tempo real, escalonamento horizontal, provavelmente serviços em vez de monólito), ainda não projetado. Será enfrentado quando a base do cliente (começando pelo PDV) estiver sólida. Roadmap: PDV e governança (em andamento) → chat → timeline → delivery → banco comunitário → autogestão → backend federado/descentralizado.
+Escala para milhões de usuários é um problema de backend e infraestrutura (bancos, mensageria em tempo real, escalonamento horizontal, provavelmente serviços em vez de monólito), ainda não projetado. Será enfrentado quando a base local-first estiver sólida. Roadmap atualizado: PDV, chat, timeline, busca, delivery e autogestão (já implementados em base local-first) → banco comunitário (`features/banco`) → backend federado/descentralizado (ver `docs/arquitetura-servidor-mae.md`).

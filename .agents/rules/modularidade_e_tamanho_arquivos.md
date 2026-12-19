@@ -9,7 +9,7 @@ Ao criar ou refatorar telas e features:
 - **`views/`**: Responsável apenas pela casca da tela (Scaffold, Layout responsivo desktop/mobile, AppBar e posicionamento geral).
 - **`controllers/`**: Toda regra de negócio, gestão de estado (ex.: `ChangeNotifier` ou `ValueNotifier`), fluxos assíncronos de carregamento e envio de mensagens. Não coloque dezenas de `setState` e chamadas a bancos diretamente na UI.
 - **`widgets/`**: Componentes reutilizáveis específicos da feature (ex.: painéis, barras de ferramentas, tiles de lista, balões de mensagem, cartões especializados de mídia/áudio/comanda).
-- **`dialogs/`**: Modais, popups, bottom sheets e menus de contexto devem ficar em arquivos dedicados na pasta `dialogs/`.
+- **`dialogs/`**: Modais centralizados (`showDialog`), popups e menus de contexto devem ficar em arquivos dedicados na pasta `dialogs/` (nunca Bottom Sheet).
 - **`services/` ou `utils/`**: Funções utilitárias repetitivas (como resolução e cache de fotos, normalização de termos e dados) devem ser centralizadas em serviços/helpers únicos.
 
 ## 3. Desempenho e Operações Assíncronas

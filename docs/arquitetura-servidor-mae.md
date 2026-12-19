@@ -25,13 +25,13 @@ Antes de abrir o app para a internet pública com milhares de usuários, existem
 
 1. **Transporte Seguro e Prova Criptográfica por CPF:**
    - Todas as rotas HTTP/WebSocket externas devem operar em **HTTPS/WSS**.
-   - Toda mutação enviada ao servidor deve carregar assinatura digital vinculada à chave privada do CPF (`CriptografiaService` / `AssinaturaRedeService`), impedindo que terceiros falsifiquem pedidos, posts ou alterações de perfil em nome de outro CPF.
+   - Toda mutação enviada ao servidor externo deve carregar assinatura digital vinculada à chave privada do CPF (`CriptografiaService`, `AssinaturaRedeService` e `CofreMestreNativoService`, que **já operam na rede local/túnel**), impedindo que terceiros falsifiquem pedidos, posts ou alterações de perfil em nome de outro CPF.
 2. **Separação Estrita entre Camada Pública e Camada Privada da Loja:**
    - **Camada Pública (aberta e paginada por região/busca):** vitrines, catálogos ativos, perfis públicos de cidadãos/lojas, feed social, projetos comunitários e avaliações.
    - **Camada Privada da Loja (restrita aos membros):** caixa, estoque, vendas internas, folha de pagamento, ponto dos trabalhadores e fichas cadastrais privadas. O Servidor Mãe só entrega dados privados mediante autorização do CPF naquela loja.
 3. **Quebra dos "Pacotes Monolíticos" Restantes (Catálogo da `Loja`):**
    - Pedidos, caixa, estoque, chat e timeline já operam com tabelas próprias/deltas.
-   - Antes do Servidor Mãe, os catálogos da `Loja` (`itens`, `categorias`, `gruposComponentes`) devem migrar do JSON único da loja para sincronização granular item a item com `atualizadaEm` e soft-delete, evitando conflitos em edições simultâneas e tráfego pesado em redes móveis 4G/5G.
+   - Os catálogos da `Loja` (`itens`, `categorias`, `gruposComponentes`) já possuem `atualizadaEm` e `excluido` (tombstones desde a `v1.2.3`); antes do Servidor Mãe, devem migrar do JSON base (`lojas.dados_json`) para tabelas/rotas próprias com sincronização granular item a item, evitando conflitos e tráfego pesado em redes móveis 4G/5G.
 4. **Ordem Temporal Confiável no Servidor:**
    - Na internet aberta, o relógio do aparelho do usuário não pode vencer disputas sozinho (risco de celulares com data errada ou adulterada). O Servidor Mãe deve validar desvios de relógio e carimbar o horário oficial de recepção (*server timestamp*) como referência de ordenação.
 
@@ -39,7 +39,7 @@ Antes de abrir o app para a internet pública com milhares de usuários, existem
 
 ## 3. Os 5 Hábitos Obrigatórios para Todas as Novas Funcionalidades
 
-Enquanto desenvolvemos as demais telas e módulos (`timeline`, `delivery`, `banco`, `autogestao` e melhorias do `pdv`/`chat`/`busca`), **toda nova funcionalidade e tabela deve nascer pronta para o Servidor Mãe**, seguindo estas 5 regras:
+Enquanto evoluímos os módulos já ativos (`pdv`, `chat`, `busca`, `compras`, `timeline`, `delivery`, `autogestao`) e construímos o futuro módulo `banco`, **toda nova funcionalidade e tabela deve nascer pronta para o Servidor Mãe**, seguindo estas 5 regras:
 
 1. **Identidade e Carimbo Temporal desde o Nascimento:**
    - Toda entidade persistida nova nasce com **ID único** (UUID ou determinístico por ciclo) e campo **`atualizadaEm`** (UTC/ISO) atualizado em toda mutação, além de suporte no construtor, `copyWith`, `toJson` e `fromJson`.

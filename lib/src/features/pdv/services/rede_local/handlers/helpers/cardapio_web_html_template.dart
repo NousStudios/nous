@@ -1,9 +1,16 @@
+import 'package:nous/src/features/pdv/services/rede_local/handlers/helpers/cardapio_web_chat_historico_snippet.dart';
+
 /// Template HTML/CSS/JS soberano do Cardápio Web ("Anota Aí" do Nous),
 /// servido diretamente pelo ServidorRedeLocal do balcão (via LAN ou túnel Cloudflare).
 class CardapioWebHtmlTemplate {
   CardapioWebHtmlTemplate._();
 
-  static const String html = r'''<!DOCTYPE html>
+  static String get html => _htmlBase
+      .replaceFirst('/*__CSS_CHAT_HIST__*/', CardapioWebChatHistoricoSnippet.css)
+      .replaceFirst('<!--__MODAIS_CHAT_HIST__-->', CardapioWebChatHistoricoSnippet.modaisHtml)
+      .replaceFirst('/*__JS_CHAT_HIST__*/', CardapioWebChatHistoricoSnippet.js);
+
+  static const String _htmlBase = r'''<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
@@ -216,6 +223,7 @@ class CardapioWebHtmlTemplate {
     }
     .erro-txt { color: var(--red); font-size: 12px; margin-top: 6px; }
     .ok-box { text-align: center; padding: 14px 4px; }
+    /*__CSS_CHAT_HIST__*/
   </style>
 </head>
 <body>
@@ -292,16 +300,29 @@ class CardapioWebHtmlTemplate {
 
   <div id="modalCliente" class="modal-bg">
     <div class="modal">
-      <h3>Seus Dados para o Pedido</h3>
+      <h3 id="modalClienteTitulo">Seus Dados para o Pedido</h3>
+      <div id="tabsPerfilBox" class="tabs-perfil" style="display:none">
+        <button id="tabPerfilDados" type="button" class="tab-perfil ativa" onclick="alternarAbaPerfil('dados')">Meus Dados</button>
+        <button id="tabPerfilHistorico" type="button" class="tab-perfil" onclick="alternarAbaPerfil('historico')">Histórico de Pedidos</button>
+      </div>
+      <div id="abaPerfilHistorico" style="display:none">
+        <div id="listaHistoricoPedidos"></div>
+        <div class="row-btns">
+          <button type="button" class="btn-sec" onclick="fecharModalCliente()">Fechar</button>
+        </div>
+      </div>
+      <div id="abaPerfilDados">
       <div style="font-size:12px;color:var(--muted);margin-bottom:8px">
         Seus dados ficam salvos neste navegador para os próximos pedidos.
       </div>
       <label class="label">Nome *</label>
       <input id="cliNome" class="campo" placeholder="Seu nome completo" />
+      <label class="label">CPF *</label>
+      <input id="cliCpf" class="campo" inputmode="numeric" maxlength="14" placeholder="000.000.000-00" />
       <label class="label">Telefone / WhatsApp *</label>
       <input id="cliTelefone" class="campo" placeholder="(00) 00000-0000" />
       <label class="label">Tipo de entrega</label>
-      <select id="cliTipoEntrega" class="campo" onchange="alternarCamposEntrega()">
+      <select id="cliTipoEntrega" class="campo" onchange="alternarCamposEntrega(); atualizarFreteWeb();">
         <option value="entrega">Entrega no endereço</option>
         <option value="retirada">Retirar no balcão</option>
       </select>
@@ -310,6 +331,21 @@ class CardapioWebHtmlTemplate {
         <input id="cliEndereco" class="campo" placeholder="Rua, número, bairro, complemento" />
         <label class="label">CEP</label>
         <input id="cliCep" class="campo" placeholder="00000-000" />
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap">
+          <button type="button" id="btnLocalizacao" class="btn-sec" style="flex:none;padding:8px 12px;font-size:12px" onclick="usarMinhaLocalizacao()">📍 Usar minha localização</button>
+          <span id="txtFreteInfo" style="font-size:11.5px;color:var(--muted)"></span>
+        </div>
+      </div>
+      <div id="boxAgendamentoWeb" style="display:none">
+        <label class="label">Quando deseja receber / retirar?</label>
+        <select id="cliModoHorario" class="campo" onchange="alternarModoAgendamento()">
+          <option value="agora">Agora (assim que possível)</option>
+          <option value="agendar">Agendar data e hora</option>
+        </select>
+        <div id="boxDataHoraAgendada" style="display:none">
+          <label class="label">Data e hora desejada *</label>
+          <input id="cliAgendadoPara" type="datetime-local" class="campo" />
+        </div>
       </div>
       <label class="label">Forma de pagamento</label>
       <select id="cliPagamento" class="campo"></select>
@@ -320,6 +356,7 @@ class CardapioWebHtmlTemplate {
         <button class="btn-sec" onclick="fecharModalCliente()">Voltar</button>
         <button id="btnConfirmarEnvio" class="btn-primario" style="flex:1" onclick="enviarPedidoFinal()">Enviar ao Balcão</button>
       </div>
+      </div>
     </div>
   </div>
 
@@ -328,9 +365,14 @@ class CardapioWebHtmlTemplate {
       <h3 style="color:var(--green);margin-bottom:8px">Pedido Enviado!</h3>
       <p id="confirmadoTexto" style="font-size:13px;margin-bottom:12px"></p>
       <div id="confirmadoComanda" class="comanda-preview" style="text-align:left;white-space:pre-wrap;font-family:monospace;font-size:11.5px"></div>
-      <button class="btn-primario" onclick="fecharConfirmado()">Fazer Novo Pedido</button>
+      <div class="row-btns">
+        <button class="btn-sec" onclick="abrirChatUltimoPedido()">💬 Acompanhar / Chat</button>
+        <button class="btn-primario" style="flex:1" onclick="fecharConfirmado()">Fazer Novo Pedido</button>
+      </div>
     </div>
   </div>
+
+  <!--__MODAIS_CHAT_HIST__-->
 
   <script>
     let catalogo = null;
@@ -338,8 +380,123 @@ class CardapioWebHtmlTemplate {
     let carrinho = [];
     let itemEmEdicao = null;
     let qtdModal = 1;
+    let freteAtual = { valor: 0, origem: 'a_combinar', distanciaKm: null, foraDaArea: false, clienteReconhecido: false };
+    let coordsCliente = { lat: null, lng: null };
+    let timerFrete = null;
 
     const brl = (v) => 'R$ ' + Number(v || 0).toFixed(2).replace('.', ',');
+    const somenteDigitos = (s) => String(s || '').replace(/\D/g, '');
+
+    function formatarCpf(v) {
+      const d = somenteDigitos(v).slice(0, 11);
+      if (d.length <= 3) return d;
+      if (d.length <= 6) return d.slice(0, 3) + '.' + d.slice(3);
+      if (d.length <= 9) return d.slice(0, 3) + '.' + d.slice(3, 6) + '.' + d.slice(6);
+      return d.slice(0, 3) + '.' + d.slice(3, 6) + '.' + d.slice(6, 9) + '-' + d.slice(9);
+    }
+
+    function validarCpfJs(v) {
+      const cpf = somenteDigitos(v);
+      if (cpf.length !== 11 || /^(\d)\1{10}$/.test(cpf)) return false;
+      const calc = (peso) => {
+        let soma = 0;
+        for (let i = 0; i < peso - 1; i++) soma += Number(cpf[i]) * (peso - i);
+        const r = (soma * 10) % 11;
+        return r === 10 ? 0 : r;
+      };
+      return calc(10) === Number(cpf[9]) && calc(11) === Number(cpf[10]);
+    }
+
+    function rotuloFreteAtual() {
+      const tipo = document.getElementById('cliTipoEntrega')?.value || 'entrega';
+      if (tipo === 'retirada') return 'Grátis (retirada)';
+      if (freteAtual.origem === 'ficha_cliente') return brl(freteAtual.valor);
+      if (freteAtual.origem === 'tabela_km') {
+        return freteAtual.valor <= 0 ? 'Grátis' : brl(freteAtual.valor);
+      }
+      if (freteAtual.origem === 'fora_da_area') return 'Fora da área';
+      return 'A combinar';
+    }
+
+    function agendarCalculoFrete() {
+      if (timerFrete) clearTimeout(timerFrete);
+      timerFrete = setTimeout(atualizarFreteWeb, 350);
+    }
+
+    async function atualizarFreteWeb() {
+      if (!catalogo) return;
+      const cpf = document.getElementById('cliCpf')?.value || '';
+      const telefone = document.getElementById('cliTelefone')?.value || '';
+      const endereco = document.getElementById('cliEndereco')?.value || '';
+      const tipoEntrega = document.getElementById('cliTipoEntrega')?.value || 'entrega';
+      try {
+        const resp = await fetch('/api/web/calcular-frete' + window.location.search, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            cpf,
+            telefone,
+            endereco,
+            tipoEntrega,
+            latitude: coordsCliente.lat,
+            longitude: coordsCliente.lng,
+          }),
+        });
+        const data = await resp.json();
+        if (data.sucesso) {
+          freteAtual = {
+            valor: Number(data.frete || 0),
+            origem: data.origem || 'a_combinar',
+            distanciaKm: data.distanciaKm ?? null,
+            foraDaArea: !!data.foraDaArea,
+            clienteReconhecido: !!data.clienteReconhecido,
+          };
+          atualizarTextoFreteInfo();
+          renderizarComanda();
+        }
+      } catch (_) {}
+    }
+
+    function atualizarTextoFreteInfo() {
+      const el = document.getElementById('txtFreteInfo');
+      if (!el) return;
+      if (freteAtual.origem === 'ficha_cliente') {
+        el.style.color = 'var(--green)';
+        el.textContent = `Frete fixo da sua ficha: ${brl(freteAtual.valor)}`;
+      } else if (freteAtual.origem === 'tabela_km') {
+        el.style.color = 'var(--green)';
+        const kmTxt = freteAtual.distanciaKm != null ? `${String(freteAtual.distanciaKm).replace('.', ',')} km • ` : '';
+        el.textContent = `${kmTxt}${freteAtual.valor <= 0 ? 'Frete grátis' : 'Frete ' + brl(freteAtual.valor)}`;
+      } else if (freteAtual.origem === 'fora_da_area') {
+        el.style.color = 'var(--red)';
+        const kmTxt = freteAtual.distanciaKm != null ? ` (${String(freteAtual.distanciaKm).replace('.', ',')} km)` : '';
+        el.textContent = `Distância fora das faixas da loja${kmTxt}.`;
+      } else {
+        el.style.color = 'var(--muted)';
+        el.textContent = catalogo?.loja?.temCoordenadasLoja
+          ? 'Use sua localização para calcular o frete.'
+          : 'Frete a combinar com a loja.';
+      }
+    }
+
+    function usarMinhaLocalizacao() {
+      const el = document.getElementById('txtFreteInfo');
+      if (!navigator.geolocation) {
+        if (el) { el.style.color = 'var(--red)'; el.textContent = 'Navegador sem suporte a GPS.'; }
+        return;
+      }
+      if (el) { el.style.color = 'var(--muted)'; el.textContent = 'Obtendo localização...'; }
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          coordsCliente = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+          atualizarFreteWeb();
+        },
+        () => {
+          if (el) { el.style.color = 'var(--red)'; el.textContent = 'Permissão de localização negada.'; }
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    }
 
     async function carregarCatalogo() {
       const resp = await fetch('/api/web/catalogo' + window.location.search);
@@ -381,6 +538,16 @@ class CardapioWebHtmlTemplate {
         opt.value = f; opt.textContent = f;
         selPag.appendChild(opt);
       });
+
+      const boxAg = document.getElementById('boxAgendamentoWeb');
+      if (boxAg) {
+        boxAg.style.display = l.permitirAgendamentoWeb ? 'block' : 'none';
+        if (!l.aberta && l.permitirAgendamentoWeb) {
+          document.getElementById('cliModoHorario').value = 'agendar';
+          alternarModoAgendamento();
+        }
+      }
+      atualizarTextoFreteInfo();
     }
 
     function abrirLogoFullscreen() {
@@ -588,6 +755,8 @@ class CardapioWebHtmlTemplate {
         }).join('');
       }
 
+      const freteValor = Number(freteAtual.valor || 0);
+      const totalComFrete = total + freteValor;
       return `
         <div class="recibo-caixa">
           <div class="recibo-centro">
@@ -609,8 +778,8 @@ class CardapioWebHtmlTemplate {
           ${itensHtml}
           <hr class="recibo-hr" />
           <div class="recibo-row"><span>Subtotal</span><span>${brl(total)}</span></div>
-          <div class="recibo-row"><span>Frete</span><span>${brl(0)}</span></div>
-          <div class="recibo-row recibo-total"><span>TOTAL</span><span>${brl(total)}</span></div>
+          <div class="recibo-row"><span>Frete</span><span>${escapeHtml(rotuloFreteAtual())}</span></div>
+          <div class="recibo-row recibo-total"><span>TOTAL</span><span>${brl(totalComFrete)}</span></div>
           ${obsGeral ? `<div class="recibo-item-extra" style="padding-left:0;margin-top:6px">Obs: ${escapeHtml(obsGeral)}</div>` : ''}
           <div class="recibo-rodape">linktr.ee/nous72</div>
         </div>
@@ -623,13 +792,16 @@ class CardapioWebHtmlTemplate {
       let total = 0;
       carrinho.forEach((c) => { total += c.precoUnitario * c.quantidade; });
 
-      document.getElementById('comandaTotalTopo').textContent = brl(total);
+      const totalExibido = total + Number(freteAtual.valor || 0);
+      document.getElementById('comandaTotalTopo').textContent = '• ' + brl(totalExibido);
 
-      const podeEnviar = carrinho.length > 0 && catalogo && catalogo.loja.aberta;
+      const permiteAgendar = !!(catalogo && catalogo.loja && catalogo.loja.permitirAgendamentoWeb);
+      const lojaAberta = !!(catalogo && catalogo.loja && catalogo.loja.aberta);
+      const podeEnviar = carrinho.length > 0 && (lojaAberta || permiteAgendar);
       const btnDesp = document.getElementById('btnDespachar');
       btnDesp.disabled = !podeEnviar;
-      btnDesp.textContent = (catalogo && !catalogo.loja.aberta)
-        ? 'Loja Fechada no Momento'
+      btnDesp.textContent = !lojaAberta
+        ? (permiteAgendar ? 'Agendar Pedido' : 'Loja Fechada no Momento')
         : 'Despachar Pedido';
 
       if (!carrinho.length) {
@@ -681,13 +853,21 @@ class CardapioWebHtmlTemplate {
       try {
         const salvo = JSON.parse(localStorage.getItem('nous_web_cliente') || '{}');
         if (salvo.nome) document.getElementById('cliNome').value = salvo.nome;
+        if (salvo.cpf) document.getElementById('cliCpf').value = formatarCpf(salvo.cpf);
         if (salvo.telefone) document.getElementById('cliTelefone').value = salvo.telefone;
         if (salvo.endereco) document.getElementById('cliEndereco').value = salvo.endereco;
         if (salvo.cep) document.getElementById('cliCep').value = salvo.cep;
         if (salvo.tipoEntrega) document.getElementById('cliTipoEntrega').value = salvo.tipoEntrega;
         atualizarBotaoPerfil(salvo.nome || '');
         alternarCamposEntrega();
+        atualizarFreteWeb();
       } catch (_) {}
+    }
+
+    function alternarModoAgendamento() {
+      const modo = document.getElementById('cliModoHorario')?.value || 'agora';
+      const box = document.getElementById('boxDataHoraAgendada');
+      if (box) box.style.display = modo === 'agendar' ? 'block' : 'none';
     }
 
     function alternarCamposEntrega() {
@@ -698,6 +878,10 @@ class CardapioWebHtmlTemplate {
     let modoSomentePerfil = false;
     function abrirModalClienteSomentePerfil() {
       modoSomentePerfil = true;
+      document.getElementById('modalClienteTitulo').textContent = 'Meu Perfil';
+      const tabs = document.getElementById('tabsPerfilBox');
+      if (tabs) tabs.style.display = 'flex';
+      alternarAbaPerfil('dados');
       document.getElementById('modalClienteErro').textContent = '';
       document.getElementById('btnConfirmarEnvio').textContent = 'Salvar Meus Dados';
       document.getElementById('modalCliente').classList.add('aberto');
@@ -705,6 +889,13 @@ class CardapioWebHtmlTemplate {
 
     function abrirModalCliente() {
       modoSomentePerfil = false;
+      document.getElementById('modalClienteTitulo').textContent = 'Seus Dados para o Pedido';
+      const tabs = document.getElementById('tabsPerfilBox');
+      if (tabs) tabs.style.display = 'none';
+      const boxDados = document.getElementById('abaPerfilDados');
+      const boxHist = document.getElementById('abaPerfilHistorico');
+      if (boxDados) boxDados.style.display = 'block';
+      if (boxHist) boxHist.style.display = 'none';
       document.getElementById('cliObsFinal').value = document.getElementById('obsGeral').value;
       document.getElementById('modalClienteErro').textContent = '';
       document.getElementById('btnConfirmarEnvio').textContent = 'Enviar ao Balcão';
@@ -714,25 +905,35 @@ class CardapioWebHtmlTemplate {
 
     async function enviarPedidoFinal() {
       const nome = document.getElementById('cliNome').value.trim();
+      const cpf = document.getElementById('cliCpf').value.trim();
       const telefone = document.getElementById('cliTelefone').value.trim();
       const tipoEntrega = document.getElementById('cliTipoEntrega').value;
       const endereco = document.getElementById('cliEndereco').value.trim();
       const cep = document.getElementById('cliCep').value.trim();
       const formaPagamento = document.getElementById('cliPagamento').value;
       const comentario = document.getElementById('cliObsFinal').value.trim();
+      const permiteAgendar = !!(catalogo && catalogo.loja && catalogo.loja.permitirAgendamentoWeb);
+      const modoHorario = permiteAgendar ? (document.getElementById('cliModoHorario')?.value || 'agora') : 'agora';
+      const agendadoParaRaw = modoHorario === 'agendar' ? (document.getElementById('cliAgendadoPara')?.value || '').trim() : '';
 
       const err = document.getElementById('modalClienteErro');
       if (!nome) { err.textContent = 'Informe seu nome.'; return; }
+      if (!validarCpfJs(cpf)) { err.textContent = 'Informe um CPF válido.'; return; }
       if (telefone.replace(/\D/g, '').length < 8) { err.textContent = 'Informe um telefone válido.'; return; }
       if (tipoEntrega === 'entrega' && !endereco) { err.textContent = 'Informe o endereço de entrega.'; return; }
+      if (!modoSomentePerfil && modoHorario === 'agendar' && !agendadoParaRaw) {
+        err.textContent = 'Escolha a data e hora do agendamento.';
+        return;
+      }
 
       try {
-        localStorage.setItem('nous_web_cliente', JSON.stringify({ nome, telefone, endereco, cep, tipoEntrega }));
+        localStorage.setItem('nous_web_cliente', JSON.stringify({ nome, cpf, telefone, endereco, cep, tipoEntrega }));
         atualizarBotaoPerfil(nome);
         renderizarComanda();
       } catch (_) {}
 
       if (modoSomentePerfil) {
+        await atualizarFreteWeb();
         fecharModalCliente();
         return;
       }
@@ -744,9 +945,19 @@ class CardapioWebHtmlTemplate {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            cliente: { nome, telefone, endereco, cep, tipoEntrega },
+            cliente: {
+              nome,
+              cpf,
+              telefone,
+              endereco,
+              cep,
+              tipoEntrega,
+              latitude: coordsCliente.lat,
+              longitude: coordsCliente.lng,
+            },
             formaPagamento,
             comentario,
+            agendadoPara: agendadoParaRaw || undefined,
             itens: carrinho.map(c => ({
               itemId: c.itemId,
               categoriaId: c.categoriaId || '',
@@ -762,6 +973,8 @@ class CardapioWebHtmlTemplate {
           return;
         }
         fecharModalCliente();
+        ultimoPedidoEnviado = { pedidoId: data.pedidoId, token: data.token, numero: data.numero };
+        salvarPedidoNoHistorico(data.pedidoId, data.token, data.numero);
         document.getElementById('confirmadoTexto').textContent =
           `Pedido #${String(data.numero).padStart(4, '0')} recebido pelo balcão!`;
         document.getElementById('confirmadoComanda').textContent = data.comanda || '';
@@ -781,9 +994,28 @@ class CardapioWebHtmlTemplate {
       return String(s || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
     }
 
+    let ultimoPedidoEnviado = null;
+    function abrirChatUltimoPedido() {
+      if (!ultimoPedidoEnviado) return;
+      fecharConfirmado();
+      abrirChatPedido(ultimoPedidoEnviado.pedidoId, ultimoPedidoEnviado.token, ultimoPedidoEnviado.numero, null);
+    }
+
+    /*__JS_CHAT_HIST__*/
+
     document.getElementById('campoBusca').addEventListener('input', renderizarItens);
     document.getElementById('obsGeral').addEventListener('input', renderizarComanda);
+    document.getElementById('cliCpf').addEventListener('input', (e) => {
+      e.target.value = formatarCpf(e.target.value);
+      agendarCalculoFrete();
+    });
+    document.getElementById('cliTelefone').addEventListener('input', agendarCalculoFrete);
+    document.getElementById('cliEndereco').addEventListener('input', agendarCalculoFrete);
     document.getElementById('btnDespachar').onclick = abrirModalCliente;
+    const chatInp = document.getElementById('chatInputTexto');
+    if (chatInp) {
+      chatInp.addEventListener('keydown', (e) => { if (e.key === 'Enter') enviarMensagemChatWeb(); });
+    }
     carregarCatalogo();
   </script>
 </body>

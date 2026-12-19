@@ -301,6 +301,7 @@ class PedidoLoja {
   final DateTime? dataHoraCancelamento;
   final String canceladoPorCpf;
   final String canceladoPorNome;
+  final String tokenWeb;
   final bool estoqueEstornado;
   final String lojaId;
   final String modalidadeEntrega;
@@ -343,6 +344,7 @@ class PedidoLoja {
     this.dataHoraCancelamento,
     this.canceladoPorCpf = '',
     this.canceladoPorNome = '',
+    this.tokenWeb = '',
     this.estoqueEstornado = false,
     this.lojaId = '',
     this.modalidadeEntrega = '',
@@ -547,6 +549,7 @@ class PedidoLoja {
     DateTime? dataHoraCancelamento,
     String? canceladoPorCpf,
     String? canceladoPorNome,
+    String? tokenWeb,
     bool? estoqueEstornado,
     String? nomeVendedor,
     String? cnpjVendedor,
@@ -599,6 +602,7 @@ class PedidoLoja {
       dataHoraCancelamento: dataHoraCancelamento ?? this.dataHoraCancelamento,
       canceladoPorCpf: canceladoPorCpf ?? this.canceladoPorCpf,
       canceladoPorNome: canceladoPorNome ?? this.canceladoPorNome,
+      tokenWeb: tokenWeb ?? this.tokenWeb,
       estoqueEstornado: estoqueEstornado ?? this.estoqueEstornado,
       lojaId: lojaId ?? this.lojaId,
       modalidadeEntrega: modalidadeEntrega ?? this.modalidadeEntrega,
@@ -645,6 +649,7 @@ class PedidoLoja {
       'dataHoraCancelamento': dataHoraCancelamento?.toIso8601String(),
       'canceladoPorCpf': canceladoPorCpf,
       'canceladoPorNome': canceladoPorNome,
+      'tokenWeb': tokenWeb,
       'estoqueEstornado': estoqueEstornado,
       'lojaId': lojaId,
       'modalidadeEntrega': modalidadeEntrega,
@@ -728,6 +733,7 @@ class PedidoLoja {
           : DateTime.tryParse(dataHoraCancelamentoStr),
       canceladoPorCpf: json['canceladoPorCpf'] as String? ?? '',
       canceladoPorNome: json['canceladoPorNome'] as String? ?? '',
+      tokenWeb: json['tokenWeb'] as String? ?? '',
       estoqueEstornado: json['estoqueEstornado'] as bool? ?? false,
       lojaId: json['lojaId'] as String? ?? '',
       modalidadeEntrega: json['modalidadeEntrega'] as String? ?? '',

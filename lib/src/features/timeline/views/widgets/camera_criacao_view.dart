@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
@@ -178,8 +179,11 @@ class _CameraCriacaoViewState extends State<CameraCriacaoView> {
       if (videoTrack != null) {
         try {
           final buffer = await videoTrack.captureFrame();
-          final bytes = buffer.asUint8List();
+          var bytes = buffer.asUint8List();
           if (bytes.isNotEmpty) {
+            if (_cameraFrontal) {
+              bytes = await _espelharImagemHorizontal(bytes);
+            }
             final dirTemp = await getTemporaryDirectory();
             final nome = 'foto_${DateTime.now().millisecondsSinceEpoch}.png';
             final arqTemp = File(p.join(dirTemp.path, nome));
@@ -219,6 +223,41 @@ class _CameraCriacaoViewState extends State<CameraCriacaoView> {
           _iniciarPreview();
         }
       }
+    }
+  }
+
+  Future<Uint8List> _espelharImagemHorizontal(Uint8List bytes) async {
+    ui.Codec? codec;
+    ui.Image? original;
+    ui.Image? espelhada;
+    try {
+      codec = await ui.instantiateImageCodec(bytes);
+      final frame = await codec.getNextFrame();
+      original = frame.image;
+
+      final largura = original.width;
+      final altura = original.height;
+
+      final recorder = ui.PictureRecorder();
+      final canvas = Canvas(recorder);
+      canvas.translate(largura.toDouble(), 0);
+      canvas.scale(-1.0, 1.0);
+      canvas.drawImage(original, Offset.zero, Paint());
+
+      final picture = recorder.endRecording();
+      espelhada = await picture.toImage(largura, altura);
+      picture.dispose();
+
+      final byteData =
+          await espelhada.toByteData(format: ui.ImageByteFormat.png);
+      return byteData?.buffer.asUint8List() ?? bytes;
+    } catch (e) {
+      debugPrint('[CameraCriacaoView] Falha ao espelhar foto frontal: $e');
+      return bytes;
+    } finally {
+      original?.dispose();
+      espelhada?.dispose();
+      codec?.dispose();
     }
   }
 

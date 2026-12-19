@@ -3,12 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Nous — Autogestão Comercial e Social</title>
+  <title>Nous — SuperApp de Autogestão Comercial e Social</title>
   <style>
     :root {
       color-scheme: dark;
       --bg: #0f1115;
-      --card: #181c24;
+      --card: #161a22;
+      --card-alt: #1b202b;
       --border: #2a303c;
       --text: #f2f4f8;
       --muted: #a6b0c3;
@@ -23,60 +24,185 @@
       line-height: 1.6;
     }
     main {
-      max-width: 760px;
-      margin: 48px auto;
-      padding: 0 20px;
+      max-width: 920px;
+      margin: 40px auto;
+      padding: 0 20px 48px;
     }
     .card {
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 16px;
       padding: 32px;
+      margin-bottom: 20px;
     }
-    h1 { margin-top: 0; font-size: 2rem; }
-    h2 { margin-top: 24px; font-size: 1.2rem; }
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--card-alt);
+      color: var(--text);
+      font-size: 0.82rem;
+      font-weight: 600;
+      margin-bottom: 12px;
+    }
+    h1 { margin: 0 0 8px; font-size: 2.2rem; }
+    h2 { margin: 0 0 12px; font-size: 1.25rem; }
+    h3 { margin: 0 0 6px; font-size: 1rem; color: var(--text); }
     p, li { color: var(--muted); }
+    ul { padding-left: 20px; margin: 8px 0 0; }
     a { color: var(--accent); }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+      margin-top: 20px;
+    }
+    .metric {
+      background: var(--card-alt);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+    .metric strong {
+      display: block;
+      font-size: 1.35rem;
+      color: var(--text);
+    }
+    .metric span {
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 14px;
+      margin-top: 12px;
+    }
+    .module {
+      background: var(--card-alt);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .module p {
+      margin: 0;
+      font-size: 0.92rem;
+    }
     .links {
       display: flex;
       flex-wrap: wrap;
       gap: 12px;
-      margin-top: 24px;
+      margin-top: 22px;
     }
     .btn {
       display: inline-block;
       padding: 10px 18px;
       border-radius: 10px;
       border: 1px solid var(--border);
+      background: var(--card-alt);
       text-decoration: none;
       color: var(--text);
       font-weight: 600;
+      font-size: 0.92rem;
+    }
+    .btn-primary {
+      background: var(--text);
+      color: var(--bg);
+      border-color: var(--text);
+    }
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.85rem;
+      margin-top: 24px;
     }
   </style>
 </head>
 <body>
   <main>
     <div class="card">
+      <div class="badge">Versão atual: v1.2.12 (Build 214) • Código aberto • Local-first</div>
       <h1>Nous</h1>
       <p>
         SuperApp brasileiro, livre e de código aberto, voltado à
         <strong>Autogestão Comercial e Social</strong>. Reúne PDV completo,
-        mensageria local-first, identidade soberana por CPF e sincronização em
-        rede local.
+        catálogo web, mensageria soberana com chamadas em vídeo estilo Discord,
+        rede social sem algoritmo viciante, busca em mapa com fretes, identidade
+        ancorada no CPF e módulos de Educação, Saúde e Ágora — funcionando offline
+        e sincronizando em tempo real pela rede Wi-Fi local.
       </p>
 
-      <h2>Princípios</h2>
-      <ul>
-        <li><strong>Local-first e soberano:</strong> os dados pertencem ao usuário e ficam armazenados localmente no dispositivo.</li>
-        <li><strong>Transparência radical:</strong> trabalhadores e gestores acompanham os mesmos registros financeiros e operacionais.</li>
-        <li><strong>Código aberto:</strong> desenvolvimento aberto à comunidade brasileira.</li>
-      </ul>
+      <div class="metrics">
+        <div class="metric">
+          <strong>265.055</strong>
+          <span>linhas de código Dart em <code>lib/</code></span>
+        </div>
+        <div class="metric">
+          <strong>935</strong>
+          <span>arquivos fonte em produção</span>
+        </div>
+        <div class="metric">
+          <strong>524</strong>
+          <span>testes automatizados em 87 arquivos</span>
+        </div>
+        <div class="metric">
+          <strong>Windows &amp; Android</strong>
+          <span>com sincronização local Wi-Fi</span>
+        </div>
+      </div>
 
       <div class="links">
+        <a class="btn btn-primary" href="https://github.com/NousStudios/nous/releases/latest" target="_blank" rel="noopener">Baixar última versão</a>
+        <a class="btn" href="https://github.com/NousStudios/nous" target="_blank" rel="noopener">Código no GitHub</a>
         <a class="btn" href="./privacidade.html">Política de Privacidade</a>
-        <a class="btn" href="https://github.com/NousStudios/nous" target="_blank" rel="noopener">Repositório no GitHub</a>
+        <a class="btn" href="https://linktr.ee/nous72" target="_blank" rel="noopener">Links e Comunidade</a>
       </div>
     </div>
+
+    <div class="card">
+      <h2>O que já funciona hoje no código</h2>
+      <div class="grid">
+        <div class="module">
+          <h3>Identidade e Privacidade (<code>auth</code>)</h3>
+          <p>Contas ancoradas no CPF, máscara de privacidade com botão de revelar, múltiplas contas por aparelho, biometria no celular e verificação de e-mail via Google OAuth.</p>
+        </div>
+        <div class="module">
+          <h3>PDV Participativo (<code>pdv</code>)</h3>
+          <p>6 tipos de perfil, estoque multiunidade (un/g/ml), Kardex SQLite, pedidos agendados, caixa e DRE com PDF/CSV, impressão térmica 58mm/80mm, Catálogo Web com frete por km e túnel Cloudflare.</p>
+        </div>
+        <div class="module">
+          <h3>Mensageria e Chamadas (<code>chat</code>)</h3>
+          <p>Chat local-first estilo WhatsApp com envio otimista, recibos de leitura, autoatendimento no chat e chamadas WebRTC estilo Discord com mini câmera arrastável, Grade ↔ Foco e contagem online.</p>
+        </div>
+        <div class="module">
+          <h3>Rede Social e Leitor (<code>timeline</code>)</h3>
+          <p>Feeds de fotos, vídeos, músicas com cifras, escritos e livros em PDF; Stories e câmera frontal com correção de espelhamento e seletor estilo Instagram; leitor PDF em modo PPS e Tradicional.</p>
+        </div>
+        <div class="module">
+          <h3>Ágora e Serviços Públicos (<code>autogestao</code>)</h3>
+          <p>Votação pública justificada, Pastas Sociais, Timeline de Cargos e módulos ativos de <strong>Educação</strong> (cursos, fórum, bibliografia PDF sincronizada na LAN) e <strong>Saúde</strong> (agenda e prontuário sigiloso).</p>
+        </div>
+        <div class="module">
+          <h3>Busca, Mapa e Fretes (<code>busca</code>, <code>delivery</code>)</h3>
+          <p>OpenStreetMap com geocodificação Photon e rotas OSRM 3D, busca regional de lojas/serviços, projetos comunitários no mapa e gestão autônoma de fretes e corridas.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Princípios e estágio atual</h2>
+      <ul>
+        <li><strong>Local-first e soberano:</strong> SQLite em modo WAL em cada dispositivo, sincronização Wi-Fi via WebSocket + REST e backup completo em um único arquivo JSON.</li>
+        <li><strong>Transparência radical:</strong> trabalhadores e sócios veem os mesmos números financeiros, e toda ação sensível gera trilha de auditoria (<code>RegistroAcao</code>).</li>
+        <li><strong>Consentimento mútuo:</strong> regras deliberativas impedem exclusões e alterações unilaterais entre donos e sócios.</li>
+        <li><strong>Próximos módulos planejados:</strong> módulo <code>banco</code> e operação opcional via Servidor Mãe / Servidores Particulares (ainda em planejamento).</li>
+      </ul>
+    </div>
+
+    <footer>
+      Nous Studios • v1.2.12 (Build 214) • Software livre brasileiro
+    </footer>
   </main>
 </body>
 </html>

@@ -187,6 +187,9 @@ class ManipuladorMidiaServidor {
         case 'gif':
           tipoConteudo = ContentType('image', 'gif');
           break;
+        case 'pdf':
+          tipoConteudo = ContentType('application', 'pdf');
+          break;
         case 'jpg':
         case 'jpeg':
         default:

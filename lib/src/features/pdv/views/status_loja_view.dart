@@ -122,10 +122,7 @@ class _StatusLojaViewState extends State<StatusLojaView> {
     );
   }
 
-  Widget _blocoStatus(AppTheme theme) {
-    final loja = context.select<PdvProvider, Loja?>(
-      (p) => p.buscarPorId(widget.lojaId),
-    );
+  Widget _blocoStatus(BuildContext context, AppTheme theme, Loja? loja) {
     final ehColetiva = widget.lojaId == PdvProvider.idLojaColetivaNous;
     final cpfsAtivos = ehColetiva
         ? context.select<AuthProvider, Set<String>>(
@@ -191,6 +188,7 @@ class _StatusLojaViewState extends State<StatusLojaView> {
             InkWell(
               borderRadius: BorderRadius.circular(12),
               onTap: () async {
+                final pdv = context.read<PdvProvider>();
                 final novo = await DialogAgendamentoFuncionamento.mostrar(
                   context,
                   theme: theme,
@@ -202,9 +200,7 @@ class _StatusLojaViewState extends State<StatusLojaView> {
                   inicial: loja.agendamento,
                 );
                 if (novo == null || !mounted) return;
-                await context
-                    .read<PdvProvider>()
-                    .atualizarAgendamentoLoja(widget.lojaId, novo);
+                await pdv.atualizarAgendamentoLoja(widget.lojaId, novo);
                 if (mounted && novo.ativo) {
                   setState(() {
                     _online = novo.estaNoPeriodoAtivo(DateTime.now());
@@ -418,7 +414,7 @@ class _StatusLojaViewState extends State<StatusLojaView> {
                       theme: theme,
                     ),
                     const SizedBox(height: 16),
-                    _blocoStatus(theme),
+                    _blocoStatus(context, theme, loja),
                   ];
 
             final conteudoColuna2 = [

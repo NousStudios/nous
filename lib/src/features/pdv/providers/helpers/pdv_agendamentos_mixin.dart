@@ -28,13 +28,16 @@ mixin PdvAgendamentosMixin on ChangeNotifier {
   ) =>
       mutarLojaAsyncInterno(
         id,
-        (l) => l.copyWith(
-          agendamento: agendamento,
-          aberta: agendamento.ativo
-              ? agendamento.estaNoPeriodoAtivo(RelogioRedeService.agora())
-              : l.aberta,
-          dadosAtualizadosEm: RelogioRedeService.agora(),
-        ),
+        (l) {
+          final limpo = agendamento.copyWith(limparSobrescritaManual: true);
+          return l.copyWith(
+            agendamento: limpo,
+            aberta: limpo.ativo
+                ? limpo.estaNoPeriodoAtivo(RelogioRedeService.agora())
+                : l.aberta,
+            dadosAtualizadosEm: RelogioRedeService.agora(),
+          );
+        },
       );
 
   /// Avalia e aplica agendamentos automáticos (abertura/fechamento de lojas e
@@ -52,11 +55,23 @@ mixin PdvAgendamentosMixin on ChangeNotifier {
 
       bool mudou = false;
       bool novaAberta = loja.aberta;
+      AgendamentoFuncionamento? novoAgendamento;
       if (loja.agendamento.ativo) {
-        final deviaAbrir = loja.agendamento.estaNoPeriodoAtivo(agora);
-        if (loja.aberta != deviaAbrir) {
-          novaAberta = deviaAbrir;
-          mudou = true;
+        if (loja.agendamento.temSobrescritaManualAtiva(agora)) {
+          // Lojista alterou manualmente (ex.: abriu fora do horário para testar).
+          // Preserva a decisão até a próxima transição de janela agendada.
+        } else {
+          if (loja.agendamento.sobrescritaManualAte != null) {
+            novoAgendamento = loja.agendamento.copyWith(
+              limparSobrescritaManual: true,
+            );
+            mudou = true;
+          }
+          final deviaAbrir = loja.agendamento.estaNoPeriodoAtivo(agora);
+          if (loja.aberta != deviaAbrir) {
+            novaAberta = deviaAbrir;
+            mudou = true;
+          }
         }
       }
 
@@ -76,6 +91,7 @@ mixin PdvAgendamentosMixin on ChangeNotifier {
           id,
           (l) => l.copyWith(
             aberta: novaAberta,
+            agendamento: novoAgendamento ?? l.agendamento,
             itensLoja: mudouItens ? novosItens : l.itensLoja,
             dadosAtualizadosEm: RelogioRedeService.agora(),
           ),

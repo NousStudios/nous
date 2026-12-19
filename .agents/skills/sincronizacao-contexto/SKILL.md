@@ -27,12 +27,15 @@ Regra **MANDATÓRIA E AUTOMÁTICA** para todo agente atuando no ecossistema Nous
 
 ---
 
-## 2. Pipeline Automático de Build
+## 2. Build, Instaladores e Releases (Somente sob Pedido Explícito)
 
-Após validar o ciclo com `flutter test` e `flutter analyze`:
-1. Incremente a versão no `pubspec.yaml` (ex.: `1.0.12+13`).
-2. Execute o compilador com PowerShell:
+Conforme `AGENTS.md`: **NÃO** compile instaladores automaticamente ao fechar um ciclo. Execute o pipeline **somente quando o desenvolvedor pedir explicitamente** para atualizar `dist/` ou gerar instaladores:
+
+1. **Antes** de compilar, revise e atualize `README.md`, `MAPA_DO_APP.md`, `docs/` e `CHANGELOG.md` de acordo com o estado atual.
+2. Atualize a versão no `pubspec.yaml` (regra `0–99` por casa decimal, sempre incrementando `+build`; ex.: `1.2.11+213` → `1.2.12+214`, `1.2.99` → `1.3.0`).
+3. Valide com `flutter analyze` / `flutter test` e execute o compilador:
    ```powershell
    powershell -ExecutionPolicy Bypass -File "scripts/gerar_instalador.ps1"
    ```
-3. O script apaga automaticamente instaladores e APKs antigos da pasta `dist/` e mantém apenas os mais recentes.
+   O script apaga versões antigas de `dist/` e mantém apenas os 3 artefatos mais recentes (instalador Windows `.exe`, `.zip` Windows e `.apk` Android).
+4. Faça o commit das alterações no Git e publique a GitHub Release correspondente no mesmo ciclo (`gh release create`), seguindo o padrão estruturado da `v1.1.55`. Detalhes em `docs/build-e-distribuicao.md`.

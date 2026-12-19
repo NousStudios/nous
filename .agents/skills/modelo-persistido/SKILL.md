@@ -11,27 +11,13 @@ Guia rápido e cirúrgico para criação e alteração de campos em modelos seri
 
 ## 1. Modelos Principais do Projeto
 
-- **`Loja`** (`pdv/models/loja.dart`)
-- **`UsuarioNous`** (`auth/models/usuario_nous.dart`)
-- **`Cliente`** (`pdv/models/cliente.dart`)
-- **`Fornecedor`** (`pdv/models/fornecedor.dart`)
-- **`PedidoLoja`** (`pdv/models/pedido_loja.dart`)
-- **`PedidoProgramado`** (`pdv/models/pedido_programado.dart`)
-- **`ItemLoja`** (`pdv/models/item_loja.dart`)
-- **`CategoriaLoja`** (`pdv/models/categoria_loja.dart`)
-- **`GrupoComponentesLoja`** (`pdv/models/grupo_componentes_loja.dart`)
-- **`MembroLoja`** (`pdv/models/membro_loja.dart`)
-- **`CargoLoja`** (`pdv/models/cargo_loja.dart`)
-- **`MesaLoja`** (`pdv/models/mesa_loja.dart`)
-- **`ReferenciaLoja`** (`pdv/models/referencia_loja.dart`)
-- **`MovimentoEstoque`** (`pdv/models/movimento_estoque.dart`)
-- **`PagamentoFuncionario`** (`pdv/models/pagamento_funcionario.dart`)
-- **`TurnoCaixa`**, **`MovimentoCaixa`** (`pdv/models/turno_caixa.dart`)
-- **`ConfiguracoesImpressora`** (`pdv/models/configuracoes_impressora.dart`)
-- **`RegistroAcao`** (`pdv/models/registro_acao.dart`)
-- **`ConversaChat`** (`chat/models/conversa_chat.dart`)
-- **`MensagemChat`** (`chat/models/mensagem_chat.dart`)
-- **Submodelos:** `ItemVendido`, `PagamentoParcial`, `AcompanhamentoEscolhido`, `ItemConsumoMesa`, `ComponenteItem`, `HistoricoEdicaoMensagem`.
+- **Auth (`auth/models/`):** `UsuarioNous`, `BiometriaDispositivo`, `RegistroIdentidade`, `SolicitacaoValidacaoIdentidade`.
+- **PDV (`pdv/models/`):** `Loja`, `LojaExcluidaNous`, `Cliente`, `Fornecedor`, `PedidoLoja`, `PagamentoFiado`, `PedidoProgramado`, `ItemLoja`, `CategoriaLoja`, `GrupoComponentesLoja`, `MembroLoja`, `CargoLoja`, `MesaLoja`, `ReferenciaLoja`, `MovimentoEstoque`, `PagamentoFuncionario`, `TurnoCaixa`, `MovimentoCaixa`, `GastoDiario`, `GastoFixo`, `ConfiguracoesImpressora`, `RegistroAcao`, `ConviteLoja`, `AgendamentoFuncionamento`, `FaixaFreteKm`, `ContratoTrabalhoMembro`, `EscalaTrabalhoMembro`, `RegistroPontoMembro`, `TerminalConectadoInfo`.
+- **Chat (`chat/models/`):** `ConversaChat`, `MensagemChat`, `ChamadaSessao`, `ComunidadeUsuario` (+ `CanalVozComunidade`), `FiltroChatPersonalizado`, `ListaTransmissao`, `RegistroChamada`.
+- **Timeline (`timeline/models/`):** `PublicacaoSocial`, `StorySocial`, `CamadaTextoStory`, `ComentarioSocial`, `ReacaoSocial`, `RegistroInteracaoUsuario`, `NotificacaoSocial`, `MidiaPublicacao`, `FeedPersonalizado`, `ListaSalvosSocial`, `ItemSalvoSocial`, `DenunciaSocial`, `ProjetoComunitario`, `AvaliacaoProduto`.
+- **Delivery (`delivery/models/`):** `ConfiguracaoMotorista`, `TaxaCondominio`, `CorridaFrete`, `VeiculoMotorista`, `MultaVeiculo`, `PedagioVeiculo`, `RevisaoVeiculo`, `PendenciaVeiculo`.
+- **Autogestão, Educação e Saúde (`autogestao/**/models/`):** `PastaSocial`, `AtuacaoCargoPublico`, `MovimentoOrcamentoSocial`, `ServicoPublicoItem`, `VotoProjeto` (+ `HistoricoEdicaoVoto`, `DocumentoProjeto`, `DenunciaProjeto`), `PrestadorServicoPublico`, `ProblemaServicoPublico`, `DemandaServicoPublico`, `CursoAutogerido` (+ `LivroBibliografiaCurso`, `CanalForumCurso`, `CargoCurso`, `AulaCurso`, `ModuloCurso`, `EventoCalendarioCurso`, `NotaAvaliacaoAluno`, `RelatorioTurmaCurso`), `ConsultaSaude`, `DadosClinicosSigilosos`, `AgendaDisponibilidadeSaude`.
+- **Submodelos comuns:** `ItemVendido`, `PagamentoParcial`, `AcompanhamentoEscolhido`, `ItemComandaMesa` (`mesa_loja.dart`), `VarianteItem` (`item_loja.dart`), `GrupoComponentesLoja` (`grupo_componentes_loja.dart`). *(Obs.: em `MensagemChat`, `historicoEdicoes` é `List<Map<String, dynamic>>`.)*
 
 ---
 

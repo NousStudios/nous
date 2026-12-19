@@ -290,8 +290,9 @@ class SeletorConteudoAbasLojaWidget extends StatelessWidget {
         final lojaAba = context.watch<PdvProvider>().buscarPorId(lojaId);
         if (lojaAba?.ehEducacao ?? false) {
           return GestaoEducacaoPerfilView(
+            key: ValueKey('edu_${lojaAba!.id}_cursos'),
             theme: theme,
-            loja: lojaAba!,
+            loja: lojaAba,
             cpfLogado: cpfLogado,
             nomeLogado: nomeLogado,
             mostrarCabecalhoAcoes: true,
@@ -368,8 +369,9 @@ class SeletorConteudoAbasLojaWidget extends StatelessWidget {
         final loja = context.watch<PdvProvider>().buscarPorId(lojaId);
         if (loja?.ehEducacao ?? false) {
           return GestaoEducacaoPerfilView(
+            key: ValueKey('edu_${loja!.id}_gestao'),
             theme: theme,
-            loja: loja!,
+            loja: loja,
             cpfLogado: cpfLogado,
             nomeLogado: nomeLogado,
             mostrarCabecalhoAcoes: !expandido,

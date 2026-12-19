@@ -8,6 +8,7 @@ import 'package:nous/src/features/pdv/models/cargo_loja.dart';
 import 'package:nous/src/features/pdv/models/categoria_loja.dart';
 import 'package:nous/src/features/pdv/models/cliente.dart';
 import 'package:nous/src/features/pdv/models/configuracoes_impressora.dart';
+import 'package:nous/src/features/pdv/models/faixa_frete_km.dart';
 import 'package:nous/src/features/pdv/models/fornecedor.dart';
 import 'package:nous/src/features/pdv/models/gasto_diario.dart';
 import 'package:nous/src/features/pdv/models/grupo_componentes_loja.dart';
@@ -803,8 +804,35 @@ class PdvProvider extends ChangeNotifier
   Future<void> alternarLojaAberta(String id, bool aberta) =>
       _mutarLojaAsync(
         id,
+        (l) {
+          final agora = RelogioRedeService.agora();
+          final novoAgendamento = l.agendamento.ativo
+              ? l.agendamento.copyWith(
+                  sobrescritaManualAte: l.agendamento.proximaTransicaoApos(agora),
+                )
+              : l.agendamento;
+          return l.copyWith(
+            aberta: aberta,
+            agendamento: novoAgendamento,
+            dadosAtualizadosEm: agora,
+          );
+        },
+      );
+
+  Future<void> atualizarFaixasFreteKm(String id, List<FaixaFreteKm> faixas) =>
+      _mutarLojaAsync(
+        id,
         (l) => l.copyWith(
-          aberta: aberta,
+          faixasFreteKm: faixas,
+          dadosAtualizadosEm: RelogioRedeService.agora(),
+        ),
+      );
+
+  Future<void> atualizarPermitirAgendamentoWeb(String id, bool permitir) =>
+      _mutarLojaAsync(
+        id,
+        (l) => l.copyWith(
+          permitirAgendamentoWeb: permitir,
           dadosAtualizadosEm: RelogioRedeService.agora(),
         ),
       );

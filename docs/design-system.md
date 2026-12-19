@@ -54,11 +54,13 @@
 - **`DetalhesMidiaDialog` / `ReprodutorAudioWidget`:** playlist com contador `X / Total`, setas laterais, ← →, `skip_previous_rounded`/`skip_next_rounded`, **autoplay** da próxima faixa (se não estiver em loop).
 - **Player de áudio (`PlayerAudioService`):** `audioplayers` (Media Foundation no Windows). Tags ID3v2 por `MetadadosAudioService` (frames `APIC`, título, artista, álbum; busca de capa na pasta como fallback; `RandomAccessFile` sempre fechado em `finally`; separadores de caminho normalizados com `RegExp(r'[\\/]')`).
 - **Windows:** `SomService` usa `file.uri.toString()` com `[System.Uri]::new(...)` no PowerShell (colchetes, apóstrofos, acentos).
+- **Vídeo (`media_kit` / `media_kit_video`):** reprodução nativa no Player Universal, Feed e Reels com streaming HTTP Range (`/api/video`).
+- **Leitor de PDF (`syncfusion_flutter_pdf`):** `LeitorPdfNousWidget` (leitura paginada em lotes de 5 páginas, zoom e prévia de 1ª página) e modo de leitura rápida **PPS (RSVP)** em `LeitorPdfRsvpView` (`BarraModoLeituraPdfWidget` para alternância).
 - **`ReprodutorAudioWidget`:** capa translúcida de fundo, miniatura com selo "TOCANDO", barra de progresso, volume com mute, play/pause, ±10 s, loop, parar. Reutilizável.
 
 ## 7. Tipografia (`FontesApp`)
 
-Lista mestra compartilhada entre "Personalizar Aparência" e "Tipografia da Comanda" (11 opções): **Belleza** (identidade do Nous, `assets/fonts/Belleza-Regular.ttf`), **Arial/Helvetica** (melhor para cabeças térmicas 203 DPI), **Courier**, **Roboto**, **Roboto Mono**, **Open Sans**, **Inter**, **Lato**, **Poppins**, **Montserrat**, **Times New Roman**. Seleção por lista expansível com prévia em tempo real. Sem dependência de APIs externas: interface usa a renderização nativa do Windows; PDF usa fontes vetoriais otimizadas.
+Lista mestra compartilhada entre "Personalizar Aparência" e "Tipografia da Comanda" (11 opções): **Belleza** (identidade do Nous, `assets/fonts/Belleza-Regular.ttf`), **Arial/Helvetica** (melhor para cabeças térmicas 203 DPI), **Courier**, **Roboto**, **Roboto Mono**, **Open Sans**, **Inter**, **Lato**, **Poppins**, **Montserrat**, **Times New Roman**. Seleção por lista expansível com prévia em tempo real. Na interface, usa renderização nativa com fallback offline; na geração de PDF (`lib/src/core/theme/fontes_app.dart`), busca fontes via `PdfGoogleFonts.*()` (pacote `printing`) com fallback automático em `try/catch` para `helvetica`/`courier` quando offline.
 
 ## 8. Reordenação por pressão
 

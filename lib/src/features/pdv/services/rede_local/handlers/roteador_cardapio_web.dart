@@ -10,7 +10,9 @@ import 'package:nous/src/features/pdv/models/item_loja.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/services/lojas_service.dart';
+import 'package:nous/src/features/pdv/services/rede_local/handlers/helpers/cardapio_web_frete_cliente_helper.dart';
 import 'package:nous/src/features/pdv/services/rede_local/handlers/helpers/cardapio_web_html_template.dart';
+import 'package:nous/src/features/pdv/services/rede_local/handlers/helpers/cardapio_web_pedidos_chat_helper.dart';
 import 'package:nous/src/features/pdv/services/rede_local/seguranca_servidor_relay.dart';
 import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.dart';
 
@@ -67,7 +69,7 @@ class RoteadorCardapioWeb {
     return null;
   }
 
-  /// Atende `/`, `/cardapio`, `/api/web/catalogo` e `/api/web/pedido`.
+  /// Atende `/`, `/cardapio`, `/api/web/catalogo`, `/api/web/calcular-frete` e `/api/web/pedido`.
   static Future<bool> atender(
     HttpRequest request, {
     required ServidorRedeLocal servidor,
@@ -106,12 +108,20 @@ class RoteadorCardapioWeb {
         for (final it in publica.itensLoja) it.id: it,
       };
 
-      // Mapeia categoria por itemId a partir de CategoriaLoja.itemIds
+      // Mapeia categoria principal por itemId a partir de CategoriaLoja.itemIds.
+      // Se um item estiver em mais de uma categoria, prioriza a que possui preço > 0
+      // para que "Destaques" sempre reflita o preço da categoria vinculada.
       final categoriaObjPorItem = <String, CategoriaLoja>{};
       final gruposPorItem = <String, Set<String>>{};
       for (final cat in categorias) {
+        final catTemPreco = _parsePreco(cat.preco) > 0;
         for (final itId in cat.itemIds) {
-          categoriaObjPorItem.putIfAbsent(itId, () => cat);
+          final atual = categoriaObjPorItem[itId];
+          if (atual == null) {
+            categoriaObjPorItem[itId] = cat;
+          } else if (_parsePreco(atual.preco) <= 0 && catTemPreco) {
+            categoriaObjPorItem[itId] = cat;
+          }
           if (cat.grupoIds.isNotEmpty) {
             gruposPorItem.putIfAbsent(itId, () => <String>{}).addAll(cat.grupoIds);
           }
@@ -167,6 +177,12 @@ class RoteadorCardapioWeb {
               : 'Restaurante',
           'logo': publica.logo,
           'aberta': publica.aberta,
+          'permitirAgendamentoWeb': publica.permitirAgendamentoWeb,
+          'temCoordenadasLoja':
+              publica.latitude != null && publica.longitude != null,
+          'faixasFreteKm': publica.faixasFreteKm
+              .map((f) => f.toJson())
+              .toList(),
           'horario': publica.agendamento.ativo
               ? '${publica.agendamento.horarioInicio} às ${publica.agendamento.horarioFim}'
               : '',
@@ -216,11 +232,102 @@ class RoteadorCardapioWeb {
       return true;
     }
 
+    if (path == '/api/web/calcular-frete' && method == 'POST') {
+      return _atenderCalcularFrete(request, servidor: servidor);
+    }
+
     if (path == '/api/web/pedido' && method == 'POST') {
       return _atenderPostPedidoWeb(request, servidor: servidor);
     }
 
+    if (path == '/api/web/pedido/status' && method == 'GET') {
+      return CardapioWebPedidosChatHelper.atenderStatusPedido(
+        request,
+        loja: _resolverLojaAlvo(request, servidor),
+      );
+    }
+
+    if (path == '/api/web/pedidos/historico' && method == 'POST') {
+      return CardapioWebPedidosChatHelper.atenderHistoricoPedidos(
+        request,
+        loja: _resolverLojaAlvo(request, servidor),
+      );
+    }
+
+    if (path == '/api/web/pedido/mensagens' && method == 'GET') {
+      return CardapioWebPedidosChatHelper.atenderListarMensagens(
+        request,
+        loja: _resolverLojaAlvo(request, servidor),
+      );
+    }
+
+    if (path == '/api/web/pedido/mensagem' && method == 'POST') {
+      return CardapioWebPedidosChatHelper.atenderEnviarMensagem(
+        request,
+        loja: _resolverLojaAlvo(request, servidor),
+        servidor: servidor,
+      );
+    }
+
     return false;
+  }
+
+  static Future<bool> _atenderCalcularFrete(
+    HttpRequest request, {
+    required ServidorRedeLocal servidor,
+  }) async {
+    try {
+      final body = await SegurancaServidorRelay.lerBodyTextoComLimite(request);
+      if (body == null) return true;
+      final dados = await decodificarJsonMapaSeguro(body);
+
+      final loja = _resolverLojaAlvo(request, servidor);
+      if (loja == null) {
+        ServidorRedeLocal.responderJson(
+          request,
+          {'sucesso': false, 'mensagem': 'Loja indisponível.'},
+          statusCode: HttpStatus.notFound,
+        );
+        return true;
+      }
+
+      final cpf = (dados['cpf']?.toString() ?? '').trim();
+      final telefone = (dados['telefone']?.toString() ?? '').trim();
+      final endereco = (dados['endereco']?.toString() ?? '').trim();
+      final tipoEntrega =
+          (dados['tipoEntrega']?.toString() ?? 'entrega').trim();
+      final lat = (dados['latitude'] as num?)?.toDouble();
+      final lng = (dados['longitude'] as num?)?.toDouble();
+
+      final idx = CardapioWebFreteClienteHelper.buscarIndiceClienteNaLoja(
+        loja.clientesLoja,
+        cpf: cpf,
+        telefone: telefone,
+        endereco: endereco,
+      );
+      final clienteLoja = idx != -1 ? loja.clientesLoja[idx] : null;
+      final res = CardapioWebFreteClienteHelper.calcularFrete(
+        loja: loja,
+        clienteNaLoja: clienteLoja,
+        tipoEntrega: tipoEntrega,
+        latitudeCliente: lat,
+        longitudeCliente: lng,
+      );
+
+      // Por privacidade, nunca devolvemos nome/endereço/telefone da ficha.
+      ServidorRedeLocal.responderJson(request, {
+        'sucesso': true,
+        ...res.toJson(),
+      });
+      return true;
+    } catch (e) {
+      ServidorRedeLocal.responderJson(
+        request,
+        {'sucesso': false, 'mensagem': 'Erro ao calcular frete: $e'},
+        statusCode: HttpStatus.badRequest,
+      );
+      return true;
+    }
   }
 
   static Future<bool> _atenderPostPedidoWeb(
@@ -242,26 +349,63 @@ class RoteadorCardapioWeb {
         return true;
       }
 
-      if (!lojaBase.aberta) {
+      final cliMap = dados['cliente'] as Map<String, dynamic>? ?? const {};
+      final nomeCli = (cliMap['nome']?.toString() ?? '').trim();
+      final cpfCli = (cliMap['cpf']?.toString() ?? '').trim();
+      final cpfLimpo = CardapioWebFreteClienteHelper.somenteDigitos(cpfCli);
+      final telefoneCli = (cliMap['telefone']?.toString() ?? '').trim();
+      final telLimpo = CardapioWebFreteClienteHelper.somenteDigitos(telefoneCli);
+      final tipoEntrega =
+          (cliMap['tipoEntrega']?.toString() ?? 'entrega').trim();
+      final enderecoCli = (cliMap['endereco']?.toString() ?? '').trim();
+      final cepCli = (cliMap['cep']?.toString() ?? '').trim();
+      final latCli = (cliMap['latitude'] as num?)?.toDouble();
+      final lngCli = (cliMap['longitude'] as num?)?.toDouble();
+      final formaPag =
+          (dados['formaPagamento']?.toString() ?? 'A combinar').trim();
+      final comentarioGeral = (dados['comentario']?.toString() ?? '').trim();
+      final agendadoParaStr = (dados['agendadoPara']?.toString() ?? '').trim();
+      final DateTime? agendadoPara = agendadoParaStr.isNotEmpty
+          ? DateTime.tryParse(agendadoParaStr)
+          : null;
+      final ehAgendado = agendadoPara != null &&
+          agendadoPara.isAfter(RelogioRedeService.agora());
+
+      if (!lojaBase.aberta &&
+          !(lojaBase.permitirAgendamentoWeb && ehAgendado)) {
         ServidorRedeLocal.responderJson(
           request,
-          {'sucesso': false, 'mensagem': 'A loja está fechada no momento.'},
+          {
+            'sucesso': false,
+            'mensagem': lojaBase.permitirAgendamentoWeb
+                ? 'A loja está fechada no momento. Escolha uma data/hora futura para agendar.'
+                : 'A loja está fechada no momento.',
+          },
           statusCode: HttpStatus.badRequest,
         );
         return true;
       }
 
-      final cliMap = dados['cliente'] as Map<String, dynamic>? ?? const {};
-      final nomeCli = (cliMap['nome']?.toString() ?? '').trim();
-      final telefoneCli = (cliMap['telefone']?.toString() ?? '').trim();
-      final telLimpo = telefoneCli.replaceAll(RegExp(r'\D'), '');
-      final tipoEntrega =
-          (cliMap['tipoEntrega']?.toString() ?? 'entrega').trim();
-      final enderecoCli = (cliMap['endereco']?.toString() ?? '').trim();
-      final cepCli = (cliMap['cep']?.toString() ?? '').trim();
-      final formaPag =
-          (dados['formaPagamento']?.toString() ?? 'A combinar').trim();
-      final comentarioGeral = (dados['comentario']?.toString() ?? '').trim();
+      if (agendadoParaStr.isNotEmpty && !lojaBase.permitirAgendamentoWeb) {
+        ServidorRedeLocal.responderJson(
+          request,
+          {
+            'sucesso': false,
+            'mensagem': 'Esta loja não aceita pedidos agendados pelo catálogo web.',
+          },
+          statusCode: HttpStatus.badRequest,
+        );
+        return true;
+      }
+
+      if (!CardapioWebFreteClienteHelper.validarCpf(cpfCli)) {
+        ServidorRedeLocal.responderJson(
+          request,
+          {'sucesso': false, 'mensagem': 'Informe um CPF válido.'},
+          statusCode: HttpStatus.badRequest,
+        );
+        return true;
+      }
 
       if (nomeCli.isEmpty || telLimpo.length < 8) {
         ServidorRedeLocal.responderJson(
@@ -417,36 +561,61 @@ class RoteadorCardapioWeb {
             ? '$enderecoCli (CEP $cepCli)'
             : enderecoCli;
 
-        // Cadastra ou atualiza cliente na lista de Clientes da loja
+        // Localiza cliente existente (CPF → telefone → endereço) sem duplicar.
+        // Se não estiver nesta loja, verifica se o CPF já existe em outra loja do balcão.
         final clientes = List<Cliente>.from(loja.clientesLoja);
-        final idxCli = clientes.indexWhere(
-          (c) => c.telefone.replaceAll(RegExp(r'\D'), '') == telLimpo,
+        final idxCli = CardapioWebFreteClienteHelper.buscarIndiceClienteNaLoja(
+          clientes,
+          cpf: cpfLimpo,
+          telefone: telLimpo,
+          endereco: enderecoCompleto,
         );
         final String clienteId;
+        Cliente? clienteNaLoja;
         if (idxCli != -1) {
           final antigo = clientes[idxCli];
           clienteId = antigo.id;
-          clientes[idxCli] = antigo.copyWith(
+          final atualizado = antigo.copyWith(
             nome: nomeCli,
+            cnpj: antigo.cnpj.trim().isNotEmpty ? antigo.cnpj : cpfCli,
             telefone: telefoneCli,
             endereco:
                 enderecoCompleto.isNotEmpty ? enderecoCompleto : antigo.endereco,
             descricao: cepCli.isNotEmpty ? 'CEP: $cepCli' : antigo.descricao,
             atualizadaEm: agora.toUtc(),
           );
+          clientes[idxCli] = atualizado;
+          clienteNaLoja = atualizado;
         } else {
-          clienteId = 'cli_${gerarIdUnico()}';
-          clientes.add(
-            Cliente(
-              id: clienteId,
-              nome: nomeCli,
-              telefone: telefoneCli,
-              endereco: enderecoCompleto,
-              descricao: cepCli.isNotEmpty ? 'CEP: $cepCli' : '',
-              atualizadaEm: agora.toUtc(),
-            ),
+          final outro =
+              CardapioWebFreteClienteHelper.buscarClientePorCpfEmOutrasLojas(
+            servidor.pdvProvider!.lojas,
+            lojaAtualId: loja.id,
+            cpf: cpfLimpo,
           );
+          clienteId = outro?.id ?? 'cli_${gerarIdUnico()}';
+          final novoCli = Cliente(
+            id: clienteId,
+            nome: nomeCli,
+            cnpj: cpfCli,
+            telefone: telefoneCli,
+            endereco: enderecoCompleto,
+            descricao: cepCli.isNotEmpty ? 'CEP: $cepCli' : '',
+            atualizadaEm: agora.toUtc(),
+          );
+          clientes.add(novoCli);
+          clienteNaLoja = novoCli;
         }
+
+        final resFrete = CardapioWebFreteClienteHelper.calcularFrete(
+          loja: loja,
+          clienteNaLoja: clienteNaLoja,
+          tipoEntrega: tipoEntrega,
+          latitudeCliente: latCli,
+          longitudeCliente: lngCli,
+        );
+        final valorFrete = resFrete.valor;
+        final totalFinal = total + valorFrete;
 
         final pedidos = List<PedidoLoja>.from(loja.pedidosLoja);
         var maiorNum = 0;
@@ -461,15 +630,31 @@ class RoteadorCardapioWeb {
         String dd(int n) => n.toString().padLeft(2, '0');
         final dataFmt =
             '${dd(agora.day)}/${dd(agora.month)}/${agora.year} ${dd(agora.hour)}:${dd(agora.minute)}';
+        final agendadoFmt = ehAgendado
+            ? '${dd(agendadoPara.day)}/${dd(agendadoPara.month)}/${agendadoPara.year} ${dd(agendadoPara.hour)}:${dd(agendadoPara.minute)}'
+            : '';
+        final comentarioComAgendamento = ehAgendado
+            ? 'Agendado para $agendadoFmt${comentarioGeral.isNotEmpty ? ' • $comentarioGeral' : ''}'
+            : comentarioGeral;
+        final rotuloFrete = resFrete.origem == 'a_combinar'
+            ? 'A combinar'
+            : (resFrete.origem == 'fora_da_area'
+                ? 'Fora da area'
+                : moeda(valorFrete));
         final comandaBuffer = StringBuffer()
           ..writeln(duplo)
           ..writeln(loja.nome.isEmpty ? 'Loja' : loja.nome)
           ..writeln('CNPJ: ${loja.cnpj}')
           ..writeln(duplo)
           ..writeln('Pedido #${proximoNumero.toString().padLeft(4, '0')}')
-          ..writeln('Data: $dataFmt')
+          ..writeln('Data: $dataFmt');
+        if (ehAgendado) {
+          comandaBuffer.writeln('AGENDADO PARA: $agendadoFmt');
+        }
+        comandaBuffer
           ..writeln(simples)
           ..writeln('Cliente: $nomeCli')
+          ..writeln('CPF: $cpfCli')
           ..writeln('Telefone: $telefoneCli')
           ..writeln(
             tipoEntrega == 'entrega'
@@ -482,34 +667,37 @@ class RoteadorCardapioWeb {
           ..write(itensBuffer.toString())
           ..writeln(simples)
           ..writeln(linhaFmt('Subtotal', moeda(total)))
-          ..writeln(linhaFmt('Frete', moeda(0)))
-          ..writeln(linhaFmt('TOTAL', moeda(total)))
+          ..writeln(linhaFmt('Frete', rotuloFrete))
+          ..writeln(linhaFmt('TOTAL', moeda(totalFinal)))
           ..writeln('Pagamentos:')
-          ..writeln(linhaFmt('  $formaPag', moeda(total)));
-        if (comentarioGeral.isNotEmpty) {
-          comandaBuffer.writeln('Obs: $comentarioGeral');
+          ..writeln(linhaFmt('  $formaPag', moeda(totalFinal)));
+        if (comentarioComAgendamento.isNotEmpty) {
+          comandaBuffer.writeln('Obs: $comentarioComAgendamento');
         }
         comandaBuffer
           ..writeln(duplo)
           ..writeln('linktr.ee/nous72')
           ..write(duplo);
 
+        final tokenWeb = 'tok_${gerarIdUnico()}_${gerarIdUnico()}';
         final novoPedido = PedidoLoja(
           id: '${agora.millisecondsSinceEpoch}_${gerarIdUnico()}',
           numero: proximoNumero,
           clienteId: clienteId,
           clienteNome: nomeCli,
           produtoNome: resumo,
-          dataHora: agora,
-          valor: total,
+          dataHora: ehAgendado ? agendadoPara : agora,
+          valor: totalFinal,
+          frete: valorFrete,
           status: StatusPedido.novo,
           comanda: comandaBuffer.toString().trim(),
-          comentario: comentarioGeral,
+          comentario: comentarioComAgendamento,
           formaPagamento: formaPag,
           itens: itensPedido,
           nomeVendedor: loja.nome,
           cnpjVendedor: loja.cnpj,
           lojaId: loja.id,
+          tokenWeb: tokenWeb,
           atualizadaEm: agora.toUtc(),
         );
 
@@ -540,8 +728,11 @@ class RoteadorCardapioWeb {
       ServidorRedeLocal.responderJson(request, {
         'sucesso': true,
         'pedidoId': pedidoCriado!.id,
+        'token': pedidoCriado!.tokenWeb,
         'numero': pedidoCriado!.numero,
+        'status': pedidoCriado!.status.name,
         'valor': pedidoCriado!.valor,
+        'frete': pedidoCriado!.frete,
         'comanda': pedidoCriado!.comanda,
       });
       return true;

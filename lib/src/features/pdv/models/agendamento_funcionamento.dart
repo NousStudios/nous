@@ -20,6 +20,10 @@ class AgendamentoFuncionamento {
   /// Horário de término / fechamento no formato `'HH:mm'` (ex.: `'18:00'`).
   final String horarioFim;
 
+  /// Quando o lojista abre/fecha manualmente uma loja com agendamento ativo,
+  /// preserva a decisão manual até este instante (próxima virada de período).
+  final DateTime? sobrescritaManualAte;
+
   const AgendamentoFuncionamento({
     this.ativo = false,
     this.modoProgramacao = 'dias_semana',
@@ -27,6 +31,7 @@ class AgendamentoFuncionamento {
     this.datasEspecificas = const [],
     this.horarioInicio = '08:00',
     this.horarioFim = '18:00',
+    this.sobrescritaManualAte,
   });
 
   AgendamentoFuncionamento copyWith({
@@ -36,6 +41,8 @@ class AgendamentoFuncionamento {
     List<DateTime>? datasEspecificas,
     String? horarioInicio,
     String? horarioFim,
+    DateTime? sobrescritaManualAte,
+    bool limparSobrescritaManual = false,
   }) {
     return AgendamentoFuncionamento(
       ativo: ativo ?? this.ativo,
@@ -44,6 +51,9 @@ class AgendamentoFuncionamento {
       datasEspecificas: datasEspecificas ?? this.datasEspecificas,
       horarioInicio: horarioInicio ?? this.horarioInicio,
       horarioFim: horarioFim ?? this.horarioFim,
+      sobrescritaManualAte: limparSobrescritaManual
+          ? null
+          : (sobrescritaManualAte ?? this.sobrescritaManualAte),
     );
   }
 
@@ -55,6 +65,8 @@ class AgendamentoFuncionamento {
             datasEspecificas.map((d) => d.toIso8601String()).toList(),
         'horarioInicio': horarioInicio,
         'horarioFim': horarioFim,
+        if (sobrescritaManualAte != null)
+          'sobrescritaManualAte': sobrescritaManualAte!.toIso8601String(),
       };
 
   factory AgendamentoFuncionamento.fromJson(Map<String, dynamic> json) {
@@ -76,6 +88,9 @@ class AgendamentoFuncionamento {
           const [],
       horarioInicio: json['horarioInicio'] as String? ?? '08:00',
       horarioFim: json['horarioFim'] as String? ?? '18:00',
+      sobrescritaManualAte: json['sobrescritaManualAte'] != null
+          ? DateTime.tryParse(json['sobrescritaManualAte'].toString())
+          : null,
     );
   }
 
@@ -122,6 +137,41 @@ class AgendamentoFuncionamento {
       return coincideComData(ontem);
     }
     return false;
+  }
+
+  /// Retorna `true` se uma sobrescrita manual feita pelo lojista ainda está ativa.
+  bool temSobrescritaManualAtiva(DateTime agora) =>
+      sobrescritaManualAte != null && agora.isBefore(sobrescritaManualAte!);
+
+  /// Calcula o próximo instante em que o estado agendado (`estaNoPeriodoAtivo`)
+  /// mudará de valor (abertura ou fechamento), usado para encerrar sobrescrita manual.
+  DateTime proximaTransicaoApos(DateTime agora) {
+    final estadoAtual = estaNoPeriodoAtivo(agora);
+    final inicioMin = _paraMinutos(horarioInicio, padrao: 480);
+    final fimMin = _paraMinutos(horarioFim, padrao: 1080);
+    final candidatos = <DateTime>[];
+
+    for (var offset = 0; offset <= 14; offset++) {
+      final dia = DateTime(agora.year, agora.month, agora.day).add(
+        Duration(days: offset),
+      );
+      final tInicio = dia.add(Duration(minutes: inicioMin));
+      final tFim = dia.add(Duration(minutes: fimMin));
+      if (tInicio.isAfter(agora)) candidatos.add(tInicio);
+      if (tFim.isAfter(agora)) candidatos.add(tFim);
+    }
+
+    candidatos.sort();
+    for (final c in candidatos) {
+      if (estaNoPeriodoAtivo(c) != estadoAtual) {
+        return c;
+      }
+    }
+
+    // Fallback seguro: início do próximo dia às 00:00
+    return DateTime(agora.year, agora.month, agora.day).add(
+      const Duration(days: 1),
+    );
   }
 
   /// Resumo curto dos dias/datas selecionados (mesmo padrão de PedidoProgramado).
@@ -207,6 +257,7 @@ class AgendamentoFuncionamento {
         modoProgramacao != other.modoProgramacao ||
         horarioInicio != other.horarioInicio ||
         horarioFim != other.horarioFim ||
+        sobrescritaManualAte != other.sobrescritaManualAte ||
         diasSemana.length != other.diasSemana.length ||
         datasEspecificas.length != other.datasEspecificas.length) {
       return false;
@@ -230,5 +281,6 @@ class AgendamentoFuncionamento {
         Object.hashAll(datasEspecificas),
         horarioInicio,
         horarioFim,
+        sobrescritaManualAte,
       );
 }

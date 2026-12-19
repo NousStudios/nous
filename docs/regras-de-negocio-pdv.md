@@ -6,11 +6,14 @@ O que cada tela mostra está em `MAPA_DO_APP.md`. Aqui ficam **as regras de cál
 
 - **Loja Padrão:** varejo em geral, venda direta no balcão.
 - **Restaurante:** cardápio, componentes/adicionais, mesas e comandas abertas.
-- **Fretes e Viagens:** transporte individual e entregas.
+- **Fretes e Viagens:** transporte individual e entregas (com salvamento incremental de rota via `registrarPedidoRotaIncremental`).
+- **Educação / Professor**, **Saúde / Clínica** e **Serviço Público / Coletivo:** perfis profissionais especializados integrados aos módulos de Autogestão.
 
 ## 2. Vendas
 
-- **Venda avulsa vs. categorizada:** item da aba "Todos" (ou por busca/bipador) cobra só o preço base. O valor da categoria só soma se ela foi selecionada antes (ex.: Açaí R$ 17,00 + Copo R$ 2,00 = R$ 19,00).
+- **Destaques na loja e venda categorizada:** desde a `v1.2.7`, a aba `"Todos"` foi substituída por **"Destaques na loja"** (`ItemLoja.destaque`), priorizando o preço da categoria vinculada em `roteador_cardapio_web.dart` e bloqueando itens avulsos sem categoria nos catálogos públicos/buscas. No lançamento interno por busca/bipador, o valor da categoria só soma se ela foi selecionada antes (ex.: Açaí R$ 17,00 + Copo R$ 2,00 = R$ 19,00).
+- **Checkboxes de dados do cliente na Nova Venda:** `CamposClienteComandaCheckboxWidget` (em `nova_venda_dialog.dart`) permite alternar em tempo real quais dados do cliente serão exibidos/impressos na comanda.
+- **Frete por km, Agendamento Web e Abertura Manual (`v1.2.11`):** lojas podem configurar faixas de frete por distância (`FaixaFreteKm` / `faixasFreteKm`), habilitar pedidos agendados no Catálogo Web (`permitirAgendamentoWeb`) e preservar o estado manual de loja aberta/fechada (`sobrescritaManualAte` / `Loja.abertaEfetiva`).
 - **Variantes:** `ItemLoja.variantes`. O item vendido (`ItemVendido`) guarda `varianteNome` (SQLite e JSON), exibido como `Nome ($varianteNome)` no carrinho, comanda, relatórios e cupom. Rascunhos (`_ItemRascunho`) preservam a variante.
 - **Itens vendidos** guardam a foto do produto. Também `nomeCategoria`, `precoCategoria`, `nomeExibicao`, `precoUnitario`.
 - **Desconto e acréscimo:** valor em R$ ou `%` (ex.: `10%`, `2.5%`); % sobre o subtotal dos itens; cupom discrimina `Desconto (X%)` / `Acréscimo (X%)`.
@@ -30,6 +33,7 @@ O que cada tela mostra está em `MAPA_DO_APP.md`. Aqui ficam **as regras de cál
 ## 3. Pedidos
 
 - Status: **Novo → Aceito → Concluído**, ou **Cancelado** (de Novo ou Aceito).
+- **Aba "Concluídos" do dia (`bloco_pedidos_gestao_widget.dart`):** com a busca vazia, exibe por padrão apenas os pedidos concluídos na data atual; pedidos anteriores permanecem íntegros no SQLite e aparecem normalmente ao pesquisar.
 - **Cancelar** (`CancelarPedidoDialog`): motivo obrigatório; opção de devolver ao estoque. Pedido vai para "Cancelados" e **nunca é apagado**. Gera auditoria (`pedidoCancelado`, `movimentoEstoqueRegistrado`). Não conta no faturamento nem nas entradas do Financeiro.
 - **Estorno de estoque** devolve a quantidade ponderada pela receita (`quantidade * consumoPorVenda`) e estorna recursivamente os acompanhamentos.
 - **Excluir pedido** da lista: pergunta se estorna o estoque; registra entrada com autor e justificativa.
@@ -102,7 +106,7 @@ O que cada tela mostra está em `MAPA_DO_APP.md`. Aqui ficam **as regras de cál
 - Notificações: `TipoNotificacao.solicitacaoExclusaoDono`, `remocaoLoja`, `alteracaoPapel`.
 - `ConviteLoja` persiste `cpfDonoOriginal`, para convite enviado por Sócio/Admin salvar a loja no cofre do dono titular (evita "A loja deste convite não está mais disponível").
 - Permissões em `PermissaoLojaConst` (inclui `gerenciarMembros`, `resetarTransacoes`). Padrões por papel em `Loja.permissoesPadraoPorPapel`; personalizações em `Loja.permissoesCargosNativos`; cargos criados em `Loja.cargosPersonalizados` (`vincularCargoAoMembro`, `atribuirCargoMembro`, `adicionarCargoLoja`, `atualizarPapelMembro`).
-- **Normalização de CPF** (`PdvProvider._mesmoCpf`): `meuMembro`, `lojasQueAdministro`, `lojasQueParticipo` e `sairDaLoja` funcionam independentemente de máscara.
+- **Normalização de CPF** (`ValidadoresDocumentosBr.mesmoCpf` / `PdvGestaoLojaHelper.mesmoCpf`): `meuMembro`, `lojasQueAdministro`, `lojasQueParticipo` e `sairDaLoja` funcionam independentemente de máscara.
 - `AuthProvider` mantém cache de fotos de todas as contas locais (`ContasNousService.carregarTodas()`); foto por `auth.buscarFotoPorCpf` com fallback `pdv.buscarFotoClientePorCpf`.
 - **Barra do Trabalhador e Central de Contrato (`BarraTrabalhadorWidget`, `CentralContratoTrabalhadorDialog`):** padronização do componente de trabalhador nos módulos Status da Loja, Financeiro e Dados do Perfil, integrando:
   - Registro de ponto eletrônico soberano (`RegistroPontoMembro`) com cálculo automático de horas/minutos trabalhados.
@@ -113,8 +117,9 @@ O que cada tela mostra está em `MAPA_DO_APP.md`. Aqui ficam **as regras de cál
 
 ## 10. Persistência e backup
 
-- **SQLite** (`nous.db`, `BancoDadosService`, `sqflite_common_ffi`): tabelas `lojas`, `pedidos` (índices `loja_id`, `data_hora DESC`, `status`), `movimentos_estoque` (índices `loja_id`, `data_hora DESC`), `pagamentos_funcionarios`, `referencias_loja`, `contas_usuarios`, `convites`. Migração automática dos dados legados de `shared_preferences` na primeira execução.
-- **Exclusão de loja** (`LojasService.salvar`) apaga em cascata `pedidos`, `movimentos_estoque` e `pagamentos_funcionarios`.
+- **SQLite** (`nous.db`, `BancoDadosService`, `sqflite_common_ffi`): tabelas `lojas`, `pedidos` (índices `loja_id`, `data_hora DESC`, `status`), `movimentos_estoque` (índices `loja_id`, `data_hora DESC`), `pagamentos_funcionarios`, `turnos_caixa`, `acoes_loja`, `gastos_diarios_loja`, `clientes_loja`, `registros_ponto_loja`, `lojas_excluidas_nous`, `outbox_eventos`, `referencias_loja`, `contas_usuarios`, `convites`. Migração automática dos dados legados de `shared_preferences` na primeira execução.
+- **Blindagem com `SAVEPOINT` e alerta visual (`v1.2.9`):** `LojasPersistenciaHelper.persistirLojaBaseEColecoes` protege gravações de pedidos e coleções com `SAVEPOINT`s individuais, e falhas disparam alerta visual via `pdv_persistencia_alerta_helper.dart`.
+- **Salvamento individual e exclusão de loja:** `LojasService.salvarLojaIndividual` e `LojasService.excluirLojaFisicamenteDoBanco` (que apaga em cascata as coleções vinculadas à loja excluída).
 - **Backup** (`BackupService`): substituir ou mesclar. Mescla compara CNPJ ignorando pontuação (`mesmoDocumento`) ou `id`; **nunca duplica loja**. Categoria mais especializada prevalece (ex.: `Restaurante` com mesas sobre `Loja Padrão`). Unifica itens, clientes, categorias, grupos, `RegistroAcao`, pedidos, movimentos, turnos, pagamentos e anexos, e (`mesclarLojas`) `turnosCaixa`, `atalhosTeclado`, `tempoConclusaoMinutos`, `codigoBarras`, `precoCusto`, `unidadeBase`, `consumoPorVenda`. Depois recarrega `AuthProvider`, `PdvProvider`, `NotificacoesProvider`.
 - Backup automático diário em `%APPDATA%\Nous\backups`, até 30 versões (`realizarBackupAutomaticoSeNecessario()` no `main.dart`).
 
