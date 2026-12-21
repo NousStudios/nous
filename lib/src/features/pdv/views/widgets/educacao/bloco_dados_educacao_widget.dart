@@ -669,19 +669,25 @@ class _BotaoSubcategoria extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final corFundo = selecionado
+        ? Color.alphaBlend(
+            theme.borderColor.withValues(alpha: 0.18),
+            theme.cardBackgroundColor,
+          )
+        : theme.cardBackgroundColor;
+    final corTexto = selecionado ? theme.textColor : theme.secondaryTextColor;
     return InkWell(
       onTap: aoClicar,
       borderRadius: BorderRadius.circular(10),
-      child: Container(
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 140),
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
-          color: selecionado
-              ? theme.buttonColor.withValues(alpha: 0.16)
-              : theme.cardBackgroundColor,
+          color: corFundo,
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
-            color: selecionado ? theme.buttonColor : theme.borderColor,
-            width: selecionado ? 1.4 : 1,
+            color: selecionado ? theme.textColor : Colors.transparent,
+            width: 1.5,
           ),
         ),
         child: Row(
@@ -697,7 +703,7 @@ class _BotaoSubcategoria extends StatelessWidget {
                     style: theme.getTextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.bold,
-                      color: theme.textColor,
+                      color: corTexto,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,

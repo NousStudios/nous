@@ -9,6 +9,7 @@ import 'package:nous/src/features/autogestao/educacao/models/curso_autogerido.da
 import 'package:nous/src/features/autogestao/educacao/services/educacao_service.dart';
 import 'package:nous/src/features/pdv/services/imagem_service.dart';
 import 'package:nous/src/features/pdv/services/rede_local/cliente_rede_local.dart';
+import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.dart';
 import 'package:nous/src/features/timeline/services/leitor_pdf_rsvp_service.dart';
 import 'package:nous/src/features/timeline/views/player_universal/leitor_pdf_rsvp_view.dart';
 import 'package:path/path.dart' as p;
@@ -64,18 +65,29 @@ class SecaoBibliografiaCursoWidget extends StatelessWidget {
           backgroundColor: theme.cardBackgroundColor,
           duration: const Duration(seconds: 3),
           content: Text(
-            'Baixando PDF pela rede local...',
+            'Buscando PDF na rede local...',
             style: theme.getTextStyle(color: theme.textColor),
           ),
         ),
       );
-      final baixado = await ClienteRedeLocal().baixarAnexoRemoto(
-        livro.caminhoRelativo,
-        subpasta: 'bibliografia',
-      );
-      if (!context.mounted) return;
-      if (baixado.isNotEmpty) {
-        caminho = ImagemService.resolverCaminhoExistente(baixado) ?? baixado;
+      if (ServidorRedeLocal().ativo) {
+        final recebido = await ServidorRedeLocal().solicitarAnexoDeClientes(
+          livro.caminhoRelativo,
+          subpasta: 'bibliografia',
+        );
+        if (!context.mounted) return;
+        if (recebido != null && recebido.isNotEmpty) {
+          caminho = recebido;
+        }
+      } else {
+        final baixado = await ClienteRedeLocal().baixarAnexoRemoto(
+          livro.caminhoRelativo,
+          subpasta: 'bibliografia',
+        );
+        if (!context.mounted) return;
+        if (baixado.isNotEmpty) {
+          caminho = ImagemService.resolverCaminhoExistente(baixado) ?? baixado;
+        }
       }
     }
     if (caminho == null || caminho.isEmpty) {

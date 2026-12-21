@@ -153,8 +153,8 @@ class TransferenciaArquivosRede {
           )
           .timeout(const Duration(seconds: 15));
       req.headers.contentType = ContentType.binary;
-      await req.addStream(arquivo.openRead()).timeout(const Duration(seconds: 30));
-      final resp = await req.close().timeout(const Duration(seconds: 20));
+      await req.addStream(arquivo.openRead()).timeout(const Duration(seconds: 120));
+      final resp = await req.close().timeout(const Duration(seconds: 30));
       if (resp.statusCode == HttpStatus.ok) {
         final body = await utf8.decoder
             .bind(resp)

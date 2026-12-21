@@ -24,28 +24,76 @@ class EducacaoPerfilCatalogo {
 
   static const List<OpcaoTitulacaoEducacao> titulacoesDisponiveis = [
     OpcaoTitulacaoEducacao(
-      chave: 'especialista',
-      rotulo: 'Especialista',
-      abreviacao: 'Esp.',
+      chave: 'ensino_medio',
+      rotulo: 'Ensino Médio Completo',
+      abreviacao: 'E.M.',
+      prioridade: 0,
+    ),
+    OpcaoTitulacaoEducacao(
+      chave: 'tecnico',
+      rotulo: 'Ensino Médio Técnico',
+      abreviacao: 'Téc.',
       prioridade: 1,
     ),
     OpcaoTitulacaoEducacao(
-      chave: 'mestre',
-      rotulo: 'Mestre',
-      abreviacao: 'Me.',
+      chave: 'sequencial',
+      rotulo: 'Curso Sequencial',
+      abreviacao: 'Seq.',
       prioridade: 2,
     ),
     OpcaoTitulacaoEducacao(
-      chave: 'doutor',
-      rotulo: 'Doutor',
-      abreviacao: 'Dr.',
+      chave: 'tecnologo',
+      rotulo: 'Tecnólogo',
+      abreviacao: 'Tecnól.',
       prioridade: 3,
+    ),
+    OpcaoTitulacaoEducacao(
+      chave: 'licenciado',
+      rotulo: 'Licenciado',
+      abreviacao: 'Lic.',
+      prioridade: 4,
+    ),
+    OpcaoTitulacaoEducacao(
+      chave: 'bacharel',
+      rotulo: 'Bacharel',
+      abreviacao: 'Bach.',
+      prioridade: 5,
+    ),
+    OpcaoTitulacaoEducacao(
+      chave: 'especialista',
+      rotulo: 'Especialista (Pós-graduação Lato Sensu)',
+      abreviacao: 'Esp.',
+      prioridade: 6,
+    ),
+    OpcaoTitulacaoEducacao(
+      chave: 'mba',
+      rotulo: 'MBA',
+      abreviacao: 'MBA',
+      prioridade: 7,
+    ),
+    OpcaoTitulacaoEducacao(
+      chave: 'mestre',
+      rotulo: 'Mestre (Mestrado Acadêmico/Profissional)',
+      abreviacao: 'Me.',
+      prioridade: 8,
+    ),
+    OpcaoTitulacaoEducacao(
+      chave: 'doutor',
+      rotulo: 'Doutor (Doutorado)',
+      abreviacao: 'Dr.',
+      prioridade: 9,
     ),
     OpcaoTitulacaoEducacao(
       chave: 'pos_doutor',
       rotulo: 'Pós-Doutor',
       abreviacao: 'Pós-Dr.',
-      prioridade: 4,
+      prioridade: 10,
+    ),
+    OpcaoTitulacaoEducacao(
+      chave: 'livre_docente',
+      rotulo: 'Livre-Docente',
+      abreviacao: 'L.-D.',
+      prioridade: 11,
     ),
   ];
 
@@ -207,7 +255,7 @@ class EducacaoPerfilCatalogo {
   static String _removerPrefixoExistente(String nome) {
     var atual = nome;
     final regex = RegExp(
-      r'^(prof\.?|professor|professora|pós-dr\.?|pos-dr\.?|dr\.?|dra\.?|me\.?|esp\.?)\s+',
+      r'^(prof\.?|professor|professora|l\.-d\.?|pós-dr\.?|pos-dr\.?|dr\.?|dra\.?|me\.?|mba|esp\.?|bach\.?|lic\.?|tecnól\.?|tecnol\.?|téc\.?|tec\.?)\s+',
       caseSensitive: false,
     );
     while (regex.hasMatch(atual)) {

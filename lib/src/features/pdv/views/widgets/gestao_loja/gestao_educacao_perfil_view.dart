@@ -1,8 +1,13 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/core/utils/validadores_documentos_br.dart';
 import 'package:nous/src/core/widgets/card_hover_nous.dart';
 import 'package:nous/src/core/widgets/estado_vazio_container.dart';
+import 'package:nous/src/core/widgets/themed_text_field.dart';
+import 'package:nous/src/features/auth/models/usuario_nous.dart';
+import 'package:nous/src/features/auth/services/contas_nous_service.dart';
 import 'package:nous/src/features/autogestao/educacao/models/curso_autogerido.dart';
 import 'package:nous/src/features/autogestao/educacao/services/educacao_service.dart';
 import 'package:nous/src/features/autogestao/educacao/views/dialogs/dialog_criar_curso.dart';
@@ -11,7 +16,9 @@ import 'package:nous/src/features/autogestao/models/prestador_servico_publico.da
 import 'package:nous/src/features/autogestao/services/pastas_sociais_service.dart';
 import 'package:nous/src/features/autogestao/services/servicos_publicos_service.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
+import 'package:nous/src/features/pdv/services/imagem_service.dart';
 import 'package:nous/src/features/pdv/views/widgets/educacao/agenda_aulas_calendario_widget.dart';
+import 'package:nous/src/features/auth/views/perfil_social_view.dart';
 
 /// Painel interno contextualizado para Perfis Profissionais de Educação / Professor.
 /// Substitui "Nova Venda / Clientes / Produtos" por Cursos, Alunos, Agenda e Contratos.
@@ -51,6 +58,9 @@ class GestaoEducacaoPerfilView extends StatefulWidget {
 class _GestaoEducacaoPerfilViewState extends State<GestaoEducacaoPerfilView> {
   late int _aba;
   List<CursoAutogerido> _cursos = const [];
+  Map<String, UsuarioNous> _contasAlunos = {};
+  final TextEditingController _buscaAlunoCtrl = TextEditingController();
+  String _filtroAluno = '';
   bool _carregando = true;
 
   @override
@@ -76,6 +86,7 @@ class _GestaoEducacaoPerfilViewState extends State<GestaoEducacaoPerfilView> {
   @override
   void dispose() {
     EducacaoService.versaoAtualizacao.removeListener(_aoAtualizar);
+    _buscaAlunoCtrl.dispose();
     super.dispose();
   }
 
@@ -98,9 +109,25 @@ class _GestaoEducacaoPerfilViewState extends State<GestaoEducacaoPerfilView> {
       return cpfProf.isNotEmpty &&
           (cpfProf == cpfDono || cpfProf == cpfLogado);
     }).toList();
+    final novasContas = Map<String, UsuarioNous>.from(_contasAlunos);
+    final cpfsUnicos = filtrados
+        .expand((c) => c.alunosMatriculadosCpfs)
+        .map(ValidadoresDocumentosBr.normalizarCpf)
+        .where((cpf) => cpf.isNotEmpty)
+        .toSet();
+    for (final cpf in cpfsUnicos) {
+      if (novasContas.containsKey(cpf)) continue;
+      try {
+        final conta = await ContasNousService.buscarPorCpf(cpf);
+        if (conta != null) {
+          novasContas[cpf] = conta;
+        }
+      } catch (_) {}
+    }
     if (!mounted) return;
     setState(() {
       _cursos = filtrados;
+      _contasAlunos = novasContas;
       _carregando = false;
     });
   }
@@ -480,6 +507,34 @@ class _GestaoEducacaoPerfilViewState extends State<GestaoEducacaoPerfilView> {
     );
   }
 
+  Future<void> _abrirPerfilPublicoAluno(
+    String cpfNorm,
+    String nomeFallback,
+  ) async {
+    var usuario = _contasAlunos[cpfNorm];
+    if (usuario == null) {
+      try {
+        usuario = await ContasNousService.buscarPorCpf(cpfNorm);
+      } catch (_) {}
+    }
+    usuario ??= UsuarioNous(
+      cpf: cpfNorm,
+      nome: nomeFallback,
+      apelido: '',
+      foto: '',
+      dataNascimento: '',
+    );
+    if (!mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => PerfilSocialView(
+          usuarioAlvo: usuario,
+          mostrarBotaoVoltar: true,
+        ),
+      ),
+    );
+  }
+
   Widget _secaoAlunos() {
     final theme = widget.theme;
     final mapaAlunos = <String, ({String nome, List<String> cursos})>{};
@@ -487,7 +542,10 @@ class _GestaoEducacaoPerfilViewState extends State<GestaoEducacaoPerfilView> {
       for (final cpf in c.alunosMatriculadosCpfs) {
         final norm = ValidadoresDocumentosBr.normalizarCpf(cpf);
         if (norm.isEmpty) continue;
-        final nome = c.nomesAlunosPorCpf[norm] ?? 'Aluno Nous';
+        final conta = _contasAlunos[norm];
+        final nome = (conta != null && conta.nomeExibicao.trim().isNotEmpty)
+            ? conta.nomeExibicao.trim()
+            : (c.nomesAlunosPorCpf[norm] ?? 'Aluno Nous');
         final atual = mapaAlunos[norm];
         if (atual == null) {
           mapaAlunos[norm] = (nome: nome, cursos: [c.titulo]);
@@ -503,58 +561,100 @@ class _GestaoEducacaoPerfilViewState extends State<GestaoEducacaoPerfilView> {
             'Nenhum aluno matriculado ainda.\nQuando estudantes se matricularem nos seus cursos, eles aparecerão aqui.',
       );
     }
+
+    final termo = _filtroAluno.trim().toLowerCase();
+    final filtrados = mapaAlunos.entries.where((entry) {
+      if (termo.isEmpty) return true;
+      return entry.value.nome.toLowerCase().contains(termo);
+    }).toList();
+
     return Column(
-      children: mapaAlunos.entries.map((entry) {
-        final info = entry.value;
-        return Container(
-          margin: const EdgeInsets.only(bottom: 8),
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: theme.cardBackgroundColor,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: theme.borderColor),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: ThemedTextField(
+            theme: theme,
+            controller: _buscaAlunoCtrl,
+            label: 'Pesquisar aluno por nome',
+            onChanged: (v) => setState(() => _filtroAluno = v),
           ),
-          child: Row(
-            children: [
-              CircleAvatar(
-                radius: 18,
-                backgroundColor: theme.backgroundColor,
-                child: Text(
-                  info.nome.isNotEmpty ? info.nome[0].toUpperCase() : 'A',
-                  style: theme.getTextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                    color: theme.textColor,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+        ),
+        if (filtrados.isEmpty)
+          EstadoVazioContainer(
+            theme: theme,
+            mensagem: 'Nenhum aluno encontrado para "${_filtroAluno.trim()}".',
+          )
+        else
+          ...filtrados.map((entry) {
+            final cpfNorm = entry.key;
+            final info = entry.value;
+            final conta = _contasAlunos[cpfNorm];
+            final fotoCaminho = conta != null && conta.fotoExibicao.isNotEmpty
+                ? ImagemService.resolverCaminhoExistente(conta.fotoExibicao)
+                : null;
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: CardHoverNous(
+                theme: theme,
+                borderRadius: 10,
+                padding: const EdgeInsets.all(12),
+                onTap: () => _abrirPerfilPublicoAluno(cpfNorm, info.nome),
+                child: Row(
                   children: [
-                    Text(
-                      info.nome,
-                      style: theme.getTextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.bold,
-                        color: theme.textColor,
+                    CircleAvatar(
+                      radius: 18,
+                      backgroundColor: theme.backgroundColor,
+                      backgroundImage: fotoCaminho != null
+                          ? FileImage(File(fotoCaminho))
+                          : null,
+                      child: fotoCaminho == null
+                          ? Text(
+                              info.nome.isNotEmpty
+                                  ? info.nome[0].toUpperCase()
+                                  : 'A',
+                              style: theme.getTextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.bold,
+                                color: theme.textColor,
+                              ),
+                            )
+                          : null,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            info.nome,
+                            style: theme.getTextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                              color: theme.textColor,
+                            ),
+                          ),
+                          Text(
+                            'Matriculado em: ${info.cursos.join(', ')}',
+                            style: theme.getTextStyle(
+                              fontSize: 11,
+                              color: theme.secondaryTextColor,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    Text(
-                      'Matriculado em: ${info.cursos.join(', ')}',
-                      style: theme.getTextStyle(
-                        fontSize: 11,
-                        color: theme.secondaryTextColor,
-                      ),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: 18,
+                      color: theme.secondaryTextColor,
                     ),
                   ],
                 ),
               ),
-            ],
-          ),
-        );
-      }).toList(),
+            );
+          }),
+      ],
     );
   }
 

@@ -92,6 +92,7 @@ class _CargosFixadosPerfilWidgetState extends State<CargosFixadosPerfilWidget> {
 
     final chips = <({String titulo, Loja? loja})>[];
     final vistos = <String>{};
+    final perfisComCargoPublico = <String>{};
 
     // 1. Cargos de Serviços Públicos registrados em atuações
     for (final a in _atuacoes) {
@@ -100,14 +101,25 @@ class _CargosFixadosPerfilWidgetState extends State<CargosFixadosPerfilWidget> {
               .contains(a.perfilProfissionalId)) {
         continue;
       }
-      final chave = '${a.cargoTitulo}|${a.areaServicoTitulo}'.toLowerCase();
-      if (a.cargoTitulo.isEmpty || !vistos.add(chave)) continue;
-      final label = a.areaServicoTitulo.isNotEmpty
-          ? '${a.cargoTitulo} • ${a.areaServicoTitulo}'
-          : a.cargoTitulo;
+      if (a.cargoTitulo.isEmpty) continue;
       final lojaRef = a.perfilProfissionalId.isNotEmpty
           ? lojas.where((l) => l.id == a.perfilProfissionalId).firstOrNull
           : null;
+      final ehProfessor = a.cargoTitulo.toLowerCase() == 'professor' ||
+          (lojaRef != null && lojaRef.ehPerfilProfessor);
+      final disciplinas = lojaRef?.disciplinasEfetivasEducacao ?? const [];
+      final label = (ehProfessor && disciplinas.isNotEmpty)
+          ? 'Professor • ${disciplinas.join(', ')}'
+          : (a.areaServicoTitulo.isNotEmpty
+              ? '${a.cargoTitulo} • ${a.areaServicoTitulo}'
+              : a.cargoTitulo);
+      final chave = a.perfilProfissionalId.isNotEmpty
+          ? 'perfil|${a.perfilProfissionalId}'
+          : '${a.cargoTitulo}|${a.areaServicoTitulo}'.toLowerCase();
+      if (!vistos.add(chave)) continue;
+      if (a.perfilProfissionalId.isNotEmpty) {
+        perfisComCargoPublico.add(a.perfilProfissionalId);
+      }
       chips.add((titulo: label, loja: lojaRef));
     }
 
@@ -115,6 +127,7 @@ class _CargosFixadosPerfilWidgetState extends State<CargosFixadosPerfilWidget> {
     for (final loja in lojas) {
       if (loja.excluido) continue;
       if (widget.conta.perfisProfissionaisOcultos.contains(loja.id)) continue;
+      if (perfisComCargoPublico.contains(loja.id)) continue;
       final membro = loja.membros
           .where(
             (m) =>
@@ -123,6 +136,16 @@ class _CargosFixadosPerfilWidgetState extends State<CargosFixadosPerfilWidget> {
           )
           .firstOrNull;
       if (membro == null) continue;
+      if (loja.ehPerfilProfessor) {
+        final disciplinas = loja.disciplinasEfetivasEducacao;
+        final label = disciplinas.isNotEmpty
+            ? 'Professor • ${disciplinas.join(', ')}'
+            : 'Professor • Educação';
+        final chave = 'perfil|${loja.id}';
+        if (!vistos.add(chave)) continue;
+        chips.add((titulo: label, loja: loja));
+        continue;
+      }
       final cargoPers = loja.cargosPersonalizados
           .where((c) => c.id == membro.cargoPersonalizadoId)
           .firstOrNull

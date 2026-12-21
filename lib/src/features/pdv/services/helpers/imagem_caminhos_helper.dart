@@ -107,6 +107,7 @@ class ImagemCaminhosHelper {
       dirs.add(Directory('$base/anexos/videos'));
       dirs.add(Directory('$base/anexos/arquivos'));
       dirs.add(Directory('$base/anexos/bibliografia'));
+      dirs.add(Directory('$base/anexos/aulas_educacao'));
     }
 
     if (_diretorioBaseCache != null) {

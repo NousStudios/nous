@@ -13,6 +13,7 @@ import 'package:nous/src/features/chat/services/chat_service.dart';
 import 'package:nous/src/features/pdv/views/widgets/rede_local/dialog_autorizacao_terminal.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
+import 'package:nous/src/features/pdv/services/imagem_service.dart';
 import 'package:nous/src/features/pdv/services/lojas_service.dart';
 import 'package:nous/src/features/pdv/services/rede_local/helpers/delta_loja_helper.dart';
 import 'package:nous/src/features/pdv/services/rede_local/helpers/anunciador_udp_servidor.dart';
@@ -190,6 +191,9 @@ class ServidorRedeLocal {
     _pdvProvider = pdv;
     if (auth != null) _authProvider = auth;
     SincronizadorPreferenciasRede.garantirRegistrado();
+    ManipuladorMidiaServidor.aoSolicitarAnexoRemoto = (caminho, {subpasta = 'bibliografia'}) {
+      unawaited(solicitarAnexoDeClientes(caminho, subpasta: subpasta));
+    };
     _ipServidor = await obterIpLocal() ?? '0.0.0.0';
 
     // Tenta alocar a porta inicial ou próximas caso ocupada
@@ -574,6 +578,71 @@ class ServidorRedeLocal {
       processarSinalChamadaLocal: _processarSinalChamadaLocal,
     );
     ctx.retransmitirParaOutros(jsonEncode(dados));
+  }
+
+  /// Solicita a todos os clientes WebSocket conectados o upload de um anexo
+  /// (ex.: PDF de bibliografia ou mídia de aula) ausente no servidor.
+  /// Retorna o caminho local resolvido assim que o arquivo chegar, ou `null`.
+  Future<String?> solicitarAnexoDeClientes(
+    String caminhoOuNome, {
+    String subpasta = 'bibliografia',
+    Duration timeout = const Duration(seconds: 25),
+  }) async {
+    final limpo = caminhoOuNome.trim();
+    if (limpo.isEmpty) return null;
+
+    final existente = ImagemService.resolverCaminhoExistente(limpo);
+    if (existente != null) return existente;
+
+    if (!ativo || _clientesWs.isEmpty) return null;
+
+    final norm = limpo.replaceAll('\\', '/');
+    final nomeArquivo = norm.split('/').last;
+    final payload = jsonEncode({
+      'tipo': 'solicitar_upload_anexo',
+      'caminho': limpo,
+      'subpasta': subpasta,
+      'nomeArquivo': nomeArquivo,
+    });
+
+    var enviouParaAlgum = false;
+    for (final ws in List<WebSocket>.from(_clientesWs)) {
+      try {
+        ws.add(payload);
+        enviouParaAlgum = true;
+      } catch (_) {}
+    }
+    if (!enviouParaAlgum) return null;
+
+    final completer = Completer<String?>();
+    void tentarResolver() {
+      if (completer.isCompleted) return;
+      ImagemService.invalidarCache(limpo);
+      ImagemService.invalidarCache(nomeArquivo);
+      final res = ImagemService.resolverCaminhoExistente(limpo) ??
+          ImagemService.resolverCaminhoExistente(nomeArquivo);
+      if (res != null) {
+        completer.complete(res);
+      }
+    }
+
+    ManipuladorMidiaServidor.versaoAnexoRecebido.addListener(tentarResolver);
+    final timer = Timer(timeout, () {
+      if (!completer.isCompleted) completer.complete(null);
+    });
+    final checagem = Timer.periodic(const Duration(milliseconds: 700), (_) {
+      tentarResolver();
+    });
+
+    try {
+      tentarResolver();
+      return await completer.future;
+    } finally {
+      timer.cancel();
+      checagem.cancel();
+      ManipuladorMidiaServidor.versaoAnexoRecebido
+          .removeListener(tentarResolver);
+    }
   }
 
   /// Notifica todos os terminais conectados que a loja foi alterada.

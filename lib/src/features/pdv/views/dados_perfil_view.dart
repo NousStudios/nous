@@ -147,6 +147,10 @@ class _DadosPerfilViewState extends State<DadosPerfilView> {
       case AbaLoja.interface:
         return 'Ajustes do Perfil';
       case AbaLoja.loja:
+        final lojaAtual = _pdvProvider.buscarPorId(widget.lojaId);
+        if (lojaAtual != null && lojaAtual.ehEducacao) {
+          return 'Cursos do Perfil';
+        }
         return 'Loja do Perfil';
       case AbaLoja.gestao:
         return 'Gestão do Perfil';

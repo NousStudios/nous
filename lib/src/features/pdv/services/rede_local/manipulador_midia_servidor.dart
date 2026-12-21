@@ -14,6 +14,13 @@ import 'package:nous/src/features/pdv/services/rede_local/seguranca_servidor_rel
 /// Manipula uploads, downloads e streaming de arquivos de mídia (imagens, áudios e APK)
 /// requisitados pelos terminais móveis ao servidor da rede local.
 class ManipuladorMidiaServidor {
+  /// Callback opcional registrado pelo [ServidorRedeLocal] para solicitar
+  /// aos clientes conectados o upload de um anexo ausente no servidor.
+  static void Function(String caminho, {String subpasta})?
+      aoSolicitarAnexoRemoto;
+
+  /// Callback opcional notificado assim que um anexo é salvo no servidor.
+  static final ValueNotifier<int> versaoAnexoRecebido = ValueNotifier<int>(0);
   /// Atende requisições de mídia HTTP (/api/imagem, /api/upload_imagem, /api/upload_anexo, /api/audio, /api/versao, /api/download_apk).
   /// Retorna `true` se a rota correspondia a mídia e foi atendida; `false` se não era rota de mídia.
   static Future<bool> atenderRequisicaoMidia(
@@ -149,6 +156,13 @@ class ManipuladorMidiaServidor {
     }
 
     if (caminhoResolvido == null) {
+      final caminhoLimpo = caminho?.trim() ?? '';
+      if (caminhoLimpo.isNotEmpty) {
+        final ext = caminhoLimpo.split('.').last.toLowerCase();
+        if (ext == 'pdf' || ext == 'mp4' || ext == 'mp3' || ext == 'm4a') {
+          aoSolicitarAnexoRemoto?.call(caminhoLimpo);
+        }
+      }
       request.response.statusCode = HttpStatus.notFound;
       await request.response.close();
       return;
@@ -234,6 +248,7 @@ class ManipuladorMidiaServidor {
       );
 
       if (salvo != null) {
+        versaoAnexoRecebido.value++;
         request.response.statusCode = HttpStatus.ok;
         request.response.headers.contentType = ContentType.json;
         request.response.write(jsonEncode({'caminho': salvo}));
@@ -315,6 +330,7 @@ class ManipuladorMidiaServidor {
       );
 
       if (salvo != null) {
+        versaoAnexoRecebido.value++;
         request.response.statusCode = HttpStatus.ok;
         request.response.headers.contentType = ContentType.json;
         request.response.write(jsonEncode({'caminho': salvo}));
@@ -340,6 +356,7 @@ class ManipuladorMidiaServidor {
 
     final caminhoResolvido = ImagemService.resolverCaminhoExistente(caminho.trim());
     if (caminhoResolvido == null) {
+      aoSolicitarAnexoRemoto?.call(caminho.trim(), subpasta: 'musicas');
       request.response.statusCode = HttpStatus.notFound;
       await request.response.close();
       return;

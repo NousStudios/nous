@@ -17,6 +17,8 @@ import 'package:nous/src/features/chat/models/chamada_sessao.dart';
 import 'package:nous/src/features/chat/services/chamada_webrtc_service.dart';
 import 'package:nous/src/features/chat/views/chamada_ativa_view.dart';
 import 'package:nous/src/features/pdv/services/imagem_service.dart';
+import 'package:nous/src/features/pdv/services/rede_local/cliente_rede_local.dart';
+import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.dart';
 
 /// Sala do Curso (experiência Alura + Discord autogerida).
 class SalaCursoView extends StatefulWidget {
@@ -66,9 +68,39 @@ class _SalaCursoViewState extends State<SalaCursoView> {
     ModuloCurso modulo,
     AulaCurso aula,
   ) async {
-    var mostrarMidia = aula.baixadoLocalmente ||
-        (aula.caminhoMidia.isNotEmpty &&
-            ImagemService.resolverCaminhoExistente(aula.caminhoMidia) != null);
+    var caminhoResolvido = aula.caminhoMidia.isNotEmpty
+        ? ImagemService.resolverCaminhoExistente(aula.caminhoMidia)
+        : null;
+    if (caminhoResolvido == null && aula.caminhoMidia.trim().isNotEmpty) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(
+          backgroundColor: theme.cardBackgroundColor,
+          duration: const Duration(seconds: 3),
+          content: Text(
+            'Buscando arquivo da aula na rede local...',
+            style: theme.getTextStyle(color: theme.textColor),
+          ),
+        ),
+      );
+      if (ServidorRedeLocal().ativo) {
+        caminhoResolvido = await ServidorRedeLocal().solicitarAnexoDeClientes(
+          aula.caminhoMidia,
+          subpasta: 'aulas_educacao',
+        );
+      } else {
+        final baixado = await ClienteRedeLocal().baixarAnexoRemoto(
+          aula.caminhoMidia,
+          subpasta: 'aulas_educacao',
+        );
+        if (baixado.isNotEmpty) {
+          caminhoResolvido =
+              ImagemService.resolverCaminhoExistente(baixado) ?? baixado;
+        }
+      }
+      if (!mounted) return;
+    }
+    final caminhoMidiaExibir = caminhoResolvido ?? aula.caminhoMidia;
+    var mostrarMidia = aula.baixadoLocalmente || caminhoResolvido != null;
 
     await showDialog<void>(
       context: context,
@@ -124,30 +156,30 @@ class _SalaCursoViewState extends State<SalaCursoView> {
                   ),
                 ),
               if (mostrarMidia &&
-                  aula.caminhoMidia.isNotEmpty &&
+                  caminhoMidiaExibir.isNotEmpty &&
                   aula.tipoMidia == TipoMidiaAula.pdf)
                 SizedBox(
                   height: 360,
                   child: LeitorPdfNousWidget(
                     theme: theme,
-                    caminhoArquivo: aula.caminhoMidia,
+                    caminhoArquivo: caminhoMidiaExibir,
                     nomeArquivo: aula.titulo,
                   ),
                 )
               else if (mostrarMidia &&
-                  aula.caminhoMidia.isNotEmpty &&
+                  caminhoMidiaExibir.isNotEmpty &&
                   aula.tipoMidia == TipoMidiaAula.video)
                 PlayerVideoNousWidget(
                   theme: theme,
-                  caminhoVideo: aula.caminhoMidia,
+                  caminhoVideo: caminhoMidiaExibir,
                   titulo: aula.titulo,
                 )
               else if (mostrarMidia &&
-                  aula.caminhoMidia.isNotEmpty &&
+                  caminhoMidiaExibir.isNotEmpty &&
                   aula.tipoMidia == TipoMidiaAula.audio)
                 ReprodutorAudioWidget(
                   theme: theme,
-                  caminho: aula.caminhoMidia,
+                  caminho: caminhoMidiaExibir,
                   tituloPadrao: aula.titulo,
                   subtituloPadrao: curso.titulo,
                 ),

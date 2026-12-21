@@ -1,10 +1,17 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:nous/src/core/services/preferencias_soberanas_service.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
+import 'package:nous/src/core/utils/validadores_documentos_br.dart';
 import 'package:nous/src/core/widgets/card_hover_nous.dart';
 import 'package:nous/src/core/widgets/custom_app_bar.dart';
 import 'package:nous/src/core/widgets/estado_vazio_container.dart';
+import 'package:nous/src/features/auth/models/usuario_nous.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
+import 'package:nous/src/features/auth/services/contas_nous_service.dart';
+import 'package:nous/src/features/auth/views/perfil_social_view.dart';
 import 'package:nous/src/features/autogestao/educacao/models/curso_autogerido.dart';
 import 'package:nous/src/features/autogestao/educacao/services/educacao_service.dart';
 import 'package:nous/src/features/autogestao/educacao/views/dialogs/dialog_criar_curso.dart';
@@ -18,7 +25,10 @@ import 'package:nous/src/features/autogestao/services/pastas_sociais_service.dar
 import 'package:nous/src/features/autogestao/services/servicos_publicos_service.dart';
 import 'package:nous/src/features/chat/models/chamada_sessao.dart';
 import 'package:nous/src/features/chat/services/chamada_webrtc_service.dart';
+import 'package:nous/src/features/chat/services/chat_service.dart';
 import 'package:nous/src/features/chat/views/chamada_ativa_view.dart';
+import 'package:nous/src/features/chat/views/mensageria_view.dart';
+import 'package:nous/src/features/pdv/services/imagem_service.dart';
 
 /// Painel minimalista do Professor:
 /// cabeçalho do curso com menu de edição/exclusão, barra limpa de ações
@@ -36,6 +46,8 @@ class PainelProfessorCursoView extends StatefulWidget {
 class _PainelProfessorCursoViewState extends State<PainelProfessorCursoView> {
   final ScrollController _scrollController = ScrollController();
   CursoAutogerido? _curso;
+  Map<String, UsuarioNous> _contasAlunos = {};
+  Map<String, String> _notasPessoais = {};
 
   @override
   void initState() {
@@ -54,7 +66,85 @@ class _PainelProfessorCursoViewState extends State<PainelProfessorCursoView> {
   Future<void> _carregar() async {
     final c = await EducacaoService.obterPorId(widget.cursoId);
     if (!mounted) return;
-    setState(() => _curso = c);
+    final novasContas = Map<String, UsuarioNous>.from(_contasAlunos);
+    final novasNotasPessoais = <String, String>{};
+    if (c != null) {
+      String profCpf = c.professorCpf;
+      try {
+        final logado = context.read<AuthProvider>().contaAtual?.cpf ?? '';
+        if (logado.isNotEmpty) profCpf = logado;
+      } catch (_) {}
+      for (final cpf in c.alunosMatriculadosCpfs) {
+        final norm = ValidadoresDocumentosBr.normalizarCpf(cpf);
+        if (norm.isEmpty) continue;
+        if (!novasContas.containsKey(norm)) {
+          try {
+            final conta = await ContasNousService.buscarPorCpf(norm);
+            if (conta != null) novasContas[norm] = conta;
+          } catch (_) {}
+        }
+        try {
+          final chave = DialogProfessorAcoesCurso.chaveNotaPessoalAluno(
+            professorCpf: profCpf,
+            cursoId: c.id,
+            alunoCpf: norm,
+          );
+          final txt = await PreferenciasSoberanasService.obterTexto(chave);
+          if (txt != null && txt.trim().isNotEmpty) {
+            novasNotasPessoais[norm] = txt.trim();
+          }
+        } catch (_) {}
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _curso = c;
+      _contasAlunos = novasContas;
+      _notasPessoais = novasNotasPessoais;
+    });
+  }
+
+  Future<void> _abrirPerfilPublicoAluno(
+    String cpfNorm,
+    String nomeFallback,
+  ) async {
+    var usuario = _contasAlunos[cpfNorm];
+    if (usuario == null) {
+      try {
+        usuario = await ContasNousService.buscarPorCpf(cpfNorm);
+      } catch (_) {}
+    }
+    usuario ??= UsuarioNous(
+      cpf: cpfNorm,
+      nome: nomeFallback,
+      apelido: '',
+      foto: '',
+      dataNascimento: '',
+    );
+    if (!mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => PerfilSocialView(
+          usuarioAlvo: usuario,
+          mostrarBotaoVoltar: true,
+        ),
+      ),
+    );
+  }
+
+  void _abrirMensagemAluno(CursoAutogerido curso, String cpfNorm) {
+    final meuCpf =
+        context.read<AuthProvider>().contaAtual?.cpf ?? curso.professorCpf;
+    if (meuCpf.isEmpty || cpfNorm.isEmpty) return;
+    final conversaId = ChatService.conversaIdEntreUsuarios(meuCpf, cpfNorm);
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => MensageriaView(
+          modoLoja: false,
+          conversaInicialId: conversaId,
+        ),
+      ),
+    );
   }
 
   Future<void> _editarCurso(AppTheme theme, CursoAutogerido curso) async {
@@ -435,15 +525,57 @@ class _PainelProfessorCursoViewState extends State<PainelProfessorCursoView> {
                         )
                       else
                         ...curso.alunosMatriculadosCpfs.map((cpf) {
-                          final nome =
-                              curso.nomesAlunosPorCpf[cpf] ?? 'Aluno Nous';
+                          final cpfNorm =
+                              ValidadoresDocumentosBr.normalizarCpf(cpf);
+                          final conta = _contasAlunos[cpfNorm];
+                          final nome = (conta != null &&
+                                  conta.nomeExibicao.trim().isNotEmpty)
+                              ? conta.nomeExibicao.trim()
+                              : (curso.nomesAlunosPorCpf[cpf] ??
+                                  curso.nomesAlunosPorCpf[cpfNorm] ??
+                                  'Aluno Nous');
+                          final fotoCaminho =
+                              conta != null && conta.fotoExibicao.isNotEmpty
+                                  ? ImagemService.resolverCaminhoExistente(
+                                      conta.fotoExibicao,
+                                    )
+                                  : null;
                           final notasDoAluno = curso.notasVisiveisPara(cpf);
+                          final temNotaPessoal =
+                              (_notasPessoais[cpfNorm] ?? '').isNotEmpty;
+                          final profCpf =
+                              context.read<AuthProvider>().contaAtual?.cpf ??
+                                  curso.professorCpf;
                           return Padding(
                             padding: const EdgeInsets.only(bottom: 8),
                             child: CardHoverNous(
                               theme: theme,
+                              borderRadius: 10,
+                              padding: const EdgeInsets.all(12),
+                              onTap: () =>
+                                  _abrirPerfilPublicoAluno(cpfNorm, nome),
                               child: Row(
                                 children: [
+                                  CircleAvatar(
+                                    radius: 18,
+                                    backgroundColor: theme.backgroundColor,
+                                    backgroundImage: fotoCaminho != null
+                                        ? FileImage(File(fotoCaminho))
+                                        : null,
+                                    child: fotoCaminho == null
+                                        ? Text(
+                                            nome.isNotEmpty
+                                                ? nome[0].toUpperCase()
+                                                : 'A',
+                                            style: theme.getTextStyle(
+                                              fontSize: 14,
+                                              fontWeight: FontWeight.bold,
+                                              color: theme.textColor,
+                                            ),
+                                          )
+                                        : null,
+                                  ),
+                                  const SizedBox(width: 12),
                                   Expanded(
                                     child: Column(
                                       crossAxisAlignment:
@@ -458,35 +590,89 @@ class _PainelProfessorCursoViewState extends State<PainelProfessorCursoView> {
                                           ),
                                         ),
                                         Text(
-                                          'Progresso: ${(curso.progressoDoAluno(cpf) * 100).round()}% • ${notasDoAluno.length} nota(s) lançada(s)',
+                                          'Progresso: ${(curso.progressoDoAluno(cpf) * 100).round()}% • ${notasDoAluno.length} nota(s) lançada(s)${temNotaPessoal ? ' • Nota pessoal' : ''}',
                                           style: theme.getTextStyle(
-                                            fontSize: 12,
+                                            fontSize: 11.5,
                                             color: theme.secondaryTextColor,
                                           ),
                                         ),
                                       ],
                                     ),
                                   ),
-                                  OutlinedButton(
-                                    style: OutlinedButton.styleFrom(
-                                      foregroundColor: theme.textColor,
-                                      side: BorderSide(color: theme.borderColor),
-                                    ),
-                                    onPressed: () => DialogProfessorAcoesCurso
-                                        .lancarNotaPrivada(
-                                      context,
-                                      theme: theme,
-                                      curso: curso,
-                                      alunoCpf: cpf,
-                                      alunoNome: nome,
-                                    ),
-                                    child: Text(
-                                      'Lançar Nota',
-                                      style: theme.getTextStyle(
-                                        fontSize: 12,
-                                        color: theme.textColor,
+                                  const SizedBox(width: 6),
+                                  Wrap(
+                                    spacing: 4,
+                                    runSpacing: 4,
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
+                                    children: [
+                                      IconButton(
+                                        tooltip: temNotaPessoal
+                                            ? 'Ver/editar nota pessoal'
+                                            : 'Criar nota pessoal',
+                                        icon: Icon(
+                                          temNotaPessoal
+                                              ? Icons.sticky_note_2_rounded
+                                              : Icons.sticky_note_2_outlined,
+                                          size: 19,
+                                          color: theme.textColor,
+                                        ),
+                                        onPressed: () async {
+                                          final nova =
+                                              await DialogProfessorAcoesCurso
+                                                  .editarNotaPessoalAluno(
+                                            context,
+                                            theme: theme,
+                                            professorCpf: profCpf,
+                                            cursoId: curso.id,
+                                            alunoCpf: cpfNorm,
+                                            alunoNome: nome,
+                                          );
+                                          if (nova != null && mounted) {
+                                            setState(() {
+                                              if (nova.isEmpty) {
+                                                _notasPessoais.remove(cpfNorm);
+                                              } else {
+                                                _notasPessoais[cpfNorm] = nova;
+                                              }
+                                            });
+                                          }
+                                        },
                                       ),
-                                    ),
+                                      IconButton(
+                                        tooltip: 'Enviar mensagem',
+                                        icon: Icon(
+                                          Icons.chat_bubble_outline_rounded,
+                                          size: 18,
+                                          color: theme.textColor,
+                                        ),
+                                        onPressed: () =>
+                                            _abrirMensagemAluno(curso, cpfNorm),
+                                      ),
+                                      OutlinedButton(
+                                        style: OutlinedButton.styleFrom(
+                                          foregroundColor: theme.textColor,
+                                          side: BorderSide(
+                                              color: theme.borderColor),
+                                        ),
+                                        onPressed: () =>
+                                            DialogProfessorAcoesCurso
+                                                .lancarNotaPrivada(
+                                          context,
+                                          theme: theme,
+                                          curso: curso,
+                                          alunoCpf: cpf,
+                                          alunoNome: nome,
+                                        ),
+                                        child: Text(
+                                          'Lançar Nota',
+                                          style: theme.getTextStyle(
+                                            fontSize: 12,
+                                            color: theme.textColor,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ],
                               ),

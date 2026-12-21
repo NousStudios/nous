@@ -348,6 +348,7 @@ class ImagemService {
       }
 
       await destino.writeAsBytes(bytes);
+      invalidarCache();
       return destino.path;
     } catch (_) {
       return null;
@@ -403,6 +404,7 @@ class ImagemService {
       final destino = File('${pasta.path}/$nomeBase');
 
       await destino.writeAsBytes(bytes);
+      invalidarCache();
       return destino.path;
     } catch (_) {
       return null;

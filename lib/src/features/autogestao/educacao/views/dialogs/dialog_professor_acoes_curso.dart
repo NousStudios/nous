@@ -1,6 +1,8 @@
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import 'package:nous/src/core/services/preferencias_soberanas_service.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
+import 'package:nous/src/core/utils/validadores_documentos_br.dart';
 import 'package:nous/src/core/widgets/dialog_calendario_nous.dart';
 import 'package:nous/src/core/widgets/card_hover_nous.dart';
 import 'package:nous/src/core/widgets/dialog_padrao_nous.dart';
@@ -8,6 +10,7 @@ import 'package:nous/src/core/widgets/themed_text_field.dart';
 import 'package:nous/src/features/autogestao/educacao/models/curso_autogerido.dart';
 import 'package:nous/src/features/autogestao/educacao/services/educacao_service.dart';
 import 'package:nous/src/features/pdv/services/imagem_service.dart';
+import 'package:nous/src/features/pdv/services/rede_local/cliente_rede_local.dart';
 
 /// Modais auxiliares do painel do Professor (módulo, aula com seletor de mídia,
 /// evento de calendário com data+hora, nota privada e relatório coletivo).
@@ -225,8 +228,19 @@ class DialogProfessorAcoesCurso {
                       arq.path,
                       'aulas_educacao',
                     );
+                    var caminhoFinal = salvo ?? arq.path;
+                    if (salvo != null) {
+                      try {
+                        final enviado = await ClienteRedeLocal()
+                            .enviarAnexoRemoto(
+                          salvo,
+                          subpasta: 'aulas_educacao',
+                        );
+                        if (enviado.isNotEmpty) caminhoFinal = enviado;
+                      } catch (_) {}
+                    }
                     if (!ctx.mounted) return;
-                    setStateDialog(() => caminhoMidia = salvo ?? arq.path);
+                    setStateDialog(() => caminhoMidia = caminhoFinal);
                   },
                   icon: const Icon(Icons.upload_file_outlined, size: 16),
                   label: Text(
@@ -775,5 +789,107 @@ class DialogProfessorAcoesCurso {
     }
     tituloCtrl.dispose();
     resumoCtrl.dispose();
+  }
+
+  /// Chave soberana da anotação pessoal do professor sobre um aluno específico.
+  static String chaveNotaPessoalAluno({
+    required String professorCpf,
+    required String cursoId,
+    required String alunoCpf,
+  }) {
+    final profNorm = ValidadoresDocumentosBr.normalizarCpf(professorCpf);
+    final alunoNorm = ValidadoresDocumentosBr.normalizarCpf(alunoCpf);
+    return 'nota_pessoal_prof_${profNorm}_${cursoId}_$alunoNorm';
+  }
+
+  /// Abre diálogo para o professor criar/editar uma anotação estritamente pessoal
+  /// sobre o aluno (salva no cofre soberano do professor, nunca visível ao aluno).
+  static Future<String?> editarNotaPessoalAluno(
+    BuildContext context, {
+    required AppTheme theme,
+    required String professorCpf,
+    required String cursoId,
+    required String alunoCpf,
+    required String alunoNome,
+  }) async {
+    final chave = chaveNotaPessoalAluno(
+      professorCpf: professorCpf,
+      cursoId: cursoId,
+      alunoCpf: alunoCpf,
+    );
+    final atual = (await PreferenciasSoberanasService.obterTexto(chave)) ?? '';
+    if (!context.mounted) return null;
+
+    final ctrl = TextEditingController(text: atual);
+    final salvar = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => DialogPadraoNous(
+        theme: theme,
+        maxWidth: 460,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Nota Pessoal — $alunoNome',
+              textAlign: TextAlign.center,
+              style: theme.getTextStyle(
+                fontSize: 15.5,
+                fontWeight: FontWeight.bold,
+                color: theme.textColor,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Anotação privada visível apenas para você (não é compartilhada com o aluno).',
+              textAlign: TextAlign.center,
+              style: theme.getTextStyle(
+                fontSize: 11.5,
+                color: theme.secondaryTextColor,
+              ),
+            ),
+            const SizedBox(height: 12),
+            ThemedTextField(
+              theme: theme,
+              controller: ctrl,
+              label: 'Anotações sobre desempenho, dúvidas ou observações...',
+              linhas: 5,
+            ),
+            const SizedBox(height: 14),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton(
+                  onPressed: () => Navigator.of(ctx).pop(false),
+                  child: Text(
+                    'Cancelar',
+                    style: theme.getTextStyle(color: theme.secondaryTextColor),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: theme.buttonColor,
+                    foregroundColor: theme.buttonTextColor,
+                  ),
+                  onPressed: () => Navigator.of(ctx).pop(true),
+                  child: Text(
+                    'Salvar Nota',
+                    style: theme.getTextStyle(color: theme.buttonTextColor),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+    final textoFinal = ctrl.text.trim();
+    ctrl.dispose();
+    if (salvar == true) {
+      await PreferenciasSoberanasService.salvarTexto(chave, textoFinal);
+      return textoFinal;
+    }
+    return null;
   }
 }

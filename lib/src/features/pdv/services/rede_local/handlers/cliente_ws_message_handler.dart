@@ -17,6 +17,8 @@ import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/models/terminal_conectado_info.dart';
 import 'package:nous/src/features/pdv/providers/helpers/pdv_lojas_cofre_helper.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
+import 'package:nous/src/features/pdv/services/imagem_service.dart';
+import 'package:nous/src/features/pdv/services/rede_local/cliente_rede_local.dart';
 import 'package:nous/src/features/pdv/services/rede_local/handlers/helpers/cliente_ws_autogestao_servicos_helper.dart';
 import 'package:nous/src/features/pdv/services/rede_local/helpers/conexao_segundo_plano_android_service.dart';
 import 'package:nous/src/features/pdv/services/rede_local/handlers/helpers/cliente_ws_chamada_webrtc_helper.dart';
@@ -71,6 +73,27 @@ class ClienteWsMessageHandler {
       final tipo = dados['tipo'] as String?;
 
       if (tipo == 'pong') {
+        return;
+      }
+
+      if (tipo == 'solicitar_upload_anexo') {
+        final caminho = (dados['caminho'] as String? ?? '').trim();
+        final nomeArquivo = (dados['nomeArquivo'] as String? ?? '').trim();
+        final subpasta = (dados['subpasta'] as String? ?? 'bibliografia').trim();
+        final resolvido = (caminho.isNotEmpty
+                ? ImagemService.resolverCaminhoExistente(caminho)
+                : null) ??
+            (nomeArquivo.isNotEmpty
+                ? ImagemService.resolverCaminhoExistente(nomeArquivo)
+                : null);
+        if (resolvido != null && resolvido.isNotEmpty) {
+          unawaited(
+            ClienteRedeLocal().enviarAnexoRemoto(
+              resolvido,
+              subpasta: subpasta.isNotEmpty ? subpasta : 'bibliografia',
+            ),
+          );
+        }
         return;
       }
 
