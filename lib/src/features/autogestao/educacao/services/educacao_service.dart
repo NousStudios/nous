@@ -560,7 +560,8 @@ class EducacaoService {
     }
   }
 
-  static Future<CursoAutogerido?> matricularAluno({
+  /// Registra solicitação de matrícula pendente para aprovação do professor.
+  static Future<CursoAutogerido?> solicitarMatricula({
     required String cursoId,
     required String alunoCpf,
     required String alunoNome,
@@ -569,15 +570,83 @@ class EducacaoService {
     if (curso == null) return null;
     final cpfLimpo = ValidadoresDocumentosBr.normalizarCpf(alunoCpf);
     if (cpfLimpo.isEmpty) return curso;
+    if (curso.alunoEstaMatriculado(cpfLimpo)) return curso;
+    final jaPendente = curso.alunosPendentesCpfs.any(
+      (c) => ValidadoresDocumentosBr.normalizarCpf(c) == cpfLimpo,
+    );
+    final novosPendentes = jaPendente
+        ? curso.alunosPendentesCpfs
+        : [...curso.alunosPendentesCpfs, cpfLimpo];
+    final novosNomesPendentes =
+        Map<String, String>.from(curso.nomesAlunosPendentesPorCpf)
+          ..[cpfLimpo] = alunoNome.trim();
+    final atualizado = curso.copyWith(
+      alunosPendentesCpfs: novosPendentes,
+      nomesAlunosPendentesPorCpf: novosNomesPendentes,
+      atualizadaEm: DateTime.now(),
+    );
+    await salvarCurso(atualizado);
+    return atualizado;
+  }
+
+  /// Cancela ou recusa uma solicitação de matrícula pendente.
+  static Future<CursoAutogerido?> recusarOuCancelarMatricula({
+    required String cursoId,
+    required String alunoCpf,
+  }) async {
+    final curso = await obterPorId(cursoId);
+    if (curso == null) return null;
+    final cpfLimpo = ValidadoresDocumentosBr.normalizarCpf(alunoCpf);
+    if (cpfLimpo.isEmpty) return curso;
+    final novosPendentes = curso.alunosPendentesCpfs
+        .where((c) => ValidadoresDocumentosBr.normalizarCpf(c) != cpfLimpo)
+        .toList();
+    final novosNomesPendentes =
+        Map<String, String>.from(curso.nomesAlunosPendentesPorCpf)
+          ..removeWhere(
+            (k, _) => ValidadoresDocumentosBr.normalizarCpf(k) == cpfLimpo,
+          );
+    final atualizado = curso.copyWith(
+      alunosPendentesCpfs: novosPendentes,
+      nomesAlunosPendentesPorCpf: novosNomesPendentes,
+      atualizadaEm: DateTime.now(),
+    );
+    await salvarCurso(atualizado);
+    return atualizado;
+  }
+
+  /// Aprova uma solicitação pendente, matriculando o aluno no curso e no fórum.
+  static Future<CursoAutogerido?> aprovarMatricula({
+    required String cursoId,
+    required String alunoCpf,
+    required String alunoNome,
+  }) async {
+    final curso = await obterPorId(cursoId);
+    if (curso == null) return null;
+    final cpfLimpo = ValidadoresDocumentosBr.normalizarCpf(alunoCpf);
+    if (cpfLimpo.isEmpty) return curso;
+    final novosPendentes = curso.alunosPendentesCpfs
+        .where((c) => ValidadoresDocumentosBr.normalizarCpf(c) != cpfLimpo)
+        .toList();
+    final novosNomesPendentes =
+        Map<String, String>.from(curso.nomesAlunosPendentesPorCpf)
+          ..removeWhere(
+            (k, _) => ValidadoresDocumentosBr.normalizarCpf(k) == cpfLimpo,
+          );
     final ja = curso.alunoEstaMatriculado(cpfLimpo);
     final novosCpfs = ja
         ? curso.alunosMatriculadosCpfs
         : [...curso.alunosMatriculadosCpfs, cpfLimpo];
+    final nomeFinal = alunoNome.trim().isNotEmpty
+        ? alunoNome.trim()
+        : (curso.nomesAlunosPendentesPorCpf[cpfLimpo] ?? 'Aluno Nous');
     final novosNomes = Map<String, String>.from(curso.nomesAlunosPorCpf)
-      ..[cpfLimpo] = alunoNome.trim();
+      ..[cpfLimpo] = nomeFinal;
     final atualizado = curso.copyWith(
       alunosMatriculadosCpfs: novosCpfs,
       nomesAlunosPorCpf: novosNomes,
+      alunosPendentesCpfs: novosPendentes,
+      nomesAlunosPendentesPorCpf: novosNomesPendentes,
       atualizadaEm: DateTime.now(),
     );
     await salvarCurso(atualizado);
@@ -586,12 +655,23 @@ class EducacaoService {
         await ComunidadeChatService.entrarTopicoComunidade(
           topicoId: atualizado.topicoForumId,
           cpf: cpfLimpo,
-          nomeUsuario: alunoNome,
+          nomeUsuario: nomeFinal,
         );
       } catch (_) {}
     }
     return atualizado;
   }
+
+  static Future<CursoAutogerido?> matricularAluno({
+    required String cursoId,
+    required String alunoCpf,
+    required String alunoNome,
+  }) =>
+      aprovarMatricula(
+        cursoId: cursoId,
+        alunoCpf: alunoCpf,
+        alunoNome: alunoNome,
+      );
 
   /// Remove a matrícula de um aluno do curso e sincroniza na rede local.
   static Future<CursoAutogerido?> sairDoCurso({
@@ -1001,6 +1081,18 @@ class EducacaoService {
       final nomes = local.atualizadaEm.isAtSameMomentAs(r.atualizadaEm)
           ? {...local.nomesAlunosPorCpf, ...r.nomesAlunosPorCpf}
           : base.nomesAlunosPorCpf;
+      final pendentes = local.atualizadaEm.isAtSameMomentAs(r.atualizadaEm)
+          ? {
+              ...local.alunosPendentesCpfs,
+              ...r.alunosPendentesCpfs,
+            }.toList()
+          : base.alunosPendentesCpfs;
+      final nomesPendentes = local.atualizadaEm.isAtSameMomentAs(r.atualizadaEm)
+          ? {
+              ...local.nomesAlunosPendentesPorCpf,
+              ...r.nomesAlunosPendentesPorCpf,
+            }
+          : base.nomesAlunosPendentesPorCpf;
       final notas = {
         for (final n in local.notasPrivadas) n.id: n,
         for (final n in r.notasPrivadas) n.id: n,
@@ -1023,6 +1115,8 @@ class EducacaoService {
           eventosCalendario: eventosOrdenados,
           alunosMatriculadosCpfs: alunos,
           nomesAlunosPorCpf: nomes,
+          alunosPendentesCpfs: pendentes.where((c) => !alunos.contains(c)).toList(),
+          nomesAlunosPendentesPorCpf: nomesPendentes,
           notasPrivadas: notas,
           relatoriosTurma: rels,
           avaliacoesCurso: avsPorCpf.values.toList(),

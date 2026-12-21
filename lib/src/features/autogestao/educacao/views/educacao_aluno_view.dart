@@ -47,16 +47,20 @@ class _EducacaoAlunoViewState extends State<EducacaoAlunoView> {
     setState(() => _cursos = lista);
   }
 
-  Future<void> _matricularEAbrir(CursoAutogerido curso) async {
+  Future<void> _solicitarMatricula(CursoAutogerido curso) async {
     final usuario = context.read<AuthProvider>().contaAtual;
-    await EducacaoService.matricularAluno(
+    await EducacaoService.solicitarMatricula(
       cursoId: curso.id,
       alunoCpf: usuario?.cpf ?? '',
       alunoNome: usuario?.nomeExibicao ?? 'Aluno Nous',
     );
     if (!mounted) return;
-    await Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => SalaCursoView(cursoId: curso.id)),
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Solicitação enviada! Aguarde a aprovação do professor.',
+        ),
+      ),
     );
   }
 
@@ -295,6 +299,7 @@ class _EducacaoAlunoViewState extends State<EducacaoAlunoView> {
 
   Widget _cardCatalogo(AppTheme theme, CursoAutogerido c, String cpfLogado) {
     final matriculado = c.alunoEstaMatriculado(cpfLogado);
+    final pendente = c.alunoEstaPendente(cpfLogado);
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: CardHoverNous(
@@ -363,27 +368,71 @@ class _EducacaoAlunoViewState extends State<EducacaoAlunoView> {
                     color: theme.secondaryTextColor,
                   ),
                 ),
-                ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: theme.buttonColor,
-                    foregroundColor: theme.buttonTextColor,
-                  ),
-                  onPressed: matriculado
-                      ? () => Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => SalaCursoView(cursoId: c.id),
-                            ),
-                          )
-                      : () => _matricularEAbrir(c),
-                  child: Text(
-                    matriculado ? 'Entrar na Sala' : 'Matricular-se',
-                    style: theme.getTextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      color: theme.buttonTextColor,
+                if (matriculado)
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: theme.buttonColor,
+                      foregroundColor: theme.buttonTextColor,
+                    ),
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => SalaCursoView(cursoId: c.id),
+                      ),
+                    ),
+                    child: Text(
+                      'Entrar na Sala',
+                      style: theme.getTextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: theme.buttonTextColor,
+                      ),
+                    ),
+                  )
+                else if (pendente) ...[
+                  OutlinedButton.icon(
+                    onPressed: null,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: theme.secondaryTextColor,
+                      side: BorderSide(color: theme.borderColor),
+                    ),
+                    icon: const Icon(Icons.hourglass_top_rounded, size: 15),
+                    label: Text(
+                      'Aguardando Aprovação',
+                      style: theme.getTextStyle(
+                        fontSize: 12,
+                        color: theme.secondaryTextColor,
+                      ),
                     ),
                   ),
-                ),
+                  TextButton(
+                    onPressed: () => EducacaoService.recusarOuCancelarMatricula(
+                      cursoId: c.id,
+                      alunoCpf: cpfLogado,
+                    ),
+                    child: Text(
+                      'Cancelar',
+                      style: theme.getTextStyle(
+                        fontSize: 12,
+                        color: theme.dangerColor,
+                      ),
+                    ),
+                  ),
+                ] else
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: theme.buttonColor,
+                      foregroundColor: theme.buttonTextColor,
+                    ),
+                    onPressed: () => _solicitarMatricula(c),
+                    child: Text(
+                      'Solicitar Matrícula',
+                      style: theme.getTextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: theme.buttonTextColor,
+                      ),
+                    ),
+                  ),
               ],
             ),
           ],

@@ -125,6 +125,7 @@ class SecaoBibliografiaCursoWidget extends StatelessWidget {
     var caminhoSalvo = existente?.caminhoRelativo ?? '';
     var totalPalavras = existente?.totalPalavras ?? 0;
     var totalPaginas = existente?.totalPaginas ?? 0;
+    var obrigatorio = existente?.obrigatorio ?? true;
     var validandoPdf = false;
     var enviandoRede = false;
     String? erro;
@@ -234,7 +235,9 @@ class SecaoBibliografiaCursoWidget extends StatelessWidget {
                 label: Text(
                   caminhoSalvo.isEmpty
                       ? 'Selecionar PDF do Livro'
-                      : 'PDF pronto ($totalPaginas pág. • $totalPalavras palavras)',
+                      : totalPaginas > 0
+                          ? 'PDF pronto ($totalPaginas pág.)'
+                          : 'PDF pronto',
                   style: theme.getTextStyle(fontSize: 12, color: theme.textColor),
                 ),
               ),
@@ -255,8 +258,74 @@ class SecaoBibliografiaCursoWidget extends StatelessWidget {
               ThemedTextField(
                 theme: theme,
                 controller: descCtrl,
-                label: 'Nota de leitura / observações',
-                linhas: 2,
+                label: 'Descrição / nota de leitura',
+                linhas: 3,
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => setStateDialog(() => obrigatorio = true),
+                      style: OutlinedButton.styleFrom(
+                        backgroundColor: obrigatorio
+                            ? theme.buttonColor
+                            : theme.cardBackgroundColor,
+                        foregroundColor: obrigatorio
+                            ? theme.buttonTextColor
+                            : theme.secondaryTextColor,
+                        side: BorderSide(
+                          color: obrigatorio
+                              ? theme.buttonColor
+                              : theme.borderColor,
+                        ),
+                      ),
+                      child: Text(
+                        'Obrigatório',
+                        style: theme.getTextStyle(
+                          fontSize: 12,
+                          fontWeight:
+                              obrigatorio ? FontWeight.bold : FontWeight.normal,
+                          color: obrigatorio
+                              ? theme.buttonTextColor
+                              : theme.secondaryTextColor,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () =>
+                          setStateDialog(() => obrigatorio = false),
+                      style: OutlinedButton.styleFrom(
+                        backgroundColor: !obrigatorio
+                            ? theme.buttonColor
+                            : theme.cardBackgroundColor,
+                        foregroundColor: !obrigatorio
+                            ? theme.buttonTextColor
+                            : theme.secondaryTextColor,
+                        side: BorderSide(
+                          color: !obrigatorio
+                              ? theme.buttonColor
+                              : theme.borderColor,
+                        ),
+                      ),
+                      child: Text(
+                        'Opcional',
+                        style: theme.getTextStyle(
+                          fontSize: 12,
+                          fontWeight: !obrigatorio
+                              ? FontWeight.bold
+                              : FontWeight.normal,
+                          color: !obrigatorio
+                              ? theme.buttonTextColor
+                              : theme.secondaryTextColor,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
               if (erro != null) ...[
                 const SizedBox(height: 8),
@@ -324,6 +393,7 @@ class SecaoBibliografiaCursoWidget extends StatelessWidget {
                               caminhoRelativo: caminhoFinal,
                               totalPalavras: totalPalavras,
                               totalPaginas: totalPaginas,
+                              obrigatorio: obrigatorio,
                               adicionadoEm:
                                   existente?.adicionadoEm ?? DateTime.now(),
                             );
@@ -478,203 +548,386 @@ class SecaoBibliografiaCursoWidget extends StatelessWidget {
     );
   }
 
+  Future<void> _abrirDescricaoCompleta(
+    BuildContext context,
+    LivroBibliografiaCurso livro,
+  ) async {
+    final tituloExibicao = _formatarTituloLegivel(livro.titulo);
+    final metadados = [
+      if (livro.autor.isNotEmpty) livro.autor,
+      if (livro.totalPaginas > 0) '${livro.totalPaginas} pág.',
+    ].join(' • ');
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => DialogPadraoNous(
+        theme: theme,
+        maxWidth: 460,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              tituloExibicao,
+              style: theme.getTextStyle(
+                fontSize: 15.5,
+                fontWeight: FontWeight.bold,
+                color: theme.textColor,
+              ),
+            ),
+            if (metadados.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(
+                metadados,
+                style: theme.getTextStyle(
+                  fontSize: 12,
+                  color: theme.secondaryTextColor,
+                ),
+              ),
+            ],
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: _buildBadgeObrigatoriedade(livro.obrigatorio),
+            ),
+            const SizedBox(height: 12),
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.sizeOf(ctx).height * 0.5,
+              ),
+              child: SingleChildScrollView(
+                child: Text(
+                  livro.descricao.trim(),
+                  style: theme.getTextStyle(
+                    fontSize: 13.5,
+                    color: theme.textColor,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: Text(
+                  'Fechar',
+                  style: theme.getTextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                    color: theme.textColor,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBadgeObrigatoriedade(bool obrigatorio) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: obrigatorio
+            ? theme.textColor.withValues(alpha: 0.12)
+            : theme.backgroundColor.withValues(alpha: 0.4),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: obrigatorio
+              ? theme.textColor.withValues(alpha: 0.55)
+              : theme.borderColor,
+        ),
+      ),
+      child: Text(
+        obrigatorio ? 'Obrigatório' : 'Opcional',
+        style: theme.getTextStyle(
+          fontSize: 10.5,
+          fontWeight: obrigatorio ? FontWeight.bold : FontWeight.normal,
+          color: obrigatorio ? theme.textColor : theme.secondaryTextColor,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMiniaturaLivro() {
+    return Container(
+      width: 56,
+      height: 74,
+      decoration: BoxDecoration(
+        color: theme.backgroundColor,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: theme.borderColor),
+      ),
+      child: Stack(
+        children: [
+          Positioned(
+            left: 0,
+            top: 0,
+            bottom: 0,
+            width: 7,
+            child: Container(
+              decoration: BoxDecoration(
+                color: theme.textColor.withValues(alpha: 0.14),
+                borderRadius: const BorderRadius.horizontal(
+                  left: Radius.circular(5),
+                ),
+              ),
+            ),
+          ),
+          Center(
+            child: Padding(
+              padding: const EdgeInsets.only(left: 5),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.menu_book_rounded,
+                    size: 24,
+                    color: theme.textColor,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'PDF',
+                    style: theme.getTextStyle(
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.bold,
+                      color: theme.secondaryTextColor,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildCardLivro(BuildContext context, LivroBibliografiaCurso livro) {
     final tituloExibicao = _formatarTituloLegivel(livro.titulo);
     final metadados = [
       if (livro.autor.isNotEmpty) livro.autor,
       if (livro.totalPaginas > 0) '${livro.totalPaginas} pág.',
-      if (livro.totalPalavras > 0) '${livro.totalPalavras} palavras',
     ].join(' • ');
 
     return CardHoverNous(
       theme: theme,
       onTap: () => _abrirLeitor(context, livro),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: Stack(
         children: [
-          // Cabeçalho limpo: ícone + título em largura total + menu discreto
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: theme.backgroundColor.withValues(alpha: 0.45),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                    color: theme.borderColor.withValues(alpha: 0.7),
-                  ),
-                ),
-                child: Icon(
-                  Icons.menu_book_outlined,
-                  size: 20,
-                  color: theme.textColor,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      tituloExibicao,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.getTextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                        color: theme.textColor,
-                      ),
-                    ),
-                    if (metadados.isNotEmpty) ...[
-                      const SizedBox(height: 3),
+          Padding(
+            padding: EdgeInsets.only(right: podeEditar ? 24 : 0),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Lado esquerdo: miniatura do PDF (livro) + nome + obrigatório/opcional
+                SizedBox(
+                  width: 108,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      _buildMiniaturaLivro(),
+                      const SizedBox(height: 8),
                       Text(
-                        metadados,
-                        maxLines: 1,
+                        tituloExibicao,
+                        textAlign: TextAlign.center,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: theme.getTextStyle(
-                          fontSize: 11.5,
-                          color: theme.secondaryTextColor,
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: theme.textColor,
                         ),
                       ),
+                      const SizedBox(height: 5),
+                      _buildBadgeObrigatoriedade(livro.obrigatorio),
                     ],
-                  ],
-                ),
-              ),
-              if (podeEditar)
-                PopupMenuButton<String>(
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                  icon: Icon(
-                    Icons.more_vert_rounded,
-                    size: 20,
-                    color: theme.secondaryTextColor,
                   ),
-                  color: theme.cardBackgroundColor,
-                  onSelected: (acao) {
-                    if (acao == 'editar') {
-                      _abrirEditorLivro(context, existente: livro);
-                    } else if (acao == 'excluir') {
-                      _confirmarExclusao(context, livro);
-                    }
-                  },
-                  itemBuilder: (_) => [
-                    PopupMenuItem(
-                      value: 'editar',
-                      child: Row(
-                        children: [
-                          Icon(Icons.edit_outlined,
-                              size: 16, color: theme.textColor),
-                          const SizedBox(width: 8),
-                          Text(
-                            'Editar',
-                            style: theme.getTextStyle(
-                              fontSize: 12.5,
-                              color: theme.textColor,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    PopupMenuItem(
-                      value: 'excluir',
-                      child: Row(
-                        children: [
-                          Icon(Icons.delete_outline,
-                              size: 16, color: theme.dangerColor),
-                          const SizedBox(width: 8),
-                          Text(
-                            'Excluir',
-                            style: theme.getTextStyle(
-                              fontSize: 12.5,
-                              color: theme.dangerColor,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
                 ),
-            ],
+                const SizedBox(width: 12),
+                // Lado direito: botões Ler PDF / Ler PPS + descrição clicável abaixo
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          OutlinedButton.icon(
+                            onPressed: () => _abrirLeitor(
+                              context,
+                              livro,
+                              iniciarModoTradicional: true,
+                            ),
+                            style: OutlinedButton.styleFrom(
+                              backgroundColor:
+                                  theme.backgroundColor.withValues(alpha: 0.4),
+                              foregroundColor: theme.textColor,
+                              side: BorderSide(
+                                color: theme.borderColor.withValues(alpha: 0.8),
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 9,
+                              ),
+                            ),
+                            icon: const Icon(
+                              Icons.picture_as_pdf_outlined,
+                              size: 16,
+                            ),
+                            label: Text(
+                              'Ler PDF',
+                              style: theme.getTextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: theme.textColor,
+                              ),
+                            ),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: () => _abrirLeitor(context, livro),
+                            style: OutlinedButton.styleFrom(
+                              backgroundColor: theme.cardBackgroundColor,
+                              foregroundColor: theme.textColor,
+                              side: BorderSide(
+                                color: theme.textColor.withValues(alpha: 0.65),
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 9,
+                              ),
+                            ),
+                            icon: const Icon(
+                              Icons.play_arrow_rounded,
+                              size: 17,
+                            ),
+                            label: Text(
+                              'Ler PPS',
+                              style: theme.getTextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                color: theme.textColor,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (metadados.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          metadados,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.getTextStyle(
+                            fontSize: 11.5,
+                            color: theme.secondaryTextColor,
+                          ),
+                        ),
+                      ],
+                      if (livro.descricao.trim().isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        InkWell(
+                          onTap: () => _abrirDescricaoCompleta(context, livro),
+                          borderRadius: BorderRadius.circular(8),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 8,
+                            ),
+                            decoration: BoxDecoration(
+                              color:
+                                  theme.backgroundColor.withValues(alpha: 0.35),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color:
+                                    theme.borderColor.withValues(alpha: 0.45),
+                              ),
+                            ),
+                            child: Text(
+                              livro.descricao.trim(),
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.getTextStyle(
+                                fontSize: 12,
+                                color: theme.secondaryTextColor,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
-          if (livro.descricao.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(
-                color: theme.backgroundColor.withValues(alpha: 0.35),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(
-                  color: theme.borderColor.withValues(alpha: 0.4),
-                ),
-              ),
-              child: Text(
-                livro.descricao,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: theme.getTextStyle(
-                  fontSize: 11.5,
+          if (podeEditar)
+            Positioned(
+              top: -6,
+              right: -8,
+              child: PopupMenuButton<String>(
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                icon: Icon(
+                  Icons.more_vert_rounded,
+                  size: 20,
                   color: theme.secondaryTextColor,
                 ),
+                color: theme.cardBackgroundColor,
+                onSelected: (acao) {
+                  if (acao == 'editar') {
+                    _abrirEditorLivro(context, existente: livro);
+                  } else if (acao == 'excluir') {
+                    _confirmarExclusao(context, livro);
+                  }
+                },
+                itemBuilder: (_) => [
+                  PopupMenuItem(
+                    value: 'editar',
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.edit_outlined,
+                          size: 16,
+                          color: theme.textColor,
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          'Editar',
+                          style: theme.getTextStyle(
+                            fontSize: 12.5,
+                            color: theme.textColor,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: 'excluir',
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.delete_outline,
+                          size: 16,
+                          color: theme.dangerColor,
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          'Excluir',
+                          style: theme.getTextStyle(
+                            fontSize: 12.5,
+                            color: theme.dangerColor,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
-          ],
-          const SizedBox(height: 10),
-          // Barra inferior de leitura: clara, confortável e fácil de tocar no celular
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () => _abrirLeitor(
-                    context,
-                    livro,
-                    iniciarModoTradicional: true,
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    backgroundColor: theme.backgroundColor.withValues(alpha: 0.4),
-                    foregroundColor: theme.textColor,
-                    side: BorderSide(
-                      color: theme.borderColor.withValues(alpha: 0.7),
-                    ),
-                    padding: const EdgeInsets.symmetric(vertical: 9),
-                  ),
-                  icon: const Icon(Icons.picture_as_pdf_outlined, size: 16),
-                  label: Text(
-                    'Ler PDF',
-                    style: theme.getTextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: theme.textColor,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () => _abrirLeitor(context, livro),
-                  style: OutlinedButton.styleFrom(
-                    backgroundColor: theme.cardBackgroundColor,
-                    foregroundColor: theme.textColor,
-                    side: BorderSide(
-                      color: theme.textColor.withValues(alpha: 0.65),
-                    ),
-                    padding: const EdgeInsets.symmetric(vertical: 9),
-                  ),
-                  icon: const Icon(Icons.play_arrow_rounded, size: 17),
-                  label: Text(
-                    'Ler (PPS)',
-                    style: theme.getTextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      color: theme.textColor,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
         ],
       ),
     );

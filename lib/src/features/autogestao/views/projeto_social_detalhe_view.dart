@@ -267,8 +267,8 @@ class _ProjetoSocialDetalheViewState extends State<ProjetoSocialDetalheView> {
     }
   }
 
-  String _normalizarTextoModalidade(String texto) {
-    return texto
+  String _normalizarTextoModalidade(String texto, {bool ehProjetoCurso = false}) {
+    var resultado = texto
         .replaceAll('gratuitoVoluntario', 'Gratuito / Voluntário')
         .replaceAll('financiamentoComunitario', 'Financiamento Comunitário')
         .replaceAll('pagoInscricao', 'Inscrição Paga')
@@ -276,6 +276,15 @@ class _ProjetoSocialDetalheViewState extends State<ProjetoSocialDetalheView> {
           RegExp(r'Professor\(a\):\s*Prof\.?\s+', caseSensitive: false),
           'Professor(a): ',
         );
+    if (ehProjetoCurso) {
+      resultado = resultado
+          .replaceAll(
+            RegExp(r'\n*\s*Professor\(a\):[^\n]*', caseSensitive: false),
+            '',
+          )
+          .trim();
+    }
+    return resultado;
   }
 
   @override
@@ -372,13 +381,17 @@ class _ProjetoSocialDetalheViewState extends State<ProjetoSocialDetalheView> {
                             ),
                             const SizedBox(height: 12),
                             Text(
-                              _normalizarTextoModalidade(proj.descricao),
+                              _normalizarTextoModalidade(
+                                proj.descricao,
+                                ehProjetoCurso: proj.id.startsWith('proj_curso_'),
+                              ),
                               style: theme.getTextStyle(
                                 fontSize: 14,
                                 color: theme.textColor,
                               ),
                             ),
-                            if (proj.envolvidosNomes.isNotEmpty) ...[
+                            if (proj.envolvidosNomes.isNotEmpty &&
+                                !proj.id.startsWith('proj_curso_')) ...[
                               const SizedBox(height: 12),
                               Text(
                                 'Envolvidos: ${proj.envolvidosNomes.join(", ")}',

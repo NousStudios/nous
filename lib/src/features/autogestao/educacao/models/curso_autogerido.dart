@@ -10,6 +10,7 @@ class LivroBibliografiaCurso {
   final String caminhoRelativo;
   final int totalPalavras;
   final int totalPaginas;
+  final bool obrigatorio;
   final DateTime adicionadoEm;
   final bool excluido;
 
@@ -21,6 +22,7 @@ class LivroBibliografiaCurso {
     required this.caminhoRelativo,
     this.totalPalavras = 0,
     this.totalPaginas = 0,
+    this.obrigatorio = true,
     required this.adicionadoEm,
     this.excluido = false,
   });
@@ -32,6 +34,7 @@ class LivroBibliografiaCurso {
     String? caminhoRelativo,
     int? totalPalavras,
     int? totalPaginas,
+    bool? obrigatorio,
     bool? excluido,
   }) {
     return LivroBibliografiaCurso(
@@ -42,6 +45,7 @@ class LivroBibliografiaCurso {
       caminhoRelativo: caminhoRelativo ?? this.caminhoRelativo,
       totalPalavras: totalPalavras ?? this.totalPalavras,
       totalPaginas: totalPaginas ?? this.totalPaginas,
+      obrigatorio: obrigatorio ?? this.obrigatorio,
       adicionadoEm: adicionadoEm,
       excluido: excluido ?? this.excluido,
     );
@@ -55,6 +59,7 @@ class LivroBibliografiaCurso {
         'caminhoRelativo': caminhoRelativo,
         'totalPalavras': totalPalavras,
         'totalPaginas': totalPaginas,
+        'obrigatorio': obrigatorio,
         'adicionadoEm': adicionadoEm.toIso8601String(),
         'excluido': excluido,
       };
@@ -68,6 +73,7 @@ class LivroBibliografiaCurso {
       caminhoRelativo: json['caminhoRelativo'] as String? ?? '',
       totalPalavras: (json['totalPalavras'] as num?)?.toInt() ?? 0,
       totalPaginas: (json['totalPaginas'] as num?)?.toInt() ?? 0,
+      obrigatorio: json['obrigatorio'] as bool? ?? true,
       adicionadoEm:
           DateTime.tryParse(json['adicionadoEm'] as String? ?? '') ??
               DateTime.now(),
@@ -513,6 +519,8 @@ class CursoAutogerido {
   final List<EventoCalendarioCurso> eventosCalendario;
   final List<String> alunosMatriculadosCpfs;
   final Map<String, String> nomesAlunosPorCpf;
+  final List<String> alunosPendentesCpfs;
+  final Map<String, String> nomesAlunosPendentesPorCpf;
   final List<NotaAvaliacaoAluno> notasPrivadas;
   final List<RelatorioTurmaCurso> relatoriosTurma;
   final List<AvaliacaoServicoPublico> avaliacoesCurso;
@@ -546,6 +554,8 @@ class CursoAutogerido {
     this.eventosCalendario = const [],
     this.alunosMatriculadosCpfs = const [],
     this.nomesAlunosPorCpf = const {},
+    this.alunosPendentesCpfs = const [],
+    this.nomesAlunosPendentesPorCpf = const {},
     this.notasPrivadas = const [],
     this.relatoriosTurma = const [],
     this.avaliacoesCurso = const [],
@@ -657,6 +667,15 @@ class CursoAutogerido {
         );
   }
 
+  bool alunoEstaPendente(String cpf) {
+    final norm = ValidadoresDocumentosBr.normalizarCpf(cpf);
+    return norm.isNotEmpty &&
+        !alunoEstaMatriculado(norm) &&
+        alunosPendentesCpfs.any(
+          (c) => ValidadoresDocumentosBr.normalizarCpf(c) == norm,
+        );
+  }
+
   /// Retorna estritamente as notas autorizadas para o visualizador:
   /// - Professor do curso vê todas as notas da turma;
   /// - Aluno vê SOMENTE as próprias notas;
@@ -704,6 +723,8 @@ class CursoAutogerido {
     List<EventoCalendarioCurso>? eventosCalendario,
     List<String>? alunosMatriculadosCpfs,
     Map<String, String>? nomesAlunosPorCpf,
+    List<String>? alunosPendentesCpfs,
+    Map<String, String>? nomesAlunosPendentesPorCpf,
     List<NotaAvaliacaoAluno>? notasPrivadas,
     List<RelatorioTurmaCurso>? relatoriosTurma,
     List<AvaliacaoServicoPublico>? avaliacoesCurso,
@@ -740,6 +761,9 @@ class CursoAutogerido {
       alunosMatriculadosCpfs:
           alunosMatriculadosCpfs ?? this.alunosMatriculadosCpfs,
       nomesAlunosPorCpf: nomesAlunosPorCpf ?? this.nomesAlunosPorCpf,
+      alunosPendentesCpfs: alunosPendentesCpfs ?? this.alunosPendentesCpfs,
+      nomesAlunosPendentesPorCpf:
+          nomesAlunosPendentesPorCpf ?? this.nomesAlunosPendentesPorCpf,
       notasPrivadas: notasPrivadas ?? this.notasPrivadas,
       relatoriosTurma: relatoriosTurma ?? this.relatoriosTurma,
       avaliacoesCurso: avaliacoesCurso ?? this.avaliacoesCurso,
@@ -775,6 +799,8 @@ class CursoAutogerido {
         'eventosCalendario': eventosCalendario.map((e) => e.toJson()).toList(),
         'alunosMatriculadosCpfs': alunosMatriculadosCpfs,
         'nomesAlunosPorCpf': nomesAlunosPorCpf,
+        'alunosPendentesCpfs': alunosPendentesCpfs,
+        'nomesAlunosPendentesPorCpf': nomesAlunosPendentesPorCpf,
         'notasPrivadas': notasPrivadas.map((n) => n.toJson()).toList(),
         'relatoriosTurma': relatoriosTurma.map((r) => r.toJson()).toList(),
         'avaliacoesCurso': avaliacoesCurso.map((a) => a.toJson()).toList(),
@@ -793,6 +819,8 @@ class CursoAutogerido {
     final criado =
         DateTime.tryParse(json['criadoEm'] as String? ?? '') ?? DateTime.now();
     final nomesRaw = json['nomesAlunosPorCpf'] as Map<String, dynamic>? ?? {};
+    final nomesPendentesRaw =
+        json['nomesAlunosPendentesPorCpf'] as Map<String, dynamic>? ?? {};
     return CursoAutogerido(
       id: json['id'] as String? ?? '',
       titulo: json['titulo'] as String? ?? '',
@@ -829,6 +857,12 @@ class CursoAutogerido {
               .toList() ??
           const [],
       nomesAlunosPorCpf: nomesRaw.map((k, v) => MapEntry(k, v.toString())),
+      alunosPendentesCpfs: (json['alunosPendentesCpfs'] as List<dynamic>?)
+              ?.map((e) => e.toString())
+              .toList() ??
+          const [],
+      nomesAlunosPendentesPorCpf:
+          nomesPendentesRaw.map((k, v) => MapEntry(k, v.toString())),
       notasPrivadas: (json['notasPrivadas'] as List<dynamic>?)
               ?.map(
                 (e) => NotaAvaliacaoAluno.fromJson(e as Map<String, dynamic>),

@@ -255,6 +255,22 @@ class _VitrineContextualServicosWidgetState
                             ),
                           ),
                         )
+                      else if (usuario != null && c.alunoEstaPendente(usuario.cpf))
+                        OutlinedButton.icon(
+                          onPressed: null,
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: theme.secondaryTextColor,
+                            side: BorderSide(color: theme.borderColor),
+                          ),
+                          icon: const Icon(Icons.hourglass_top_rounded, size: 16),
+                          label: Text(
+                            'Solicitação Pendente',
+                            style: theme.getTextStyle(
+                              fontSize: 12,
+                              color: theme.secondaryTextColor,
+                            ),
+                          ),
+                        )
                       else
                         ElevatedButton.icon(
                           style: ElevatedButton.styleFrom(
@@ -264,16 +280,17 @@ class _VitrineContextualServicosWidgetState
                           onPressed: usuario == null
                               ? null
                               : () async {
-                                  await EducacaoService.matricularAluno(
+                                  await EducacaoService.solicitarMatricula(
                                     cursoId: c.id,
                                     alunoCpf: usuario.cpf,
                                     alunoNome: usuario.nomeExibicao,
                                   );
                                   if (!context.mounted) return;
-                                  await Navigator.of(context).push(
-                                    MaterialPageRoute(
-                                      builder: (_) =>
-                                          SalaCursoView(cursoId: c.id),
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text(
+                                        'Solicitação enviada! Aguarde a aprovação do professor.',
+                                      ),
                                     ),
                                   );
                                 },
@@ -282,9 +299,7 @@ class _VitrineContextualServicosWidgetState
                             size: 16,
                           ),
                           label: Text(
-                            c.valorCurso > 0
-                                ? 'Contratar / Matricular'
-                                : 'Matricular-se',
+                            'Solicitar Matrícula',
                             style: theme.getTextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.bold,
