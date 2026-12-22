@@ -1,4 +1,6 @@
 import 'package:latlong2/latlong.dart';
+import 'package:nous/src/features/auth/services/contas_nous_service.dart';
+import 'package:nous/src/features/busca/services/mapa_geo_service.dart';
 import 'package:nous/src/features/delivery/services/calculo_tarifa_frete_helper.dart';
 import 'package:nous/src/features/pdv/models/cliente.dart';
 import 'package:nous/src/features/pdv/models/faixa_frete_km.dart';
@@ -138,6 +140,171 @@ class CardapioWebFreteClienteHelper {
     return null;
   }
 
+  static String _extrairCepDeTexto(String texto) {
+    final m = RegExp(r'\b(\d{5}-?\d{3})\b').firstMatch(texto);
+    if (m == null) return '';
+    final d = somenteDigitos(m.group(1) ?? '');
+    if (d.length != 8) return '';
+    return '${d.substring(0, 5)}-${d.substring(5)}';
+  }
+
+  static String _limparSufixoCepEndereco(String endereco) {
+    return endereco
+        .replaceAll(RegExp(r'\s*\(CEP\s*[\d\-\.]+\)\s*$', caseSensitive: false), '')
+        .trim();
+  }
+
+  /// Resolve os dados básicos de autopreenchimento a partir de um CPF válido,
+  /// combinando (nesta ordem de prioridade):
+  /// 1. Ficha do cliente na própria loja
+  /// 2. Ficha do cliente em outra loja sincronizada no balcão
+  /// 3. Conta Nous registrada localmente/sincronizada na rede
+  ///
+  /// Por privacidade, retorna apenas os campos do formulário de pedido.
+  static Future<Map<String, dynamic>?> buscarPerfilAutopreenchimentoPorCpf({
+    required Loja loja,
+    required List<Loja> todasLojas,
+    required String cpfBruto,
+  }) async {
+    if (!validarCpf(cpfBruto)) return null;
+    final cpfLimpo = somenteDigitos(cpfBruto);
+
+    final idxLoja = loja.clientesLoja.indexWhere(
+      (c) => !c.excluido && somenteDigitos(c.cnpj) == cpfLimpo,
+    );
+    final clienteLoja = idxLoja != -1 ? loja.clientesLoja[idxLoja] : null;
+    final clienteOutraLoja = buscarClientePorCpfEmOutrasLojas(
+      todasLojas,
+      lojaAtualId: loja.id,
+      cpf: cpfLimpo,
+    );
+    final contaNous = await ContasNousService.buscarPorCpf(cpfLimpo);
+
+    if (clienteLoja == null && clienteOutraLoja == null && contaNous == null) {
+      return null;
+    }
+
+    String primeiroNaoVazio(List<String> opcoes) {
+      for (final o in opcoes) {
+        final t = o.trim();
+        if (t.isNotEmpty) return t;
+      }
+      return '';
+    }
+
+    final endContaNous = contaNous != null
+        ? [
+            contaNous.enderecoResidencial.trim(),
+            contaNous.numeroResidencial.trim(),
+          ].where((p) => p.isNotEmpty).join(', ')
+        : '';
+
+    final nome = primeiroNaoVazio([
+      clienteLoja?.nome ?? '',
+      clienteOutraLoja?.nome ?? '',
+      contaNous?.nome ?? '',
+      contaNous?.nomeExibicao ?? '',
+    ]);
+
+    final telefone = primeiroNaoVazio([
+      clienteLoja?.telefone ?? '',
+      clienteOutraLoja?.telefone ?? '',
+    ]);
+
+    final enderecoBruto = primeiroNaoVazio([
+      clienteLoja?.endereco ?? '',
+      clienteOutraLoja?.endereco ?? '',
+      endContaNous,
+    ]);
+    final endereco = _limparSufixoCepEndereco(enderecoBruto);
+
+    final cep = primeiroNaoVazio([
+      _extrairCepDeTexto(clienteLoja?.descricao ?? ''),
+      _extrairCepDeTexto(clienteLoja?.endereco ?? ''),
+      _extrairCepDeTexto(clienteOutraLoja?.descricao ?? ''),
+      _extrairCepDeTexto(clienteOutraLoja?.endereco ?? ''),
+      contaNous?.cepResidencial ?? '',
+    ]);
+
+    final origem = clienteLoja != null
+        ? 'loja'
+        : (clienteOutraLoja != null ? 'rede' : 'conta_nous');
+
+    return {
+      'encontrado': true,
+      'contaNous': contaNous != null,
+      'origem': origem,
+      'nome': nome,
+      'telefone': telefone,
+      'endereco': endereco,
+      'cep': cep,
+    };
+  }
+
+  /// Resolve as coordenadas da loja e do cliente por geocodificação (com cache
+  /// SQLite via [MapaGeoService]) quando GPS não foi enviado pelo navegador.
+  static Future<({LatLng? loja, LatLng? cliente})> resolverCoordenadas({
+    required Loja loja,
+    required String tipoEntrega,
+    required String enderecoCliente,
+    String cepCliente = '',
+    double? latitudeCliente,
+    double? longitudeCliente,
+  }) async {
+    if (tipoEntrega == 'retirada') {
+      return (loja: null, cliente: null);
+    }
+
+    LatLng? lojaCoord = (loja.latitude != null && loja.longitude != null)
+        ? LatLng(loja.latitude!, loja.longitude!)
+        : null;
+
+    if (lojaCoord == null) {
+      final partesLoja = [
+        [loja.endereco.trim(), loja.numero.trim()]
+            .where((s) => s.isNotEmpty)
+            .join(', '),
+        loja.cidade.trim(),
+        loja.cep.trim(),
+      ].where((s) => s.isNotEmpty).join(', ');
+      if (partesLoja.isNotEmpty) {
+        try {
+          lojaCoord = await MapaGeoService.geocodificarEndereco(
+            partesLoja,
+            cidadeFallback: loja.cidade.trim().isNotEmpty ? loja.cidade : null,
+          ).timeout(const Duration(seconds: 5), onTimeout: () => null);
+        } catch (_) {}
+      }
+    }
+
+    LatLng? cliCoord = (latitudeCliente != null && longitudeCliente != null)
+        ? LatLng(latitudeCliente, longitudeCliente)
+        : null;
+
+    if (cliCoord == null && lojaCoord != null) {
+      final endLimpo = _limparSufixoCepEndereco(enderecoCliente)
+          .replaceAll(RegExp(r'\([^)]*\)'), ' ')
+          .replaceAll(RegExp(r'\s+'), ' ')
+          .trim();
+      final cepLimpo = cepCliente.trim();
+      final consultaCli = [
+        endLimpo,
+        if (cepLimpo.isNotEmpty) cepLimpo,
+      ].where((s) => s.isNotEmpty).join(', ');
+      if (consultaCli.isNotEmpty) {
+        try {
+          cliCoord = await MapaGeoService.geocodificarEndereco(
+            consultaCli,
+            referencia: lojaCoord,
+            cidadeFallback: loja.cidade.trim().isNotEmpty ? loja.cidade : null,
+          ).timeout(const Duration(seconds: 5), onTimeout: () => null);
+        } catch (_) {}
+      }
+    }
+
+    return (loja: lojaCoord, cliente: cliCoord);
+  }
+
   /// Calcula o frete do pedido web respeitando a prioridade:
   /// 1. Retirada = 0
   /// 2. `cliente.fretePadrao > 0` (ficha da loja)
@@ -147,6 +314,8 @@ class CardapioWebFreteClienteHelper {
     required Loja loja,
     required Cliente? clienteNaLoja,
     required String tipoEntrega,
+    double? latitudeLoja,
+    double? longitudeLoja,
     double? latitudeCliente,
     double? longitudeCliente,
   }) {
@@ -167,8 +336,8 @@ class CardapioWebFreteClienteHelper {
       );
     }
 
-    final lojaLat = loja.latitude;
-    final lojaLng = loja.longitude;
+    final lojaLat = latitudeLoja ?? loja.latitude;
+    final lojaLng = longitudeLoja ?? loja.longitude;
     if (lojaLat != null &&
         lojaLng != null &&
         latitudeCliente != null &&

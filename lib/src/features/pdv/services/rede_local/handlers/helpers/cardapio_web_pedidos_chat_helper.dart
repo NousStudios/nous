@@ -42,6 +42,7 @@ class CardapioWebPedidosChatHelper {
       'dataHora': p.dataHora.toIso8601String(),
       'valor': p.valor,
       'frete': p.frete,
+      'troco': p.troco,
       'formaPagamento': p.formaPagamento,
       'comentario': p.comentario,
       'produtoNome': p.produtoNome,

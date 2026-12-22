@@ -53,6 +53,12 @@ class PedidosProgramadosFilaHelper {
   bool _mesmoDia(DateTime a, DateTime b) =>
       a.year == b.year && a.month == b.month && a.day == b.day;
 
+  bool _ehDiaPassado(DateTime data, DateTime agora) {
+    final inicioHoje = DateTime(agora.year, agora.month, agora.day);
+    final diaPedido = DateTime(data.year, data.month, data.day);
+    return diaPedido.isBefore(inicioHoje);
+  }
+
   void verificarPedidosTempoConclusao() {
     if (!estaMontado() || obterTempoConclusaoMinutos() <= 0) return;
     final agora = DateTime.now();
@@ -221,10 +227,12 @@ class PedidosProgramadosFilaHelper {
 
         final agora = DateTime.now();
 
-        // Auto-expurgo preventivo: pedidos 'novos' de dias passados são marcados como cancelados
+        // Auto-expurgo preventivo: apenas pedidos 'novos' de dias passados são marcados como cancelados
+        // (pedidos agendados para dias futuros permanecem válidos na fila).
         final pedidosExpirados = lojaAtual.pedidosLoja
             .where((p) =>
-                p.status == StatusPedido.novo && !_mesmoDia(p.dataHora, agora))
+                p.status == StatusPedido.novo &&
+                _ehDiaPassado(p.dataHora, agora))
             .toList();
         if (pedidosExpirados.isNotEmpty) {
           for (final exp in pedidosExpirados) {
@@ -238,7 +246,8 @@ class PedidosProgramadosFilaHelper {
 
         final novosPedidos = lojaAtual.pedidosLoja
             .where((p) =>
-                p.status == StatusPedido.novo && _mesmoDia(p.dataHora, agora))
+                p.status == StatusPedido.novo &&
+                !_ehDiaPassado(p.dataHora, agora))
             .toList();
         if (novosPedidos.isEmpty) break;
 

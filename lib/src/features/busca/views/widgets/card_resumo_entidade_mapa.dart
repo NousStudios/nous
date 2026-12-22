@@ -387,7 +387,9 @@ class CardResumoEntidadeMapa extends StatelessWidget {
                     color: theme.buttonTextColor,
                   ),
                   label: Text(
-                    'Visitar Perfil Público',
+                    (loja.ehEducacao || loja.ehSaude)
+                        ? 'Visitar Perfil Público'
+                        : 'Visitar Vitrine',
                     style: theme.getTextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.bold,

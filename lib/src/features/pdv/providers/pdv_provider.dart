@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:nous/src/core/services/relogio_rede_service.dart';
 import 'package:nous/src/features/delivery/models/configuracao_motorista.dart';
 import 'package:nous/src/features/auth/models/usuario_nous.dart';
+import 'package:nous/src/features/pdv/models/banner_loja.dart';
 import 'package:nous/src/features/pdv/models/cargo_loja.dart';
 import 'package:nous/src/features/pdv/models/categoria_loja.dart';
 import 'package:nous/src/features/pdv/models/cliente.dart';
@@ -824,6 +825,24 @@ class PdvProvider extends ChangeNotifier
         id,
         (l) => l.copyWith(
           faixasFreteKm: faixas,
+          dadosAtualizadosEm: RelogioRedeService.agora(),
+        ),
+      );
+
+  Future<void> atualizarBannersLoja(String id, List<BannerLoja> banners) =>
+      _mutarLojaAsync(
+        id,
+        (l) => l.copyWith(
+          bannersLoja: banners,
+          dadosAtualizadosEm: RelogioRedeService.agora(),
+        ),
+      );
+
+  Future<void> atualizarPedidoMinimoEntrega(String id, double valor) =>
+      _mutarLojaAsync(
+        id,
+        (l) => l.copyWith(
+          pedidoMinimoEntrega: valor < 0 ? 0.0 : valor,
           dadosAtualizadosEm: RelogioRedeService.agora(),
         ),
       );

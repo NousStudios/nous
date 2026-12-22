@@ -178,6 +178,8 @@ class RoteadorCardapioWeb {
           'logo': publica.logo,
           'aberta': publica.aberta,
           'permitirAgendamentoWeb': publica.permitirAgendamentoWeb,
+          'tempoConclusaoMinutos': publica.tempoConclusaoMinutos,
+          'pedidoMinimoEntrega': publica.pedidoMinimoEntrega,
           'temCoordenadasLoja':
               publica.latitude != null && publica.longitude != null,
           'faixasFreteKm': publica.faixasFreteKm
@@ -204,6 +206,16 @@ class RoteadorCardapioWeb {
                 'preco': _parsePreco(c.preco),
                 'foto': c.foto,
                 'itemIds': c.itemIds,
+              },
+            )
+            .toList(),
+        'banners': publica.bannersAtivos
+            .map(
+              (b) => {
+                'id': b.id,
+                'titulo': b.titulo,
+                'texto': b.texto,
+                'imagem': b.imagem,
               },
             )
             .toList(),
@@ -234,6 +246,10 @@ class RoteadorCardapioWeb {
 
     if (path == '/api/web/calcular-frete' && method == 'POST') {
       return _atenderCalcularFrete(request, servidor: servidor);
+    }
+
+    if (path == '/api/web/cliente-por-cpf' && method == 'POST') {
+      return _atenderBuscarClientePorCpf(request, servidor: servidor);
     }
 
     if (path == '/api/web/pedido' && method == 'POST') {
@@ -294,6 +310,7 @@ class RoteadorCardapioWeb {
       final cpf = (dados['cpf']?.toString() ?? '').trim();
       final telefone = (dados['telefone']?.toString() ?? '').trim();
       final endereco = (dados['endereco']?.toString() ?? '').trim();
+      final cep = (dados['cep']?.toString() ?? '').trim();
       final tipoEntrega =
           (dados['tipoEntrega']?.toString() ?? 'entrega').trim();
       final lat = (dados['latitude'] as num?)?.toDouble();
@@ -306,12 +323,26 @@ class RoteadorCardapioWeb {
         endereco: endereco,
       );
       final clienteLoja = idx != -1 ? loja.clientesLoja[idx] : null;
+      final coords = (tipoEntrega == 'entrega' &&
+              !(clienteLoja != null && clienteLoja.fretePadrao > 0) &&
+              loja.faixasFreteKm.isNotEmpty)
+          ? await CardapioWebFreteClienteHelper.resolverCoordenadas(
+              loja: loja,
+              tipoEntrega: tipoEntrega,
+              enderecoCliente: endereco,
+              cepCliente: cep,
+              latitudeCliente: lat,
+              longitudeCliente: lng,
+            )
+          : (loja: null, cliente: null);
       final res = CardapioWebFreteClienteHelper.calcularFrete(
         loja: loja,
         clienteNaLoja: clienteLoja,
         tipoEntrega: tipoEntrega,
-        latitudeCliente: lat,
-        longitudeCliente: lng,
+        latitudeLoja: coords.loja?.latitude,
+        longitudeLoja: coords.loja?.longitude,
+        latitudeCliente: coords.cliente?.latitude ?? lat,
+        longitudeCliente: coords.cliente?.longitude ?? lng,
       );
 
       // Por privacidade, nunca devolvemos nome/endereço/telefone da ficha.
@@ -324,6 +355,56 @@ class RoteadorCardapioWeb {
       ServidorRedeLocal.responderJson(
         request,
         {'sucesso': false, 'mensagem': 'Erro ao calcular frete: $e'},
+        statusCode: HttpStatus.badRequest,
+      );
+      return true;
+    }
+  }
+
+  static Future<bool> _atenderBuscarClientePorCpf(
+    HttpRequest request, {
+    required ServidorRedeLocal servidor,
+  }) async {
+    try {
+      final body = await SegurancaServidorRelay.lerBodyTextoComLimite(request);
+      if (body == null) return true;
+      final dados = await decodificarJsonMapaSeguro(body);
+
+      final loja = _resolverLojaAlvo(request, servidor);
+      if (loja == null) {
+        ServidorRedeLocal.responderJson(
+          request,
+          {'sucesso': false, 'encontrado': false},
+          statusCode: HttpStatus.notFound,
+        );
+        return true;
+      }
+
+      final cpf = (dados['cpf']?.toString() ?? '').trim();
+      final perfil =
+          await CardapioWebFreteClienteHelper.buscarPerfilAutopreenchimentoPorCpf(
+        loja: loja,
+        todasLojas: servidor.pdvProvider?.lojas ?? [loja],
+        cpfBruto: cpf,
+      );
+
+      if (perfil == null) {
+        ServidorRedeLocal.responderJson(request, {
+          'sucesso': true,
+          'encontrado': false,
+        });
+        return true;
+      }
+
+      ServidorRedeLocal.responderJson(request, {
+        'sucesso': true,
+        ...perfil,
+      });
+      return true;
+    } catch (e) {
+      ServidorRedeLocal.responderJson(
+        request,
+        {'sucesso': false, 'encontrado': false, 'mensagem': '$e'},
         statusCode: HttpStatus.badRequest,
       );
       return true;
@@ -363,6 +444,7 @@ class RoteadorCardapioWeb {
       final lngCli = (cliMap['longitude'] as num?)?.toDouble();
       final formaPag =
           (dados['formaPagamento']?.toString() ?? 'A combinar').trim();
+      final trocoPara = (dados['trocoPara'] as num?)?.toDouble() ?? 0.0;
       final comentarioGeral = (dados['comentario']?.toString() ?? '').trim();
       final agendadoParaStr = (dados['agendadoPara']?.toString() ?? '').trim();
       final DateTime? agendadoPara = agendadoParaStr.isNotEmpty
@@ -435,6 +517,7 @@ class RoteadorCardapioWeb {
       }
 
       PedidoLoja? pedidoCriado;
+      String? erroPedidoMinimo;
       await _enfileirarPorLoja(lojaBase.id, () async {
         final loja = _resolverLojaAlvo(request, servidor) ?? lojaBase;
         final mapaItens = <String, ItemLoja>{
@@ -555,6 +638,15 @@ class RoteadorCardapioWeb {
         if (itensPedido.isEmpty) {
           return;
         }
+        if (tipoEntrega == 'entrega' &&
+            loja.pedidoMinimoEntrega > 0 &&
+            total < loja.pedidoMinimoEntrega) {
+          final minFmt =
+              loja.pedidoMinimoEntrega.toStringAsFixed(2).replaceAll('.', ',');
+          erroPedidoMinimo =
+              'O pedido mínimo para entrega nesta loja é R\$ $minFmt.';
+          return;
+        }
 
         final agora = RelogioRedeService.agora();
         final enderecoCompleto = cepCli.isNotEmpty && enderecoCli.isNotEmpty
@@ -607,15 +699,35 @@ class RoteadorCardapioWeb {
           clienteNaLoja = novoCli;
         }
 
+        final coords = (tipoEntrega == 'entrega' &&
+                !(clienteNaLoja.fretePadrao > 0) &&
+                loja.faixasFreteKm.isNotEmpty)
+            ? await CardapioWebFreteClienteHelper.resolverCoordenadas(
+                loja: loja,
+                tipoEntrega: tipoEntrega,
+                enderecoCliente: enderecoCli,
+                cepCliente: cepCli,
+                latitudeCliente: latCli,
+                longitudeCliente: lngCli,
+              )
+            : (loja: null, cliente: null);
         final resFrete = CardapioWebFreteClienteHelper.calcularFrete(
           loja: loja,
           clienteNaLoja: clienteNaLoja,
           tipoEntrega: tipoEntrega,
-          latitudeCliente: latCli,
-          longitudeCliente: lngCli,
+          latitudeLoja: coords.loja?.latitude,
+          longitudeLoja: coords.loja?.longitude,
+          latitudeCliente: coords.cliente?.latitude ?? latCli,
+          longitudeCliente: coords.cliente?.longitude ?? lngCli,
         );
         final valorFrete = resFrete.valor;
         final totalFinal = total + valorFrete;
+        final ehDinheiro = formaPag.toLowerCase().contains('dinheiro');
+        final troco = (ehDinheiro && trocoPara > totalFinal)
+            ? (trocoPara - totalFinal)
+            : 0.0;
+        final valorRecebido =
+            (ehDinheiro && trocoPara > totalFinal) ? trocoPara : 0.0;
 
         final pedidos = List<PedidoLoja>.from(loja.pedidosLoja);
         var maiorNum = 0;
@@ -671,12 +783,17 @@ class RoteadorCardapioWeb {
           ..writeln(linhaFmt('TOTAL', moeda(totalFinal)))
           ..writeln('Pagamentos:')
           ..writeln(linhaFmt('  $formaPag', moeda(totalFinal)));
+        if (troco > 0) {
+          comandaBuffer
+            ..writeln(linhaFmt('Troco para', moeda(valorRecebido)))
+            ..writeln(linhaFmt('Troco', moeda(troco)));
+        }
         if (comentarioComAgendamento.isNotEmpty) {
           comandaBuffer.writeln('Obs: $comentarioComAgendamento');
         }
         comandaBuffer
           ..writeln(duplo)
-          ..writeln('linktr.ee/nous72')
+          ..writeln('nousstudios.com.br')
           ..write(duplo);
 
         final tokenWeb = 'tok_${gerarIdUnico()}_${gerarIdUnico()}';
@@ -689,6 +806,8 @@ class RoteadorCardapioWeb {
           dataHora: ehAgendado ? agendadoPara : agora,
           valor: totalFinal,
           frete: valorFrete,
+          troco: troco,
+          valorPago: valorRecebido,
           status: StatusPedido.novo,
           comanda: comandaBuffer.toString().trim(),
           comentario: comentarioComAgendamento,
@@ -716,6 +835,15 @@ class RoteadorCardapioWeb {
         pedidoCriado = novoPedido;
       });
 
+      if (erroPedidoMinimo != null) {
+        ServidorRedeLocal.responderJson(
+          request,
+          {'sucesso': false, 'mensagem': erroPedidoMinimo},
+          statusCode: HttpStatus.badRequest,
+        );
+        return true;
+      }
+
       if (pedidoCriado == null) {
         ServidorRedeLocal.responderJson(
           request,
@@ -734,6 +862,9 @@ class RoteadorCardapioWeb {
         'valor': pedidoCriado!.valor,
         'frete': pedidoCriado!.frete,
         'comanda': pedidoCriado!.comanda,
+        'pedido': CardapioWebPedidosChatHelper.serializarResumoPedido(
+          pedidoCriado!,
+        ),
       });
       return true;
     } catch (e) {

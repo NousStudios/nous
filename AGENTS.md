@@ -106,6 +106,7 @@ SuperApp brasileiro, livre e de código aberto, de **Autogestão Comercial e Soc
 - Diálogos sempre centralizados com `showDialog`. **Nunca Bottom Sheet.**
 - Toda ação destrutiva: rótulo em `theme.dangerColor` + confirmação em `AlertDialog`.
 - Listas vazias: `EstadoVazioContainer`. Texto logon: `TextoRolante`. Interruptor: `ThemedSwitch`.
+- **Scrollbars ocultas por padrão:** em toda a aplicação (Flutter e Catálogo Web), esconda visualmente as barras de rolagem mantendo a rolagem funcional por mouse/toque.
 - Celular = modo compacto fixo (layout desktop nunca disponível no celular).
 
 ## 7. Onde está cada coisa

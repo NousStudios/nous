@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:nous/src/features/delivery/models/configuracao_motorista.dart';
 import 'package:nous/src/features/pdv/services/educacao_perfil_catalogo.dart';
 import 'package:nous/src/features/pdv/models/agendamento_funcionamento.dart';
+import 'package:nous/src/features/pdv/models/banner_loja.dart';
 import 'package:nous/src/features/pdv/models/cargo_loja.dart';
 import 'package:nous/src/features/pdv/models/categoria_loja.dart';
 import 'package:nous/src/features/pdv/models/cliente.dart';
@@ -73,6 +74,8 @@ class Loja {
   final int tempoConclusaoMinutos;
   final bool perguntarBaixaEstoqueAoVender;
   final List<FaixaFreteKm> faixasFreteKm;
+  final List<BannerLoja> bannersLoja;
+  final double pedidoMinimoEntrega;
   final bool permitirAgendamentoWeb;
   final Map<String, String> sonsAlertas;
   final Map<String, String> atalhosTeclado;
@@ -284,6 +287,8 @@ class Loja {
     this.tempoConclusaoMinutos = 0,
     this.perguntarBaixaEstoqueAoVender = true,
     this.faixasFreteKm = const [],
+    this.bannersLoja = const [],
+    this.pedidoMinimoEntrega = 0.0,
     this.permitirAgendamentoWeb = false,
     this.sonsAlertas = const {},
     this.atalhosTeclado = const {},
@@ -354,6 +359,8 @@ class Loja {
     int? tempoConclusaoMinutos,
     bool? perguntarBaixaEstoqueAoVender,
     List<FaixaFreteKm>? faixasFreteKm,
+    List<BannerLoja>? bannersLoja,
+    double? pedidoMinimoEntrega,
     bool? permitirAgendamentoWeb,
     Map<String, String>? sonsAlertas,
     Map<String, String>? atalhosTeclado,
@@ -430,6 +437,8 @@ class Loja {
       perguntarBaixaEstoqueAoVender:
           perguntarBaixaEstoqueAoVender ?? this.perguntarBaixaEstoqueAoVender,
       faixasFreteKm: faixasFreteKm ?? this.faixasFreteKm,
+      bannersLoja: bannersLoja ?? this.bannersLoja,
+      pedidoMinimoEntrega: pedidoMinimoEntrega ?? this.pedidoMinimoEntrega,
       permitirAgendamentoWeb:
           permitirAgendamentoWeb ?? this.permitirAgendamentoWeb,
       sonsAlertas: sonsAlertas ?? this.sonsAlertas,
@@ -529,6 +538,8 @@ class Loja {
       'tempoConclusaoMinutos': tempoConclusaoMinutos,
       'perguntarBaixaEstoqueAoVender': perguntarBaixaEstoqueAoVender,
       'faixasFreteKm': faixasFreteKm.map((f) => f.toJson()).toList(),
+      'bannersLoja': bannersLoja.map((b) => b.toJson()).toList(),
+      'pedidoMinimoEntrega': pedidoMinimoEntrega,
       'permitirAgendamentoWeb': permitirAgendamentoWeb,
       'sonsAlertas': sonsAlertas,
       'atalhosTeclado': atalhosTeclado,
@@ -685,6 +696,13 @@ class Loja {
               .map((e) => FaixaFreteKm.fromJson(Map<String, dynamic>.from(e)))
               .toList() ??
           const [],
+      bannersLoja: (json['bannersLoja'] as List<dynamic>?)
+              ?.whereType<Map>()
+              .map((e) => BannerLoja.fromJson(Map<String, dynamic>.from(e)))
+              .toList() ??
+          const [],
+      pedidoMinimoEntrega:
+          (json['pedidoMinimoEntrega'] as num?)?.toDouble() ?? 0.0,
       permitirAgendamentoWeb: json['permitirAgendamentoWeb'] as bool? ?? false,
       sonsAlertas:
           (json['sonsAlertas'] as Map<dynamic, dynamic>? ?? const {})
@@ -756,12 +774,16 @@ class Loja {
   /// Retorna uma visão pública e segura da Loja (Cardápio Digital Público),
   /// ocultando estritamente dados financeiros, listas de fornecedores, clientes com fiado,
   /// auditorias e histórico de pedidos de terceiros.
+  List<BannerLoja> get bannersAtivos =>
+      bannersLoja.where((b) => b.ativo && !b.excluido && b.temConteudo).toList();
+
   Loja toVisaoPublica() {
     return copyWith(
       categoriasLoja: categoriasAtivas,
       itensLoja: itensAtivos,
       gruposComponentesLoja: gruposComponentesAtivos,
       cargosPersonalizados: cargosAtivos,
+      bannersLoja: bannersAtivos,
       clientesLoja: const [],
       fornecedoresLoja: const [],
       pedidosLoja: const [],

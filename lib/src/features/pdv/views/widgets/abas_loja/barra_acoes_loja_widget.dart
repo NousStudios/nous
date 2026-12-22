@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 
-/// Barra de ações horizontais da aba Loja (Novo Item, Nova Categoria, Novo Grupo, Estoque).
+/// Barra de ações horizontais da aba Loja (Novo Item, Nova Categoria, Novo Grupo, Estoque, Banner).
 class BarraAcoesLojaWidget extends StatelessWidget {
   final AppTheme theme;
   final double maxWidth;
@@ -9,6 +9,7 @@ class BarraAcoesLojaWidget extends StatelessWidget {
   final VoidCallback onNovaCategoria;
   final VoidCallback onNovoGrupo;
   final VoidCallback onEstoque;
+  final VoidCallback? onBanner;
 
   const BarraAcoesLojaWidget({
     super.key,
@@ -18,6 +19,7 @@ class BarraAcoesLojaWidget extends StatelessWidget {
     required this.onNovaCategoria,
     required this.onNovoGrupo,
     required this.onEstoque,
+    this.onBanner,
   });
 
   static Widget botaoAcao(
@@ -76,6 +78,15 @@ class BarraAcoesLojaWidget extends StatelessWidget {
                 botaoAcao(theme, 'Novo Grupo', onNovoGrupo),
                 const SizedBox(width: 8),
                 botaoAcao(theme, 'Estoque', onEstoque),
+                if (onBanner != null) ...[
+                  const SizedBox(width: 8),
+                  botaoAcao(
+                    theme,
+                    'Banner',
+                    onBanner!,
+                    icone: Icons.campaign_outlined,
+                  ),
+                ],
               ],
             ),
           ),

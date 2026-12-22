@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/features/pdv/models/categoria_loja.dart';
 import 'package:nous/src/features/pdv/models/grupo_componentes_loja.dart';
 import 'package:nous/src/features/pdv/models/item_loja.dart';
+import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
+import 'package:nous/src/features/pdv/views/vitrine_loja_view.dart';
 import 'package:nous/src/features/pdv/views/widgets/abas_loja/catalogo/painel_categorias_grupos_widget.dart';
 import 'package:nous/src/features/pdv/views/widgets/abas_loja/catalogo/painel_itens_catalogo_widget.dart';
 
@@ -82,6 +85,92 @@ class AbaCatalogoLojaWidget extends StatelessWidget {
     required this.onEditarNomeGrupo,
   });
 
+  Widget _buildBlocoVitrine(BuildContext context) {
+    final loja = context.read<PdvProvider>().buscarPorId(lojaId);
+    final ehPerfilPublico =
+        loja != null && (loja.ehEducacao || loja.ehSaude);
+    final titulo = ehPerfilPublico ? 'Perfil Público' : 'Vitrine da Loja';
+    final rotuloBotao =
+        ehPerfilPublico ? 'Abrir Perfil Público' : 'Abrir Vitrine';
+    final descricao = ehPerfilPublico
+        ? 'Veja como seu perfil público aparece para outros usuários do Nous.'
+        : 'Acesse rapidamente a vitrine pública da sua loja com banners, categorias e itens.';
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: decoracaoBloco,
+      child: Row(
+        children: [
+          Icon(
+            Icons.store_mall_directory_outlined,
+            color: theme.textColor,
+            size: 22,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  titulo,
+                  style: theme.getTextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: theme.textColor,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  descricao,
+                  style: theme.getTextStyle(
+                    fontSize: 12,
+                    color: theme.secondaryTextColor,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: theme.buttonColor,
+              foregroundColor: theme.buttonTextColor,
+              elevation: 0,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            icon: Icon(
+              Icons.open_in_new_rounded,
+              size: 16,
+              color: theme.buttonTextColor,
+            ),
+            label: Text(
+              rotuloBotao,
+              style: theme.getTextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.bold,
+                color: theme.buttonTextColor,
+              ),
+            ),
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => VitrineLojaView(
+                    lojaId: lojaId,
+                    lojaFallback: loja,
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final painelCategoriasGrupos = PainelCategoriasGruposWidget(
@@ -130,45 +219,59 @@ class AbaCatalogoLojaWidget extends StatelessWidget {
       onReordenarItens: onReordenarItens,
     );
 
+    final blocoVitrine = _buildBlocoVitrine(context);
+
     if (expandido) {
-      return Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      return Column(
         children: [
-          // Coluna Esquerda: Categorias e Grupos de Componentes
-          Expanded(
-            flex: 5,
-            child: Container(
-              padding: const EdgeInsets.all(16),
-              decoration: decoracaoBloco,
-              child: painelCategoriasGrupos,
-            ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Coluna Esquerda: Categorias e Grupos de Componentes
+              Expanded(
+                flex: 5,
+                child: Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: decoracaoBloco,
+                  child: painelCategoriasGrupos,
+                ),
+              ),
+              const SizedBox(width: 16),
+              // Coluna Direita: Catálogo Expandido de Itens
+              Expanded(
+                flex: 6,
+                child: Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: decoracaoBloco,
+                  child: painelItens,
+                ),
+              ),
+            ],
           ),
-          const SizedBox(width: 16),
-          // Coluna Direita: Catálogo Expandido de Itens
-          Expanded(
-            flex: 6,
-            child: Container(
-              padding: const EdgeInsets.all(16),
-              decoration: decoracaoBloco,
-              child: painelItens,
-            ),
-          ),
+          const SizedBox(height: 16),
+          blocoVitrine,
         ],
       );
     }
 
     // Layout Compacto (Mobile / Tablet estreito)
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: decoracaoBloco,
-      child: Column(
-        children: [
-          painelItens,
-          const SizedBox(height: 24),
-          painelCategoriasGrupos,
-        ],
-      ),
+    return Column(
+      children: [
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          decoration: decoracaoBloco,
+          child: Column(
+            children: [
+              painelItens,
+              const SizedBox(height: 24),
+              painelCategoriasGrupos,
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        blocoVitrine,
+      ],
     );
   }
 }

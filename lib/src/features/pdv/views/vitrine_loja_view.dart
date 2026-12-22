@@ -22,6 +22,7 @@ import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:nous/src/features/pdv/services/compras_usuario_service.dart';
 import 'package:nous/src/core/widgets/estado_vazio_container.dart';
+import 'package:nous/src/features/pdv/views/widgets/vitrine/banners_vitrine_loja_widget.dart';
 import 'package:nous/src/features/pdv/views/widgets/vitrine/vitrine_cabecalho_publico_widget.dart';
 import 'package:nous/src/features/pdv/views/widgets/vitrine/vitrine_contextual_servicos_widget.dart';
 import 'package:nous/src/features/pdv/views/widgets/vitrine/vitrine_dialogs_visitante_helper.dart';
@@ -506,6 +507,12 @@ class _VitrineLojaViewState extends State<VitrineLojaView> {
                               ),
                             )
                           else ...[
+                            SliverToBoxAdapter(
+                              child: BannersVitrineLojaWidget(
+                                theme: theme,
+                                banners: loja.bannersLoja,
+                              ),
+                            ),
                             SliverToBoxAdapter(
                               child: BarraCategoriasEPesquisaChatWidget(
                                 theme: theme,

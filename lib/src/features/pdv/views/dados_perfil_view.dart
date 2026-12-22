@@ -10,6 +10,7 @@ import 'package:nous/src/features/notificacoes/providers/notificacoes_provider.d
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
+import 'package:nous/src/features/pdv/views/dialogs/banners_loja_dialog.dart';
 import 'package:nous/src/features/pdv/views/vitrine_loja_view.dart';
 import 'package:nous/src/features/pdv/views/widgets/abas_loja/barra_acoes_loja_widget.dart';
 import 'package:nous/src/features/pdv/views/widgets/loja/dados_perfil_loja_controller.dart';
@@ -173,6 +174,7 @@ class _DadosPerfilViewState extends State<DadosPerfilView> {
       onNovaCategoria: _c.gerenciadorCatalogo.abrirPopupNovaCategoria,
       onNovoGrupo: _c.gerenciadorCatalogo.abrirPopupNovoGrupoComponentes,
       onEstoque: _c.gerenciadorDialogs.abrirPopupEstoque,
+      onBanner: () => BannersLojaDialog.mostrar(context, lojaId: widget.lojaId),
     );
   }
 

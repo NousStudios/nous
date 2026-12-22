@@ -1,4 +1,6 @@
+import 'package:flutter/widgets.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
+import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/services/lojas_service.dart';
 import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.dart';
 import 'package:nous/src/features/pdv/views/widgets/loja/dados_perfil_loja_controller.dart';
@@ -60,6 +62,12 @@ class DadosPerfilLojaSyncHelper {
     DadosPerfilLojaController c,
     Loja lojaAtual,
   ) {
+    final idsNovosAntes = c.pedidos
+        .where((p) => p.status == StatusPedido.novo)
+        .map((p) => p.id)
+        .toSet();
+    var chegouPedidoNovo = false;
+
     SincronizadorEstadoLoja.sincronizar(
       lojaAtual: lojaAtual,
       controllers: c.controllers,
@@ -149,6 +157,15 @@ class DadosPerfilLojaSyncHelper {
               ..addAll(lojaAtual.movimentosEstoque);
           }
           if (pedidosMudaram) {
+            final agora = DateTime.now();
+            final inicioHoje = DateTime(agora.year, agora.month, agora.day);
+            chegouPedidoNovo = lojaAtual.pedidosLoja.any((p) {
+              if (p.status != StatusPedido.novo) return false;
+              if (idsNovosAntes.contains(p.id)) return false;
+              final diaPedido =
+                  DateTime(p.dataHora.year, p.dataHora.month, p.dataHora.day);
+              return !diaPedido.isBefore(inicioHoje);
+            });
             c.pedidos
               ..clear()
               ..addAll(lojaAtual.pedidosLoja);
@@ -189,5 +206,12 @@ class DadosPerfilLojaSyncHelper {
         });
       },
     );
+
+    if (chegouPedidoNovo && c.estaMontado()) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!c.estaMontado()) return;
+        c.gerenciadorPedidos.processarFilaNovosPedidos();
+      });
+    }
   }
 }

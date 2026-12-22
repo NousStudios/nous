@@ -9,6 +9,7 @@ import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:nous/src/features/pdv/services/rede_local/cliente_rede_local.dart';
 import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.dart';
 import 'package:nous/src/features/pdv/views/widgets/sincronizacao_rede/tunel_cloudflare_card.dart';
+import 'package:nous/src/features/pdv/views/widgets/abas_loja/bloco_pedido_minimo_entrega_widget.dart';
 import 'package:nous/src/features/pdv/views/widgets/ajustes_loja/bloco_agendamento_web_widget.dart';
 import 'package:nous/src/features/pdv/views/widgets/ajustes_loja/bloco_atalhos_teclado_widget.dart';
 import 'package:nous/src/features/pdv/views/widgets/ajustes_loja/bloco_baixa_estoque_venda_widget.dart';
@@ -510,6 +511,15 @@ class AbaAjustesLojaWidget extends StatelessWidget {
       onSalvarFaixas: (faixas) =>
           context.read<PdvProvider>().atualizarFaixasFreteKm(lojaId, faixas),
     );
+    final blocoPedidoMinimo = BlocoPedidoMinimoEntregaWidget(
+      theme: theme,
+      decoracaoBloco: decoracaoBloco,
+      podeEditar: possoEditarDados,
+      pedidoMinimoEntrega: lojaObs?.pedidoMinimoEntrega ?? 0.0,
+      onSalvar: (valor) => context
+          .read<PdvProvider>()
+          .atualizarPedidoMinimoEntrega(lojaId, valor),
+    );
 
     final blocoSons = BlocoSonsAlertasWidget(
       theme: theme,
@@ -556,6 +566,8 @@ class AbaAjustesLojaWidget extends StatelessWidget {
                       const SizedBox(height: 16),
                       blocoTabelaFreteKm,
                       const SizedBox(height: 16),
+                      blocoPedidoMinimo,
+                      const SizedBox(height: 16),
                       blocoAgendamentoWeb,
                       const SizedBox(height: 16),
                       blocoTempo,
@@ -592,6 +604,8 @@ class AbaAjustesLojaWidget extends StatelessWidget {
           blocoBaixaEstoque,
           const SizedBox(height: 16),
           blocoTabelaFreteKm,
+          const SizedBox(height: 16),
+          blocoPedidoMinimo,
           const SizedBox(height: 16),
           blocoAgendamentoWeb,
           const SizedBox(height: 16),
