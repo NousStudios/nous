@@ -333,7 +333,7 @@ class _NovaVendaConteudoState extends State<_NovaVendaConteudo> {
       troco: _c.troco,
       configuracoesImpressora: widget.configuracoesImpressora,
       dividaCliente: _c.clienteSelecionado != null
-          ? _c.dividaDoCliente(_c.clienteSelecionado!)
+          ? _c.dividaComPedidoAtual(_c.clienteSelecionado!)
           : null,
       decoracaoDoBloco: _decoracaoDoBloco,
       tituloDoBloco: _tituloDoBloco,

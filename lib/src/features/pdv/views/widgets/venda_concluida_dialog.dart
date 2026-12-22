@@ -268,8 +268,7 @@ class _VendaConcluidaConteudoState extends State<_VendaConcluidaConteudo> {
       valorInicial: _pedidoAtual.comentario,
       hintText: 'Ex.: entregar no portão, troco para R\$ 50...',
       textoBotaoSecundario: 'Voltar',
-      textoBotaoPular: 'Sem comentário',
-      textoBotaoConfirmar: 'Confirmar',
+      textoBotaoConfirmar: 'Concluir',
       previewBuilder: (textoAtual) => _construirComanda(
         _pedidoAtual.copyWith(comentario: textoAtual.trim()),
       ),

@@ -577,6 +577,16 @@ class NovaVendaController extends ChangeNotifier {
         pedidos: obterPedidos?.call() ?? const <PedidoLoja>[],
       );
 
+  double get valorAPrazoAtual => pagamentos
+      .where((p) => p.forma == formaAPrazo)
+      .fold<double>(
+        0.0,
+        (s, p) => s + CalculadoraNovaVenda.precoComoNumero(p.controller.text),
+      );
+
+  double dividaComPedidoAtual(Cliente cliente) =>
+      dividaDoCliente(cliente) + valorAPrazoAtual;
+
   String obterDadoPrioritarioCliente(Cliente cliente) =>
       CalculadoraNovaVenda.obterDadoPrioritarioCliente(cliente);
 

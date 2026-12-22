@@ -81,8 +81,6 @@ class BlocoPedidosGestaoWidget extends StatefulWidget {
 class _BlocoPedidosGestaoWidgetState extends State<BlocoPedidosGestaoWidget> {
   final TextEditingController _buscaPedidosController = TextEditingController();
   final List<PedidoLoja> _pedidosExtrasBanco = [];
-  bool _carregandoMaisBanco = false;
-  bool _temMaisCancelados = true;
   Timer? _debounceBuscaBanco;
 
   @override
@@ -90,38 +88,6 @@ class _BlocoPedidosGestaoWidgetState extends State<BlocoPedidosGestaoWidget> {
     _debounceBuscaBanco?.cancel();
     _buscaPedidosController.dispose();
     super.dispose();
-  }
-
-  Future<void> _carregarMaisAntigos(StatusPedido status) async {
-    if (_carregandoMaisBanco) return;
-    setState(() => _carregandoMaisBanco = true);
-    try {
-      final atuaisDaAba = _todosPedidosCombinados()
-          .where((p) => p.status == status)
-          .length;
-      final lote =
-          await context.read<PdvProvider>().obterHistoricoPedidosPaginado(
-                lojaId: widget.lojaId,
-                status: status,
-                limite: 100,
-                offset: atuaisDaAba,
-              );
-      if (!mounted) return;
-      setState(() {
-        final idsExistentes = _pedidosExtrasBanco.map((p) => p.id).toSet();
-        for (final p in lote) {
-          if (idsExistentes.add(p.id)) {
-            _pedidosExtrasBanco.add(p);
-          }
-        }
-        if (status == StatusPedido.cancelado) {
-          _temMaisCancelados = lote.length >= 100;
-        }
-        _carregandoMaisBanco = false;
-      });
-    } catch (_) {
-      if (mounted) setState(() => _carregandoMaisBanco = false);
-    }
   }
 
   void _aoMudarBusca(String texto) {
@@ -513,7 +479,9 @@ class _BlocoPedidosGestaoWidgetState extends State<BlocoPedidosGestaoWidget> {
       if (statusDaAba == StatusPedido.novo) {
         return mesmoDia(pedido.dataHora, agora);
       }
-      if (statusDaAba == StatusPedido.concluido && !aplicarBusca) {
+      if ((statusDaAba == StatusPedido.concluido ||
+              statusDaAba == StatusPedido.cancelado) &&
+          !aplicarBusca) {
         return mesmoDia(pedido.dataHora, agora);
       }
       return true;
@@ -565,52 +533,18 @@ class _BlocoPedidosGestaoWidgetState extends State<BlocoPedidosGestaoWidget> {
         AbaPedidos.novos => 'Nenhum pedido novo.',
         AbaPedidos.aceitos => 'Nenhum pedido aceito.',
         AbaPedidos.concluidos => 'Nenhum pedido concluído hoje.',
-        AbaPedidos.cancelados => 'Nenhum pedido cancelado.',
+        AbaPedidos.cancelados => 'Nenhum pedido cancelado hoje.',
       };
       return EstadoVazioContainer(theme: theme, mensagem: mensagem);
     }
 
-    final podeCarregarMais = !aplicarBusca &&
-        abaEfetiva == AbaPedidos.cancelados &&
-        _temMaisCancelados;
-
     return SizedBox(
       height: _alturaListaPedidos,
       child: ListView.separated(
-        itemCount: pedidosFiltrados.length + (podeCarregarMais ? 1 : 0),
+        itemCount: pedidosFiltrados.length,
         separatorBuilder: (context, index) => const SizedBox(height: 8),
-        itemBuilder: (context, index) {
-          if (index >= pedidosFiltrados.length) {
-            return Center(
-              child: TextButton.icon(
-                onPressed: _carregandoMaisBanco
-                    ? null
-                    : () => _carregarMaisAntigos(statusDaAba),
-                icon: _carregandoMaisBanco
-                    ? SizedBox(
-                        width: 14,
-                        height: 14,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: theme.textColor,
-                        ),
-                      )
-                    : Icon(Icons.history_rounded,
-                        size: 16, color: theme.textColor),
-                label: Text(
-                  _carregandoMaisBanco
-                      ? 'Carregando...'
-                      : 'Carregar pedidos mais antigos',
-                  style: theme.getTextStyle(
-                    fontSize: 12,
-                    color: theme.textColor,
-                  ),
-                ),
-              ),
-            );
-          }
-          return _barraDoPedido(context, pedidosFiltrados[index]);
-        },
+        itemBuilder: (context, index) =>
+            _barraDoPedido(context, pedidosFiltrados[index]),
       ),
     );
   }

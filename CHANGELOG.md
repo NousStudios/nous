@@ -2,6 +2,14 @@
 
 Uma linha por mudança, da mais recente para a mais antiga. O agente deve acrescentar aqui o que fez em cada ciclo (versão do `pubspec.yaml` + o que mudou). Este arquivo guarda **histórico**; a descrição atual do app fica em `MAPA_DO_APP.md`.
 
+## v1.2.16 (build 218) — 22/12/2026
+
+- **Gestão do Perfil — Filtro Diário na Aba Cancelados (`pdv`):**
+  - Atualizado [bloco_pedidos_gestao_widget.dart](file:///d:/Nous/nous/lib/src/features/pdv/views/widgets/gestao_loja/bloco_pedidos_gestao_widget.dart) para que a aba **Cancelados** exiba por padrão apenas os pedidos do dia atual (mesma regra de **Concluídos**), mantendo a busca por data, nome, número ou item para consultar pedidos antigos no banco. Removido o botão redundante **Carregar pedidos mais antigos** que não funcionaria sob o filtro diário.
+- **Nova Venda — Comentário Final da Comanda e Saldo Devedor à Prazo (`pdv`):**
+  - Removido o botão redundante **Sem comentário** e renomeado **Confirmar** para **Concluir** no diálogo de comentário final de [venda_concluida_dialog.dart](file:///d:/Nous/nous/lib/src/features/pdv/views/widgets/venda_concluida_dialog.dart), mantendo apenas **Voltar** e **Concluir**.
+  - Adicionados `valorAPrazoAtual` e `dividaComPedidoAtual` em [nova_venda_controller.dart](file:///d:/Nous/nous/lib/src/features/pdv/views/widgets/nova_venda/nova_venda_controller.dart) e conectados à prévia da comanda em [nova_venda_dialog.dart](file:///d:/Nous/nous/lib/src/features/pdv/views/widgets/nova_venda_dialog.dart), para que o **Saldo devedor** exibido na comanda (com a checkbox marcada) já some o valor **À Prazo** da nova venda em andamento.
+
 ## v1.2.15 (build 217) — 22/12/2026
 
 - **Acesso Rápido à Vitrine na Loja do Perfil (`pdv`):**
