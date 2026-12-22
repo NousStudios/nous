@@ -103,6 +103,8 @@ class _DialogSolicitarMotoristaMapaState
   bool _precisaCapaceteExtra = false;
   bool _enviando = false;
   double _mediaKmSugerida = CalculoTarifaFreteHelper.valorPorKmFallback;
+  final Map<String, double> _deslocamentoRealPorMotorista = {};
+  final Set<String> _consultandoDeslocamento = {};
 
   @override
   void initState() {
@@ -209,7 +211,23 @@ class _DialogSolicitarMotoristaMapaState
             : null;
     final coordMotorista = coordGps ?? coordLoja;
     if (coordMotorista == null) return 0.0;
-    return CalculoTarifaFreteHelper.calcularDistanciaKm(coordMotorista, origem);
+    final chave = motorista.id;
+    final cached = _deslocamentoRealPorMotorista[chave];
+    if (cached != null) return cached;
+    if (!_consultandoDeslocamento.contains(chave)) {
+      _consultandoDeslocamento.add(chave);
+      CalculoTarifaFreteHelper.calcularDistanciaViariaRealKm(
+        coordMotorista,
+        origem,
+      ).then((kmReal) {
+        if (!mounted) return;
+        setState(() => _deslocamentoRealPorMotorista[chave] = kmReal);
+      });
+    }
+    return CalculoTarifaFreteHelper.calcularDistanciaEstimadaUrbanaKm(
+      coordMotorista,
+      origem,
+    );
   }
 
   ResumoTarifaFrete _calcularResumoParaMotorista(Loja motorista) {

@@ -35,6 +35,22 @@ Antes de abrir o app para a internet pública com milhares de usuários, existem
 4. **Ordem Temporal Confiável no Servidor:**
    - Na internet aberta, o relógio do aparelho do usuário não pode vencer disputas sozinho (risco de celulares com data errada ou adulterada). O Servidor Mãe deve validar desvios de relógio e carimbar o horário oficial de recepção (*server timestamp*) como referência de ordenação.
 
+### 2.1. Infraestrutura Soberana de Mapas, Geocodificação e Rotas
+
+Hoje o Nous já opera **sem Google Maps**, combinando APIs abertas do OpenStreetMap (`Nominatim` + `Photon` em paralelo com fallback por prefixo, `OSRM` com suporte a múltiplas paradas) + cache local persistente em SQLite (`mapa_geocache` e `mapa_rotas_cache` com validade de 30 dias) + fallback offline realista (`1.32×`).
+
+Quando o Servidor Mãe for ativado para atender grande volume simultâneo, os próximos passos soberanos são:
+
+1. **Motor de Rotas Próprio (OSRM ou Valhalla com extrato do Brasil):**
+   - Elimina o limite de taxa do `router.project-osrm.org`.
+   - Permite **perfis separados de veículo** (ex.: **moto**, **carro**, **bicicleta**), evitando que entregas de motoboy usem tempo/caminho exclusivo de carro.
+2. **Geocodificador Próprio (Nominatim e/ou Photon auto-hospedado):**
+   - Respostas em milissegundos dentro do próprio servidor, sem risco de timeout externo do Photon público.
+3. **Servidor Próprio de Tiles Escuros (OpenMapTiles / PMTiles):**
+   - Remove a necessidade de inverter cores de tiles públicos via filtro no cliente (Canvas/Flutter) e reduz consumo de banda com tiles vetoriais no padrão visual `#000000` do Nous.
+4. **Calibração Regional de Tortuosidade:**
+   - Ajustar o fator offline (`MapaGeoService.fatorTortuosidadeUrbana`, hoje `1.32`) com base nas estatísticas reais das rotas em cache por cidade/região.
+
 ---
 
 ## 3. Os 5 Hábitos Obrigatórios para Todas as Novas Funcionalidades

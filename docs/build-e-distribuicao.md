@@ -2,7 +2,7 @@
 
 ## 1. Versão
 
-- Fonte da verdade: `pubspec.yaml` (`version:`). Hoje **v1.2.16+218**.
+- Fonte da verdade: `pubspec.yaml` (`version:`). Hoje **v1.2.17+219**.
 - **Regra de incremento de versão (limite 99 por casa):** cada casa semântica (`MAJOR.MINOR.PATCH`) vai de `0` até `99`. Quando o `PATCH` chega em `99`, o próximo ciclo avança o `MINOR` e reinicia o `PATCH` em `0` (ex.: `1.0.99` → `1.1.0`, `1.1.1`, `1.1.2`... até `1.1.99` → `1.2.0`), mantendo o `+build` sempre crescente.
 - O nome dos arquivos em `dist/` utiliza o padrão versionado `Nous_Instalador_v${versao}_Versao_Teste.exe` e `Nous_Android_v${versao}_Versao_Teste.apk`.
 - Ao subir a versão, o `gerar_instalador.ps1` sincroniza `AtualizacaoService.dart` antes de compilar.
@@ -36,6 +36,7 @@
 - **Atualização Transparente (Discord / VS Code Style) e Retorno de Sessão:** No Windows, o app prioriza o download do `.zip`. Antes de atualizar, o app salva a sessão transitória do operador (`SessaoRetornoService`), extrai o pacote em staging via ferramentas nativas (`tar` ou PowerShell), dispara um script detached que aguarda a liberação dos arquivos, substitui os binários da aplicação e reabre o `nous.exe`. Ao reiniciar, `SessaoRetornoHelper` lê `sessao_retorno.json`, realiza auto-login e devolve o operador na mesma tela ou loja onde parou.
 - **Prioridade GitHub Releases + Fallback Wi-Fi Local:** ao iniciar o app (`main.dart`), `AtualizacaoService.verificarAtualizacao(silencioso: true)` consulta `releases/latest` no GitHub em segundo plano e ativa o monitoramento contínuo (`AtualizacaoService.iniciarMonitoramentoContinuo()`), que pesquisa periodicamente a cada 3 minutos e imediatamente ao retornar à tela (`onResume`), extraindo o `browser_download_url` direto do asset `.zip` (ou `.exe` / `.apk`). Se estiver offline ou sem resposta do GitHub, a verificação via rede local (`/api/versao` + `/api/download_zip` ou `/api/download_exe`) assume automaticamente como plano B.
 - **Detecção Inteligente e Botão de Atualização na UI:** O `AtualizacaoService` compara versões semver e número de build extraído do título/corpo da release (`ehMaisRecente`). Assim que detectada uma versão superior, o `CustomAppBar` exibe imediatamente o botão destacado de atualização com badge `NOVO` e o tooltip indicando a versão disponível para download.
+- **Checklist obrigatório antes de compilar `dist/`:** revisar e atualizar `README.md`, `MAPA_DO_APP.md`, `docs/`, `CHANGELOG.md` e o site oficial **`www.nousstudios.com.br`** (`D:\Nous\nous-site`: novos módulos, melhorias recentes e métricas reais de linhas Dart/testes, mantendo a apresentação profissional sem caminhos internos expostos). Depois compilar `dist/`, commitar app + site e publicar a GitHub Release com os 3 artefatos.
 - **Padrão obrigatório de notas no GitHub Releases:** toda release publicada no GitHub deve seguir exatamente o padrão visual e estrutural adotado na `v1.1.55`:
   - Título: `Nous vX.Y.Z (Build N)`
   - Cabeçalho do corpo: `## Novidades da versão vX.Y.Z`

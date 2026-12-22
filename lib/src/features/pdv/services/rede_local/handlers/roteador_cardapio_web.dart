@@ -323,9 +323,11 @@ class RoteadorCardapioWeb {
         endereco: endereco,
       );
       final clienteLoja = idx != -1 ? loja.clientesLoja[idx] : null;
+      final incluirRota = dados['incluirRota'] == true;
       final coords = (tipoEntrega == 'entrega' &&
-              !(clienteLoja != null && clienteLoja.fretePadrao > 0) &&
-              loja.faixasFreteKm.isNotEmpty)
+              (incluirRota ||
+                  (!(clienteLoja != null && clienteLoja.fretePadrao > 0) &&
+                      loja.faixasFreteKm.isNotEmpty)))
           ? await CardapioWebFreteClienteHelper.resolverCoordenadas(
               loja: loja,
               tipoEntrega: tipoEntrega,
@@ -335,7 +337,7 @@ class RoteadorCardapioWeb {
               longitudeCliente: lng,
             )
           : (loja: null, cliente: null);
-      final res = CardapioWebFreteClienteHelper.calcularFrete(
+      final res = await CardapioWebFreteClienteHelper.calcularFreteComRota(
         loja: loja,
         clienteNaLoja: clienteLoja,
         tipoEntrega: tipoEntrega,
@@ -343,6 +345,7 @@ class RoteadorCardapioWeb {
         longitudeLoja: coords.loja?.longitude,
         latitudeCliente: coords.cliente?.latitude ?? lat,
         longitudeCliente: coords.cliente?.longitude ?? lng,
+        incluirGeometria: incluirRota,
       );
 
       // Por privacidade, nunca devolvemos nome/endereço/telefone da ficha.
@@ -711,7 +714,8 @@ class RoteadorCardapioWeb {
                 longitudeCliente: lngCli,
               )
             : (loja: null, cliente: null);
-        final resFrete = CardapioWebFreteClienteHelper.calcularFrete(
+        final resFrete =
+            await CardapioWebFreteClienteHelper.calcularFreteComRota(
           loja: loja,
           clienteNaLoja: clienteNaLoja,
           tipoEntrega: tipoEntrega,
@@ -719,6 +723,7 @@ class RoteadorCardapioWeb {
           longitudeLoja: coords.loja?.longitude,
           latitudeCliente: coords.cliente?.latitude ?? latCli,
           longitudeCliente: coords.cliente?.longitude ?? lngCli,
+          incluirGeometria: false,
         );
         final valorFrete = resFrete.valor;
         final totalFinal = total + valorFrete;

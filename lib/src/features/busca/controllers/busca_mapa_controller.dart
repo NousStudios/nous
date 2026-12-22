@@ -24,6 +24,29 @@ import 'package:nous/src/features/timeline/models/publicacao_social.dart';
 
 export 'package:nous/src/features/busca/controllers/helpers/busca_mapa_modelos.dart';
 
+class ParadaRotaMapa {
+  final String id;
+  final LatLng? coordenada;
+  final String label;
+
+  const ParadaRotaMapa({
+    required this.id,
+    this.coordenada,
+    this.label = '',
+  });
+
+  ParadaRotaMapa copyWith({
+    LatLng? coordenada,
+    String? label,
+    bool limparCoordenada = false,
+  }) =>
+      ParadaRotaMapa(
+        id: id,
+        coordenada: limparCoordenada ? null : (coordenada ?? this.coordenada),
+        label: label ?? this.label,
+      );
+}
+
 class BuscaMapaController extends ChangeNotifier {
   final MapController mapController = MapController();
 
@@ -66,6 +89,7 @@ class BuscaMapaController extends ChangeNotifier {
   bool modoRota = false;
   LatLng? origemRota;
   String origemRotaLabel = 'Seu local';
+  List<ParadaRotaMapa> paradasRota = [];
   LatLng? destinoRota;
   String destinoRotaLabel = '';
   ResultadoRotaMapa? rotaAtual;
@@ -545,6 +569,61 @@ class BuscaMapaController extends ChangeNotifier {
   Future<void> inverterOrigemDestino() =>
       BuscaMapaRotasHelper.inverterOrigemDestino(
         this,
+        estaDisposto: () => _disposed,
+        notificar: _notificar,
+      );
+
+  Future<void> definirOrigemRota({
+    required LatLng coordenada,
+    required String label,
+    bool recalcular = true,
+  }) =>
+      BuscaMapaRotasHelper.definirOrigemRota(
+        this,
+        coordenada: coordenada,
+        label: label,
+        recalcular: recalcular,
+        estaDisposto: () => _disposed,
+        notificar: _notificar,
+      );
+
+  Future<void> usarMinhaLocalizacaoNaOrigem() =>
+      BuscaMapaRotasHelper.usarMinhaLocalizacaoNaOrigem(
+        this,
+        estaDisposto: () => _disposed,
+        notificar: _notificar,
+      );
+
+  void adicionarParada() =>
+      BuscaMapaRotasHelper.adicionarParada(this, notificar: _notificar);
+
+  Future<void> atualizarParada(
+    int index, {
+    required LatLng coordenada,
+    required String label,
+  }) =>
+      BuscaMapaRotasHelper.atualizarParada(
+        this,
+        index,
+        coordenada: coordenada,
+        label: label,
+        estaDisposto: () => _disposed,
+        notificar: _notificar,
+      );
+
+  Future<void> removerParada(int index) =>
+      BuscaMapaRotasHelper.removerParada(
+        this,
+        index,
+        estaDisposto: () => _disposed,
+        notificar: _notificar,
+      );
+
+  Future<void> reordenarPontosRota(int oldIndex, int newIndex) =>
+      BuscaMapaRotasHelper.reordenarPontosRota(
+        this,
+        oldIndex,
+        newIndex,
         estaDisposto: () => _disposed,
         notificar: _notificar,
       );

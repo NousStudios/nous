@@ -16,12 +16,30 @@ class ResultadoFreteWeb {
   final bool foraDaArea;
   final bool clienteReconhecido;
 
+  /// `'rota_real'` (OSRM/OpenStreetMap) ou `'estimada_urbana'` (fallback offline × 1.32).
+  final String? distanciaTipo;
+  final double? duracaoSegundos;
+  final double? origemLat;
+  final double? origemLng;
+  final double? destinoLat;
+  final double? destinoLng;
+
+  /// Pontos simplificados `[[lat, lng], ...]` para animar a rota no mapa do modal.
+  final List<List<double>>? rotaPontos;
+
   const ResultadoFreteWeb({
     required this.valor,
     this.distanciaKm,
     required this.origem,
     this.foraDaArea = false,
     this.clienteReconhecido = false,
+    this.distanciaTipo,
+    this.duracaoSegundos,
+    this.origemLat,
+    this.origemLng,
+    this.destinoLat,
+    this.destinoLng,
+    this.rotaPontos,
   });
 
   Map<String, dynamic> toJson() => {
@@ -30,6 +48,14 @@ class ResultadoFreteWeb {
         'origem': origem,
         'foraDaArea': foraDaArea,
         'clienteReconhecido': clienteReconhecido,
+        if (distanciaTipo != null) 'distanciaTipo': distanciaTipo,
+        if (duracaoSegundos != null) 'duracaoSegundos': duracaoSegundos,
+        if (origemLat != null && origemLng != null)
+          'origemCoord': {'lat': origemLat, 'lng': origemLng},
+        if (destinoLat != null && destinoLng != null)
+          'destinoCoord': {'lat': destinoLat, 'lng': destinoLng},
+        if (rotaPontos != null && rotaPontos!.length >= 2)
+          'rotaPontos': rotaPontos,
       };
 }
 
@@ -305,7 +331,160 @@ class CardapioWebFreteClienteHelper {
     return (loja: lojaCoord, cliente: cliCoord);
   }
 
-  /// Calcula o frete do pedido web respeitando a prioridade:
+  /// Simplifica a lista de coordenadas da rota para manter o payload JSON leve
+  /// (máximo ~120 pontos, preservando sempre o início e o fim).
+  static List<List<double>> _simplificarPontosRota(
+    List<LatLng> pontos, {
+    int maxPontos = 120,
+  }) {
+    if (pontos.length <= maxPontos) {
+      return pontos
+          .map((p) => [
+                double.parse(p.latitude.toStringAsFixed(5)),
+                double.parse(p.longitude.toStringAsFixed(5)),
+              ])
+          .toList();
+    }
+    final resultado = <List<double>>[];
+    final passo = (pontos.length - 1) / (maxPontos - 1);
+    for (var i = 0; i < maxPontos; i++) {
+      final idx = (i * passo).round().clamp(0, pontos.length - 1);
+      final p = pontos[idx];
+      resultado.add([
+        double.parse(p.latitude.toStringAsFixed(5)),
+        double.parse(p.longitude.toStringAsFixed(5)),
+      ]);
+    }
+    return resultado;
+  }
+
+  /// Calcula o frete com **rota real pelas ruas** (OSRM + cache SQLite) e
+  /// fallback automático para estimativa urbana realista (linha reta × 1.32).
+  /// Também devolve a polilinha da rota para a animação no mapa do Catálogo Web.
+  static Future<ResultadoFreteWeb> calcularFreteComRota({
+    required Loja loja,
+    required Cliente? clienteNaLoja,
+    required String tipoEntrega,
+    double? latitudeLoja,
+    double? longitudeLoja,
+    double? latitudeCliente,
+    double? longitudeCliente,
+    bool incluirGeometria = false,
+  }) async {
+    final reconhecido = clienteNaLoja != null;
+    if (tipoEntrega == 'retirada') {
+      return ResultadoFreteWeb(
+        valor: 0.0,
+        origem: 'retirada',
+        clienteReconhecido: reconhecido,
+      );
+    }
+
+    final lojaLat = latitudeLoja ?? loja.latitude;
+    final lojaLng = longitudeLoja ?? loja.longitude;
+    final temCoords = lojaLat != null &&
+        lojaLng != null &&
+        latitudeCliente != null &&
+        longitudeCliente != null;
+
+    if (!temCoords) {
+      return calcularFrete(
+        loja: loja,
+        clienteNaLoja: clienteNaLoja,
+        tipoEntrega: tipoEntrega,
+        latitudeLoja: latitudeLoja,
+        longitudeLoja: longitudeLoja,
+        latitudeCliente: latitudeCliente,
+        longitudeCliente: longitudeCliente,
+      );
+    }
+
+    final origem = LatLng(lojaLat, lojaLng);
+    final destino = LatLng(latitudeCliente, longitudeCliente);
+    final rota = await MapaGeoService.calcularRota(
+      origem: origem,
+      destino: destino,
+      origemLabel: loja.nome,
+      destinoLabel: 'Entrega',
+      incluirPassos: false,
+      timeout: const Duration(seconds: 5),
+    );
+    final kmReal = rota.distanciaMetros / 1000.0;
+    final kmArredondado = (kmReal * 10.0).roundToDouble() / 10.0;
+    final tipoDist =
+        rota.ehRotaRealOnline ? 'rota_real' : 'estimada_urbana';
+    final geometria =
+        incluirGeometria ? _simplificarPontosRota(rota.pontos) : null;
+
+    if (clienteNaLoja != null && clienteNaLoja.fretePadrao > 0) {
+      return ResultadoFreteWeb(
+        valor: clienteNaLoja.fretePadrao,
+        distanciaKm: kmArredondado,
+        origem: 'ficha_cliente',
+        clienteReconhecido: true,
+        distanciaTipo: tipoDist,
+        duracaoSegundos: rota.duracaoSegundos,
+        origemLat: lojaLat,
+        origemLng: lojaLng,
+        destinoLat: latitudeCliente,
+        destinoLng: longitudeCliente,
+        rotaPontos: geometria,
+      );
+    }
+
+    if (loja.faixasFreteKm.isNotEmpty) {
+      final faixa = FaixaFreteKm.resolverParaDistancia(
+        loja.faixasFreteKm,
+        kmArredondado,
+      );
+      if (faixa != null) {
+        return ResultadoFreteWeb(
+          valor: faixa.valor,
+          distanciaKm: kmArredondado,
+          origem: 'tabela_km',
+          clienteReconhecido: reconhecido,
+          distanciaTipo: tipoDist,
+          duracaoSegundos: rota.duracaoSegundos,
+          origemLat: lojaLat,
+          origemLng: lojaLng,
+          destinoLat: latitudeCliente,
+          destinoLng: longitudeCliente,
+          rotaPontos: geometria,
+        );
+      }
+      return ResultadoFreteWeb(
+        valor: 0.0,
+        distanciaKm: kmArredondado,
+        origem: 'fora_da_area',
+        foraDaArea: true,
+        clienteReconhecido: reconhecido,
+        distanciaTipo: tipoDist,
+        duracaoSegundos: rota.duracaoSegundos,
+        origemLat: lojaLat,
+        origemLng: lojaLng,
+        destinoLat: latitudeCliente,
+        destinoLng: longitudeCliente,
+        rotaPontos: geometria,
+      );
+    }
+
+    return ResultadoFreteWeb(
+      valor: 0.0,
+      distanciaKm: kmArredondado,
+      origem: 'a_combinar',
+      clienteReconhecido: reconhecido,
+      distanciaTipo: tipoDist,
+      duracaoSegundos: rota.duracaoSegundos,
+      origemLat: lojaLat,
+      origemLng: lojaLng,
+      destinoLat: latitudeCliente,
+      destinoLng: longitudeCliente,
+      rotaPontos: geometria,
+    );
+  }
+
+  /// Calcula o frete do pedido web respeitando a prioridade (versão síncrona
+  /// usando estimativa urbana realista `linha reta × 1.32`):
   /// 1. Retirada = 0
   /// 2. `cliente.fretePadrao > 0` (ficha da loja)
   /// 3. Tabela de faixas por km da loja (se loja e cliente tiverem coordenadas)
@@ -342,7 +521,7 @@ class CardapioWebFreteClienteHelper {
         lojaLng != null &&
         latitudeCliente != null &&
         longitudeCliente != null) {
-      final km = CalculoTarifaFreteHelper.calcularDistanciaKm(
+      final km = CalculoTarifaFreteHelper.calcularDistanciaEstimadaUrbanaKm(
         LatLng(lojaLat, lojaLng),
         LatLng(latitudeCliente, longitudeCliente),
       );
@@ -359,6 +538,11 @@ class CardapioWebFreteClienteHelper {
             distanciaKm: kmArredondado,
             origem: 'tabela_km',
             clienteReconhecido: reconhecido,
+            distanciaTipo: 'estimada_urbana',
+            origemLat: lojaLat,
+            origemLng: lojaLng,
+            destinoLat: latitudeCliente,
+            destinoLng: longitudeCliente,
           );
         }
         return ResultadoFreteWeb(
@@ -367,6 +551,11 @@ class CardapioWebFreteClienteHelper {
           origem: 'fora_da_area',
           foraDaArea: true,
           clienteReconhecido: reconhecido,
+          distanciaTipo: 'estimada_urbana',
+          origemLat: lojaLat,
+          origemLng: lojaLng,
+          destinoLat: latitudeCliente,
+          destinoLng: longitudeCliente,
         );
       }
 
@@ -375,6 +564,11 @@ class CardapioWebFreteClienteHelper {
         distanciaKm: kmArredondado,
         origem: 'a_combinar',
         clienteReconhecido: reconhecido,
+        distanciaTipo: 'estimada_urbana',
+        origemLat: lojaLat,
+        origemLng: lojaLng,
+        destinoLat: latitudeCliente,
+        destinoLng: longitudeCliente,
       );
     }
 

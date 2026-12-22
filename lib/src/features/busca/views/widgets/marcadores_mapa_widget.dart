@@ -399,7 +399,7 @@ class MarcadoresMapaWidget {
       ),
     );
 
-    // 5. Pinos de Origem e Destino da Rota
+    // 5. Pinos de Origem, Paradas Intermediárias e Destino da Rota
     if (controller.origemRota != null && controller.rotaAtual != null) {
       marcadores.add(
         Marker(
@@ -411,6 +411,33 @@ class MarcadoresMapaWidget {
               color: theme.cardBackgroundColor,
               shape: BoxShape.circle,
               border: Border.all(color: theme.buttonColor, width: 3),
+            ),
+          ),
+        ),
+      );
+    }
+    for (var i = 0; i < controller.paradasRota.length; i++) {
+      final p = controller.paradasRota[i];
+      if (p.coordenada == null) continue;
+      marcadores.add(
+        Marker(
+          point: p.coordenada!,
+          width: 26,
+          height: 26,
+          child: Container(
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: theme.cardBackgroundColor,
+              shape: BoxShape.circle,
+              border: Border.all(color: theme.buttonColor, width: 2.5),
+            ),
+            child: Text(
+              '${i + 1}',
+              style: theme.getTextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+                color: theme.textColor,
+              ),
             ),
           ),
         ),

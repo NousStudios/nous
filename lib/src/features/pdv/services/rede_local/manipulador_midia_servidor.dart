@@ -93,6 +93,7 @@ class ManipuladorMidiaServidor {
     final cpf = request.uri.queryParameters['cpf'];
     final itemId = request.uri.queryParameters['item_id'];
     final categoriaId = request.uri.queryParameters['categoria_id'];
+    final lojaId = request.uri.queryParameters['loja_id'];
 
     String? caminhoResolvido;
     if (caminho != null && caminho.trim().isNotEmpty) {
@@ -126,6 +127,15 @@ class ManipuladorMidiaServidor {
           caminhoResolvido = ImagemService.resolverCaminhoExistente(cat.foto);
           if (caminhoResolvido != null) break;
         }
+      }
+    }
+
+    // Fallback 2b: Buscar logo da loja por loja_id
+    if (caminhoResolvido == null && lojaId != null && lojaId.trim().isNotEmpty && pdvProvider != null) {
+      final idBusca = lojaId.trim();
+      final loja = pdvProvider.lojas.where((l) => l.id == idBusca).firstOrNull;
+      if (loja != null && loja.logo.trim().isNotEmpty) {
+        caminhoResolvido = ImagemService.resolverCaminhoExistente(loja.logo.trim());
       }
     }
 

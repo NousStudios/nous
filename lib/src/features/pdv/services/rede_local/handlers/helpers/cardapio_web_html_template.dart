@@ -1,4 +1,5 @@
 import 'package:nous/src/features/pdv/services/rede_local/handlers/helpers/cardapio_web_chat_historico_snippet.dart';
+import 'package:nous/src/features/pdv/services/rede_local/handlers/helpers/cardapio_web_mapa_frete_snippet.dart';
 
 /// Template HTML/CSS/JS soberano do Cardápio Web ("Anota Aí" do Nous),
 /// servido diretamente pelo ServidorRedeLocal do balcão (via LAN ou túnel Cloudflare).
@@ -8,7 +9,10 @@ class CardapioWebHtmlTemplate {
   static String get html => _htmlBase
       .replaceFirst('/*__CSS_CHAT_HIST__*/', CardapioWebChatHistoricoSnippet.css)
       .replaceFirst('<!--__MODAIS_CHAT_HIST__-->', CardapioWebChatHistoricoSnippet.modaisHtml)
-      .replaceFirst('/*__JS_CHAT_HIST__*/', CardapioWebChatHistoricoSnippet.js);
+      .replaceFirst('/*__JS_CHAT_HIST__*/', CardapioWebChatHistoricoSnippet.js)
+      .replaceFirst('/*__CSS_MAPA_FRETE__*/', CardapioWebMapaFreteSnippet.css)
+      .replaceFirst('<!--__HTML_MAPA_FRETE__-->', CardapioWebMapaFreteSnippet.html)
+      .replaceFirst('/*__JS_MAPA_FRETE__*/', CardapioWebMapaFreteSnippet.js);
 
   static const String _htmlBase = r'''<!DOCTYPE html>
 <html lang="pt-BR">
@@ -51,6 +55,13 @@ class CardapioWebHtmlTemplate {
       cursor: zoom-in; transition: transform 0.15s, border-color 0.15s;
     }
     .logo:hover { transform: scale(1.04); border-color: var(--text); }
+    .logo-fallback {
+      width: 82px; height: 82px; border-radius: 50%;
+      border: 2px solid var(--border); background: #000000;
+      margin: 0 auto 10px; display: none;
+      align-items: center; justify-content: center;
+      font-size: 30px; font-weight: 700; color: var(--text);
+    }
     .header-top {
       display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-bottom: 6px;
     }
@@ -232,6 +243,7 @@ class CardapioWebHtmlTemplate {
     .erro-txt { color: var(--red); font-size: 12px; margin-top: 6px; }
     .ok-box { text-align: center; padding: 14px 4px; }
     /*__CSS_CHAT_HIST__*/
+    /*__CSS_MAPA_FRETE__*/
   </style>
 </head>
 <body>
@@ -247,7 +259,8 @@ class CardapioWebHtmlTemplate {
           <span id="btnPerfilTexto">Meu Perfil</span>
         </button>
       </div>
-      <img id="lojaLogo" class="logo" alt="Logo" style="display:none" onclick="abrirLogoFullscreen()" />
+      <img id="lojaLogo" class="logo" alt="" style="display:none" onclick="abrirLogoFullscreen()" onerror="aoFalharLogoLoja()" />
+      <div id="lojaLogoFallback" class="logo-fallback" aria-hidden="true"></div>
       <div id="lojaSegmento" class="segmento">Restaurante</div>
       <div id="lojaNome" class="nome-loja">Carregando catálogo...</div>
       <div class="meta-row" style="flex-direction:column;gap:4px">
@@ -431,6 +444,7 @@ class CardapioWebHtmlTemplate {
         <button type="button" class="btn-sec" style="flex:none;padding:8px 12px;font-size:12px" onclick="usarLocalizacaoCalculoFrete()">📍 Usar minha localização</button>
         <span id="calcFreteGpsStatus" style="font-size:11.5px;color:var(--muted)"></span>
       </div>
+      <!--__HTML_MAPA_FRETE__-->
       <div id="calcFreteResultado" style="display:none;border:1px solid var(--border);border-radius:10px;padding:12px;text-align:center;margin-bottom:10px;background:#0a0a0a"></div>
       <div class="row-btns">
         <button type="button" class="btn-sec" onclick="fecharModalCalcularFrete()">Fechar</button>
@@ -641,10 +655,12 @@ class CardapioWebHtmlTemplate {
       }
       const res = document.getElementById('calcFreteResultado');
       if (res) { res.style.display = 'none'; res.innerHTML = ''; }
+      if (typeof ocultarMapaRotaFrete === 'function') ocultarMapaRotaFrete();
       document.getElementById('modalCalcularFrete').classList.add('aberto');
     }
 
     function fecharModalCalcularFrete() {
+      if (typeof pararAnimacaoRotaFrete === 'function') pararAnimacaoRotaFrete();
       document.getElementById('modalCalcularFrete').classList.remove('aberto');
     }
 
@@ -704,14 +720,19 @@ class CardapioWebHtmlTemplate {
             tipoEntrega: 'entrega',
             latitude: coordsCliente.lat,
             longitude: coordsCliente.lng,
+            incluirRota: true,
           }),
         });
         const data = await resp.json();
         if (!data.sucesso) {
+          if (typeof ocultarMapaRotaFrete === 'function') ocultarMapaRotaFrete();
           resEl.style.display = 'block';
           resEl.style.borderColor = 'var(--red)';
           resEl.innerHTML = `<div style="font-size:12px;color:var(--red)">${escapeHtml(data.mensagem || 'Não foi possível calcular.')}</div>`;
           return;
+        }
+        if (typeof mostrarMapaRotaFrete === 'function') {
+          mostrarMapaRotaFrete(data);
         }
         freteAtual = {
           valor: Number(data.frete || 0),
@@ -724,19 +745,20 @@ class CardapioWebHtmlTemplate {
         renderizarComanda();
 
         const kmTxt = freteAtual.distanciaKm != null ? ` • ${String(freteAtual.distanciaKm).replace('.', ',')} km` : '';
+        const tipoRotaTxt = data.distanciaTipo === 'rota_real' ? ' (rota real)' : (data.distanciaTipo === 'estimada_urbana' ? ' (estimativa urbana)' : '');
         resEl.style.display = 'block';
         if (freteAtual.origem === 'ficha_cliente') {
-          resEl.style.borderColor = 'var(--green)';
-          resEl.innerHTML = `<div style="font-size:16px;font-weight:700;color:var(--green)">${brl(freteAtual.valor)}</div><div style="font-size:11.5px;color:var(--muted);margin-top:3px">Frete fixo da sua ficha na loja</div>`;
+          resEl.style.borderColor = 'var(--border)';
+          resEl.innerHTML = `<div style="font-size:16px;font-weight:700;color:var(--text)">${brl(freteAtual.valor)}</div><div style="font-size:11.5px;color:var(--muted);margin-top:3px">Frete fixo da sua ficha na loja${kmTxt}${tipoRotaTxt}</div>`;
         } else if (freteAtual.origem === 'tabela_km') {
-          resEl.style.borderColor = 'var(--green)';
-          resEl.innerHTML = `<div style="font-size:16px;font-weight:700;color:var(--green)">${freteAtual.valor <= 0 ? 'Frete Grátis' : brl(freteAtual.valor)}</div><div style="font-size:11.5px;color:var(--muted);margin-top:3px">Estimativa pela distância${kmTxt}</div>`;
+          resEl.style.borderColor = 'var(--border)';
+          resEl.innerHTML = `<div style="font-size:16px;font-weight:700;color:var(--text)">${freteAtual.valor <= 0 ? 'Frete Grátis' : brl(freteAtual.valor)}</div><div style="font-size:11.5px;color:var(--muted);margin-top:3px">Estimativa pela distância${kmTxt}${tipoRotaTxt}</div>`;
         } else if (freteAtual.origem === 'fora_da_area') {
           resEl.style.borderColor = 'var(--red)';
-          resEl.innerHTML = `<div style="font-size:14px;font-weight:700;color:var(--red)">Fora da área de entrega</div><div style="font-size:11.5px;color:var(--muted);margin-top:3px">Distância estimada${kmTxt}</div>`;
+          resEl.innerHTML = `<div style="font-size:14px;font-weight:700;color:var(--red)">Fora da área de entrega</div><div style="font-size:11.5px;color:var(--muted);margin-top:3px">Distância estimada${kmTxt}${tipoRotaTxt}</div>`;
         } else {
           resEl.style.borderColor = 'var(--border)';
-          resEl.innerHTML = `<div style="font-size:14px;font-weight:700">A combinar com a loja</div><div style="font-size:11.5px;color:var(--muted);margin-top:3px">Não foi possível estimar automaticamente${kmTxt}.</div>`;
+          resEl.innerHTML = `<div style="font-size:14px;font-weight:700">A combinar com a loja</div><div style="font-size:11.5px;color:var(--muted);margin-top:3px">Não foi possível estimar automaticamente${kmTxt}${tipoRotaTxt}.</div>`;
         }
       } catch (_) {
         resEl.style.display = 'block';
@@ -763,15 +785,41 @@ class CardapioWebHtmlTemplate {
       renderizarComanda();
     }
 
+    function _urlImagemWeb(src, extraQuery) {
+      const s = String(src || '').trim();
+      if (!s) return '';
+      if (/^(https?:|data:image\/)/i.test(s)) return s;
+      return '/api/imagem?caminho=' + encodeURIComponent(s) + (extraQuery || '');
+    }
+
+    function aoFalharLogoLoja() {
+      const img = document.getElementById('lojaLogo');
+      const fb = document.getElementById('lojaLogoFallback');
+      if (img) img.style.display = 'none';
+      if (fb) fb.style.display = 'flex';
+    }
+
     function renderizarCabecalho() {
       const l = catalogo.loja;
       document.title = l.nome + ' • Cardápio';
       document.getElementById('lojaSegmento').textContent = l.segmento || 'Restaurante';
       document.getElementById('lojaNome').textContent = l.nome;
+      const img = document.getElementById('lojaLogo');
+      const fb = document.getElementById('lojaLogoFallback');
+      if (fb) {
+        const inicial = String(l.nome || 'N').trim().charAt(0).toUpperCase() || 'N';
+        fb.textContent = inicial;
+      }
       if (l.logo) {
-        const img = document.getElementById('lojaLogo');
-        img.src = '/api/imagem?caminho=' + encodeURIComponent(l.logo);
-        img.style.display = 'block';
+        const extra = l.id ? '&loja_id=' + encodeURIComponent(l.id) : '';
+        img.onload = () => {
+          img.style.display = 'block';
+          if (fb) fb.style.display = 'none';
+        };
+        img.src = _urlImagemWeb(l.logo, extra);
+      } else {
+        if (img) img.style.display = 'none';
+        if (fb) fb.style.display = 'flex';
       }
       const st = document.getElementById('lojaStatus');
       st.textContent = l.aberta ? 'Aberta' : 'Fechada';
@@ -1385,6 +1433,7 @@ class CardapioWebHtmlTemplate {
     }
 
     /*__JS_CHAT_HIST__*/
+    /*__JS_MAPA_FRETE__*/
 
     document.getElementById('campoBusca').addEventListener('input', renderizarItens);
     document.getElementById('obsGeral').addEventListener('input', renderizarComanda);

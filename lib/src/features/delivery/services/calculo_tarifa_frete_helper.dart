@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:latlong2/latlong.dart';
+import 'package:nous/src/features/busca/services/mapa_geo_service.dart';
 import 'package:nous/src/features/delivery/models/veiculo_motorista.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 
@@ -37,9 +38,40 @@ class CalculoTarifaFreteHelper {
   static double _arredondar2(double valor) =>
       (valor * 100.0).roundToDouble() / 100.0;
 
+  /// Distância geométrica pura em linha reta (uso interno/ordenação rápida).
   static double calcularDistanciaKm(LatLng origem, LatLng destino) {
     final km = _distanciaGeo.as(LengthUnit.Kilometer, origem, destino);
     return km.isFinite && km >= 0 ? km : 0.0;
+  }
+
+  /// Distância urbana estimada em km (linha reta × 1.32) para cálculos
+  /// síncronos imediatos ou fallback quando a rota online estiver indisponível.
+  static double calcularDistanciaEstimadaUrbanaKm(
+    LatLng origem,
+    LatLng destino,
+  ) {
+    final km = calcularDistanciaKm(origem, destino) *
+        MapaGeoService.fatorTortuosidadeUrbana;
+    return km.isFinite && km >= 0 ? km : 0.0;
+  }
+
+  /// Distância real pelas ruas via OSRM com cache SQLite persistente e
+  /// fallback automático para estimativa urbana realista (linha reta × 1.32).
+  static Future<double> calcularDistanciaViariaRealKm(
+    LatLng origem,
+    LatLng destino, {
+    Duration timeout = const Duration(seconds: 5),
+  }) async {
+    final rota = await MapaGeoService.calcularRota(
+      origem: origem,
+      destino: destino,
+      origemLabel: 'Origem',
+      destinoLabel: 'Destino',
+      incluirPassos: false,
+      timeout: timeout,
+    );
+    final km = rota.distanciaMetros / 1000.0;
+    return km.isFinite && km >= 0 ? km : calcularDistanciaEstimadaUrbanaKm(origem, destino);
   }
 
   /// Calcula a média aritmética do valor/km estipulado pelos perfis profissionais

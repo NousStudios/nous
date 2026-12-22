@@ -21,8 +21,17 @@ class MapaRotasCepHelper {
 
   static const Distance _distance = Distance();
 
+  /// Fator realista de tortuosidade urbana aplicado apenas como fallback offline
+  /// quando a rota real pelas ruas (OSRM) estiver indisponível.
+  static const double fatorTortuosidadeUrbana = 1.32;
+
   static double _distanciaMetros(LatLng a, LatLng b) {
     return _distance.as(LengthUnit.Meter, a, b);
+  }
+
+  /// Calcula a distância estimada por vias urbanas em metros (linha reta × 1.32).
+  static double distanciaEstimadaUrbanaMetros(LatLng a, LatLng b) {
+    return _distanciaMetros(a, b) * fatorTortuosidadeUrbana;
   }
 
   /// Consulta dados de endereço e coordenada oficial de um CEP na AwesomeAPI.
@@ -115,32 +124,37 @@ class MapaRotasCepHelper {
     }
   }
 
-  /// Calcula rota entre origem e destino usando OSRM aberto (com passos reais e fallback offline).
+  /// Calcula rota entre origem e destino (com paradas opcionais) usando OSRM aberto.
   static Future<ResultadoRotaMapa> calcularRota({
     required LatLng origem,
     required LatLng destino,
     required String origemLabel,
     required String destinoLabel,
+    List<LatLng> paradas = const [],
+    bool incluirPassos = true,
+    Duration timeout = const Duration(seconds: 10),
   }) async {
+    final todosWaypoints = <LatLng>[origem, ...paradas, destino];
     HttpClient? client;
     try {
-      client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
-      final coords =
-          '${origem.longitude},${origem.latitude};${destino.longitude},${destino.latitude}';
+      client = HttpClient()..connectionTimeout = timeout;
+      final coords = todosWaypoints
+          .map((p) => '${p.longitude},${p.latitude}')
+          .join(';');
       final uri = Uri.https(
         'router.project-osrm.org',
         '/route/v1/driving/$coords',
         {
           'overview': 'full',
           'geometries': 'geojson',
-          'steps': 'true',
+          'steps': incluirPassos ? 'true' : 'false',
         },
       );
-      final req = await client.getUrl(uri);
+      final req = await client.getUrl(uri).timeout(timeout);
       req.headers.set('User-Agent', 'NousSuperApp/1.1');
-      final resp = await req.close();
+      final resp = await req.close().timeout(timeout);
       if (resp.statusCode == HttpStatus.ok) {
-        final body = await utf8.decodeStream(resp);
+        final body = await utf8.decodeStream(resp).timeout(timeout);
         final json = jsonDecode(body) as Map<String, dynamic>;
         final routes = json['routes'] as List<dynamic>? ?? const [];
         if (routes.isNotEmpty) {
@@ -159,9 +173,9 @@ class MapaRotasCepHelper {
 
           final passos = <PassoRotaMapa>[];
           final legs = rota['legs'] as List<dynamic>? ?? const [];
-          if (legs.isNotEmpty) {
+          for (final legRaw in legs) {
             final rawSteps =
-                (legs.first as Map<String, dynamic>)['steps'] as List<dynamic>? ??
+                (legRaw as Map<String, dynamic>)['steps'] as List<dynamic>? ??
                     const [];
             for (final st in rawSteps) {
               final step = st as Map<String, dynamic>;
@@ -193,7 +207,7 @@ class MapaRotasCepHelper {
             return ResultadoRotaMapa(
               pontos: pontos,
               distanciaMetros: (rota['distance'] as num?)?.toDouble() ??
-                  _distanciaMetros(origem, destino),
+                  _distanciaEstimadaSequencial(todosWaypoints),
               duracaoSegundos: (rota['duration'] as num?)?.toDouble() ?? 60.0,
               origemLabel: origemLabel,
               destinoLabel: destinoLabel,
@@ -209,15 +223,23 @@ class MapaRotasCepHelper {
       client?.close(force: true);
     }
 
-    final dist = _distanciaMetros(origem, destino);
+    final dist = _distanciaEstimadaSequencial(todosWaypoints);
     return ResultadoRotaMapa(
-      pontos: [origem, destino],
+      pontos: todosWaypoints,
       distanciaMetros: dist,
       duracaoSegundos: (dist / 8.3).clamp(60.0, 36000.0),
       origemLabel: origemLabel,
       destinoLabel: destinoLabel,
       ehRotaRealOnline: false,
     );
+  }
+
+  static double _distanciaEstimadaSequencial(List<LatLng> pontos) {
+    var total = 0.0;
+    for (var i = 1; i < pontos.length; i++) {
+      total += distanciaEstimadaUrbanaMetros(pontos[i - 1], pontos[i]);
+    }
+    return total;
   }
 
   static String _traduzirManobraOsrm(

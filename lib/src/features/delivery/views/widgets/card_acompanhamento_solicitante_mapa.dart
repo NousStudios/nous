@@ -286,7 +286,7 @@ class _CardAcompanhamentoSolicitanteMapaState
       final LatLng? coordMot = info.coord as LatLng?;
       tipoV = info.tipoVeiculo as TipoVeiculo?;
       if (coordMot != null) {
-        distKm = CalculoTarifaFreteHelper.calcularDistanciaKm(
+        distKm = CalculoTarifaFreteHelper.calcularDistanciaEstimadaUrbanaKm(
           coordMot,
           LatLng(corrida.origemLat!, corrida.origemLng!),
         );

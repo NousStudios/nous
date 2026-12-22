@@ -246,6 +246,7 @@ class BuscaMapaRotasHelper {
     c.navegandoAoVivo = false;
     c.modoEspelhadoRemoto = false;
     c.rotaAtual = null;
+    c.paradasRota = [];
     c.destinoRota = null;
     c.destinoRotaLabel = '';
     if (estavaNavegando) {
@@ -273,11 +274,17 @@ class BuscaMapaRotasHelper {
     c.calculandoRota = true;
     notificar();
 
+    final coordsParadas = c.paradasRota
+        .where((p) => p.coordenada != null)
+        .map((p) => p.coordenada!)
+        .toList();
+
     final rota = await MapaGeoService.calcularRota(
       origem: origem,
       destino: destino,
       origemLabel: c.origemRotaLabel,
       destinoLabel: destinoLabel,
+      paradas: coordsParadas,
     );
     if (estaDisposto()) return;
     c.rotaAtual = rota;
@@ -304,6 +311,7 @@ class BuscaMapaRotasHelper {
     final tmpLabel = c.origemRotaLabel;
     c.origemRota = c.destinoRota;
     c.origemRotaLabel = c.destinoRotaLabel;
+    c.paradasRota = c.paradasRota.reversed.toList();
     await tracarRotaPara(
       c,
       destino: tmpCoord,
@@ -311,6 +319,177 @@ class BuscaMapaRotasHelper {
       estaDisposto: estaDisposto,
       notificar: notificar,
     );
+  }
+
+  static Future<void> definirOrigemRota(
+    BuscaMapaController c, {
+    required LatLng coordenada,
+    required String label,
+    bool recalcular = true,
+    required bool Function() estaDisposto,
+    required VoidCallback notificar,
+  }) async {
+    c.origemRota = coordenada;
+    c.origemRotaLabel = label;
+    if (recalcular && c.destinoRota != null) {
+      await tracarRotaPara(
+        c,
+        destino: c.destinoRota!,
+        destinoLabel: c.destinoRotaLabel,
+        estaDisposto: estaDisposto,
+        notificar: notificar,
+      );
+      return;
+    }
+    _moverCameraSuave(c, coordenada, 16.0, estaDisposto: estaDisposto);
+    notificar();
+  }
+
+  static Future<void> usarMinhaLocalizacaoNaOrigem(
+    BuscaMapaController c, {
+    required bool Function() estaDisposto,
+    required VoidCallback notificar,
+  }) async {
+    final coord = c.posicaoUsuario ?? c.centroReferencia;
+    final label =
+        c.posicaoUsuario != null ? 'Seu local' : c.enderecoUsuarioResumo;
+    await definirOrigemRota(
+      c,
+      coordenada: coord,
+      label: label,
+      estaDisposto: estaDisposto,
+      notificar: notificar,
+    );
+  }
+
+  static void adicionarParada(
+    BuscaMapaController c, {
+    required VoidCallback notificar,
+  }) {
+    if (c.paradasRota.length >= 8) return;
+    final id = 'par_${DateTime.now().microsecondsSinceEpoch}';
+    c.paradasRota = [...c.paradasRota, ParadaRotaMapa(id: id)];
+    notificar();
+  }
+
+  static Future<void> atualizarParada(
+    BuscaMapaController c,
+    int index, {
+    required LatLng coordenada,
+    required String label,
+    required bool Function() estaDisposto,
+    required VoidCallback notificar,
+  }) async {
+    if (index < 0 || index >= c.paradasRota.length) return;
+    final novaLista = List<ParadaRotaMapa>.from(c.paradasRota);
+    novaLista[index] = novaLista[index].copyWith(
+      coordenada: coordenada,
+      label: label,
+    );
+    c.paradasRota = novaLista;
+    if (c.destinoRota != null) {
+      await tracarRotaPara(
+        c,
+        destino: c.destinoRota!,
+        destinoLabel: c.destinoRotaLabel,
+        estaDisposto: estaDisposto,
+        notificar: notificar,
+      );
+      return;
+    }
+    _moverCameraSuave(c, coordenada, 16.0, estaDisposto: estaDisposto);
+    notificar();
+  }
+
+  static Future<void> removerParada(
+    BuscaMapaController c,
+    int index, {
+    required bool Function() estaDisposto,
+    required VoidCallback notificar,
+  }) async {
+    if (index < 0 || index >= c.paradasRota.length) return;
+    final tinhaCoord = c.paradasRota[index].coordenada != null;
+    final novaLista = List<ParadaRotaMapa>.from(c.paradasRota)..removeAt(index);
+    c.paradasRota = novaLista;
+    if (tinhaCoord && c.destinoRota != null) {
+      await tracarRotaPara(
+        c,
+        destino: c.destinoRota!,
+        destinoLabel: c.destinoRotaLabel,
+        estaDisposto: estaDisposto,
+        notificar: notificar,
+      );
+      return;
+    }
+    notificar();
+  }
+
+  /// Reordena a lista unificada `[origem, ...paradas, destino]` ao segurar e
+  /// arrastar qualquer campo de rota no painel, recalculando o trajeto.
+  static Future<void> reordenarPontosRota(
+    BuscaMapaController c,
+    int oldIndex,
+    int newIndex, {
+    required bool Function() estaDisposto,
+    required VoidCallback notificar,
+  }) async {
+    final itens = <ParadaRotaMapa>[
+      ParadaRotaMapa(
+        id: '_origem_',
+        coordenada: c.origemRota,
+        label: c.origemRotaLabel,
+      ),
+      ...c.paradasRota,
+      ParadaRotaMapa(
+        id: '_destino_',
+        coordenada: c.destinoRota,
+        label: c.destinoRotaLabel,
+      ),
+    ];
+    if (oldIndex < 0 || oldIndex >= itens.length) return;
+    final alvo = newIndex;
+    if (alvo < 0 || alvo >= itens.length || alvo == oldIndex) return;
+
+    final movido = itens.removeAt(oldIndex);
+    itens.insert(alvo, movido);
+
+    final novaOrigem = itens.first;
+    final novoDestino = itens.last;
+    final novasParadas = itens
+        .sublist(1, itens.length - 1)
+        .asMap()
+        .entries
+        .map((e) {
+          final p = e.value;
+          final id = (p.id == '_origem_' || p.id == '_destino_')
+              ? 'par_${DateTime.now().microsecondsSinceEpoch}_${e.key}'
+              : p.id;
+          return ParadaRotaMapa(
+            id: id,
+            coordenada: p.coordenada,
+            label: p.label,
+          );
+        })
+        .toList();
+
+    c.origemRota = novaOrigem.coordenada;
+    c.origemRotaLabel = novaOrigem.label.isNotEmpty ? novaOrigem.label : 'Seu local';
+    c.paradasRota = novasParadas;
+    c.destinoRota = novoDestino.coordenada;
+    c.destinoRotaLabel = novoDestino.label;
+
+    if (c.origemRota != null && c.destinoRota != null) {
+      await tracarRotaPara(
+        c,
+        destino: c.destinoRota!,
+        destinoLabel: c.destinoRotaLabel,
+        estaDisposto: estaDisposto,
+        notificar: notificar,
+      );
+      return;
+    }
+    c.rotaAtual = null;
+    notificar();
   }
 
   static Future<void> criarProjeto(

@@ -17,8 +17,19 @@ class MapaGeoService {
   static const LatLng coordenadaPadraoBrasil = LatLng(-23.55052, -46.633308);
   static const Distance _distance = Distance();
 
+  /// Fator urbano realista (linha reta × 1.32) usado apenas como fallback
+  /// offline quando a rota real pelas ruas (OSRM) não estiver disponível.
+  static const double fatorTortuosidadeUrbana =
+      MapaRotasCepHelper.fatorTortuosidadeUrbana;
+
   static double distanciaMetros(LatLng a, LatLng b) {
     return _distance.as(LengthUnit.Meter, a, b);
+  }
+
+  /// Distância estimada em km por vias urbanas (linha reta × 1.32) para
+  /// cálculos síncronos imediatos ou fallback offline.
+  static double distanciaEstimadaUrbanaKm(LatLng a, LatLng b) {
+    return MapaRotasCepHelper.distanciaEstimadaUrbanaMetros(a, b) / 1000.0;
   }
 
   static String formatarDistancia(double metros) {
@@ -233,18 +244,59 @@ class MapaGeoService {
     );
   }
 
-  /// Calcula rota entre origem e destino usando OSRM aberto (com passos reais e fallback offline).
+  /// Calcula rota entre origem e destino (com paradas opcionais) usando OSRM
+  /// aberto com cache SQLite persistente e fallback offline realista (fator urbano).
   static Future<ResultadoRotaMapa> calcularRota({
     required LatLng origem,
     required LatLng destino,
     required String origemLabel,
     required String destinoLabel,
-  }) {
-    return MapaRotasCepHelper.calcularRota(
+    List<LatLng> paradas = const [],
+    bool incluirPassos = true,
+    bool usarCache = true,
+    Duration timeout = const Duration(seconds: 10),
+  }) async {
+    final podeUsarCache = usarCache && paradas.isEmpty;
+    // Rotas com passos detalhados (navegação curva-a-curva) vão ao OSRM para manter
+    // instruções completas; rotas de frete/distância reaproveitam o cache SQLite.
+    if (podeUsarCache && !incluirPassos) {
+      final cached = await MapaGeocacheSqliteHelper.obterRota(
+        origem: origem,
+        destino: destino,
+        origemLabel: origemLabel,
+        destinoLabel: destinoLabel,
+      );
+      if (cached != null) return cached;
+    }
+
+    final rota = await MapaRotasCepHelper.calcularRota(
       origem: origem,
       destino: destino,
       origemLabel: origemLabel,
       destinoLabel: destinoLabel,
+      paradas: paradas,
+      incluirPassos: incluirPassos,
+      timeout: timeout,
     );
+
+    if (podeUsarCache && rota.ehRotaRealOnline) {
+      await MapaGeocacheSqliteHelper.salvarRota(
+        origem: origem,
+        destino: destino,
+        rota: rota,
+      );
+    }
+
+    if (!rota.ehRotaRealOnline && podeUsarCache) {
+      final cachedFallback = await MapaGeocacheSqliteHelper.obterRota(
+        origem: origem,
+        destino: destino,
+        origemLabel: origemLabel,
+        destinoLabel: destinoLabel,
+      );
+      if (cachedFallback != null) return cachedFallback;
+    }
+
+    return rota;
   }
 }
