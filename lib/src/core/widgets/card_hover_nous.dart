@@ -1,6 +1,64 @@
 import 'package:flutter/material.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 
+/// Notificação interna usada para avisar um [CardHoverNous] / [LinhaHoverNous]
+/// pai quando o mouse está sobre um subitem ou botão clicável filho.
+/// Assim o hover do container pai só acende quando o mouse está sobre o
+/// container em si e nenhum subitem interno.
+class _NotificacaoHoverFilho extends Notification {
+  final bool entrando;
+
+  const _NotificacaoHoverFilho({required this.entrando});
+}
+
+/// Envolve qualquer botão ou controle interativo interno (ex.: `OutlinedButton`,
+/// `TextButton`, `ElevatedButton`, `Checkbox`, cards internos) para suprimir o
+/// hover do container [CardHoverNous] pai enquanto o mouse estiver sobre ele.
+class ZonaBloqueioHoverPai extends StatefulWidget {
+  final Widget child;
+
+  const ZonaBloqueioHoverPai({
+    super.key,
+    required this.child,
+  });
+
+  @override
+  State<ZonaBloqueioHoverPai> createState() => _ZonaBloqueioHoverPaiState();
+}
+
+class _ZonaBloqueioHoverPaiState extends State<ZonaBloqueioHoverPai> {
+  bool _dentro = false;
+
+  void _atualizar(bool entrando) {
+    if (_dentro == entrando) return;
+    _dentro = entrando;
+    _NotificacaoHoverFilho(entrando: entrando).dispatch(context);
+  }
+
+  @override
+  void dispose() {
+    if (_dentro) {
+      // Se o filho for desmontado com o mouse dentro, libera o contador do pai.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          const _NotificacaoHoverFilho(entrando: false).dispatch(context);
+        }
+      });
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      opaque: false,
+      onEnter: (_) => _atualizar(true),
+      onExit: (_) => _atualizar(false),
+      child: widget.child,
+    );
+  }
+}
+
 /// Container/Card padrão do Nous com efeito hover unificado.
 ///
 /// Segue estritamente o Design System:
@@ -12,7 +70,9 @@ import 'package:nous/src/core/theme/theme_controller.dart';
 ///   `cardBackgroundColor` quando externo para evitar flash visual).
 /// - Borda: `theme.borderColor.withValues(alpha: 0.6)` em repouso e
 ///   `theme.textColor` no hover, mantendo espessura fixa `1.0`.
-/// - O efeito hover só ativa quando [onTap] é informado.
+/// - O efeito hover só ativa quando [onTap] é informado e nenhum filho
+///   interativo ([CardHoverNous], [LinhaHoverNous] ou [ZonaBloqueioHoverPai])
+///   estiver com o mouse em cima.
 class CardHoverNous extends StatefulWidget {
   final AppTheme theme;
   final Widget child;
@@ -43,12 +103,32 @@ class CardHoverNous extends StatefulWidget {
 
 class _CardHoverNousState extends State<CardHoverNous> {
   bool _hover = false;
+  int _filhosComHover = 0;
+
+  void _definirHoverProprio(bool valor) {
+    if (_hover == valor) return;
+    setState(() => _hover = valor);
+    if (widget.onTap != null) {
+      _NotificacaoHoverFilho(entrando: valor).dispatch(context);
+    }
+  }
+
+  bool _aoNotificarFilho(_NotificacaoHoverFilho n) {
+    final novo = n.entrando
+        ? _filhosComHover + 1
+        : (_filhosComHover > 0 ? _filhosComHover - 1 : 0);
+    if (novo != _filhosComHover) {
+      setState(() => _filhosComHover = novo);
+    }
+    // Permite que pais mais acima na árvore também saibam que há um subitem ativo.
+    return false;
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = widget.theme;
     final clicavel = widget.onTap != null;
-    final hoverAtivo = clicavel && _hover;
+    final hoverAtivo = clicavel && _hover && _filhosComHover == 0;
     final ativo = hoverAtivo || widget.selecionado;
 
     final corBase = widget.destaqueInterno
@@ -64,21 +144,24 @@ class _CardHoverNousState extends State<CardHoverNous> {
         ? theme.textColor
         : theme.borderColor.withValues(alpha: 0.6);
 
-    final conteudo = AnimatedContainer(
-      duration: const Duration(milliseconds: 140),
-      curve: Curves.easeOut,
-      width: widget.width,
-      height: widget.height,
-      padding: widget.padding,
-      decoration: BoxDecoration(
-        color: ativo ? corHover : corBase,
-        borderRadius: BorderRadius.circular(widget.borderRadius),
-        border: Border.all(
-          color: corBorda,
-          width: widget.selecionado ? 1.6 : 1.0,
+    final conteudo = NotificationListener<_NotificacaoHoverFilho>(
+      onNotification: _aoNotificarFilho,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 140),
+        curve: Curves.easeOut,
+        width: widget.width,
+        height: widget.height,
+        padding: widget.padding,
+        decoration: BoxDecoration(
+          color: ativo ? corHover : corBase,
+          borderRadius: BorderRadius.circular(widget.borderRadius),
+          border: Border.all(
+            color: corBorda,
+            width: widget.selecionado ? 1.6 : 1.0,
+          ),
         ),
+        child: widget.child,
       ),
-      child: widget.child,
     );
 
     if (!clicavel) {
@@ -86,13 +169,11 @@ class _CardHoverNousState extends State<CardHoverNous> {
     }
 
     return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) {
-        if (!_hover) setState(() => _hover = true);
-      },
-      onExit: (_) {
-        if (_hover) setState(() => _hover = false);
-      },
+      cursor: _filhosComHover == 0
+          ? SystemMouseCursors.click
+          : SystemMouseCursors.basic,
+      onEnter: (_) => _definirHoverProprio(true),
+      onExit: (_) => _definirHoverProprio(false),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: widget.onTap,
@@ -120,24 +201,44 @@ class LinhaHoverNous extends StatefulWidget {
 
 class _LinhaHoverNousState extends State<LinhaHoverNous> {
   bool _hover = false;
+  int _filhosComHover = 0;
+
+  void _definirHoverProprio(bool valor) {
+    if (_hover == valor) return;
+    setState(() => _hover = valor);
+    if (widget.onTap != null) {
+      _NotificacaoHoverFilho(entrando: valor).dispatch(context);
+    }
+  }
+
+  bool _aoNotificarFilho(_NotificacaoHoverFilho n) {
+    final novo = n.entrando
+        ? _filhosComHover + 1
+        : (_filhosComHover > 0 ? _filhosComHover - 1 : 0);
+    if (novo != _filhosComHover) {
+      setState(() => _filhosComHover = novo);
+    }
+    return false;
+  }
 
   @override
   Widget build(BuildContext context) {
     final clicavel = widget.onTap != null;
-    final child = widget.builder(clicavel && _hover);
+    final child = NotificationListener<_NotificacaoHoverFilho>(
+      onNotification: _aoNotificarFilho,
+      child: widget.builder(clicavel && _hover && _filhosComHover == 0),
+    );
 
     if (!clicavel) {
       return child;
     }
 
     return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) {
-        if (!_hover) setState(() => _hover = true);
-      },
-      onExit: (_) {
-        if (_hover) setState(() => _hover = false);
-      },
+      cursor: _filhosComHover == 0
+          ? SystemMouseCursors.click
+          : SystemMouseCursors.basic,
+      onEnter: (_) => _definirHoverProprio(true),
+      onExit: (_) => _definirHoverProprio(false),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: widget.onTap,

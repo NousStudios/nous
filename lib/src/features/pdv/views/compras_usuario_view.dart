@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
+import 'package:nous/src/core/widgets/card_hover_nous.dart';
 import 'package:nous/src/core/widgets/custom_app_bar.dart';
 import 'package:nous/src/core/widgets/dialog_padrao_nous.dart';
 import 'package:nous/src/core/widgets/floating_bottom_nav_bar.dart';
@@ -8,6 +9,7 @@ import 'package:nous/src/core/widgets/themed_text_field.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
 import 'package:nous/src/features/banco/services/carteira_ledger_service.dart';
 import 'package:nous/src/features/banco/services/dinheiro_centavos_helper.dart';
+import 'package:nous/src/features/banco/views/banco_digital_view.dart';
 import 'package:nous/src/features/busca/controllers/helpers/busca_mapa_modelos.dart';
 import 'package:nous/src/features/busca/views/busca_mapa_view.dart';
 import 'package:nous/src/features/busca/views/dialogs/dialog_comentarios_produto.dart';
@@ -18,7 +20,9 @@ import 'package:nous/src/features/compras/services/carrinho_compras_service.dart
 import 'package:nous/src/features/compras/services/checkout_unificado_service.dart';
 import 'package:nous/src/features/compras/services/cupons_service.dart';
 import 'package:nous/src/features/compras/services/selecao_carrinho_helper.dart';
-import 'package:nous/src/features/compras/views/dialogs/dialog_checkout_unificado.dart';
+import 'package:nous/src/features/compras/views/carrinho_completo_view.dart';
+import 'package:nous/src/features/compras/views/checkout_fluxo_view.dart';
+import 'package:nous/src/features/compras/views/historico_compras_completo_view.dart';
 import 'package:nous/src/features/pdv/models/configuracoes_impressora.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
@@ -335,16 +339,24 @@ class _ComprasUsuarioViewState extends State<ComprasUsuarioView> {
       descontoGlobalCentavos: _descontoGlobalCentavos,
     );
 
-    final resultado = await showDialog<ResultadoCheckoutUnificado>(
-      context: context,
-      builder: (_) => DialogCheckoutUnificado(
-        theme: theme,
-        cpfComprador: cpf,
-        grupos: grupos,
-        resumo: resumo,
-        saldoCarteiraCentavos: _saldoBrlCentavos,
-        cupomGlobalCodigo: _cupomGlobalAplicado,
-        pdv: pdv,
+    final resultado = await Navigator.of(context).push<ResultadoCheckoutUnificado>(
+      PageRouteBuilder<ResultadoCheckoutUnificado>(
+        transitionDuration: const Duration(milliseconds: 280),
+        pageBuilder: (_, _, _) => CheckoutFluxoView(
+          cpfComprador: cpf,
+          grupos: grupos,
+          resumo: resumo,
+          saldoCarteiraCentavos: _saldoBrlCentavos,
+          cupomGlobalCodigo: _cupomGlobalAplicado,
+          pdv: pdv,
+        ),
+        transitionsBuilder: (_, anim, _, child) => SlideTransition(
+          position: Tween<Offset>(
+            begin: const Offset(1.0, 0.0),
+            end: Offset.zero,
+          ).animate(CurvedAnimation(parent: anim, curve: Curves.easeOutCubic)),
+          child: child,
+        ),
       ),
     );
 
@@ -587,25 +599,17 @@ class _ComprasUsuarioViewState extends State<ComprasUsuarioView> {
     required String titulo,
     required IconData icone,
     required Widget child,
+    VoidCallback? onTap,
   }) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: theme.cardBackgroundColor,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: theme.borderColor.withValues(alpha: 0.65),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(icone, size: 18, color: theme.textColor),
-              const SizedBox(width: 8),
-              Text(
+    final conteudo = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(icone, size: 18, color: theme.textColor),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
                 titulo,
                 style: theme.getTextStyle(
                   fontSize: 15,
@@ -613,11 +617,28 @@ class _ComprasUsuarioViewState extends State<ComprasUsuarioView> {
                   color: theme.textColor,
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          child,
-        ],
+            ),
+            if (onTap != null)
+              Icon(
+                Icons.chevron_right_rounded,
+                size: 19,
+                color: theme.secondaryTextColor,
+              ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        child,
+      ],
+    );
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: CardHoverNous(
+        theme: theme,
+        borderRadius: 16,
+        padding: const EdgeInsets.all(14),
+        onTap: onTap,
+        child: conteudo,
       ),
     );
   }
@@ -661,6 +682,13 @@ class _ComprasUsuarioViewState extends State<ComprasUsuarioView> {
                                 theme: theme,
                                 titulo: 'Carteira',
                                 icone: Icons.account_balance_wallet_outlined,
+                                onTap: () {
+                                  Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder: (_) => const BancoDigitalView(),
+                                    ),
+                                  );
+                                },
                                 child: SecaoCarteiraCarcacaWidget(
                                   theme: theme,
                                   saldoBrlCentavos: _saldoBrlCentavos,
@@ -670,6 +698,15 @@ class _ComprasUsuarioViewState extends State<ComprasUsuarioView> {
                                 theme: theme,
                                 titulo: 'Carrinho',
                                 icone: Icons.shopping_cart_outlined,
+                                onTap: () async {
+                                  await Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder: (_) =>
+                                          const CarrinhoCompletoView(),
+                                    ),
+                                  );
+                                  if (mounted) _carregarDados();
+                                },
                                 child: SecaoCarrinhoComprasWidget(
                                   theme: theme,
                                   carrinhos: _carrinhos,
@@ -751,6 +788,17 @@ class _ComprasUsuarioViewState extends State<ComprasUsuarioView> {
                                 theme: theme,
                                 titulo: 'Histórico de Compras',
                                 icone: Icons.history_rounded,
+                                onTap: () {
+                                  Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder: (_) =>
+                                          HistoricoComprasCompletoView(
+                                        onAbrirDetalhes: (reg) =>
+                                            _mostrarDetalhesCompra(reg, theme),
+                                      ),
+                                    ),
+                                  );
+                                },
                                 child: SecaoHistoricoComprasWidget(
                                   theme: theme,
                                   modoVisitante: auth.modoVisitante,

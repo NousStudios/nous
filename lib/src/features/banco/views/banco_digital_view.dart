@@ -3,18 +3,33 @@ import 'package:provider/provider.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/core/widgets/card_hover_nous.dart';
 import 'package:nous/src/core/widgets/custom_app_bar.dart';
-import 'package:nous/src/core/widgets/dialog_padrao_nous.dart';
 import 'package:nous/src/core/widgets/estado_vazio_container.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
 import 'package:nous/src/features/banco/models/lancamento_carteira.dart';
+import 'package:nous/src/features/banco/services/banco_moedas_service.dart';
 import 'package:nous/src/features/banco/services/carteira_ledger_service.dart';
 import 'package:nous/src/features/banco/services/dinheiro_centavos_helper.dart';
+import 'package:nous/src/features/banco/views/banco_caixinhas_view.dart';
+import 'package:nous/src/features/banco/views/banco_cartao_credito_view.dart';
+import 'package:nous/src/features/banco/views/banco_cartoes_view.dart';
+import 'package:nous/src/features/banco/views/banco_cobrar_view.dart';
+import 'package:nous/src/features/banco/views/banco_configuracoes_conta_view.dart';
+import 'package:nous/src/features/banco/views/banco_conta_moeda_view.dart';
+import 'package:nous/src/features/banco/views/banco_credito_view.dart';
+import 'package:nous/src/features/banco/views/banco_depositar_view.dart';
+import 'package:nous/src/features/banco/views/banco_hub_contas_view.dart';
+import 'package:nous/src/features/banco/views/banco_moedas_view.dart';
+import 'package:nous/src/features/banco/views/banco_pagar_view.dart';
+import 'package:nous/src/features/banco/views/banco_pix_view.dart';
+import 'package:nous/src/features/banco/views/banco_recarga_view.dart';
+import 'package:nous/src/features/banco/views/banco_transferencia_view.dart';
 import 'package:nous/src/features/banco/views/widgets/banco_acoes_rapidas_widget.dart';
+import 'package:nous/src/features/banco/views/widgets/banco_extrato_item_widget.dart';
+import 'package:nous/src/features/banco/views/widgets/dialog_confirmacao_previo_banco.dart';
+import 'package:nous/src/features/pdv/services/imagem_service.dart';
 
-/// Carcaça visual completa do Banco Digital Nous (clareza estilo Nubank)
+/// Hub oficial da Carteira e Banco Digital Nous (clareza estilo Nubank)
 /// seguindo integralmente o Design System do Nous.
-/// Exibe o saldo real do ledger local (Sandbox) e prepara a experiência
-/// para a ativação futura do Servidor Mãe + parceiro bancário regulado (BaaS).
 class BancoDigitalView extends StatefulWidget {
   final String moedaInicial;
 
@@ -34,86 +49,32 @@ class _BancoDigitalViewState extends State<BancoDigitalView> {
   List<LancamentoCarteira> _extrato = const [];
   bool _carregando = true;
 
-  static const _acoesRapidas = <AcaoBancoItem>[
-    AcaoBancoItem(
-      titulo: 'Área Pix',
-      icone: Icons.pix_rounded,
-      descricao:
-          'Envie, receba e pague por QR Code ou copia e cola com transparência total.',
-      detalhesFuturo:
-          'Será ativada com o Servidor Mãe integrado a uma instituição de pagamento autorizada pelo Banco Central (BaaS).',
-    ),
-    AcaoBancoItem(
-      titulo: 'Pagar',
-      icone: Icons.qr_code_scanner_rounded,
-      descricao:
-          'Pague boletos, contas de consumo e pedidos de lojas Nous diretamente da sua carteira.',
-      detalhesFuturo:
-          'O pagamento entre lojas e usuários já possui fundação em centavos inteiros e chave de idempotência no ledger local.',
-    ),
-    AcaoBancoItem(
-      titulo: 'Transferir',
-      icone: Icons.swap_horiz_rounded,
-      descricao:
-          'Transfira valores para outro CPF ou loja da rede Nous sem tarifas escondidas.',
-      detalhesFuturo:
-          'Exigirá confirmação forte (biometria/PIN) e assinatura digital Ed25519 no Servidor Mãe.',
-    ),
-    AcaoBancoItem(
-      titulo: 'Depositar',
-      icone: Icons.arrow_downward_rounded,
-      descricao:
-          'Adicione saldo na sua carteira via Pix ou boleto para comprar em qualquer loja.',
-      detalhesFuturo:
-          'No modo real, todo depósito gera automaticamente um lançamento imutável no razão contábil.',
-    ),
-    AcaoBancoItem(
-      titulo: 'Cobrar',
-      icone: Icons.request_quote_outlined,
-      descricao:
-          'Gere um link ou QR Code rápido para cobrar serviços, entregas ou rachas entre amigos.',
-      detalhesFuturo:
-          'Integrará direto com o PDV, Fretes e Mensageria do Nous.',
-    ),
-    AcaoBancoItem(
-      titulo: 'Caixinhas',
-      icone: Icons.savings_outlined,
-      badge: 'Em breve',
-      descricao:
-          'Separe dinheiro por objetivo (reserva de emergência, reforma, estudos ou fundo coletivo).',
-      detalhesFuturo:
-          'Permitirá também metas compartilhadas com transparência radical na Ágora.',
-    ),
-    AcaoBancoItem(
-      titulo: 'Crédito',
-      icone: Icons.volunteer_activism_outlined,
-      descricao:
-          'Acesso a crédito solidário com regras transparentes e sem juros abusivos.',
-      detalhesFuturo:
-          'Será deliberado coletivamente e auditável, longe da especulação financeira tradicional.',
-    ),
-    AcaoBancoItem(
-      titulo: 'Recarga',
-      icone: Icons.phone_android_rounded,
-      descricao:
-          'Recarregue seu celular ou bilhete de transporte diretamente pelo saldo.',
-      detalhesFuturo:
-          'Depende da integração do Servidor Mãe com convênios e parceiros regulados.',
-    ),
-  ];
-
   @override
   void initState() {
     super.initState();
     _moedaAtiva = widget.moedaInicial;
+    BancoMoedasService.garantirCarregado();
+    BancoMoedasService.moedasNotifier.addListener(_aoAtualizarMoedas);
     CarteiraLedgerService.versaoCarteiraNotifier.addListener(_carregarDados);
     WidgetsBinding.instance.addPostFrameCallback((_) => _carregarDados());
   }
 
   @override
   void dispose() {
+    BancoMoedasService.moedasNotifier.removeListener(_aoAtualizarMoedas);
     CarteiraLedgerService.versaoCarteiraNotifier.removeListener(_carregarDados);
     super.dispose();
+  }
+
+  void _aoAtualizarMoedas() {
+    if (!mounted) return;
+    final ativas = BancoMoedasService.moedasAtivas;
+    if (!ativas.any((m) => m.codigo == _moedaAtiva)) {
+      _moedaAtiva = 'BRL';
+      _carregarDados();
+    } else {
+      setState(() {});
+    }
   }
 
   Future<void> _carregarDados() async {
@@ -145,128 +106,19 @@ class _BancoDigitalViewState extends State<BancoDigitalView> {
     });
   }
 
-  String _simboloMoeda(String moeda) {
-    switch (moeda) {
-      case 'USD':
-        return '\$ ';
-      case 'EUR':
-        return '€ ';
-      default:
-        return 'R\$ ';
-    }
-  }
-
-  String _formatarValor(int centavos) {
-    if (_ocultarValores) return '••••••';
-    final numFmt = DinheiroCentavosHelper.formatarBrl(
-      centavos,
-      incluirSimbolo: false,
-    );
-    return '${_simboloMoeda(_moedaAtiva)}$numFmt';
-  }
-
-  void _abrirDetalheRecurso(AppTheme theme, AcaoBancoItem item) {
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => DialogPadraoNous(
-        theme: theme,
-        maxWidth: 440,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(
-                    color: theme.backgroundColor.withValues(alpha: 0.6),
-                    shape: BoxShape.circle,
-                    border: Border.all(color: theme.borderColor),
-                  ),
-                  child: Icon(item.icone, size: 22, color: theme.textColor),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    item.titulo,
-                    style: theme.getTextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: theme.textColor,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Text(
-              item.descricao,
-              style: theme.getTextStyle(
-                fontSize: 13,
-                color: theme.textColor,
-              ),
-            ),
-            const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: theme.backgroundColor.withValues(alpha: 0.4),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: theme.borderColor.withValues(alpha: 0.6),
-                ),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(
-                    Icons.info_outline_rounded,
-                    size: 16,
-                    color: theme.secondaryTextColor,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Prévia visual (Pré-Servidor Mãe): ${item.detalhesFuturo}',
-                      style: theme.getTextStyle(
-                        fontSize: 11.5,
-                        color: theme.secondaryTextColor,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 14),
-            Align(
-              alignment: Alignment.centerRight,
-              child: ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: theme.buttonColor,
-                  foregroundColor: theme.buttonTextColor,
-                ),
-                onPressed: () => Navigator.of(ctx).pop(),
-                child: Text(
-                  'Entendi',
-                  style: theme.getTextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: theme.buttonTextColor,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+  void _abrir(Widget tela) {
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => tela));
   }
 
   Widget _chipMoeda(AppTheme theme, String codigo, String rotulo) {
     final ativo = _moedaAtiva == codigo;
-    return Expanded(
-      child: InkWell(
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: CardHoverNous(
+        theme: theme,
+        selecionado: ativo,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+        borderRadius: 10,
         onTap: () {
           setState(() {
             _moedaAtiva = codigo;
@@ -274,40 +126,75 @@ class _BancoDigitalViewState extends State<BancoDigitalView> {
           });
           _carregarDados();
         },
-        borderRadius: BorderRadius.circular(10),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          decoration: BoxDecoration(
-            color: ativo
-                ? theme.buttonColor
-                : theme.backgroundColor.withValues(alpha: 0.4),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: ativo
-                  ? theme.buttonColor
-                  : theme.borderColor.withValues(alpha: 0.6),
-            ),
-          ),
-          child: Text(
-            rotulo,
-            textAlign: TextAlign.center,
-            style: theme.getTextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.bold,
-              color: ativo ? theme.buttonTextColor : theme.secondaryTextColor,
-            ),
+        child: Text(
+          rotulo,
+          textAlign: TextAlign.center,
+          style: theme.getTextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.bold,
+            color: ativo ? theme.textColor : theme.secondaryTextColor,
           ),
         ),
       ),
     );
   }
 
-  String _formatarData(DateTime dt) {
-    final d = dt.day.toString().padLeft(2, '0');
-    final m = dt.month.toString().padLeft(2, '0');
-    final h = dt.hour.toString().padLeft(2, '0');
-    final min = dt.minute.toString().padLeft(2, '0');
-    return '$d/$m/${dt.year} • $h:$min';
+  Widget _cardAcompanhe(
+    AppTheme theme, {
+    required IconData icone,
+    required String titulo,
+    required String subtitulo,
+    required VoidCallback onTap,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: CardHoverNous(
+        theme: theme,
+        padding: const EdgeInsets.all(14),
+        onTap: onTap,
+        child: Row(
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: theme.backgroundColor.withValues(alpha: 0.6),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icone, size: 19, color: theme.textColor),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    titulo,
+                    style: theme.getTextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.bold,
+                      color: theme.textColor,
+                    ),
+                  ),
+                  Text(
+                    subtitulo,
+                    style: theme.getTextStyle(
+                      fontSize: 11.5,
+                      color: theme.secondaryTextColor,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(
+              Icons.chevron_right_rounded,
+              size: 19,
+              color: theme.secondaryTextColor,
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
@@ -315,6 +202,49 @@ class _BancoDigitalViewState extends State<BancoDigitalView> {
     final auth = context.watch<AuthProvider>();
     final nomeUsuario = auth.contaAtual?.nome ?? 'Cidadão Nous';
     final primeiroNome = nomeUsuario.trim().split(' ').first;
+
+    final acoesRapidas = <AcaoBancoItem>[
+      AcaoBancoItem(
+        titulo: 'Área Pix',
+        icone: Icons.pix_rounded,
+        onTap: () => _abrir(const BancoPixView()),
+      ),
+      AcaoBancoItem(
+        titulo: 'Pagar',
+        icone: Icons.qr_code_scanner_rounded,
+        onTap: () => _abrir(const BancoPagarView()),
+      ),
+      AcaoBancoItem(
+        titulo: 'Transferir',
+        icone: Icons.swap_horiz_rounded,
+        onTap: () => _abrir(BancoTransferenciaView(moedaInicial: _moedaAtiva)),
+      ),
+      AcaoBancoItem(
+        titulo: 'Depositar',
+        icone: Icons.arrow_downward_rounded,
+        onTap: () => _abrir(BancoDepositarView(moedaInicial: _moedaAtiva)),
+      ),
+      AcaoBancoItem(
+        titulo: 'Cobrar',
+        icone: Icons.request_quote_outlined,
+        onTap: () => _abrir(const BancoCobrarView()),
+      ),
+      AcaoBancoItem(
+        titulo: 'Caixinhas',
+        icone: Icons.savings_outlined,
+        onTap: () => _abrir(const BancoCaixinhasView()),
+      ),
+      AcaoBancoItem(
+        titulo: 'Crédito',
+        icone: Icons.volunteer_activism_outlined,
+        onTap: () => _abrir(const BancoCreditoView()),
+      ),
+      AcaoBancoItem(
+        titulo: 'Recarga',
+        icone: Icons.phone_android_rounded,
+        onTap: () => _abrir(const BancoRecargaView()),
+      ),
+    ];
 
     return ValueListenableBuilder<AppTheme>(
       valueListenable: ThemeController.currentTheme,
@@ -337,6 +267,35 @@ class _BancoDigitalViewState extends State<BancoDigitalView> {
                   size: 20,
                 ),
               ),
+              IconButton(
+                tooltip: 'Configurações da conta',
+                onPressed: () => _abrir(const BancoConfiguracoesContaView()),
+                icon: Icon(
+                  Icons.settings_outlined,
+                  color: theme.textColor,
+                  size: 20,
+                ),
+              ),
+              IconButton(
+                tooltip: 'Segurança',
+                onPressed: () => DialogConfirmacaoPrevioBanco.exibir(
+                  context: context,
+                  theme: theme,
+                  tituloOperacao: 'Central de segurança',
+                  valorResumo: 'Proteção da sua conta Nous',
+                  icone: Icons.shield_outlined,
+                  detalhes: const {
+                    'Identidade': 'Vinculada ao seu CPF',
+                    'Confirmação': 'Biometria e PIN do dispositivo',
+                    'Auditoria': 'Razão contábil imutável',
+                  },
+                ),
+                icon: Icon(
+                  Icons.shield_outlined,
+                  color: theme.textColor,
+                  size: 20,
+                ),
+              ),
             ],
           ),
           body: Center(
@@ -346,74 +305,109 @@ class _BancoDigitalViewState extends State<BancoDigitalView> {
                 color: theme.textColor,
                 onRefresh: _carregarDados,
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 40),
                   children: [
-                    // Saudação + Selo de transparência
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            'Olá, $primeiroNome',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.getTextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                              color: theme.textColor,
+                    // Cabeçalho estilo Nubank com miniatura do perfil público
+                    CardHoverNous(
+                      theme: theme,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 6,
+                      ),
+                      borderRadius: 12,
+                      onTap: () => _abrir(const BancoConfiguracoesContaView()),
+                      child: Row(
+                        children: [
+                          ClipOval(
+                            child: SizedBox(
+                              width: 42,
+                              height: 42,
+                              child: ImagemService.construirImagem(
+                                auth.contaAtual?.fotoExibicao ?? '',
+                                fit: BoxFit.cover,
+                                cacheWidth: 120,
+                                fallback: Container(
+                                  color: theme.cardBackgroundColor,
+                                  child: Icon(
+                                    Icons.person_outline_rounded,
+                                    color: theme.textColor,
+                                    size: 22,
+                                  ),
+                                ),
+                              ),
                             ),
                           ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: theme.cardBackgroundColor,
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(
-                              color: theme.borderColor.withValues(alpha: 0.7),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              'Olá, $primeiroNome',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.getTextStyle(
+                                fontSize: 19,
+                                fontWeight: FontWeight.bold,
+                                color: theme.textColor,
+                              ),
                             ),
                           ),
-                          child: Text(
-                            'Prévia • Sandbox',
-                            style: theme.getTextStyle(
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w600,
-                              color: theme.secondaryTextColor,
-                            ),
+                          Icon(
+                            Icons.chevron_right_rounded,
+                            size: 20,
+                            color: theme.secondaryTextColor,
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                     const SizedBox(height: 12),
 
-                    // Seletor de moeda (Real / Dólar / Euro)
-                    Row(
-                      children: [
-                        _chipMoeda(theme, 'BRL', 'R\$ Real'),
-                        const SizedBox(width: 8),
-                        _chipMoeda(theme, 'USD', '\$ Dólar'),
-                        const SizedBox(width: 8),
-                        _chipMoeda(theme, 'EUR', '€ Euro'),
-                      ],
+                    // Seletor dinâmico de moedas + botão para gerenciar
+                    ValueListenableBuilder<List<MoedaCarteiraConfig>>(
+                      valueListenable: BancoMoedasService.moedasNotifier,
+                      builder: (context, _, _) {
+                        final ativas = BancoMoedasService.moedasAtivas;
+                        return Row(
+                          children: [
+                            Expanded(
+                              child: SingleChildScrollView(
+                                scrollDirection: Axis.horizontal,
+                                child: Row(
+                                  children: ativas.map((m) {
+                                    final curto = m.nome.split(' ').first;
+                                    return _chipMoeda(
+                                      theme,
+                                      m.codigo,
+                                      '${m.simbolo} $curto',
+                                    );
+                                  }).toList(),
+                                ),
+                              ),
+                            ),
+                            CardHoverNous(
+                              theme: theme,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 9,
+                              ),
+                              borderRadius: 10,
+                              onTap: () => _abrir(const BancoMoedasView()),
+                              child: Icon(
+                                Icons.add_rounded,
+                                size: 18,
+                                color: theme.textColor,
+                              ),
+                            ),
+                          ],
+                        );
+                      },
                     ),
                     const SizedBox(height: 14),
 
-                    // Bloco principal "Conta" (estilo Nubank)
+                    // Card principal Conta
                     CardHoverNous(
                       theme: theme,
-                      padding: const EdgeInsets.all(16),
-                      onTap: () => _abrirDetalheRecurso(
-                        theme,
-                        const AcaoBancoItem(
-                          titulo: 'Conta Digital Nous',
-                          icone: Icons.account_balance_wallet_outlined,
-                          descricao:
-                              'Sua conta soberana mostra o saldo real calculado diretamente do livro-caixa imutável (Ledger).',
-                          detalhesFuturo:
-                              'Quando o Servidor Mãe for ativado com parceiro BaaS, o saldo terá lastro bancário real e rendimento transparente.',
-                        ),
+                      padding: const EdgeInsets.all(18),
+                      onTap: () => _abrir(
+                        BancoContaMoedaView(moeda: _moedaAtiva),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -424,7 +418,7 @@ class _BancoDigitalViewState extends State<BancoDigitalView> {
                               Text(
                                 'Conta',
                                 style: theme.getTextStyle(
-                                  fontSize: 15,
+                                  fontSize: 15.5,
                                   fontWeight: FontWeight.bold,
                                   color: theme.textColor,
                                 ),
@@ -447,18 +441,20 @@ class _BancoDigitalViewState extends State<BancoDigitalView> {
                                   ),
                                 )
                               : Text(
-                                  _formatarValor(_saldoCentavos),
+                                  BancoExtratoItemWidget.formatarValor(
+                                    _saldoCentavos,
+                                    _moedaAtiva,
+                                    ocultar: _ocultarValores,
+                                  ),
                                   style: theme.getTextStyle(
-                                    fontSize: 26,
+                                    fontSize: 28,
                                     fontWeight: FontWeight.bold,
                                     color: theme.textColor,
                                   ),
                                 ),
                           const SizedBox(height: 4),
                           Text(
-                            _moedaAtiva == 'BRL'
-                                ? 'Saldo calculado pelo Razão Contábil imutável'
-                                : 'Carcaça pronta para operação multi-moeda',
+                            'Toque para ver extrato completo e opções da moeda',
                             style: theme.getTextStyle(
                               fontSize: 11.5,
                               color: theme.secondaryTextColor,
@@ -469,32 +465,21 @@ class _BancoDigitalViewState extends State<BancoDigitalView> {
                     ),
                     const SizedBox(height: 16),
 
-                    // Carrossel horizontal circular de ações rápidas (estilo Nubank)
+                    // Carrossel circular de ações rápidas
                     BancoAcoesRapidasWidget(
                       theme: theme,
-                      acoes: _acoesRapidas,
-                      onTapAcao: (acao) => _abrirDetalheRecurso(theme, acao),
+                      acoes: acoesRapidas,
                     ),
                     const SizedBox(height: 12),
 
-                    // Meus cartões (barra compacta igual Nubank)
+                    // Meus cartões
                     CardHoverNous(
                       theme: theme,
                       padding: const EdgeInsets.symmetric(
                         horizontal: 14,
-                        vertical: 12,
+                        vertical: 13,
                       ),
-                      onTap: () => _abrirDetalheRecurso(
-                        theme,
-                        const AcaoBancoItem(
-                          titulo: 'Meus Cartões',
-                          icone: Icons.credit_card_outlined,
-                          descricao:
-                              'Gerencie cartões físicos e virtuais com bloqueio instantâneo e limite controlado por você.',
-                          detalhesFuturo:
-                              'Por segurança (PCI-DSS), dados completos de cartão nunca são salvos no SQLite do celular — serão tokenizados pelo parceiro bancário.',
-                        ),
-                      ),
+                      onTap: () => _abrir(const BancoCartoesView()),
                       child: Row(
                         children: [
                           Icon(
@@ -515,7 +500,7 @@ class _BancoDigitalViewState extends State<BancoDigitalView> {
                           ),
                           Icon(
                             Icons.chevron_right_rounded,
-                            size: 18,
+                            size: 19,
                             color: theme.secondaryTextColor,
                           ),
                         ],
@@ -523,21 +508,11 @@ class _BancoDigitalViewState extends State<BancoDigitalView> {
                     ),
                     const SizedBox(height: 12),
 
-                    // Card Cartão de Crédito
+                    // Card Cartão de crédito
                     CardHoverNous(
                       theme: theme,
-                      padding: const EdgeInsets.all(16),
-                      onTap: () => _abrirDetalheRecurso(
-                        theme,
-                        const AcaoBancoItem(
-                          titulo: 'Cartão de Crédito',
-                          icone: Icons.credit_score_outlined,
-                          descricao:
-                              'Acompanhe fatura aberta, limite disponível e histórico de compras em tempo real, sem taxas surpresa.',
-                          detalhesFuturo:
-                              'Disponível na fase de Banco Digital junto ao Servidor Mãe e parceiro emissor autorizado.',
-                        ),
-                      ),
+                      padding: const EdgeInsets.all(18),
+                      onTap: () => _abrir(const BancoCartaoCreditoView()),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -547,7 +522,7 @@ class _BancoDigitalViewState extends State<BancoDigitalView> {
                               Text(
                                 'Cartão de crédito',
                                 style: theme.getTextStyle(
-                                  fontSize: 15,
+                                  fontSize: 15.5,
                                   fontWeight: FontWeight.bold,
                                   color: theme.textColor,
                                 ),
@@ -569,9 +544,13 @@ class _BancoDigitalViewState extends State<BancoDigitalView> {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            _formatarValor(0),
+                            BancoExtratoItemWidget.formatarValor(
+                              0,
+                              'BRL',
+                              ocultar: _ocultarValores,
+                            ),
                             style: theme.getTextStyle(
-                              fontSize: 18,
+                              fontSize: 20,
                               fontWeight: FontWeight.bold,
                               color: theme.textColor,
                             ),
@@ -593,7 +572,7 @@ class _BancoDigitalViewState extends State<BancoDigitalView> {
                           Text(
                             _ocultarValores
                                 ? 'Limite disponível oculto'
-                                : 'Limite disponível: ${DinheiroCentavosHelper.formatarBrl(0)} (aguardando ativação)',
+                                : 'Limite disponível de ${DinheiroCentavosHelper.formatarBrl(0)}',
                             style: theme.getTextStyle(
                               fontSize: 11.5,
                               color: theme.secondaryTextColor,
@@ -604,30 +583,27 @@ class _BancoDigitalViewState extends State<BancoDigitalView> {
                     ),
                     const SizedBox(height: 12),
 
-                    // Card Caixinhas & Empréstimo Solidário
+                    // Grade Caixinhas e Crédito solidário
                     Row(
                       children: [
                         Expanded(
                           child: CardHoverNous(
                             theme: theme,
                             padding: const EdgeInsets.all(14),
-                            onTap: () => _abrirDetalheRecurso(
-                              theme,
-                              _acoesRapidas[5],
-                            ),
+                            onTap: () => _abrir(const BancoCaixinhasView()),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Icon(
                                   Icons.savings_outlined,
-                                  size: 20,
+                                  size: 22,
                                   color: theme.textColor,
                                 ),
-                                const SizedBox(height: 8),
+                                const SizedBox(height: 10),
                                 Text(
                                   'Caixinhas',
                                   style: theme.getTextStyle(
-                                    fontSize: 13.5,
+                                    fontSize: 14,
                                     fontWeight: FontWeight.bold,
                                     color: theme.textColor,
                                   ),
@@ -636,7 +612,7 @@ class _BancoDigitalViewState extends State<BancoDigitalView> {
                                 Text(
                                   'Organize metas e reservas',
                                   style: theme.getTextStyle(
-                                    fontSize: 11,
+                                    fontSize: 11.5,
                                     color: theme.secondaryTextColor,
                                   ),
                                 ),
@@ -649,32 +625,29 @@ class _BancoDigitalViewState extends State<BancoDigitalView> {
                           child: CardHoverNous(
                             theme: theme,
                             padding: const EdgeInsets.all(14),
-                            onTap: () => _abrirDetalheRecurso(
-                              theme,
-                              _acoesRapidas[6],
-                            ),
+                            onTap: () => _abrir(const BancoCreditoView()),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Icon(
                                   Icons.volunteer_activism_outlined,
-                                  size: 20,
+                                  size: 22,
                                   color: theme.textColor,
                                 ),
-                                const SizedBox(height: 8),
+                                const SizedBox(height: 10),
                                 Text(
                                   'Crédito solidário',
                                   style: theme.getTextStyle(
-                                    fontSize: 13.5,
+                                    fontSize: 14,
                                     fontWeight: FontWeight.bold,
                                     color: theme.textColor,
                                   ),
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  'Sem juros abusivos',
+                                  'Regras claras e justas',
                                   style: theme.getTextStyle(
-                                    fontSize: 11,
+                                    fontSize: 11.5,
                                     color: theme.secondaryTextColor,
                                   ),
                                 ),
@@ -684,98 +657,90 @@ class _BancoDigitalViewState extends State<BancoDigitalView> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 18),
+                    const SizedBox(height: 20),
 
-                    // Extrato / Histórico do Ledger
+                    // Acompanhe também
                     Text(
-                      'Movimentações recentes',
+                      'Acompanhe também',
                       style: theme.getTextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.bold,
                         color: theme.textColor,
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 10),
+                    _cardAcompanhe(
+                      theme,
+                      icone: Icons.calendar_month_outlined,
+                      titulo: 'Assistente de pagamentos',
+                      subtitulo: 'Organize boletos, contas e pagamentos recorrentes',
+                      onTap: () => _abrir(const BancoPagarView()),
+                    ),
+                    _cardAcompanhe(
+                      theme,
+                      icone: Icons.tune_rounded,
+                      titulo: 'Meus limites',
+                      subtitulo: 'Controle limites de Pix, transferência e cartão',
+                      onTap: () => _abrir(const BancoCartaoCreditoView()),
+                    ),
+                    _cardAcompanhe(
+                      theme,
+                      icone: Icons.account_balance_outlined,
+                      titulo: 'Hub de contas e instituições',
+                      subtitulo: 'Conecte e gerencie contas de outros bancos em um só lugar',
+                      onTap: () => _abrir(const BancoHubContasView()),
+                    ),
+                    _cardAcompanhe(
+                      theme,
+                      icone: Icons.currency_exchange_rounded,
+                      titulo: 'Minhas moedas',
+                      subtitulo: 'Ative moedas, deixe de aceitar ou adicione moedas comunitárias locais',
+                      onTap: () => _abrir(const BancoMoedasView()),
+                    ),
+                    const SizedBox(height: 14),
+
+                    // Extrato recente
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Movimentações recentes',
+                          style: theme.getTextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.bold,
+                            color: theme.textColor,
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () => _abrir(
+                            BancoContaMoedaView(moeda: _moedaAtiva),
+                          ),
+                          child: Text(
+                            'Ver tudo',
+                            style: theme.getTextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.bold,
+                              color: theme.textColor,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
                     if (_extrato.isEmpty)
                       EstadoVazioContainer(
                         theme: theme,
-                        mensagem:
-                            'Nenhuma movimentação registrada neste ledger ainda.',
+                        mensagem: 'Nenhuma movimentação registrada ainda.',
                       )
                     else
-                      ..._extrato.map((lanc) {
-                        final ehCredito = lanc.tipo.ehCredito;
-                        return Container(
-                          margin: const EdgeInsets.only(bottom: 8),
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: theme.cardBackgroundColor,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: theme.borderColor.withValues(alpha: 0.6),
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 34,
-                                height: 34,
-                                decoration: BoxDecoration(
-                                  color: theme.backgroundColor
-                                      .withValues(alpha: 0.6),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: Icon(
-                                  ehCredito
-                                      ? Icons.arrow_downward_rounded
-                                      : Icons.arrow_upward_rounded,
-                                  size: 18,
-                                  color: ehCredito
-                                      ? theme.textColor
-                                      : theme.dangerColor,
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      lanc.descricao.isNotEmpty
-                                          ? lanc.descricao
-                                          : (ehCredito ? 'Entrada' : 'Saída'),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: theme.getTextStyle(
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.bold,
-                                        color: theme.textColor,
-                                      ),
-                                    ),
-                                    Text(
-                                      '${_formatarData(lanc.criadaEm)}${lanc.sandbox ? ' • Sandbox' : ''}',
-                                      style: theme.getTextStyle(
-                                        fontSize: 10.5,
-                                        color: theme.secondaryTextColor,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              Text(
-                                '${ehCredito ? '+' : '-'} ${_formatarValor(lanc.valorCentavos)}',
-                                style: theme.getTextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.bold,
-                                  color: ehCredito
-                                      ? theme.textColor
-                                      : theme.dangerColor,
-                                ),
-                              ),
-                            ],
-                          ),
-                        );
-                      }),
+                      ..._extrato.map(
+                        (lanc) => BancoExtratoItemWidget(
+                          theme: theme,
+                          lancamento: lanc,
+                          moeda: _moedaAtiva,
+                          ocultarValores: _ocultarValores,
+                        ),
+                      ),
                   ],
                 ),
               ),

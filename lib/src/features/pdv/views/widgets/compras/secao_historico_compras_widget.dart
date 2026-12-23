@@ -6,7 +6,9 @@ import 'package:nous/src/core/widgets/estado_vazio_container.dart';
 import 'package:nous/src/features/banco/services/dinheiro_centavos_helper.dart';
 import 'package:nous/src/features/chat/services/chat_service.dart';
 import 'package:nous/src/features/chat/views/mensageria_view.dart';
+import 'package:nous/src/features/compras/views/acompanhamento_pedido_view.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
+import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:nous/src/features/pdv/services/compras_usuario_service.dart';
 import 'package:provider/provider.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
@@ -16,6 +18,7 @@ enum _AbaHistoricoCompras {
   emAndamento,
   concluidas,
   devolucoes,
+  redeNous,
   ajuda,
 }
 
@@ -83,6 +86,8 @@ class _SecaoHistoricoComprasWidgetState
         return widget.historico
             .where((r) => r.pedido.status == StatusPedido.cancelado)
             .toList();
+      case _AbaHistoricoCompras.redeNous:
+        return const [];
       case _AbaHistoricoCompras.ajuda:
         return widget.historico;
     }
@@ -225,31 +230,35 @@ class _SecaoHistoricoComprasWidgetState
     final ativo = _abaAtiva == aba;
     return Padding(
       padding: const EdgeInsets.only(right: 6),
-      child: InkWell(
-        onTap: () => setState(() => _abaAtiva = aba),
-        borderRadius: BorderRadius.circular(20),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 140),
-          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-          decoration: BoxDecoration(
-            color: ativo
-                ? theme.buttonColor
-                : theme.backgroundColor.withValues(alpha: 0.4),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(
+      child: ZonaBloqueioHoverPai(
+        child: InkWell(
+          onTap: () => setState(() => _abaAtiva = aba),
+          borderRadius: BorderRadius.circular(20),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 140),
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+            decoration: BoxDecoration(
               color: ativo
                   ? theme.buttonColor
-                  : theme.borderColor.withValues(alpha: 0.65),
+                  : theme.backgroundColor,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: ativo
+                    ? theme.buttonColor
+                    : theme.borderColor.withValues(alpha: 0.65),
+              ),
             ),
-          ),
-          child: Text(
-            quantidade > 0 && aba != _AbaHistoricoCompras.ajuda
-                ? '$rotulo ($quantidade)'
-                : rotulo,
-            style: theme.getTextStyle(
-              fontSize: 11.5,
-              fontWeight: ativo ? FontWeight.bold : FontWeight.w500,
-              color: ativo ? theme.buttonTextColor : theme.secondaryTextColor,
+            child: Text(
+              quantidade > 0 &&
+                      aba != _AbaHistoricoCompras.ajuda &&
+                      aba != _AbaHistoricoCompras.redeNous
+                  ? '$rotulo ($quantidade)'
+                  : rotulo,
+              style: theme.getTextStyle(
+                fontSize: 11.5,
+                fontWeight: ativo ? FontWeight.bold : FontWeight.w500,
+                color: ativo ? theme.buttonTextColor : theme.secondaryTextColor,
+              ),
             ),
           ),
         ),
@@ -267,6 +276,8 @@ class _SecaoHistoricoComprasWidgetState
         return 'Nenhuma compra concluída ainda.';
       case _AbaHistoricoCompras.devolucoes:
         return 'Nenhuma devolução ou pedido cancelado.';
+      case _AbaHistoricoCompras.redeNous:
+        return 'Nenhuma viagem, doação em projeto ou outra transação na rede Nous registrada ainda.';
       case _AbaHistoricoCompras.ajuda:
         return 'Nenhuma compra para solicitar ajuda ainda.';
     }
@@ -324,6 +335,11 @@ class _SecaoHistoricoComprasWidgetState
                 qtdDevolucoes,
               ),
               _chipAba(
+                _AbaHistoricoCompras.redeNous,
+                'Rede Nous',
+                0,
+              ),
+              _chipAba(
                 _AbaHistoricoCompras.ajuda,
                 'Ajuda',
                 0,
@@ -366,7 +382,7 @@ class _SecaoHistoricoComprasWidgetState
               padding: const EdgeInsets.only(bottom: 8),
               child: CardHoverNous(
                 theme: theme,
-                destaqueInterno: true,
+                destaqueInterno: false,
                 borderRadius: 10,
                 padding: const EdgeInsets.all(12),
                 onTap: () => _abaAtiva == _AbaHistoricoCompras.ajuda
@@ -442,32 +458,80 @@ class _SecaoHistoricoComprasWidgetState
                     Row(
                       mainAxisAlignment: MainAxisAlignment.end,
                       children: [
-                        InkWell(
-                          onTap: () => _abrirAjudaHumana(reg),
-                          borderRadius: BorderRadius.circular(8),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 2,
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.support_agent_outlined,
-                                  size: 14,
-                                  color: theme.secondaryTextColor,
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  'Ajuda / Devolver',
-                                  style: theme.getTextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                    color: theme.secondaryTextColor,
+                        ZonaBloqueioHoverPai(
+                          child: InkWell(
+                            onTap: () {
+                              final pdv = context.read<PdvProvider>();
+                              final loja = pdv.lojas
+                                  .where((l) => l.id == reg.lojaId)
+                                  .firstOrNull;
+                              Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => AcompanhamentoPedidoView(
+                                    pedido: reg.pedido,
+                                    nomeLoja: reg.nomeLoja,
+                                    loja: loja,
                                   ),
                                 ),
-                              ],
+                              );
+                            },
+                            borderRadius: BorderRadius.circular(8),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.local_shipping_outlined,
+                                    size: 14,
+                                    color: theme.textColor,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    'Acompanhar',
+                                    style: theme.getTextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                      color: theme.textColor,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        ZonaBloqueioHoverPai(
+                          child: InkWell(
+                            onTap: () => _abrirAjudaHumana(reg),
+                            borderRadius: BorderRadius.circular(8),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.support_agent_outlined,
+                                    size: 14,
+                                    color: theme.secondaryTextColor,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    'Ajuda / Devolver',
+                                    style: theme.getTextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                      color: theme.secondaryTextColor,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),

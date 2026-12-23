@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/core/widgets/card_hover_nous.dart';
 import 'package:nous/src/features/banco/services/dinheiro_centavos_helper.dart';
-import 'package:nous/src/features/banco/views/banco_digital_view.dart';
+import 'package:nous/src/features/banco/views/banco_cartao_credito_view.dart';
+import 'package:nous/src/features/banco/views/banco_conta_moeda_view.dart';
+import 'package:nous/src/features/banco/views/banco_transferencia_view.dart';
 
-/// Carcaça visual modular da seção "Carteira" em "Compras e Carteira".
-/// Exibe o saldo real em R$ vindo do ledger imutável e abre a experiência
-/// completa do Banco Digital Nous (`BancoDigitalView`, clareza estilo Nubank).
+/// Seção "Carteira" em "Compras e Carteira".
+/// Cada item navega diretamente para sua tela específica no Banco Digital Nous.
+/// A visão geral completa (`BancoDigitalView`) é aberta clicando no container "Carteira".
 class SecaoCarteiraCarcacaWidget extends StatelessWidget {
   final AppTheme theme;
   final int saldoBrlCentavos;
@@ -17,12 +19,8 @@ class SecaoCarteiraCarcacaWidget extends StatelessWidget {
     this.saldoBrlCentavos = 0,
   });
 
-  void _abrirBancoDigital(BuildContext context, {String moeda = 'BRL'}) {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => BancoDigitalView(moedaInicial: moeda),
-      ),
-    );
+  void _abrir(BuildContext context, Widget tela) {
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => tela));
   }
 
   Widget _cardMoeda(
@@ -37,7 +35,10 @@ class SecaoCarteiraCarcacaWidget extends StatelessWidget {
         theme: theme,
         destaqueInterno: true,
         padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-        onTap: () => _abrirBancoDigital(context, moeda: codigoMoeda),
+        onTap: () => _abrir(
+          context,
+          BancoContaMoedaView(moeda: codigoMoeda),
+        ),
         child: Column(
           children: [
             Container(
@@ -85,7 +86,7 @@ class SecaoCarteiraCarcacaWidget extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // 3 Cards de Moedas (R$, $, €)
+        // 3 Cards de Moedas (R$, $, €) -> abrem a tela da moeda específica
         Row(
           children: [
             _cardMoeda(
@@ -106,7 +107,7 @@ class SecaoCarteiraCarcacaWidget extends StatelessWidget {
         ),
         const SizedBox(height: 14),
 
-        // Sub-seção Faturas Abertas
+        // Sub-seção Faturas Abertas -> abre a tela de Cartão de Crédito e Faturas
         Center(
           child: Text(
             'Faturas Abertas',
@@ -123,7 +124,7 @@ class SecaoCarteiraCarcacaWidget extends StatelessWidget {
           destaqueInterno: true,
           borderRadius: 10,
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          onTap: () => _abrirBancoDigital(context),
+          onTap: () => _abrir(context, const BancoCartaoCreditoView()),
           child: Row(
             children: [
               Icon(
@@ -149,32 +150,22 @@ class SecaoCarteiraCarcacaWidget extends StatelessWidget {
                   color: theme.secondaryTextColor,
                 ),
               ),
+              const SizedBox(width: 4),
+              Icon(
+                Icons.chevron_right_rounded,
+                size: 16,
+                color: theme.secondaryTextColor,
+              ),
             ],
           ),
         ),
         const SizedBox(height: 10),
 
-        // Botões de ação (Abrir Banco Nous + Fazer Transferência)
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            TextButton.icon(
-              onPressed: () => _abrirBancoDigital(context),
-              icon: Icon(
-                Icons.account_balance_outlined,
-                size: 16,
-                color: theme.textColor,
-              ),
-              label: Text(
-                'Ver prévia do Banco',
-                style: theme.getTextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                  color: theme.textColor,
-                ),
-              ),
-            ),
-            OutlinedButton.icon(
+        // Botão Fazer Transferência -> abre diretamente a tela de transferência
+        Align(
+          alignment: Alignment.centerRight,
+          child: ZonaBloqueioHoverPai(
+            child: OutlinedButton.icon(
               style: OutlinedButton.styleFrom(
                 side: BorderSide(color: theme.borderColor),
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -182,7 +173,7 @@ class SecaoCarteiraCarcacaWidget extends StatelessWidget {
                   borderRadius: BorderRadius.circular(10),
                 ),
               ),
-              onPressed: () => _abrirBancoDigital(context),
+              onPressed: () => _abrir(context, const BancoTransferenciaView()),
               icon: Icon(
                 Icons.swap_horiz_rounded,
                 size: 16,
@@ -197,7 +188,7 @@ class SecaoCarteiraCarcacaWidget extends StatelessWidget {
                 ),
               ),
             ),
-          ],
+          ),
         ),
       ],
     );
