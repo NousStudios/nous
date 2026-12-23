@@ -105,7 +105,7 @@ SuperApp brasileiro, livre e de código aberto, de **Autogestão Comercial e Soc
 - Texto: `theme.textColor` (títulos/valores), `theme.secondaryTextColor` (rótulos/descrições).
 - Diálogos sempre centralizados com `showDialog`. **Nunca Bottom Sheet.**
 - Toda ação destrutiva: rótulo em `theme.dangerColor` + confirmação em `AlertDialog`.
-- Listas vazias: `EstadoVazioContainer`. Texto logon: `TextoRolante`. Interruptor: `ThemedSwitch`.
+- Listas vazias: `EstadoVazioContainer`. Texto logon: `TextoRolante`. Interruptor: `ThemedSwitch`. **Proibido usar `&` no lugar de `e`:** em todo texto visível do app e do site, escreva sempre a palavra `e`.
 - **Scrollbars ocultas por padrão:** em toda a aplicação (Flutter e Catálogo Web), esconda visualmente as barras de rolagem mantendo a rolagem funcional por mouse/toque.
 - Celular = modo compacto fixo (layout desktop nunca disponível no celular).
 

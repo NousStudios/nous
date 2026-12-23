@@ -18,12 +18,16 @@ class LoginView extends StatefulWidget {
 
 class _LoginViewState extends State<LoginView> {
   static const List<String> _frases = [
-    'Software Universal de Autogestão\nComercial e Social',
-    'O Estado na mão do povo! Literalmente.',
-    'Um único software para todas as coisas',
-    'Plataformismo Anarquista Brasileiro',
+    'O “Estado” na mão do povo, em forma de software — literalmente.\nConstruído para extinguir as classes políticas burguesas e a lógica do capitalismo.',
+    'Negação do Arkhon, mas não do Arkhein — leia o livro para entender.',
+    'Planejamento coletivo sem classe política.\nA internet de volta às mãos de quem a constrói.',
+    'Uma mente coletiva em código aberto.',
+    'Trabalhar todos, trabalhar menos, produzir o necessário, distribuir tudo.',
+    'Viva os 100 anos da Plataforma Organizacional da União Geral dos Anarquistas 🏴‍☠️',
+    'Organização sem hierarquia. Tecnologia sem dono.',
+    'Organização massiva para a esquerda radical enfrentar coordenadamente o neonazismo emergente.',
+    'Um único software para todas as coisas.',
     'Feito pelo povo para o povo!',
-    'Independência das classes políticas e burguesas',
   ];
 
   Timer? _timerFrases;
@@ -40,7 +44,7 @@ class _LoginViewState extends State<LoginView> {
         unawaited(BiometriaAuthService.tentarLoginAutomatico(context));
       }
     });
-    _timerFrases = Timer.periodic(const Duration(seconds: 15), (_) {
+    _timerFrases = Timer.periodic(const Duration(seconds: 12), (_) {
       if (mounted) {
         setState(() {
           _indiceFrase = (_indiceFrase + 1) % _frases.length;

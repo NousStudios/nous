@@ -442,11 +442,16 @@ class GestaoFinanceiraNousView extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Text(
-            'Para crescer com 100% de independência política e técnica, o Nous Studios precisa ser dono de seus instrumentos físicos de trabalho:\n'
-            '• CPU multi-core de alto desempenho (compilações desktop e mobile rápidas)\n'
-            '• 64 GB DDR5 RAM (servidores locais, emuladores e testes multi-dispositivo)\n'
-            '• GPU 16 GB VRAM (IA local, mídia e desenvolvimento de jogos)\n'
-            '• SSD 2 TB NVMe + 3x monitores 27" IPS em braço triplo a gás',
+            'Para crescer com 100% de independência política e técnica e construir o Nous e Arkhein, o Nous Studios precisa ser dono de sua estação de produção completa:\n'
+            '• CPU: AMD Ryzen 9 9950X ou Intel Core Ultra 9 285K\n'
+            '• Placa-mãe: ASUS ROG Crosshair X870E Hero ou ProArt X870E-Creator\n'
+            '• Memória RAM: 128 GB DDR5 (Corsair Vengeance ou G.Skill Trident Z5 Neo)\n'
+            '• GPU: NVIDIA RTX 5090 32GB ou RTX 4090 24GB (Arkhein, IA local e mídia)\n'
+            '• Armazenamento: SSD NVMe 4 TB (Samsung 990 Pro ou WD Black SN850X)\n'
+            '• Fonte: 1200W–1600W 80+ Platinum (Seasonic Prime TX-1300 ou Corsair AX1600i)\n'
+            '• Refrigeração: Water Cooler AIO 360mm/420mm (Arctic Liquid Freezer III ou Kraken Elite)\n'
+            '• Gabinete Full-Tower: Lian Li O11 Dynamic EVO XL ou Fractal Meshify 2 XL\n'
+            '• 3x monitores 27" IPS (LG UltraGear ou Dell P2725H)',
             style: theme.getTextStyle(
               fontSize: 12,
               color: theme.secondaryTextColor,

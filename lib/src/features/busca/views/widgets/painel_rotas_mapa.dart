@@ -435,11 +435,6 @@ class _PainelRotasMapaState extends State<PainelRotasMapa> {
                                 controller: _origemCtrl,
                                 focusNode: _origemFocus,
                                 hint: 'Seu local (ou digite um endereço)',
-                                leading: Icon(
-                                  Icons.trip_origin_rounded,
-                                  size: 16,
-                                  color: theme.buttonColor,
-                                ),
                                 trailing: InkWell(
                                   borderRadius: BorderRadius.circular(14),
                                   onTap: () async {
@@ -484,26 +479,6 @@ class _PainelRotasMapaState extends State<PainelRotasMapa> {
                                   focusNode:
                                       _paradasFocus[ctrl.paradasRota[i].id]!,
                                   hint: 'Parada ${i + 1}',
-                                  leading: Container(
-                                    width: 18,
-                                    height: 18,
-                                    alignment: Alignment.center,
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      border: Border.all(
-                                        color: theme.buttonColor,
-                                        width: 1.5,
-                                      ),
-                                    ),
-                                    child: Text(
-                                      '${i + 1}',
-                                      style: theme.getTextStyle(
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.w700,
-                                        color: theme.textColor,
-                                      ),
-                                    ),
-                                  ),
                                   trailing: InkWell(
                                     borderRadius: BorderRadius.circular(14),
                                     onTap: () {
@@ -545,11 +520,6 @@ class _PainelRotasMapaState extends State<PainelRotasMapa> {
                               controller: _destinoCtrl,
                               focusNode: _destinoFocus,
                               hint: 'Destino',
-                              leading: Icon(
-                                Icons.location_on_outlined,
-                                size: 17,
-                                color: theme.dangerColor,
-                              ),
                               onChanged: (t) => _pesquisarEndereco(
                                 t,
                                 (tipo: 'destino', indice: -1),
@@ -575,8 +545,8 @@ class _PainelRotasMapaState extends State<PainelRotasMapa> {
                             onTap: ctrl.adicionarParada,
                             child: Padding(
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 4,
-                                vertical: 3,
+                                horizontal: 0,
+                                vertical: 4,
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
@@ -584,7 +554,7 @@ class _PainelRotasMapaState extends State<PainelRotasMapa> {
                                   Icon(
                                     Icons.add_circle_outline_rounded,
                                     size: 15,
-                                    color: theme.buttonColor,
+                                    color: theme.textColor,
                                   ),
                                   const SizedBox(width: 6),
                                   Text(
