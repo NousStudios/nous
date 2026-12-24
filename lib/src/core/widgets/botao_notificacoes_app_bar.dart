@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:nous/src/core/services/guarda_acao_ui.dart';
+import 'package:nous/src/core/theme/contrast_helper.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/features/chat/models/mensagem_chat.dart';
 import 'package:nous/src/features/chat/services/chat_service.dart';
@@ -200,7 +201,7 @@ class _BotaoNotificacoesAppBarState extends State<BotaoNotificacoesAppBar> {
                 style: theme.getTextStyle(
                   fontSize: 10,
                   fontWeight: FontWeight.bold,
-                  color: Colors.white,
+                  color: getReadableTextColor(theme.dangerColor),
                 ),
               ),
             ),

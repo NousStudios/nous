@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
@@ -120,7 +121,9 @@ class BackupService {
     try {
       conversasChat = await db.query('conversas_chat');
       mensagensChat = await db.query('mensagens_chat');
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[BackupService] Erro não fatal: $e');
+    }
     try {
       final rawSeguras = await db.query('cofre_chaves_seguras');
       chavesSeguras = [
@@ -134,7 +137,9 @@ class BackupService {
               ),
           },
       ];
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[BackupService] Erro não fatal: $e');
+    }
     try {
       final rawTroca = await db.query('cofre_chaves_troca');
       chavesTroca = [
@@ -148,14 +153,20 @@ class BackupService {
               ),
           },
       ];
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[BackupService] Erro não fatal: $e');
+    }
     List<Map<String, dynamic>> corridasFrete = [];
     try {
       validacoesIdentidade = await db.query('validacoes_identidade');
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[BackupService] Erro não fatal: $e');
+    }
     try {
       corridasFrete = await db.query('corridas_frete');
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[BackupService] Erro não fatal: $e');
+    }
 
     // Exportação de Mídias Físicas (Fotos, Logos, Áudios) em Base64
     final midias = <String, String>{};
@@ -185,14 +196,18 @@ class BackupService {
                     final bytes = await item.readAsBytes();
                     midias[nome] = base64Encode(bytes);
                     bytesAcumulados += tamanho;
-                  } catch (_) {}
+                  } catch (e) {
+      debugPrint('[BackupService] Erro não fatal: $e');
+    }
                 }
               }
             }
           }
           if (bytesAcumulados >= limiteTotalMidiasBytes) break;
         }
-      } catch (_) {}
+      } catch (e) {
+      debugPrint('[BackupService] Erro não fatal: $e');
+    }
     }
 
     final preferenciasUsuario = await PreferenciasSoberanasService.exportarTodas();
@@ -229,7 +244,9 @@ class BackupService {
           mapa['assinanteChavePubBackup'] = pub;
           mapa['assinaturaBackupEd25519'] = sig;
         }
-      } catch (_) {}
+      } catch (e) {
+      debugPrint('[BackupService] Erro não fatal: $e');
+    }
     }
     return mapa;
   }
@@ -317,10 +334,14 @@ class BackupService {
         for (var i = 0; i < excedentes; i++) {
           try {
             arquivos[i].deleteSync();
-          } catch (_) {}
+          } catch (e) {
+      debugPrint('[BackupService] Erro não fatal: $e');
+    }
         }
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[BackupService] Erro não fatal: $e');
+    }
   }
 
   static Future<String?> exportar({String? cpfAssinante}) async {
@@ -407,7 +428,9 @@ class BackupService {
         ]) {
           try {
             await txn.delete(tabela);
-          } catch (_) {}
+          } catch (e) {
+      debugPrint('[BackupService] Erro não fatal: $e');
+    }
         }
       });
     }
@@ -560,7 +583,9 @@ class BackupService {
             await CorridasRepositorio.salvar(corrida);
           }
         }
-      } catch (_) {}
+      } catch (e) {
+      debugPrint('[BackupService] Erro não fatal: $e');
+    }
     }
 
     int conversasImportadas = 0;
@@ -596,11 +621,15 @@ class BackupService {
                 final bytes = base64Decode(b64);
                 await destino.writeAsBytes(bytes);
                 midiasImportadas++;
-              } catch (_) {}
+              } catch (e) {
+      debugPrint('[BackupService] Erro não fatal: $e');
+    }
             }
           }
         }
-      } catch (_) {}
+      } catch (e) {
+      debugPrint('[BackupService] Erro não fatal: $e');
+    }
     }
 
     // Garante que as tabelas do chat existem antes da restauração (crítico em instalação limpa)
@@ -609,7 +638,9 @@ class BackupService {
     if (conversasJson.isNotEmpty || mensagensJson.isNotEmpty) {
       try {
         await ChatSqliteSchemaHelper.garantirTabelas(db);
-      } catch (_) {}
+      } catch (e) {
+      debugPrint('[BackupService] Erro não fatal: $e');
+    }
     }
 
     // Restauração das Conversas do Chat
@@ -624,7 +655,9 @@ class BackupService {
               conflictAlgorithm: ConflictAlgorithm.ignore,
             );
             conversasImportadas++;
-          } catch (_) {}
+          } catch (e) {
+      debugPrint('[BackupService] Erro não fatal: $e');
+    }
         }
       }
     }
@@ -641,7 +674,9 @@ class BackupService {
               conflictAlgorithm: ConflictAlgorithm.ignore,
             );
             mensagensImportadas++;
-          } catch (_) {}
+          } catch (e) {
+      debugPrint('[BackupService] Erro não fatal: $e');
+    }
         }
       }
     }
@@ -673,7 +708,9 @@ class BackupService {
               dados,
               conflictAlgorithm: ConflictAlgorithm.ignore,
             );
-          } catch (_) {}
+          } catch (e) {
+      debugPrint('[BackupService] Erro não fatal: $e');
+    }
         }
       }
     }

@@ -104,7 +104,9 @@ class ChatOutboxERecibosService {
             where: 'id = ?',
             whereArgs: [id],
           );
-        } catch (_) {}
+        } catch (e) {
+      debugPrint('[ChatOutboxERecibosService] Erro não fatal: $e');
+    }
       }
     } catch (e) {
       debugPrint('[ChatOutbox] Erro ao drenar eventos pendentes: $e');
@@ -126,7 +128,9 @@ class ChatOutboxERecibosService {
         ON CONFLICT(mensagem_id, leitor_id) DO UPDATE SET
           entregue_em = COALESCE(recibos_leitura_chat.entregue_em, excluded.entregue_em)
       ''', [mensagemId, leitorId, agora]);
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[ChatOutboxERecibosService] Erro não fatal: $e');
+    }
   }
 
   /// Registra leitura de todas as mensagens recebidas na conversa para um leitor específico.
@@ -155,7 +159,9 @@ class ChatOutboxERecibosService {
             lida_em = COALESCE(recibos_leitura_chat.lida_em, excluded.lida_em)
         ''', [msgId, leitorId, agora, agora]);
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[ChatOutboxERecibosService] Erro não fatal: $e');
+    }
   }
 
   /// Autocura de integridade temporal: normaliza mensagens que ficaram com horários
@@ -192,6 +198,8 @@ class ChatOutboxERecibosService {
           );
         }
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[ChatOutboxERecibosService] Erro não fatal: $e');
+    }
   }
 }

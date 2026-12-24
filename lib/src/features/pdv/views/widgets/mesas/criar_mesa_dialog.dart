@@ -37,7 +37,7 @@ class CriarMesaDialog extends StatefulWidget {
             side: BorderSide(color: theme.borderColor),
           ),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 440),
+            constraints: BoxConstraints(maxWidth: 440, maxHeight: MediaQuery.sizeOf(dialogContext).height * 0.90),
             child: CriarMesaDialog(
               theme: theme,
               mesaExistente: mesaExistente,

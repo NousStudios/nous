@@ -173,7 +173,7 @@ class _DialogDigitarHorarioState extends State<DialogDigitarHorario> {
         side: BorderSide(color: theme.borderColor.withValues(alpha: 0.6)),
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 380),
+        constraints: BoxConstraints(maxWidth: 380, maxHeight: MediaQuery.sizeOf(context).height * 0.88),
         child: Listener(
           behavior: HitTestBehavior.opaque,
           onPointerSignal: (pointerSignal) {

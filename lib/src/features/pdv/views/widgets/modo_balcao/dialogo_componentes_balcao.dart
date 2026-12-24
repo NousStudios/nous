@@ -46,13 +46,18 @@ class DialogoComponentesBalcao {
                   color: theme.textColor,
                 ),
               ),
-              content: SizedBox(
-                width: 380,
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
+              content: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: 380,
+                  maxHeight: MediaQuery.sizeOf(dialogContext).height * 0.72,
+                ),
+                child: SizedBox(
+                  width: double.maxFinite,
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
                       for (final grupo in grupos) ...[
                         Padding(
                           padding: const EdgeInsets.only(top: 8, bottom: 6),
@@ -184,6 +189,7 @@ class DialogoComponentesBalcao {
                       ),
                     ],
                   ),
+                ),
                 ),
               ),
               actionsAlignment: MainAxisAlignment.center,

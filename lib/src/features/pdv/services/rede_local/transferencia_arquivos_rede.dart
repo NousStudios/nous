@@ -197,7 +197,9 @@ class TransferenciaArquivosRede {
         ip = prefs.getString('nous_ultimo_ip_balcao');
         porta = prefs.getInt('nous_ultima_porta_balcao') ??
             ServidorRedeLocal.portaPadraoHttp;
-      } catch (_) {}
+      } catch (e) {
+      debugPrint('[TransferenciaArquivosRede] Erro não fatal: $e');
+    }
     }
 
     if (ip == null || porta == null) return caminhoRemoto;
@@ -285,7 +287,9 @@ class TransferenciaArquivosRede {
             final arquivoNome = File('${pastaImagens.path}/$nomeBase');
             try {
               await _gravarBytesAtomico(arquivoNome, bytes);
-            } catch (_) {}
+            } catch (e) {
+      debugPrint('[TransferenciaArquivosRede] Erro não fatal: $e');
+    }
           }
 
           if (await arquivoHash.exists() && arquivoHash.lengthSync() > 0) {
@@ -297,7 +301,9 @@ class TransferenciaArquivosRede {
               if (onFotoUsuarioBaixada != null) {
                 try {
                   await onFotoUsuarioBaixada(cpfLimpo, pathFinal);
-                } catch (_) {}
+                } catch (e) {
+      debugPrint('[TransferenciaArquivosRede] Erro não fatal: $e');
+    }
               }
             }
             ChatService.notificarAlteracao();
@@ -379,10 +385,14 @@ class TransferenciaArquivosRede {
           } catch (_) {
             try {
               await sink.close();
-            } catch (_) {}
+            } catch (e) {
+      debugPrint('[TransferenciaArquivosRede] Erro não fatal: $e');
+    }
             try {
               if (await arquivoTmp.exists()) await arquivoTmp.delete();
-            } catch (_) {}
+            } catch (e) {
+      debugPrint('[TransferenciaArquivosRede] Erro não fatal: $e');
+    }
             rethrow;
           }
 
@@ -395,7 +405,9 @@ class TransferenciaArquivosRede {
           } else {
             try {
               if (await arquivoTmp.exists()) await arquivoTmp.delete();
-            } catch (_) {}
+            } catch (e) {
+      debugPrint('[TransferenciaArquivosRede] Erro não fatal: $e');
+    }
           }
         }
       } finally {
@@ -425,7 +437,9 @@ class TransferenciaArquivosRede {
         ip = prefs.getString('nous_ultimo_ip_balcao');
         porta = prefs.getInt('nous_ultima_porta_balcao') ??
             ServidorRedeLocal.portaPadraoHttp;
-      } catch (_) {}
+      } catch (e) {
+      debugPrint('[TransferenciaArquivosRede] Erro não fatal: $e');
+    }
     }
 
     if (ip == null || porta == null) return '';
@@ -485,10 +499,14 @@ class TransferenciaArquivosRede {
           } catch (_) {
             try {
               await sink.close();
-            } catch (_) {}
+            } catch (e) {
+      debugPrint('[TransferenciaArquivosRede] Erro não fatal: $e');
+    }
             try {
               if (await arquivoTmp.exists()) await arquivoTmp.delete();
-            } catch (_) {}
+            } catch (e) {
+      debugPrint('[TransferenciaArquivosRede] Erro não fatal: $e');
+    }
             rethrow;
           }
 
@@ -501,7 +519,9 @@ class TransferenciaArquivosRede {
           } else {
             try {
               if (await arquivoTmp.exists()) await arquivoTmp.delete();
-            } catch (_) {}
+            } catch (e) {
+      debugPrint('[TransferenciaArquivosRede] Erro não fatal: $e');
+    }
           }
         }
       } finally {

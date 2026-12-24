@@ -141,8 +141,10 @@ class _PainelComunidadesWidgetState extends State<PainelComunidadesWidget> {
                     const SizedBox(width: 8),
                     ElevatedButton(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: theme.textColor,
-                        foregroundColor: theme.backgroundColor,
+                        backgroundColor: theme.buttonColor,
+                        foregroundColor: theme.buttonTextColor,
+                        elevation: 0,
+                        side: BorderSide(color: theme.borderColor),
                       ),
                       onPressed: () {
                         if (nomeCtrl.text.trim().isNotEmpty) {
@@ -449,8 +451,10 @@ class _PainelComunidadesWidgetState extends State<PainelComunidadesWidget> {
             ),
             trailing: ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: theme.textColor,
-                foregroundColor: theme.backgroundColor,
+                backgroundColor: theme.buttonColor,
+                foregroundColor: theme.buttonTextColor,
+                elevation: 0,
+                side: BorderSide(color: theme.borderColor),
               ),
               onPressed: () => _entrarCanalVoz(_selecionada!, voz),
               child: const Text('Conectar'),

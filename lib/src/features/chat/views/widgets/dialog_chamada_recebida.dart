@@ -60,7 +60,10 @@ class _DialogChamadaRecebidaState extends State<DialogChamadaRecebida> {
       insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
       child: Container(
         padding: const EdgeInsets.all(24),
-        constraints: const BoxConstraints(maxWidth: 380),
+        constraints: BoxConstraints(
+          maxWidth: 380,
+          maxHeight: MediaQuery.sizeOf(context).height * 0.88,
+        ),
         decoration: BoxDecoration(
           color: const Color(0xFF161E2E),
           borderRadius: BorderRadius.circular(28),
@@ -76,9 +79,10 @@ class _DialogChamadaRecebidaState extends State<DialogChamadaRecebida> {
             ),
           ],
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
             // Avatar
             Stack(
               alignment: Alignment.bottomRight,
@@ -241,6 +245,7 @@ class _DialogChamadaRecebidaState extends State<DialogChamadaRecebida> {
               ],
             ),
           ],
+        ),
         ),
       ),
     );

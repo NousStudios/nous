@@ -10,6 +10,7 @@ import 'package:nous/src/features/pdv/models/item_loja.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/services/lojas_service.dart';
+import 'package:nous/src/features/pdv/services/rede_local/handlers/helpers/cardapio_web_comanda_builder_helper.dart';
 import 'package:nous/src/features/pdv/services/rede_local/handlers/helpers/cardapio_web_frete_cliente_helper.dart';
 import 'package:nous/src/features/pdv/services/rede_local/handlers/helpers/cardapio_web_html_template.dart';
 import 'package:nous/src/features/pdv/services/rede_local/handlers/helpers/cardapio_web_pedidos_chat_helper.dart';
@@ -523,120 +524,13 @@ class RoteadorCardapioWeb {
       String? erroPedidoMinimo;
       await _enfileirarPorLoja(lojaBase.id, () async {
         final loja = _resolverLojaAlvo(request, servidor) ?? lojaBase;
-        final mapaItens = <String, ItemLoja>{
-          for (final it in loja.itensLoja) it.id: it,
-        };
-        final categoriasAtivas = loja.categoriasLoja
-            .where((c) => c.ativo && !c.excluido)
-            .toList();
-
-        const duplo = '========================================';
-        const simples = '----------------------------------------';
-        String linhaFmt(String esq, String dir) {
-          const col = 40;
-          final espaco = col - dir.length;
-          if (esq.length >= espaco) {
-            return '${esq.substring(0, (espaco - 1).clamp(1, esq.length))} $dir';
-          }
-          return '${esq.padRight(espaco)}$dir';
-        }
-        String moeda(double v) => v.toStringAsFixed(2).replaceAll('.', ',');
-
-        final itensPedido = <ItemVendido>[];
-        double total = 0.0;
-        final itensBuffer = StringBuffer();
-
-        for (final raw in itensRaw) {
-          if (raw is! Map) continue;
-          final itemId = raw['itemId']?.toString() ?? '';
-          final categoriaIdReq = (raw['categoriaId']?.toString() ?? '').trim();
-          final qtd = (raw['quantidade'] as num?)?.toInt() ?? 0;
-          final obsItem = (raw['comentario']?.toString() ?? '').trim();
-          final opcoesIds = (raw['opcoesIds'] as List<dynamic>? ?? const [])
-              .map((e) => e.toString())
-              .toList();
-
-          final itemCatalogo = mapaItens[itemId];
-          if (itemCatalogo == null ||
-              !itemCatalogo.ativoEfetivo ||
-              itemCatalogo.oculto ||
-              qtd <= 0) {
-            continue;
-          }
-
-          CategoriaLoja? catSelecionada;
-          if (categoriaIdReq.isNotEmpty) {
-            for (final c in categoriasAtivas) {
-              if (c.id == categoriaIdReq && c.itemIds.contains(itemId)) {
-                catSelecionada = c;
-                break;
-              }
-            }
-          }
-          catSelecionada ??= categoriasAtivas.cast<CategoriaLoja?>().firstWhere(
-                (c) => c!.itemIds.contains(itemId),
-                orElse: () => null,
-              );
-
-          final precoItemBase = _parsePreco(itemCatalogo.preco);
-          final precoCategoria =
-              catSelecionada != null ? _parsePreco(catSelecionada.preco) : 0.0;
-          final acompanhamentos = <AcompanhamentoEscolhido>[];
-          double adicional = 0.0;
-          for (final opId in opcoesIds) {
-            final opItem = mapaItens[opId];
-            if (opItem != null && opItem.ativoEfetivo && !opItem.oculto) {
-              final precoOp = _parsePreco(opItem.preco);
-              adicional += precoOp;
-              acompanhamentos.add(
-                AcompanhamentoEscolhido(
-                  itemId: opItem.id,
-                  nomeItem: opItem.nome,
-                  precoItem: precoOp,
-                  quantidadePorUnidade: 1,
-                ),
-              );
-            }
-          }
-
-          final precoUnit = precoItemBase + precoCategoria + adicional;
-          final sub = precoUnit * qtd;
-          total += sub;
-
-          itensPedido.add(
-            ItemVendido(
-              itemId: itemCatalogo.id,
-              nomeItem: itemCatalogo.nome,
-              foto: itemCatalogo.imagens.isNotEmpty
-                  ? itemCatalogo.imagens.first
-                  : '',
-              precoItem: precoItemBase,
-              categoriaId: catSelecionada?.id,
-              nomeCategoria: catSelecionada?.nome,
-              precoCategoria: precoCategoria,
-              quantidade: qtd,
-              acompanhamentos: acompanhamentos,
-              observacao: obsItem,
-            ),
-          );
-
-          final subBase = (precoItemBase + precoCategoria) * qtd;
-          itensBuffer.writeln(
-            linhaFmt('${qtd}x ${itemCatalogo.nome}', moeda(subBase)),
-          );
-          for (final ac in acompanhamentos) {
-            itensBuffer.writeln(
-              linhaFmt(
-                '   ${ac.quantidadePorUnidade}x ${ac.nomeItem} por unidade',
-                moeda(ac.precoItem * ac.quantidadePorUnidade * qtd),
-              ),
-            );
-          }
-          if (obsItem.isNotEmpty) {
-            itensBuffer.writeln('   Obs: $obsItem');
-          }
-          itensBuffer.writeln();
-        }
+        final resItens = CardapioWebComandaBuilderHelper.processarItens(
+          itensRaw: itensRaw,
+          loja: loja,
+          parsePreco: _parsePreco,
+        );
+        final itensPedido = resItens.itens;
+        final total = resItens.subtotal;
 
         if (itensPedido.isEmpty) {
           return;
@@ -645,7 +539,7 @@ class RoteadorCardapioWeb {
             loja.pedidoMinimoEntrega > 0 &&
             total < loja.pedidoMinimoEntrega) {
           final minFmt =
-              loja.pedidoMinimoEntrega.toStringAsFixed(2).replaceAll('.', ',');
+              CardapioWebComandaBuilderHelper.moeda(loja.pedidoMinimoEntrega);
           erroPedidoMinimo =
               'O pedido mínimo para entrega nesta loja é R\$ $minFmt.';
           return;
@@ -744,62 +638,33 @@ class RoteadorCardapioWeb {
             ? '${itensPedido.first.nomeItem} +${itensPedido.length - 1}'
             : itensPedido.first.nomeItem;
 
-        String dd(int n) => n.toString().padLeft(2, '0');
-        final dataFmt =
-            '${dd(agora.day)}/${dd(agora.month)}/${agora.year} ${dd(agora.hour)}:${dd(agora.minute)}';
         final agendadoFmt = ehAgendado
-            ? '${dd(agendadoPara.day)}/${dd(agendadoPara.month)}/${agendadoPara.year} ${dd(agendadoPara.hour)}:${dd(agendadoPara.minute)}'
+            ? CardapioWebComandaBuilderHelper.formatarDataHora(agendadoPara)
             : '';
         final comentarioComAgendamento = ehAgendado
             ? 'Agendado para $agendadoFmt${comentarioGeral.isNotEmpty ? ' • $comentarioGeral' : ''}'
             : comentarioGeral;
-        final rotuloFrete = resFrete.origem == 'a_combinar'
-            ? 'A combinar'
-            : (resFrete.origem == 'fora_da_area'
-                ? 'Fora da area'
-                : moeda(valorFrete));
-        final comandaBuffer = StringBuffer()
-          ..writeln(duplo)
-          ..writeln(loja.nome.isEmpty ? 'Loja' : loja.nome)
-          ..writeln('CNPJ: ${loja.cnpj}')
-          ..writeln(duplo)
-          ..writeln('Pedido #${proximoNumero.toString().padLeft(4, '0')}')
-          ..writeln('Data: $dataFmt');
-        if (ehAgendado) {
-          comandaBuffer.writeln('AGENDADO PARA: $agendadoFmt');
-        }
-        comandaBuffer
-          ..writeln(simples)
-          ..writeln('Cliente: $nomeCli')
-          ..writeln('CPF: $cpfCli')
-          ..writeln('Telefone: $telefoneCli')
-          ..writeln(
-            tipoEntrega == 'entrega'
-                ? 'Endereco: $enderecoCompleto'
-                : 'Endereco: Retirada no balcao',
-          )
-          ..writeln(simples)
-          ..writeln('ITENS')
-          ..writeln()
-          ..write(itensBuffer.toString())
-          ..writeln(simples)
-          ..writeln(linhaFmt('Subtotal', moeda(total)))
-          ..writeln(linhaFmt('Frete', rotuloFrete))
-          ..writeln(linhaFmt('TOTAL', moeda(totalFinal)))
-          ..writeln('Pagamentos:')
-          ..writeln(linhaFmt('  $formaPag', moeda(totalFinal)));
-        if (troco > 0) {
-          comandaBuffer
-            ..writeln(linhaFmt('Troco para', moeda(valorRecebido)))
-            ..writeln(linhaFmt('Troco', moeda(troco)));
-        }
-        if (comentarioComAgendamento.isNotEmpty) {
-          comandaBuffer.writeln('Obs: $comentarioComAgendamento');
-        }
-        comandaBuffer
-          ..writeln(duplo)
-          ..writeln('nousstudios.com.br')
-          ..write(duplo);
+        final comandaTexto = CardapioWebComandaBuilderHelper.montarComanda(
+          loja: loja,
+          proximoNumero: proximoNumero,
+          agora: agora,
+          ehAgendado: ehAgendado,
+          agendadoPara: agendadoPara,
+          nomeCli: nomeCli,
+          cpfCli: cpfCli,
+          telefoneCli: telefoneCli,
+          tipoEntrega: tipoEntrega,
+          enderecoCompleto: enderecoCompleto,
+          textoItens: resItens.textoItens,
+          subtotal: total,
+          origemFrete: resFrete.origem,
+          valorFrete: valorFrete,
+          totalFinal: totalFinal,
+          formaPag: formaPag,
+          valorRecebido: valorRecebido,
+          troco: troco,
+          comentarioComAgendamento: comentarioComAgendamento,
+        );
 
         final tokenWeb = 'tok_${gerarIdUnico()}_${gerarIdUnico()}';
         final novoPedido = PedidoLoja(
@@ -814,7 +679,7 @@ class RoteadorCardapioWeb {
           troco: troco,
           valorPago: valorRecebido,
           status: StatusPedido.novo,
-          comanda: comandaBuffer.toString().trim(),
+          comanda: comandaTexto,
           comentario: comentarioComAgendamento,
           formaPagamento: formaPag,
           itens: itensPedido,

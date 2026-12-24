@@ -110,7 +110,7 @@ void main() {
       final html = await utf8.decodeStream(respHtml);
       expect(html, contains('<span>Comanda</span>'));
       expect(html, contains('Pesquisar itens no catálogo...'));
-      expect(html, contains('linktr.ee/nous72'));
+      expect(html, contains('nousstudios.com.br'));
       expect(html, contains('Destaques'));
 
       final reqCatHtml = await client.getUrl(Uri.parse('http://127.0.0.1:$porta/catalogo'));
@@ -143,6 +143,7 @@ void main() {
       req.write(jsonEncode({
         'cliente': {
           'nome': 'João da Silva',
+          'cpf': '52998224725',
           'telefone': '(17) 99999-1234',
           'tipoEntrega': 'entrega',
           'endereco': 'Rua das Flores, 100',
@@ -186,6 +187,7 @@ void main() {
       req.write(jsonEncode({
         'cliente': {
           'nome': 'Maria Souza',
+          'cpf': '11144477735',
           'telefone': '(17) 98888-1111',
           'tipoEntrega': 'retirada',
         },
@@ -205,6 +207,39 @@ void main() {
       final body = jsonDecode(await utf8.decodeStream(resp)) as Map<String, dynamic>;
       expect(body['sucesso'], isTrue);
       expect(body['valor'], 20.0);
+    } finally {
+      client.close(force: true);
+    }
+  });
+
+  test('POST /api/web/pedido rejeita CPF ausente ou invalido com 400', () async {
+    final client = HttpClient();
+    try {
+      final req = await client.postUrl(Uri.parse('http://127.0.0.1:$porta/api/web/pedido'));
+      req.headers.contentType = ContentType.json;
+      req.write(jsonEncode({
+        'cliente': {
+          'nome': 'Cliente Sem CPF',
+          'cpf': '12345678900',
+          'telefone': '(17) 98888-1111',
+          'tipoEntrega': 'retirada',
+        },
+        'formaPagamento': 'Pix',
+        'itens': [
+          {
+            'itemId': 'item_frango',
+            'categoriaId': 'cat_p',
+            'quantidade': 1,
+            'opcoesIds': <String>[],
+          },
+        ],
+      }));
+
+      final resp = await req.close();
+      expect(resp.statusCode, HttpStatus.badRequest);
+      final body = jsonDecode(await utf8.decodeStream(resp)) as Map<String, dynamic>;
+      expect(body['sucesso'], isFalse);
+      expect(body['mensagem'], contains('CPF'));
     } finally {
       client.close(force: true);
     }

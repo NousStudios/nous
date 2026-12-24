@@ -94,7 +94,7 @@ class _CancelarPedidoDialogState extends State<CancelarPedidoDialog> {
         side: BorderSide(color: theme.borderColor),
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 480),
+        constraints: BoxConstraints(maxWidth: 480, maxHeight: MediaQuery.sizeOf(context).height * 0.90),
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
           child: Column(
@@ -348,7 +348,7 @@ class PedidoCanceladoDetalhesDialog extends StatelessWidget {
         side: BorderSide(color: theme.borderColor),
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 480),
+        constraints: BoxConstraints(maxWidth: 480, maxHeight: MediaQuery.sizeOf(context).height * 0.90),
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
           child: Column(

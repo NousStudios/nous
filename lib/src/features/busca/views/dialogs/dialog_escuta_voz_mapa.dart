@@ -115,8 +115,11 @@ class _DialogEscutaVozMapaState extends State<DialogEscutaVozMapa>
         side: BorderSide(color: theme.borderColor),
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 340),
-        child: Padding(
+        constraints: BoxConstraints(
+          maxWidth: 340,
+          maxHeight: MediaQuery.sizeOf(context).height * 0.85,
+        ),
+        child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(22, 22, 22, 18),
           child: Column(
             mainAxisSize: MainAxisSize.min,

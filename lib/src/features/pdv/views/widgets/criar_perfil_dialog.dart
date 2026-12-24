@@ -54,21 +54,26 @@ class _CriarPerfilDialogState extends State<_CriarPerfilDialog> {
           child: ConstrainedBox(
             // Mesma largura máxima do popup principal, para os dois
             // ficarem consistentes visualmente.
-            constraints: const BoxConstraints(maxWidth: 380),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: _categorias.map((categoria) {
-                return ListTile(
-                  title: Text(
-                    categoria,
-                    textAlign: TextAlign.center,
-                    style: theme.getTextStyle(fontSize: 15),
-                  ),
-                  // pop(categoria): fecha a listinha E já devolve o valor
-                  // escolhido para quem chamou showDialog.
-                  onTap: () => Navigator.of(context).pop(categoria),
-                );
-              }).toList(),
+            constraints: BoxConstraints(
+              maxWidth: 380,
+              maxHeight: MediaQuery.sizeOf(context).height * 0.85,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: _categorias.map((categoria) {
+                  return ListTile(
+                    title: Text(
+                      categoria,
+                      textAlign: TextAlign.center,
+                      style: theme.getTextStyle(fontSize: 15),
+                    ),
+                    // pop(categoria): fecha a listinha E já devolve o valor
+                    // escolhido para quem chamou showDialog.
+                    onTap: () => Navigator.of(context).pop(categoria),
+                  );
+                }).toList(),
+              ),
             ),
           ),
         );
@@ -120,13 +125,16 @@ class _CriarPerfilDialogState extends State<_CriarPerfilDialog> {
             borderRadius: BorderRadius.circular(24),
             side: BorderSide(color: theme.borderColor),
           ),
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: ConstrainedBox(
-              // Largura máxima do popup, para não ficar gigante em telas
-              // largas (tablet, desktop). O próprio Dialog já cuida de
-              // não deixar isso estourar a tela em celulares pequenos.
-              constraints: const BoxConstraints(maxWidth: 380),
+          child: ConstrainedBox(
+            // Largura máxima do popup, para não ficar gigante em telas
+            // largas (tablet, desktop). O próprio Dialog já cuida de
+            // não deixar isso estourar a tela em celulares pequenos.
+            constraints: BoxConstraints(
+              maxWidth: 380,
+              maxHeight: MediaQuery.sizeOf(context).height * 0.90,
+            ),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [

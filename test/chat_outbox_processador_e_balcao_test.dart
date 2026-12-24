@@ -139,7 +139,7 @@ void main() {
       }
     });
 
-    test('drenarEventosPendentes mantem evento com falha para retentativa e drena validos', () async {
+    test('drenarEventosPendentes descarta poison pill corrompido e drena validos', () async {
       final db = await BancoDadosService.db;
       await ChatOutboxERecibosService.enfileirarEvento({'tipo': 'mensagem_reacao', 'id': 'msg_ok'});
       await db.insert('outbox_eventos_chat', {
@@ -156,8 +156,7 @@ void main() {
       try {
         expect(await ChatOutboxERecibosService.drenarEventosPendentes(), 1);
         final restantes = await db.query('outbox_eventos_chat');
-        expect(restantes.length, 1);
-        expect(restantes.first['id'], 'evt_invalido');
+        expect(restantes, isEmpty);
       } finally {
         await ServidorRedeLocal().parar();
       }

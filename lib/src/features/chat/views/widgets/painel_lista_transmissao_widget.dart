@@ -212,8 +212,10 @@ class _PainelListaTransmissaoWidgetState
                       const SizedBox(width: 8),
                       ElevatedButton(
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: theme.textColor,
-                          foregroundColor: theme.backgroundColor,
+                          backgroundColor: theme.buttonColor,
+                          foregroundColor: theme.buttonTextColor,
+                          elevation: 0,
+                          side: BorderSide(color: theme.borderColor),
                         ),
                         onPressed: () {
                           if (nomeCtrl.text.trim().isNotEmpty &&
@@ -559,8 +561,10 @@ class _PainelListaTransmissaoWidgetState
           const SizedBox(height: 16),
           ElevatedButton.icon(
             style: ElevatedButton.styleFrom(
-              backgroundColor: theme.textColor,
-              foregroundColor: theme.backgroundColor,
+              backgroundColor: theme.buttonColor,
+              foregroundColor: theme.buttonTextColor,
+              elevation: 0,
+              side: BorderSide(color: theme.borderColor),
               padding: const EdgeInsets.symmetric(vertical: 14),
             ),
             onPressed: _enviando ? null : _dispararTransmissao,

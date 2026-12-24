@@ -144,14 +144,17 @@ class OutboxMidiaService {
                   subpasta: 'timeline_midias',
                 );
 
-          if (remoto.isNotEmpty &&
-              remoto != local &&
-              remoto != caminhoOriginal) {
+          final uploadConfirmado =
+              remoto.isNotEmpty && remoto != local && remoto != caminhoOriginal;
+          final remotoCanonico = uploadConfirmado
+              ? ImagemService.paraCaminhoRelativoCanonico(remoto)
+              : '';
+          if (uploadConfirmado && remotoCanonico.isNotEmpty) {
             await _atualizarEntidadeComCaminhoRemoto(
               tipo: tipo,
               entidadeId: entidadeId,
               caminhoAntigo: caminhoOriginal,
-              caminhoRemoto: remoto,
+              caminhoRemoto: remotoCanonico,
             );
             await db.delete('outbox_midias', where: 'id = ?', whereArgs: [id]);
             enviadas++;

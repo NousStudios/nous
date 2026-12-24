@@ -241,8 +241,14 @@ class TimelineSyncService {
             deveSalvar = maisNova || empateComExclusao;
           }
           if (deveSalvar) {
-            await TimelineRepositorioSqlite.salvarPublicacao(pub);
-            _preAquecerMidiasPublicacao(pub);
+            final pubFinal = (local != null &&
+                    !pub.excluida &&
+                    pub.midias.isEmpty &&
+                    local.midias.isNotEmpty)
+                ? pub.copyWith(midias: local.midias)
+                : pub;
+            await TimelineRepositorioSqlite.salvarPublicacao(pubFinal);
+            _preAquecerMidiasPublicacao(pubFinal);
             aoConcluir?.call();
           }
         }
@@ -469,8 +475,12 @@ class TimelineSyncService {
                     caminhoLocal: local,
                     subpasta: 'timeline_midias',
                   );
-            if (remoto.isNotEmpty && remoto != m.caminhoRelativo) {
-              novasMidias.add(m.copyWith(caminhoRelativo: remoto));
+            final remotoCanonico = remoto.isNotEmpty
+                ? ImagemService.paraCaminhoRelativoCanonico(remoto)
+                : '';
+            if (remotoCanonico.isNotEmpty &&
+                remotoCanonico != m.caminhoRelativo) {
+              novasMidias.add(m.copyWith(caminhoRelativo: remotoCanonico));
               alterou = true;
               continue;
             }
@@ -487,8 +497,12 @@ class TimelineSyncService {
               portaServidor: porta,
               caminhoLocal: localFoto,
             );
-            if (remotoFoto.isNotEmpty && remotoFoto != novaFotoAutor) {
-              novaFotoAutor = remotoFoto;
+            final remotoFotoCanonico = remotoFoto.isNotEmpty
+                ? ImagemService.paraCaminhoRelativoCanonico(remotoFoto)
+                : '';
+            if (remotoFotoCanonico.isNotEmpty &&
+                remotoFotoCanonico != novaFotoAutor) {
+              novaFotoAutor = remotoFotoCanonico;
               alterou = true;
             }
           }
@@ -503,8 +517,12 @@ class TimelineSyncService {
               portaServidor: porta,
               caminhoLocal: localCapa,
             );
-            if (remotoCapa.isNotEmpty && remotoCapa != novaCapa) {
-              novaCapa = remotoCapa;
+            final remotoCapaCanonico = remotoCapa.isNotEmpty
+                ? ImagemService.paraCaminhoRelativoCanonico(remotoCapa)
+                : '';
+            if (remotoCapaCanonico.isNotEmpty &&
+                remotoCapaCanonico != novaCapa) {
+              novaCapa = remotoCapaCanonico;
               alterou = true;
             }
           }
@@ -558,8 +576,12 @@ class TimelineSyncService {
               portaServidor: porta,
               caminhoLocal: localFoto,
             );
-            if (remotoFoto.isNotEmpty && remotoFoto != novaFotoAutor) {
-              novaFotoAutor = remotoFoto;
+            final remotoFotoCanonico = remotoFoto.isNotEmpty
+                ? ImagemService.paraCaminhoRelativoCanonico(remotoFoto)
+                : '';
+            if (remotoFotoCanonico.isNotEmpty &&
+                remotoFotoCanonico != novaFotoAutor) {
+              novaFotoAutor = remotoFotoCanonico;
               alterou = true;
             }
           }

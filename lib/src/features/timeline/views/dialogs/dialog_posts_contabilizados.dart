@@ -140,10 +140,15 @@ class _DialogPostsContabilizadosState extends State<DialogPostsContabilizados> {
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(color: theme.borderColor),
       ),
-      child: SizedBox(
-        width: 460,
-        height: _carregando || _lista.isEmpty ? null : alturaMax.clamp(240, 560),
-        child: Padding(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: 460,
+          maxHeight: MediaQuery.sizeOf(context).height * 0.88,
+        ),
+        child: SizedBox(
+          width: double.maxFinite,
+          height: _carregando || _lista.isEmpty ? null : alturaMax.clamp(240, 560),
+          child: Padding(
           padding: const EdgeInsets.all(18),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -286,6 +291,7 @@ class _DialogPostsContabilizadosState extends State<DialogPostsContabilizados> {
                 ),
             ],
           ),
+        ),
         ),
       ),
     );

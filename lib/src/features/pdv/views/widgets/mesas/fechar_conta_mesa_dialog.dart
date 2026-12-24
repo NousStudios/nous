@@ -80,7 +80,7 @@ class FecharContaMesaDialog extends StatefulWidget {
             side: BorderSide(color: theme.borderColor),
           ),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 480),
+            constraints: BoxConstraints(maxWidth: 480, maxHeight: MediaQuery.sizeOf(context).height * 0.90),
             child: FecharContaMesaDialog(
               theme: theme,
               mesa: mesa,

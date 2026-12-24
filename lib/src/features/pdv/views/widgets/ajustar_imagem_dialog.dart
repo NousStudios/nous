@@ -143,68 +143,78 @@ class _AjustarImagemDialogState extends State<AjustarImagemDialog> {
           color: theme.textColor,
         ),
       ),
-      content: SizedBox(
-        width: 360,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'Arraste e aproxime para enquadrar a parte desejada.',
-              textAlign: TextAlign.center,
-              style: theme.getTextStyle(
-                fontSize: 12,
-                color: theme.secondaryTextColor,
+      content: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: 360,
+          maxHeight: MediaQuery.sizeOf(context).height * 0.75,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Arraste e aproxime para enquadrar a parte desejada.',
+                textAlign: TextAlign.center,
+                style: theme.getTextStyle(
+                  fontSize: 12,
+                  color: theme.secondaryTextColor,
+                ),
               ),
-            ),
-            const SizedBox(height: 12),
+              const SizedBox(height: 12),
 
-            // Área quadrada de recorte com RepaintBoundary
-            Container(
-              width: 300,
-              height: 300,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: theme.textColor,
-                  width: 2.0,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.35),
-                    blurRadius: 10,
-                  ),
-                ],
+              // Área quadrada de recorte com RepaintBoundary
+              Builder(
+                builder: (context) {
+                  final lado =
+                      (MediaQuery.sizeOf(context).width - 112).clamp(180.0, 300.0);
+                  return Container(
+                    width: lado,
+                    height: lado,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: theme.textColor,
+                        width: 2.0,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.35),
+                          blurRadius: 10,
+                        ),
+                      ],
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: RepaintBoundary(
+                        key: _cropKey,
+                        child: Container(
+                          color: theme.backgroundColor,
+                          child: existe
+                              ? InteractiveViewer(
+                                  transformationController: _transformController,
+                                  minScale: 1.0,
+                                  maxScale: 4.0,
+                                  boundaryMargin: const EdgeInsets.all(80),
+                                  child: Image.file(
+                                    arquivo,
+                                    fit: BoxFit.contain,
+                                    width: lado,
+                                    height: lado,
+                                  ),
+                                )
+                              : Center(
+                                  child: Icon(
+                                    Icons.broken_image_outlined,
+                                    size: 48,
+                                    color: theme.secondaryTextColor,
+                                  ),
+                                ),
+                        ),
+                      ),
+                    ),
+                  );
+                },
               ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(10),
-                child: RepaintBoundary(
-                  key: _cropKey,
-                  child: Container(
-                    color: theme.backgroundColor,
-                    child: existe
-                        ? InteractiveViewer(
-                            transformationController: _transformController,
-                            minScale: 1.0,
-                            maxScale: 4.0,
-                            boundaryMargin: const EdgeInsets.all(80),
-                            child: Image.file(
-                              arquivo,
-                              fit: BoxFit.contain,
-                              width: 300,
-                              height: 300,
-                            ),
-                          )
-                        : Center(
-                            child: Icon(
-                              Icons.broken_image_outlined,
-                              size: 48,
-                              color: theme.secondaryTextColor,
-                            ),
-                          ),
-                  ),
-                ),
-              ),
-            ),
             const SizedBox(height: 10),
 
             // Controles de zoom rápido
@@ -238,6 +248,7 @@ class _AjustarImagemDialogState extends State<AjustarImagemDialog> {
               ],
             ),
           ],
+        ),
         ),
       ),
       actionsAlignment: MainAxisAlignment.center,

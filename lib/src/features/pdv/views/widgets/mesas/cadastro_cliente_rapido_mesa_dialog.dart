@@ -72,7 +72,7 @@ class _CadastroClienteRapidoMesaDialogState
         side: BorderSide(color: theme.borderColor),
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 440),
+        constraints: BoxConstraints(maxWidth: 440, maxHeight: MediaQuery.sizeOf(context).height * 0.90),
         child: Padding(
           padding: const EdgeInsets.all(20),
           child: Column(

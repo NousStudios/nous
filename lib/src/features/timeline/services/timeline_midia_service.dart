@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:path/path.dart' as p;
@@ -147,7 +148,9 @@ class TimelineMidiaService {
         _cacheCaminhosMidia[caminho] = candidato;
         return candidato;
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[TimelineMidiaService] Erro não fatal: $e');
+    }
 
     final ext = p.extension(caminho).toLowerCase();
     const extensoesVideo = {
@@ -176,7 +179,9 @@ class TimelineMidiaService {
             _cacheCaminhosMidia[caminho] = baixado;
             return baixado;
           }
-        } catch (_) {}
+        } catch (e) {
+      debugPrint('[TimelineMidiaService] Erro não fatal: $e');
+    }
       } else {
         try {
           final timeout = extensoesVideo.contains(ext)
@@ -189,7 +194,9 @@ class TimelineMidiaService {
             _cacheCaminhosMidia[caminho] = baixado;
             return baixado;
           }
-        } catch (_) {}
+        } catch (e) {
+      debugPrint('[TimelineMidiaService] Erro não fatal: $e');
+    }
       }
     }
     return null;
@@ -210,9 +217,15 @@ class TimelineMidiaService {
           try {
             final remoto = await ClienteRedeLocal().enviarUploadImagem(local);
             if (remoto.isNotEmpty) {
-              return m.copyWith(caminhoRelativo: remoto);
+              return m.copyWith(
+                caminhoRelativo: ImagemService.paraCaminhoRelativoCanonico(
+                  remoto,
+                ),
+              );
             }
-          } catch (_) {}
+          } catch (e) {
+      debugPrint('[TimelineMidiaService] Erro não fatal: $e');
+    }
         }
       } else {
         final local = await resolverCaminhoMidia(m.caminhoRelativo);
@@ -220,9 +233,15 @@ class TimelineMidiaService {
           try {
             final remoto = await ClienteRedeLocal().enviarUploadAnexo(local);
             if (remoto.isNotEmpty) {
-              return m.copyWith(caminhoRelativo: remoto);
+              return m.copyWith(
+                caminhoRelativo: ImagemService.paraCaminhoRelativoCanonico(
+                  remoto,
+                ),
+              );
             }
-          } catch (_) {}
+          } catch (e) {
+      debugPrint('[TimelineMidiaService] Erro não fatal: $e');
+    }
         }
       }
       return m;
@@ -244,7 +263,9 @@ class TimelineMidiaService {
     try {
       final local = await getSaveLocation(suggestedName: nomeSugerido);
       if (local != null) destino = local.path;
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[TimelineMidiaService] Erro não fatal: $e');
+    }
 
     if (destino == null) {
       Directory? dirDestino;
@@ -302,7 +323,9 @@ class TimelineMidiaService {
             }
           }
         }
-      } catch (_) {}
+      } catch (e) {
+      debugPrint('[TimelineMidiaService] Erro não fatal: $e');
+    }
     }
     return removidos;
   }
@@ -340,7 +363,9 @@ class TimelineMidiaService {
           _cacheThumbsMemoria[chave] = bytes;
           return bytes;
         }
-      } catch (_) {}
+      } catch (e) {
+      debugPrint('[TimelineMidiaService] Erro não fatal: $e');
+    }
     }
     return null;
   }
@@ -355,7 +380,9 @@ class TimelineMidiaService {
     if (arq != null) {
       try {
         await arq.writeAsBytes(bytes, flush: true);
-      } catch (_) {}
+      } catch (e) {
+      debugPrint('[TimelineMidiaService] Erro não fatal: $e');
+    }
     }
   }
 
@@ -390,7 +417,8 @@ class TimelineMidiaService {
         }
         break;
       }
-    } catch (_) {
+    } catch (e) {
+      debugPrint('[TimelineMidiaService] Erro não fatal: $e');
     } finally {
       _gerandoThumbPdf.remove(chave);
     }

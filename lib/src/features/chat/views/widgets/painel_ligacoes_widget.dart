@@ -244,8 +244,10 @@ class _PainelLigacoesWidgetState extends State<PainelLigacoesWidget> {
                     const SizedBox(width: 10),
                     ElevatedButton(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: theme.textColor,
-                        foregroundColor: theme.backgroundColor,
+                        backgroundColor: theme.buttonColor,
+                        foregroundColor: theme.buttonTextColor,
+                        elevation: 0,
+                        side: BorderSide(color: theme.borderColor),
                       ),
                       onPressed: () {
                         ChamadaAtivaView.abrir(context, sessao);

@@ -21,67 +21,76 @@ class DialogHistoricoEdicoes {
             children: [
               Icon(Icons.history_rounded, color: theme.textColor, size: 20),
               const SizedBox(width: 8),
-              Text(
-                'Histórico de Edições',
-                style: theme.getTextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: theme.textColor,
+              Expanded(
+                child: Text(
+                  'Histórico de Edições',
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.getTextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: theme.textColor,
+                  ),
                 ),
               ),
             ],
           ),
-          content: SizedBox(
-            width: 400,
-            height: 360,
-            child: msg.historicoEdicoes.isEmpty
-                ? Center(
-                    child: Text(
-                      'Nenhuma versão anterior registrada.',
-                      style: theme.getTextStyle(
-                        color: theme.secondaryTextColor,
+          content: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: 400,
+              maxHeight: MediaQuery.sizeOf(ctx).height * 0.65,
+            ),
+            child: SizedBox(
+              width: double.maxFinite,
+              child: msg.historicoEdicoes.isEmpty
+                  ? Center(
+                      child: Text(
+                        'Nenhuma versão anterior registrada.',
+                        style: theme.getTextStyle(
+                          color: theme.secondaryTextColor,
+                        ),
                       ),
-                    ),
-                  )
-                : ListView.separated(
-                    shrinkWrap: true,
-                    itemCount: msg.historicoEdicoes.length,
-                    separatorBuilder: (context, index) => Divider(
-                      color: theme.borderColor.withValues(alpha: 0.3),
-                    ),
-                    itemBuilder: (_, index) {
-                      final item = msg.historicoEdicoes[index];
-                      final textoAnterior =
-                          item['textoAnterior']?.toString() ?? '';
-                      final dataStr = item['dataHoraEdicao']?.toString() ?? '';
-                      DateTime? dt = DateTime.tryParse(dataStr)?.toLocal();
-                      final horaFormatada = dt != null
-                          ? '${dt.day.toString().padLeft(2, '0')}/${dt.month.toString().padLeft(2, '0')} ${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}'
-                          : dataStr;
+                    )
+                  : ListView.separated(
+                      shrinkWrap: true,
+                      itemCount: msg.historicoEdicoes.length,
+                      separatorBuilder: (context, index) => Divider(
+                        color: theme.borderColor.withValues(alpha: 0.3),
+                      ),
+                      itemBuilder: (_, index) {
+                        final item = msg.historicoEdicoes[index];
+                        final textoAnterior =
+                            item['textoAnterior']?.toString() ?? '';
+                        final dataStr =
+                            item['dataHoraEdicao']?.toString() ?? '';
+                        DateTime? dt = DateTime.tryParse(dataStr)?.toLocal();
+                        final horaFormatada = dt != null
+                            ? '${dt.day.toString().padLeft(2, '0')}/${dt.month.toString().padLeft(2, '0')} ${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}'
+                            : dataStr;
 
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Versão ${index + 1} • $horaFormatada',
-                            style: theme.getTextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                              color: theme.secondaryTextColor,
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Versão ${index + 1} • $horaFormatada',
+                              style: theme.getTextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                color: theme.secondaryTextColor,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            textoAnterior,
-                            style: theme.getTextStyle(
-                              fontSize: 13,
-                              color: theme.textColor,
+                            const SizedBox(height: 4),
+                            Text(
+                              textoAnterior,
+                              style: theme.getTextStyle(
+                                fontSize: 13,
+                                color: theme.textColor,
+                              ),
                             ),
-                          ),
-                        ],
-                      );
-                    },
-                  ),
+                          ],
+                        );
+                      },
+                    ),
+            ),
           ),
           actions: [
             TextButton(

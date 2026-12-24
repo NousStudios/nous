@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nous/src/core/theme/contrast_helper.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/features/chat/models/conversa_chat.dart';
 import 'package:nous/src/features/chat/services/chat_service.dart';
@@ -151,7 +152,7 @@ class DialogsTopicosGestao {
                 'Apagar Sala',
                 style: theme.getTextStyle(
                   fontWeight: FontWeight.bold,
-                  color: Colors.white,
+                  color: getReadableTextColor(theme.dangerColor),
                 ),
               ),
             ),
@@ -219,7 +220,7 @@ class DialogsTopicosGestao {
                 'Sair da Sala',
                 style: theme.getTextStyle(
                   fontWeight: FontWeight.bold,
-                  color: Colors.white,
+                  color: getReadableTextColor(theme.dangerColor),
                 ),
               ),
             ),

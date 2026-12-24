@@ -54,7 +54,10 @@ class VendaConcluidaDialog {
               side: BorderSide(color: theme.borderColor),
             ),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 500),
+              constraints: BoxConstraints(
+                maxWidth: 500,
+                maxHeight: MediaQuery.sizeOf(dialogContext).height * 0.90,
+              ),
               child: _VendaConcluidaConteudo(
                 theme: theme,
                 pedido: pedido,
@@ -456,72 +459,77 @@ class _VendaConcluidaConteudoState extends State<_VendaConcluidaConteudo> {
           const SizedBox(height: 16),
           Flexible(
             child: SingleChildScrollView(
-              child: _construirComanda(pedido),
-            ),
-          ),
-          const SizedBox(height: 16),
-          _blocoCamposCliente(),
-          const SizedBox(height: 12),
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                side: BorderSide(color: theme.borderColor),
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-              onPressed: () async {
-                final cli = widget.cliente;
-                final destino = cli != null && cli.endereco.isNotEmpty
-                    ? '${cli.endereco}${cli.numero.isNotEmpty ? ', ${cli.numero}' : ''}'
-                    : (pedido.enderecoEntrega.isNotEmpty
-                        ? pedido.enderecoEntrega
-                        : 'Endereço de ${pedido.clienteNome}');
-                final criada = await DialogSolicitarMotoristaMapa.mostrar(
-                  context,
-                  theme: theme,
-                  titulo:
-                      'Solicitar Entregador (#${pedido.numero.toString().padLeft(4, '0')})',
-                  tipoCorrida: TipoCorridaFrete.entregaLoja,
-                  origemLabel: pedido.nomeVendedor.isNotEmpty
-                      ? pedido.nomeVendedor
-                      : 'Endereço da Loja',
-                  destinoLabel: destino,
-                  lojaSolicitanteId: pedido.lojaId,
-                  lojaSolicitanteNome: pedido.nomeVendedor,
-                  pedidoId: pedido.id,
-                );
-                if (criada != null && context.mounted) {
-                  if (pedido.lojaId.isNotEmpty) {
-                    await context.read<PdvProvider>().vincularCorridaAoPedido(
-                          pedido.lojaId,
-                          pedido.id,
-                          corridaFreteId: criada.id,
-                          entregadorNome: criada.motoristaNome,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _construirComanda(pedido),
+                  const SizedBox(height: 16),
+                  _blocoCamposCliente(),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        side: BorderSide(color: theme.borderColor),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                      onPressed: () async {
+                        final cli = widget.cliente;
+                        final destino = cli != null && cli.endereco.isNotEmpty
+                            ? '${cli.endereco}${cli.numero.isNotEmpty ? ', ${cli.numero}' : ''}'
+                            : (pedido.enderecoEntrega.isNotEmpty
+                                ? pedido.enderecoEntrega
+                                : 'Endereço de ${pedido.clienteNome}');
+                        final criada = await DialogSolicitarMotoristaMapa.mostrar(
+                          context,
+                          theme: theme,
+                          titulo:
+                              'Solicitar Entregador (#${pedido.numero.toString().padLeft(4, '0')})',
+                          tipoCorrida: TipoCorridaFrete.entregaLoja,
+                          origemLabel: pedido.nomeVendedor.isNotEmpty
+                              ? pedido.nomeVendedor
+                              : 'Endereço da Loja',
+                          destinoLabel: destino,
+                          lojaSolicitanteId: pedido.lojaId,
+                          lojaSolicitanteNome: pedido.nomeVendedor,
+                          pedidoId: pedido.id,
                         );
-                  }
-                  if (!context.mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      backgroundColor: theme.cardBackgroundColor,
-                      content: Text(
-                        'Entregador solicitado (${criada.codigoExibicao})! Código: ${criada.codigoConfirmacaoEntrega}',
-                        style: theme.getTextStyle(color: theme.textColor),
+                        if (criada != null && context.mounted) {
+                          if (pedido.lojaId.isNotEmpty) {
+                            await context.read<PdvProvider>().vincularCorridaAoPedido(
+                                  pedido.lojaId,
+                                  pedido.id,
+                                  corridaFreteId: criada.id,
+                                  entregadorNome: criada.motoristaNome,
+                                );
+                          }
+                          if (!context.mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              backgroundColor: theme.cardBackgroundColor,
+                              content: Text(
+                                'Entregador solicitado (${criada.codigoExibicao})! Código: ${criada.codigoConfirmacaoEntrega}',
+                                style: theme.getTextStyle(color: theme.textColor),
+                              ),
+                            ),
+                          );
+                        }
+                      },
+                      icon: Icon(
+                        Icons.two_wheeler_rounded,
+                        size: 18,
+                        color: theme.textColor,
+                      ),
+                      label: Text(
+                        'Solicitar Entregador',
+                        style: theme.getTextStyle(fontSize: 13, color: theme.textColor),
                       ),
                     ),
-                  );
-                }
-              },
-              icon: Icon(
-                Icons.two_wheeler_rounded,
-                size: 18,
-                color: theme.textColor,
-              ),
-              label: Text(
-                'Solicitar Entregador',
-                style: theme.getTextStyle(fontSize: 13, color: theme.textColor),
+                  ),
+                ],
               ),
             ),
           ),

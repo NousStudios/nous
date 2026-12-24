@@ -227,8 +227,10 @@ class EditorStoryBarraInferior extends StatelessWidget {
         Expanded(
           child: ElevatedButton.icon(
             style: ElevatedButton.styleFrom(
-              backgroundColor: theme.textColor,
-              foregroundColor: theme.backgroundColor,
+              backgroundColor: theme.buttonColor,
+              foregroundColor: theme.buttonTextColor,
+              elevation: 0,
+              side: BorderSide(color: theme.borderColor),
               padding: const EdgeInsets.symmetric(vertical: 12),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(24),

@@ -113,7 +113,7 @@ class MyApp extends StatelessWidget {
                 backgroundColor: theme.cardBackgroundColor,
               ),
               colorScheme: ColorScheme.fromSeed(
-                seedColor: Colors.blue,
+                seedColor: theme.textColor,
                 brightness: getBrightnessFor(theme.backgroundColor),
               ),
             ),

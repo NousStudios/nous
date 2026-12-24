@@ -30,6 +30,9 @@ class BlocoLojasUsuario extends StatelessWidget {
     final cpfDigitos = cpf.replaceAll(RegExp(r'\D'), '');
     for (final m in loja.membros) {
       if (m.cpf.replaceAll(RegExp(r'\D'), '') == cpfDigitos) {
+        if (m.cargoPersonalizadoId == 'desenvolvedor') {
+          return 'Desenvolvedor';
+        }
         if (m.cargoPersonalizadoId != null &&
             m.cargoPersonalizadoId!.trim().isNotEmpty) {
           final cargoPers = loja.cargosPersonalizados

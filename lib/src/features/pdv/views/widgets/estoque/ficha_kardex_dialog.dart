@@ -111,7 +111,7 @@ class _FichaKardexDialogState extends State<FichaKardexDialog> {
         side: BorderSide(color: theme.borderColor),
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 500),
+        constraints: BoxConstraints(maxWidth: 500, maxHeight: MediaQuery.sizeOf(context).height * 0.90),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

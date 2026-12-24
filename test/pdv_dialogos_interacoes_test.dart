@@ -451,7 +451,12 @@ void main() {
       await tester.tap(find.text('Concluído'));
       await tester.pump(const Duration(milliseconds: 300));
 
-      if (find.text('Sem comentário').evaluate().isNotEmpty) {
+      if (find.text('Comentário no final da comanda').evaluate().isNotEmpty) {
+        final btnConfirmarComentario = find.text('Concluir').last;
+        await tester.ensureVisible(btnConfirmarComentario);
+        await tester.tap(btnConfirmarComentario);
+        await tester.pump(const Duration(milliseconds: 300));
+      } else if (find.text('Sem comentário').evaluate().isNotEmpty) {
         await tester.tap(find.text('Sem comentário'));
         await tester.pump(const Duration(milliseconds: 300));
       }

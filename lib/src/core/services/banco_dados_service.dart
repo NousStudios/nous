@@ -59,7 +59,9 @@ class BancoDadosService {
           try {
             await db.rawQuery('PRAGMA journal_mode = WAL;');
             await db.execute('PRAGMA synchronous = NORMAL;');
-          } catch (_) {}
+          } catch (e) {
+      debugPrint('[BancoDadosService] Erro não fatal: $e');
+    }
           await _garantirTabelasAuxiliares(db);
         },
         onCreate: (db, versao) async {
@@ -79,7 +81,9 @@ class BancoDadosService {
            OR remetente_id = ''
            OR (tipo = 'texto' AND TRIM(texto) = '' AND (caminho_anexo IS NULL OR caminho_anexo = '') AND (pedido_id IS NULL OR pedido_id = ''));
       ''');
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[BancoDadosService] Erro não fatal: $e');
+    }
 
     // Autocura: correção pontual do pedido 1792852970481 para a sua loja de origem (Belzebolos)
     try {
@@ -88,7 +92,9 @@ class BancoDadosService {
         SET loja_id = '1791078595929' 
         WHERE id = '1792852970481' AND loja_id = '1791320801067';
       ''');
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[BancoDadosService] Erro não fatal: $e');
+    }
 
     // Dispara a manutenção preventiva periódica (VACUUM e integrity_check) em segundo plano
     _executarManutencaoEmSegundoPlano(banco);
@@ -106,7 +112,9 @@ class BancoDadosService {
       if (deveAtualizar) {
         await arquivoDb.copy(arquivoBak.path);
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[BancoDadosService] Erro não fatal: $e');
+    }
   }
 
   static void _executarManutencaoEmSegundoPlano(Database banco) {
@@ -161,7 +169,9 @@ class BancoDadosService {
             ? 'PRAGMA wal_checkpoint(TRUNCATE);'
             : 'PRAGMA wal_checkpoint(PASSIVE);',
       );
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[BancoDadosService] Erro não fatal: $e');
+    }
 
     // 3. Otimização dos índices e tabelas
     await database.execute('PRAGMA optimize');
@@ -444,7 +454,9 @@ class BancoDadosService {
           }
         }
       });
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[BancoDadosService] Erro não fatal: $e');
+    }
   }
 
   static Future<void> _migrarGastosDiariosEmbutidosSeNecessario(
@@ -485,7 +497,9 @@ class BancoDadosService {
           }
         }
       });
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[BancoDadosService] Erro não fatal: $e');
+    }
   }
 
   static Future<void> _migrarClientesEmbutidosSeNecessario(Database db) async {
@@ -526,7 +540,9 @@ class BancoDadosService {
           }
         }
       });
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[BancoDadosService] Erro não fatal: $e');
+    }
   }
 
   static Future<void> _migrarRegistrosPontoEmbutidosSeNecessario(
@@ -569,7 +585,9 @@ class BancoDadosService {
           }
         }
       });
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[BancoDadosService] Erro não fatal: $e');
+    }
 
     // Migração idempotente de colunas agregáveis em movimentos_estoque para SUM SQL
     try {
@@ -612,11 +630,15 @@ class BancoDadosService {
                 where: 'id = ?',
                 whereArgs: [r['id']],
               );
-            } catch (_) {}
+            } catch (e) {
+      debugPrint('[BancoDadosService] Erro não fatal: $e');
+    }
           }
         });
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[BancoDadosService] Erro não fatal: $e');
+    }
   }
 
   static int _primeiroValorInteiro(List<Map<String, Object?>> list) {
@@ -638,7 +660,9 @@ class BancoDadosService {
       if (prefs.getBool(chaveMigracaoConcluida) == true) {
         return;
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[BancoDadosService] Erro não fatal: $e');
+    }
 
     final contagemLojas = _primeiroValorInteiro(
       await db.rawQuery('SELECT COUNT(*) FROM lojas'),
@@ -650,7 +674,9 @@ class BancoDadosService {
     if (contagemLojas > 0 || contagemContas > 0) {
       try {
         await prefs?.setBool(chaveMigracaoConcluida, true);
-      } catch (_) {}
+      } catch (e) {
+      debugPrint('[BancoDadosService] Erro não fatal: $e');
+    }
       return;
     }
 
@@ -676,7 +702,9 @@ class BancoDadosService {
             );
           }
         }
-      } catch (_) {}
+      } catch (e) {
+      debugPrint('[BancoDadosService] Erro não fatal: $e');
+    }
     }
 
     const prefixoLoja = 'nous_lojas_';
@@ -787,7 +815,9 @@ class BancoDadosService {
               conflictAlgorithm: ConflictAlgorithm.replace,
             );
           }
-        } catch (_) {}
+        } catch (e) {
+      debugPrint('[BancoDadosService] Erro não fatal: $e');
+    }
       } else if (chave.startsWith(prefixoRef)) {
         final cpf = chave.substring(prefixoRef.length);
         final texto = prefs.getString(chave);
@@ -811,7 +841,9 @@ class BancoDadosService {
               );
             }
           }
-        } catch (_) {}
+        } catch (e) {
+      debugPrint('[BancoDadosService] Erro não fatal: $e');
+    }
       } else if (chave.startsWith(prefixoConvite)) {
         final cpf = chave.substring(prefixoConvite.length);
         final texto = prefs.getString(chave);
@@ -833,12 +865,16 @@ class BancoDadosService {
               );
             }
           }
-        } catch (_) {}
+        } catch (e) {
+      debugPrint('[BancoDadosService] Erro não fatal: $e');
+    }
       }
     }
 
     try {
       await prefs.setBool(chaveMigracaoConcluida, true);
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[BancoDadosService] Erro não fatal: $e');
+    }
   }
 }

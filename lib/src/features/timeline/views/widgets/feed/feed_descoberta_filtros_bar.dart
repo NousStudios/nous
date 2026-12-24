@@ -51,7 +51,7 @@ class FeedDescobertaFiltrosBar extends StatelessWidget {
           side: BorderSide(color: theme.borderColor),
         ),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 400),
+          constraints: BoxConstraints(maxWidth: 400, maxHeight: MediaQuery.sizeOf(ctx).height * 0.88),
           child: Padding(
             padding: const EdgeInsets.all(20),
             child: Column(

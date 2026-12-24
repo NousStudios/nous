@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:nous/src/core/theme/contrast_helper.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/features/chat/services/chat_autoatendimento_service.dart';
 import 'package:nous/src/features/pdv/models/cliente.dart';
@@ -85,7 +86,9 @@ class _DialogEditarFichaClienteLojaState
           backgroundColor: widget.theme.dangerColor,
           content: Text(
             'O nome não pode ficar vazio.',
-            style: widget.theme.getTextStyle(color: Colors.white),
+            style: widget.theme.getTextStyle(
+              color: getReadableTextColor(widget.theme.dangerColor),
+            ),
           ),
         ),
       );
@@ -130,7 +133,9 @@ class _DialogEditarFichaClienteLojaState
             backgroundColor: widget.theme.dangerColor,
             content: Text(
               'Erro ao salvar dados: $e',
-              style: widget.theme.getTextStyle(color: Colors.white),
+              style: widget.theme.getTextStyle(
+                color: getReadableTextColor(widget.theme.dangerColor),
+              ),
             ),
           ),
         );

@@ -649,9 +649,10 @@ class GestaoFinanceiraNousView extends StatelessWidget {
                 icon: const Icon(Icons.copy_rounded, size: 16),
                 label: const Text('Copiar Pix'),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: theme.textColor,
-                  foregroundColor: theme.backgroundColor,
+                  backgroundColor: theme.buttonColor,
+                  foregroundColor: theme.buttonTextColor,
                   elevation: 0,
+                  side: BorderSide(color: theme.borderColor),
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(10),

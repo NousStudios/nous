@@ -152,7 +152,7 @@ class _PerfilAcoesHeaderWidgetState extends State<PerfilAcoesHeaderWidget> {
           side: BorderSide(color: theme.borderColor),
         ),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 340),
+          constraints: BoxConstraints(maxWidth: 340, maxHeight: MediaQuery.sizeOf(ctx).height * 0.85),
           child: Padding(
             padding: const EdgeInsets.all(14),
             child: Column(

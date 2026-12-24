@@ -3,6 +3,7 @@ import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/core/widgets/dialog_padrao_nous.dart';
 import 'package:nous/src/features/autogestao/educacao/models/curso_autogerido.dart';
 import 'package:nous/src/features/autogestao/educacao/views/dialogs/dialog_professor_acoes_curso.dart';
+import 'package:nous/src/features/pdv/views/widgets/educacao/agenda_aulas_componentes_widget.dart';
 import 'package:nous/src/features/pdv/views/widgets/programar_pedido/calendario_programacao_widget.dart';
 
 /// Agenda de Aulas com duas visões complementares:
@@ -297,7 +298,7 @@ class _AgendaAulasCalendarioWidgetState
           ),
           child: Row(
             children: [
-              _PillModo(
+              PillModoAgenda(
                 theme: theme,
                 rotulo: 'Mês',
                 icone: Icons.calendar_view_month_rounded,
@@ -305,7 +306,7 @@ class _AgendaAulasCalendarioWidgetState
                 onTap: () => setState(() => _visaoDia24h = false),
               ),
               const SizedBox(width: 6),
-              _PillModo(
+              PillModoAgenda(
                 theme: theme,
                 rotulo: 'Dia (24h)',
                 icone: Icons.view_day_outlined,
@@ -714,123 +715,18 @@ class _AgendaAulasCalendarioWidgetState
 
   Widget _cardEventoCompacto(
     ({CursoAutogerido curso, EventoCalendarioCurso ev}) item,
-  ) {
-    final theme = widget.theme;
-    final d = item.ev.dataHoraInicio;
-    final dataFmt =
-        '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')} às ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
-
-    return InkWell(
-      onTap: () {
-        setState(() {
-          _diaSelecionado = DateTime(d.year, d.month, d.day);
-          _visaoDia24h = true;
-        });
-      },
-      borderRadius: BorderRadius.circular(10),
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 8),
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: theme.cardBackgroundColor,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: theme.borderColor),
-        ),
-        child: Row(
-          children: [
-            Icon(
-              Icons.event_available_outlined,
-              size: 18,
-              color: theme.textColor,
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    item.ev.titulo,
-                    style: theme.getTextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
-                      color: theme.textColor,
-                    ),
-                  ),
-                  Text(
-                    '${item.curso.titulo} • $dataFmt • ${_rotuloTipo(item.ev.tipo)}',
-                    style: theme.getTextStyle(
-                      fontSize: 11,
-                      color: theme.secondaryTextColor,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Icon(
-              Icons.chevron_right_rounded,
-              size: 18,
-              color: theme.secondaryTextColor,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _PillModo extends StatelessWidget {
-  final AppTheme theme;
-  final String rotulo;
-  final IconData icone;
-  final bool ativo;
-  final VoidCallback onTap;
-
-  const _PillModo({
-    required this.theme,
-    required this.rotulo,
-    required this.icone,
-    required this.ativo,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(20),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: ativo
-              ? theme.buttonColor.withValues(alpha: 0.16)
-              : theme.backgroundColor.withValues(alpha: 0.3),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: ativo
-                ? theme.textColor.withValues(alpha: 0.7)
-                : theme.borderColor,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              icone,
-              size: 14,
-              color: ativo ? theme.textColor : theme.secondaryTextColor,
-            ),
-            const SizedBox(width: 5),
-            Text(
-              rotulo,
-              style: theme.getTextStyle(
-                fontSize: 11.5,
-                fontWeight: ativo ? FontWeight.bold : FontWeight.w500,
-                color: ativo ? theme.textColor : theme.secondaryTextColor,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  ) =>
+      CardEventoAgendaCompacto(
+        theme: widget.theme,
+        curso: item.curso,
+        ev: item.ev,
+        rotuloTipo: _rotuloTipo(item.ev.tipo),
+        onTap: () {
+          final d = item.ev.dataHoraInicio;
+          setState(() {
+            _diaSelecionado = DateTime(d.year, d.month, d.day);
+            _visaoDia24h = true;
+          });
+        },
+      );
 }

@@ -3,7 +3,7 @@ description: "Um novo projeto Flutter."
 
 publish_to: 'none'
 
-version: 1.2.18+220
+version: 1.2.19+221
 
 environment:
   sdk: ^3.11.4
@@ -19,7 +19,6 @@ dependencies:
   pdf: ^3.11.0
   file_selector: ^1.0.3
   sqflite_common_ffi: ^2.4.3
-  sqlite3_flutter_libs: ^0.6.0+eol
   path_provider: ^2.1.6
   path: ^1.9.1
   ffi: ^2.1.3

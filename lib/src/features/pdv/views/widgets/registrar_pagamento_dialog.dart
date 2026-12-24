@@ -46,7 +46,10 @@ class RegistrarPagamentoDialog {
             side: BorderSide(color: theme.borderColor),
           ),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 460),
+            constraints: BoxConstraints(
+              maxWidth: 460,
+              maxHeight: MediaQuery.sizeOf(dialogContext).height * 0.90,
+            ),
             child: _RegistrarPagamentoConteudo(
               theme: theme,
               membros: membros,

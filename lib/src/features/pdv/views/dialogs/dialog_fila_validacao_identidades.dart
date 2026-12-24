@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nous/src/core/theme/contrast_helper.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/core/widgets/estado_vazio_container.dart';
 import 'package:nous/src/core/widgets/texto_rolante.dart';
@@ -67,7 +68,7 @@ class _DialogFilaValidacaoIdentidadesState extends State<DialogFilaValidacaoIden
           ElevatedButton(
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFF4CAF50),
-              foregroundColor: Colors.white,
+              foregroundColor: getReadableTextColor(const Color(0xFF4CAF50)),
             ),
             onPressed: () => Navigator.of(ctx).pop(true),
             child: const Text('Sim, Atestar'),
@@ -307,7 +308,7 @@ class _DialogFilaValidacaoIdentidadesState extends State<DialogFilaValidacaoIden
                 ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF4CAF50),
-                    foregroundColor: Colors.white,
+                    foregroundColor: getReadableTextColor(const Color(0xFF4CAF50)),
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                   ),
                   icon: const Icon(Icons.check_circle_rounded, size: 16),

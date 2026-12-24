@@ -42,7 +42,10 @@ class FichaUsuarioDialog {
               side: BorderSide(color: theme.borderColor),
             ),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 500),
+              constraints: BoxConstraints(
+                maxWidth: 500,
+                maxHeight: MediaQuery.sizeOf(dialogContext).height * 0.90,
+              ),
               child: _FichaUsuarioConteudo(
                 theme: theme,
                 usuarioInicial: usuario,

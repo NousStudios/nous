@@ -96,7 +96,7 @@ class BuscaMapaCorridasHelper {
             side: BorderSide(color: theme.borderColor),
           ),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 360),
+            constraints: BoxConstraints(maxWidth: 360, maxHeight: MediaQuery.sizeOf(ctx).height * 0.85),
             child: Padding(
               padding: const EdgeInsets.all(18),
               child: Column(

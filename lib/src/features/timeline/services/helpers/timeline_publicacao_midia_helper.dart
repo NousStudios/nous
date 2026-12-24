@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:nous/src/features/pdv/services/imagem_service.dart';
 import 'package:nous/src/features/pdv/services/rede_local/cliente_rede_local.dart';
 import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.dart';
 import 'package:nous/src/features/timeline/models/publicacao_social.dart';
@@ -39,14 +40,29 @@ class TimelinePublicacaoMidiaHelper {
             final capaRemota = await ClienteRedeLocal().enviarUploadImagem(
               capaLocal,
             );
-            if (capaRemota.isNotEmpty) capaSinc = capaRemota;
+            if (capaRemota.isNotEmpty) {
+              capaSinc = ImagemService.paraCaminhoRelativoCanonico(capaRemota);
+            }
           }
         }
-        final pubFinal = publicacao.copyWith(
-          midias: midiasSinc,
-          capaCaminho: capaSinc,
-        );
-        if (midiasSinc != midias || capaSinc != capaCaminho) {
+        final mudouMidias = midiasSinc.length != midias.length ||
+            List.generate(
+              midiasSinc.length,
+              (i) => midiasSinc[i].caminhoRelativo != midias[i].caminhoRelativo,
+            ).any((mudou) => mudou);
+        final baseAtual =
+            await TimelineRepositorioSqlite.buscarPublicacaoPorId(
+                  publicacao.id,
+                ) ??
+                publicacao;
+        final pubFinal = (mudouMidias || capaSinc != capaCaminho)
+            ? baseAtual.copyWith(
+                midias: midiasSinc,
+                capaCaminho: capaSinc,
+                atualizadaEm: DateTime.now(),
+              )
+            : baseAtual;
+        if (mudouMidias || capaSinc != capaCaminho) {
           await TimelineRepositorioSqlite.salvarPublicacao(pubFinal);
         }
         TimelineSyncService.despacharEventoRede(

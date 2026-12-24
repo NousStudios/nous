@@ -64,8 +64,11 @@ class _CadastrarApelidoDialogState extends State<CadastrarApelidoDialog> {
         side: BorderSide(color: theme.borderColor),
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 400),
-        child: Padding(
+        constraints: BoxConstraints(
+          maxWidth: 400,
+          maxHeight: MediaQuery.sizeOf(context).height * 0.90,
+        ),
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(22),
           child: Form(
             key: _formKey,
@@ -142,8 +145,11 @@ class _CadastrarApelidoDialogState extends State<CadastrarApelidoDialog> {
                   onSubmitted: (_) => _confirmar(),
                 ),
                 const SizedBox(height: 20),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
+                Wrap(
+                  alignment: WrapAlignment.end,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 8,
                   children: [
                     TextButton(
                       onPressed: () => Navigator.of(context).pop(null),
@@ -154,7 +160,6 @@ class _CadastrarApelidoDialogState extends State<CadastrarApelidoDialog> {
                         ),
                       ),
                     ),
-                    const SizedBox(width: 8),
                     ElevatedButton(
                       style: ElevatedButton.styleFrom(
                         backgroundColor: theme.buttonColor,

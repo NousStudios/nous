@@ -19,6 +19,7 @@ import 'package:nous/src/features/timeline/views/player_universal/capa_midia_uni
 import 'package:nous/src/features/timeline/views/player_universal/leitor_pdf_rsvp_view.dart';
 import 'package:nous/src/features/timeline/views/player_universal/mini_player_universal_widget.dart';
 import 'package:nous/src/features/timeline/views/player_universal/player_universal_expandido_view.dart';
+import 'package:nous/src/features/timeline/views/player_universal/player_universal_video_tab.dart';
 
 /// Hub centralizado de mídia da rede Nous (PDFs/Livros, Músicas e Vídeos).
 /// Acessado ao alternar o slot "Busca e Mapa" na barra de navegação inferior.
@@ -700,144 +701,12 @@ class _PlayerUniversalViewState extends State<PlayerUniversalView> {
     );
   }
 
-  Widget _buildAbaVideo(AppTheme theme) {
-    if (_videos.isEmpty) {
-      return ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(24),
-        children: [
-          const SizedBox(height: 40),
-          EstadoVazioContainer(
-            theme: theme,
-            mensagem: 'Nenhum vídeo publicado na rede ainda',
-          ),
-        ],
+  Widget _buildAbaVideo(AppTheme theme) => PlayerUniversalVideoTab(
+        theme: theme,
+        videos: _videos,
+        videosSeguindo: _videosSeguindo,
+        buildCabecalhoSecao: _buildCabecalhoSecao,
+        buildCarrosselHorizontal: _buildCarrosselHorizontal,
+        abrirVideo: _abrirVideo,
       );
-    }
-
-    final principal = _videos.first;
-    final demais =
-        _videos.length > 1 ? _videos.sublist(1) : <PublicacaoSocial>[];
-
-    return ListView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.only(bottom: 18),
-      children: [
-        _buildCabecalhoSecao(
-          theme,
-          'Sugestões de vídeos',
-          'Baseado nas publicações da rede',
-          Icons.ondemand_video_rounded,
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: _buildCardVideoDestaque(theme, principal),
-        ),
-        if (_videosSeguindo.isNotEmpty) ...[
-          const SizedBox(height: 18),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-            child: Text(
-              'De quem você segue',
-              style: TextStyle(
-                color: theme.textColor,
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-          _buildCarrosselHorizontal(
-            theme,
-            _videosSeguindo,
-            aoTocar: (pub) => _abrirVideo(theme, pub, _videos),
-          ),
-        ],
-        if (demais.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-            child: Text(
-              'Mais vídeos na rede',
-              style: TextStyle(
-                color: theme.textColor,
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-          ...demais.take(10).map(
-                (v) => Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                  child: _buildCardVideoDestaque(theme, v),
-                ),
-              ),
-        ],
-      ],
-    );
-  }
-
-  Widget _buildCardVideoDestaque(AppTheme theme, PublicacaoSocial pub) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(12),
-      onTap: () => _abrirVideo(theme, pub, _videos),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          AspectRatio(
-            aspectRatio: 16 / 9,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                CapaMidiaUniversalWidget(
-                  theme: theme,
-                  publicacao: pub,
-                  largura: double.infinity,
-                  altura: double.infinity,
-                  borderRadius: 12,
-                  tamanhoIcone: 48,
-                ),
-                Container(
-                  width: 46,
-                  height: 46,
-                  decoration: BoxDecoration(
-                    color: theme.backgroundColor.withValues(alpha: 0.72),
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: theme.borderColor.withValues(alpha: 0.7),
-                    ),
-                  ),
-                  child: Icon(
-                    Icons.play_arrow_rounded,
-                    color: theme.textColor,
-                    size: 28,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            PlayerUniversalController.obterTitulo(pub),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: theme.textColor,
-              fontSize: 14.5,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            '${pub.autorNome} · ${pub.totalVisualizacoesUnicas} visualizações',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: theme.secondaryTextColor,
-              fontSize: 12,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }

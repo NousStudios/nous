@@ -448,6 +448,12 @@ class _DialogFazerPedidoChatState extends State<DialogFazerPedidoChat> {
               ),
               const SizedBox(height: 16),
               ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: theme.buttonColor,
+                  foregroundColor: theme.buttonTextColor,
+                  elevation: 0,
+                  side: BorderSide(color: theme.borderColor),
+                ),
                 onPressed: () => Navigator.pop(context),
                 child: const Text('Voltar'),
               ),

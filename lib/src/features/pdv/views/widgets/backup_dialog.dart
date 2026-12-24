@@ -22,8 +22,13 @@ class BackupDialog {
             side: BorderSide(color: theme.borderColor),
           ),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 500),
-            child: _BackupConteudo(theme: theme),
+            constraints: BoxConstraints(
+              maxWidth: 500,
+              maxHeight: MediaQuery.sizeOf(dialogContext).height * 0.90,
+            ),
+            child: SingleChildScrollView(
+              child: _BackupConteudo(theme: theme),
+            ),
           ),
         );
       },

@@ -68,7 +68,10 @@ class DialogDemonstrativoDRE {
             side: BorderSide(color: theme.borderColor),
           ),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 480),
+            constraints: BoxConstraints(
+              maxWidth: 480,
+              maxHeight: MediaQuery.sizeOf(dialogContext).height * 0.90,
+            ),
             child: Padding(
               padding: const EdgeInsets.all(20),
               child: Column(

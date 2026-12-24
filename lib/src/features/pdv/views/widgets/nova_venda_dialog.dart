@@ -72,7 +72,10 @@ class NovaVendaDialog {
                   side: BorderSide(color: theme.borderColor),
                 ),
                 child: ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: maxWidth),
+                  constraints: BoxConstraints(
+                    maxWidth: maxWidth,
+                    maxHeight: MediaQuery.sizeOf(ctx).height * 0.90,
+                  ),
                   child: _NovaVendaConteudo(
                     theme: theme,
                     lojaId: lojaId,

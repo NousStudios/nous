@@ -150,9 +150,13 @@ class _CargosFixadosPerfilWidgetState extends State<CargosFixadosPerfilWidget> {
           .where((c) => c.id == membro.cargoPersonalizadoId)
           .firstOrNull
           ?.nome;
-      final cargo = (cargoPers != null && cargoPers.isNotEmpty)
-          ? cargoPers
-          : _rotuloPapel(membro.papel);
+      final cargo = membro.cargoPersonalizadoId == 'desenvolvedor'
+          ? 'Desenvolvedor'
+          : (cargoPers != null && cargoPers.isNotEmpty)
+              ? cargoPers
+              : (loja.id == PdvProvider.idLojaColetivaNous
+                  ? 'Cidadão Nous'
+                  : _rotuloPapel(membro.papel));
       final chave = '$cargo|${loja.nome}'.toLowerCase();
       if (!vistos.add(chave)) continue;
       chips.add((titulo: '$cargo • ${loja.nome}', loja: loja));

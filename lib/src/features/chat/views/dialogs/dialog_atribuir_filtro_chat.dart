@@ -88,8 +88,10 @@ class DialogAtribuirFiltroChat {
                     const SizedBox(width: 8),
                     ElevatedButton(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: theme.textColor,
-                        foregroundColor: theme.backgroundColor,
+                        backgroundColor: theme.buttonColor,
+                        foregroundColor: theme.buttonTextColor,
+                        elevation: 0,
+                        side: BorderSide(color: theme.borderColor),
                       ),
                       onPressed: () {
                         final limpo = ctrl.text.trim();

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:nous/src/core/services/banco_dados_service.dart';
 import 'package:nous/src/core/services/som_service.dart';
 import 'package:nous/src/core/utils/json_isolate_utils.dart';
+import 'package:nous/src/features/pdv/models/cargo_loja.dart';
 import 'package:nous/src/features/pdv/models/mesa_loja.dart';
 import 'package:nous/src/features/pdv/models/movimento_estoque.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
@@ -458,6 +459,7 @@ class RoteadorOperacoesPdvHttpHelper {
         request,
         lojaAtual,
         dados,
+        permissaoExigida: PermissaoLojaConst.editarAbaLoja,
       );
       if (!autorizado) return true;
 

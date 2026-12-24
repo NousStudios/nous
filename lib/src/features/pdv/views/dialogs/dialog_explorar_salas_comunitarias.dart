@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
-import '../../../../core/theme/theme_controller.dart';
-import '../../../../core/utils/texto_utils.dart';
-import '../../../chat/models/conversa_chat.dart';
-import '../../../chat/services/chat_service.dart';
+import 'package:nous/src/core/theme/contrast_helper.dart';
+import 'package:nous/src/core/theme/theme_controller.dart';
+import 'package:nous/src/core/utils/texto_utils.dart';
+import 'package:nous/src/features/chat/models/conversa_chat.dart';
+import 'package:nous/src/features/chat/services/chat_service.dart';
 
 /// Diálogo modal para pesquisa, adesão e gerenciamento de salas comunitárias do Nous.
 class DialogExplorarSalasComunitarias extends StatefulWidget {
@@ -146,7 +147,7 @@ class _DialogExplorarSalasComunitariasState extends State<DialogExplorarSalasCom
               'Apagar',
               style: widget.theme.getTextStyle(
                 fontWeight: FontWeight.bold,
-                color: Colors.white,
+                color: getReadableTextColor(widget.theme.dangerColor),
               ),
             ),
           ),

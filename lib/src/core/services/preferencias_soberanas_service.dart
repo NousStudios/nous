@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -87,7 +88,9 @@ class PreferenciasSoberanasService {
         await salvarLista(chave, legado);
         return legado;
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[PreferenciasSoberanasService] Erro não fatal: $e');
+    }
     return <String>[];
   }
 
@@ -116,7 +119,9 @@ class PreferenciasSoberanasService {
       if (notificarRede && ehChaveSincronizavel(chave)) {
         aoSalvarSincronizavel?.call(chave, valorJson, agoraIso);
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[PreferenciasSoberanasService] Erro não fatal: $e');
+    }
   }
 
   /// Lê uma string associada a [chave], migrando do SharedPreferences se necessário.
@@ -144,7 +149,9 @@ class PreferenciasSoberanasService {
         await salvarTexto(chave, legado);
         return legado;
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[PreferenciasSoberanasService] Erro não fatal: $e');
+    }
     return null;
   }
 
@@ -171,7 +178,9 @@ class PreferenciasSoberanasService {
       if (notificarRede && ehChaveSincronizavel(chave)) {
         aoSalvarSincronizavel?.call(chave, valor, agoraIso);
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[PreferenciasSoberanasService] Erro não fatal: $e');
+    }
   }
 
   /// Exporta todas as preferências para o Backup JSON.
@@ -221,10 +230,14 @@ class PreferenciasSoberanasService {
               }.toList();
               await salvarLista(chave, mesclada);
             }
-          } catch (_) {}
+          } catch (e) {
+      debugPrint('[PreferenciasSoberanasService] Erro não fatal: $e');
+    }
         }
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[PreferenciasSoberanasService] Erro não fatal: $e');
+    }
   }
 
   static final RegExp _regexCpfNaChave = RegExp(r'\d{11}');
@@ -299,7 +312,9 @@ class PreferenciasSoberanasService {
               valorFinal = jsonEncode(uniao);
               deveGravar = true;
             }
-          } catch (_) {}
+          } catch (e) {
+      debugPrint('[PreferenciasSoberanasService] Erro não fatal: $e');
+    }
         } else {
           final atualizadoLocal = DateTime.tryParse(
             existentes.first['atualizado_em']?.toString() ?? '',
@@ -332,7 +347,9 @@ class PreferenciasSoberanasService {
       if (chavesAtualizadas.isNotEmpty) {
         _aoAtualizarRemotasController.add(chavesAtualizadas);
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[PreferenciasSoberanasService] Erro não fatal: $e');
+    }
     return chavesAtualizadas;
   }
 
@@ -350,7 +367,9 @@ class PreferenciasSoberanasService {
         );
         return;
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[PreferenciasSoberanasService] Erro não fatal: $e');
+    }
     await prefs.setString(chave, valor);
   }
 }

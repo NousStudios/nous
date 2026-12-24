@@ -51,7 +51,10 @@ class FornecedoresDialog {
                   side: BorderSide(color: theme.borderColor),
                 ),
                 child: ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: maxWidth),
+                  constraints: BoxConstraints(
+                    maxWidth: maxWidth,
+                    maxHeight: MediaQuery.sizeOf(ctx).height * 0.90,
+                  ),
                   child: _FornecedoresConteudo(
                     theme: theme,
                     expandido: expandido,

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:nous/src/core/theme/contrast_helper.dart';
+import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/features/chat/models/chamada_sessao.dart';
 import 'package:nous/src/features/chat/services/chamada_tela_helper.dart';
 import 'package:nous/src/features/chat/services/chamada_webrtc_service.dart';
@@ -24,6 +26,7 @@ class _BarraControlesChamadaState extends State<BarraControlesChamada> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = ThemeController.currentTheme.value;
     final sessao = widget.sessao;
     final cameraAtiva = sessao.videoHabilitado &&
         !sessao.compartilhandoTela &&
@@ -56,7 +59,7 @@ class _BarraControlesChamadaState extends State<BarraControlesChamada> {
             ativo: !_service.microfoneMutado,
             corAtiva: Colors.white24,
             corIcone:
-                _service.microfoneMutado ? Colors.redAccent : Colors.white,
+                _service.microfoneMutado ? theme.dangerColor : Colors.white,
             tooltip: _service.microfoneMutado ? 'Desmutar' : 'Silenciar',
             onTap: () {
               setState(() {
@@ -156,20 +159,20 @@ class _BarraControlesChamadaState extends State<BarraControlesChamada> {
             child: Container(
               width: 56,
               height: 56,
-              decoration: const BoxDecoration(
-                color: Colors.redAccent,
+              decoration: BoxDecoration(
+                color: theme.dangerColor,
                 shape: BoxShape.circle,
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.redAccent,
+                    color: theme.dangerColor,
                     blurRadius: 16,
                     spreadRadius: 1,
                   ),
                 ],
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.call_end_rounded,
-                color: Colors.white,
+                color: getReadableTextColor(theme.dangerColor),
                 size: 28,
               ),
             ),

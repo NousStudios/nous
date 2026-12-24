@@ -309,13 +309,24 @@ class TimelineSyncRepositorio {
               !local.excluida;
       final base =
           (remotaMaisNova || empateComExclusao) ? remota : local;
+      final outra = identical(base, remota) ? local : remota;
+      final midiasPreservadas = (!base.excluida &&
+              base.midias.isEmpty &&
+              outra.midias.isNotEmpty)
+          ? outra.midias
+          : base.midias;
+      final preservouMidias = midiasPreservadas.length != base.midias.length;
       final alterouVisualizadores =
           visualizadoresUnidos.length != base.visualizadoresUnicosCpfs.length ||
               base.visualizacoes != visualizadoresUnidos.length;
 
-      if (remotaMaisNova || empateComExclusao || alterouVisualizadores) {
+      if (remotaMaisNova ||
+          empateComExclusao ||
+          alterouVisualizadores ||
+          preservouMidias) {
         await TimelineRepositorioSqlite.salvarPublicacao(
           base.copyWith(
+            midias: midiasPreservadas,
             visualizadoresCpfs: visualizadoresUnidos,
             visualizacoes: visualizadoresUnidos.length,
             tempoPorVisualizador: temposUnidos,

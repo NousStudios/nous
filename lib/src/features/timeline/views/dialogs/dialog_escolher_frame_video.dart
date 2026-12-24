@@ -257,13 +257,17 @@ class _DialogEscolherFrameVideoState extends State<DialogEscolherFrameVideo> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    'Deslize a barra para escolher o frame',
-                    style: theme.getTextStyle(
-                      fontSize: 11.5,
-                      color: theme.secondaryTextColor,
+                  Expanded(
+                    child: Text(
+                      'Deslize a barra para escolher o frame',
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.getTextStyle(
+                        fontSize: 11.5,
+                        color: theme.secondaryTextColor,
+                      ),
                     ),
                   ),
+                  const SizedBox(width: 8),
                   Text(
                     '${_fmt(Duration(milliseconds: posMs.round()))} / ${_fmt(_duracao)}',
                     style: theme.getTextStyle(

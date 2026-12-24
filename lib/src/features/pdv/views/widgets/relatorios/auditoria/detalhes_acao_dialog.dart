@@ -137,7 +137,7 @@ class DetalhesAcaoDialog extends StatelessWidget {
         side: BorderSide(color: theme.borderColor),
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 460),
+        constraints: BoxConstraints(maxWidth: 460, maxHeight: MediaQuery.sizeOf(context).height * 0.90),
         child: Padding(
           padding: const EdgeInsets.all(20),
           child: Column(
