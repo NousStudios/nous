@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:nous/src/core/services/preferencias_soberanas_service.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/core/widgets/themed_switch.dart';
 import 'package:nous/src/core/widgets/themed_text_field.dart';
@@ -70,6 +71,9 @@ class _DialogCriarPublicacaoState extends State<DialogCriarPublicacao> {
   final Map<int, ({double x, double y, double zoom})> _ajustesPorFoto = {};
   int _etapa = 0;
   bool _permitirDownload = true;
+  bool _somenteSeguidores = false;
+  bool _rascunhoRestaurado = false;
+  Timer? _timerRascunho;
   bool _mostrarBuscaColab = false;
   bool _salvando = false;
   bool _selecionandoArquivos = false;
@@ -98,12 +102,50 @@ class _DialogCriarPublicacaoState extends State<DialogCriarPublicacao> {
       _padrao = PadraoExibicaoMidia.paisagem16x9;
     }
     _textoCtrl.addListener(_aoDigitarTexto);
+    _cifraCtrl.addListener(_agendarSalvarRascunho);
     _carregarUsuarios();
+    _carregarRascunho();
+  }
+
+  String get _chaveRascunhoPub =>
+      'rascunho_pub_${widget.autor.cpf.replaceAll(RegExp(r'\D'), '')}';
+
+  Future<void> _carregarRascunho() async {
+    final salvo = await PreferenciasSoberanasService.obterTexto(_chaveRascunhoPub);
+    if (!mounted || salvo == null || salvo.trim().isEmpty) return;
+    if (_textoCtrl.text.isEmpty) {
+      _textoCtrl.text = salvo;
+      setState(() => _rascunhoRestaurado = true);
+    }
+  }
+
+  void _agendarSalvarRascunho() {
+    _timerRascunho?.cancel();
+    _timerRascunho = Timer(const Duration(milliseconds: 450), () {
+      unawaited(
+        PreferenciasSoberanasService.salvarTexto(
+          _chaveRascunhoPub,
+          _textoCtrl.text,
+          notificarRede: false,
+        ),
+      );
+    });
+  }
+
+  Future<void> _limparRascunho() async {
+    _timerRascunho?.cancel();
+    await PreferenciasSoberanasService.salvarTexto(
+      _chaveRascunhoPub,
+      '',
+      notificarRede: false,
+    );
   }
 
   @override
   void dispose() {
+    _timerRascunho?.cancel();
     _textoCtrl.removeListener(_aoDigitarTexto);
+    _cifraCtrl.removeListener(_agendarSalvarRascunho);
     _textoCtrl.dispose();
     _cifraCtrl.dispose();
     _larguraCtrl.dispose();
@@ -135,6 +177,7 @@ class _DialogCriarPublicacaoState extends State<DialogCriarPublicacao> {
     if (novoTermo != _termoMencaoAtivo && mounted) {
       setState(() => _termoMencaoAtivo = novoTermo);
     }
+    _agendarSalvarRascunho();
   }
 
   void _inserirMencao(UsuarioNous usuario) {
@@ -293,9 +336,11 @@ class _DialogCriarPublicacaoState extends State<DialogCriarPublicacao> {
         proporcaoCustom: proporcaoCustom,
         colunasMosaico: _colunasMosaico,
         permitirDownload: _permitirDownload,
+        somenteSeguidores: _somenteSeguidores,
         cifraLetra: _cifraCtrl.text.trim(),
       );
 
+      await _limparRascunho();
       if (mounted) Navigator.of(context).pop(pub);
     } catch (e) {
       if (mounted) {
@@ -549,6 +594,67 @@ class _DialogCriarPublicacaoState extends State<DialogCriarPublicacao> {
                                 onChanged: (v) =>
                                     setState(() => _permitirDownload = v),
                                 theme: theme,
+                              ),
+                            ),
+                          ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            title: Text(
+                              'Somente seguidores',
+                              style: theme.getTextStyle(
+                                fontSize: 13,
+                                color: theme.textColor,
+                              ),
+                            ),
+                            subtitle: Text(
+                              'Apenas você, colaboradores e quem segue você verão este post',
+                              style: theme.getTextStyle(
+                                fontSize: 11,
+                                color: theme.secondaryTextColor,
+                              ),
+                            ),
+                            trailing: ThemedSwitch(
+                              value: _somenteSeguidores,
+                              onChanged: (v) =>
+                                  setState(() => _somenteSeguidores = v),
+                              theme: theme,
+                            ),
+                          ),
+                          if (_rascunhoRestaurado)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 6),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.drafts_outlined,
+                                    size: 14,
+                                    color: theme.secondaryTextColor,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: Text(
+                                      'Rascunho local restaurado',
+                                      style: theme.getTextStyle(
+                                        fontSize: 11,
+                                        color: theme.secondaryTextColor,
+                                      ),
+                                    ),
+                                  ),
+                                  TextButton(
+                                    onPressed: () {
+                                      _textoCtrl.clear();
+                                      setState(() => _rascunhoRestaurado = false);
+                                      unawaited(_limparRascunho());
+                                    },
+                                    child: Text(
+                                      'Descartar',
+                                      style: theme.getTextStyle(
+                                        fontSize: 11,
+                                        color: theme.dangerColor,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                         ],

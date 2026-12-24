@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/features/auth/models/usuario_nous.dart';
 import 'package:nous/src/features/auth/services/contas_nous_service.dart';
 import 'package:nous/src/features/auth/views/perfil_social_view.dart';
 import 'package:nous/src/features/timeline/models/interacao_social.dart';
 import 'package:nous/src/features/timeline/models/publicacao_social.dart';
+import 'package:nous/src/features/timeline/services/timeline_service.dart';
 import 'package:nous/src/features/timeline/views/widgets/avatar_com_story_widget.dart';
 
 /// Resumo das interações de um usuário em uma publicação (like, deslike, republicação).
@@ -31,13 +33,116 @@ class InteracaoUsuarioResumo {
 class DialogOpcoesPublicacao {
   DialogOpcoesPublicacao._();
 
+  static bool usuarioEhCoautor(PublicacaoSocial publicacao, String? cpf) {
+    final norm = (cpf ?? '').replaceAll(RegExp(r'\D'), '');
+    if (norm.isEmpty) return false;
+    final autorNorm = publicacao.autorCpf.replaceAll(RegExp(r'\D'), '');
+    if (norm == autorNorm) return false;
+    return publicacao.coautoresCpfs
+            .any((c) => c.replaceAll(RegExp(r'\D'), '') == norm) ||
+        publicacao.coautoresPendentesCpfs
+            .any((c) => c.replaceAll(RegExp(r'\D'), '') == norm);
+  }
+
+  static Future<void> copiarTextoPublicacao(
+    BuildContext context, {
+    required PublicacaoSocial publicacao,
+  }) async {
+    final partes = [
+      if (publicacao.texto.trim().isNotEmpty) publicacao.texto.trim(),
+      if (publicacao.cifraLetra.trim().isNotEmpty) publicacao.cifraLetra.trim(),
+    ];
+    final conteudo = partes.join('\n\n').trim();
+    if (conteudo.isEmpty) return;
+    await Clipboard.setData(ClipboardData(text: conteudo));
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Texto da publicação copiado!'),
+        duration: Duration(seconds: 2),
+      ),
+    );
+  }
+
+  static Future<PublicacaoSocial?> confirmarESairColaboracao(
+    BuildContext context, {
+    required AppTheme theme,
+    required PublicacaoSocial publicacao,
+    required String usuarioCpf,
+  }) async {
+    final confirmou = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: theme.cardBackgroundColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: theme.borderColor),
+        ),
+        title: Text(
+          'Sair da colaboração?',
+          textAlign: TextAlign.center,
+          style: theme.getTextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+            color: theme.textColor,
+          ),
+        ),
+        content: Text(
+          'Seu perfil deixará de aparecer como colaborador nesta publicação.',
+          textAlign: TextAlign.center,
+          style: theme.getTextStyle(
+            fontSize: 13,
+            color: theme.secondaryTextColor,
+          ),
+        ),
+        actionsAlignment: MainAxisAlignment.center,
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(
+              'Cancelar',
+              style: theme.getTextStyle(color: theme.secondaryTextColor),
+            ),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(
+              'Sair da colaboração',
+              style: theme.getTextStyle(
+                color: theme.dangerColor,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirmou != true || !context.mounted) return null;
+    final atualizada = await TimelineService.sairDaColaboracao(
+      publicacaoId: publicacao.id,
+      usuarioCpf: usuarioCpf,
+    );
+    if (context.mounted && atualizada != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Você saiu da colaboração desta publicação.'),
+          duration: Duration(seconds: 2),
+        ),
+      );
+    }
+    return atualizada;
+  }
+
   static Future<String?> mostrarMenuOpcoes(
     BuildContext context, {
     required AppTheme theme,
     required PublicacaoSocial publicacao,
     required bool ehAutor,
     required bool podeDenunciar,
+    bool ehCoautor = false,
   }) {
+    final temTextoCopiavel = publicacao.texto.trim().isNotEmpty ||
+        publicacao.cifraLetra.trim().isNotEmpty;
     return showDialog<String>(
       context: context,
       builder: (ctx) => Dialog(
@@ -47,8 +152,11 @@ class DialogOpcoesPublicacao {
           side: BorderSide(color: theme.borderColor),
         ),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 360),
-          child: Padding(
+          constraints: BoxConstraints(
+            maxWidth: 360,
+            maxHeight: MediaQuery.sizeOf(ctx).height * 0.85,
+          ),
+          child: SingleChildScrollView(
             padding: const EdgeInsets.all(16),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -128,6 +236,21 @@ class DialogOpcoesPublicacao {
                     onTap: () => Navigator.of(ctx).pop('excluir'),
                   ),
                 ],
+                if (temTextoCopiavel)
+                  ListTile(
+                    leading: Icon(
+                      Icons.copy_rounded,
+                      color: theme.textColor,
+                    ),
+                    title: Text(
+                      'Copiar texto',
+                      style: theme.getTextStyle(
+                        fontSize: 13.5,
+                        color: theme.textColor,
+                      ),
+                    ),
+                    onTap: () => Navigator.of(ctx).pop('copiar'),
+                  ),
                 if (publicacao.midias.isNotEmpty &&
                     (publicacao.permitirDownload || ehAutor))
                   ListTile(
@@ -143,6 +266,22 @@ class DialogOpcoesPublicacao {
                       ),
                     ),
                     onTap: () => Navigator.of(ctx).pop('baixar'),
+                  ),
+                if (ehCoautor && !ehAutor)
+                  ListTile(
+                    leading: Icon(
+                      Icons.group_remove_outlined,
+                      color: theme.dangerColor,
+                    ),
+                    title: Text(
+                      'Sair da colaboração',
+                      style: theme.getTextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.bold,
+                        color: theme.dangerColor,
+                      ),
+                    ),
+                    onTap: () => Navigator.of(ctx).pop('sair_colab'),
                   ),
                 if (podeDenunciar && !ehAutor)
                   ListTile(

@@ -8,6 +8,7 @@ import 'package:nous/src/features/auth/providers/auth_provider.dart';
 import 'package:nous/src/features/chat/controllers/mensageria_controller.dart';
 import 'package:nous/src/features/chat/models/conversa_chat.dart';
 import 'package:nous/src/features/chat/models/mensagem_chat.dart';
+import 'package:nous/src/features/chat/services/chat_rascunhos_service.dart';
 import 'package:nous/src/features/chat/services/chat_service.dart';
 import 'package:nous/src/features/chat/views/dialogs/dialog_editar_mensagem.dart';
 import 'package:nous/src/features/chat/views/dialogs/dialog_encaminhar_mensagem.dart';
@@ -77,6 +78,7 @@ class _PainelConversaAtivaWidgetState extends State<PainelConversaAtivaWidget> {
   final ScrollController _mensagensScrollController = ScrollController();
   bool _pesquisaAtiva = false;
   bool _mostrarBotaoDescer = false;
+  bool _aplicandoRascunho = false;
   String? _ultimoIdConversa;
 
   final Set<String> _mensagensSelecionadasIds = {};
@@ -89,7 +91,38 @@ class _PainelConversaAtivaWidgetState extends State<PainelConversaAtivaWidget> {
     _buscaConversaController.addListener(() {
       if (mounted) setState(() {});
     });
+    _mensagemController.addListener(_aoAlterarTextoMensagem);
     _mensagensScrollController.addListener(_verificarPosicaoScroll);
+  }
+
+  void _aoAlterarTextoMensagem() {
+    if (_aplicandoRascunho) return;
+    final id = _ultimoIdConversa;
+    if (id == null || id.isEmpty) return;
+    ChatRascunhosService.salvarChatComDebounce(id, _mensagemController.text);
+  }
+
+  void _carregarRascunhoParaConversa(String conversaId) {
+    final imediato = ChatRascunhosService.obterChatSync(conversaId);
+    _aplicandoRascunho = true;
+    _mensagemController.value = TextEditingValue(
+      text: imediato,
+      selection: TextSelection.collapsed(offset: imediato.length),
+    );
+    _aplicandoRascunho = false;
+    unawaited(
+      ChatRascunhosService.carregarChat(conversaId).then((salvo) {
+        if (!mounted || _ultimoIdConversa != conversaId) return;
+        if (salvo != _mensagemController.text && _mensagemController.text.isEmpty) {
+          _aplicandoRascunho = true;
+          _mensagemController.value = TextEditingValue(
+            text: salvo,
+            selection: TextSelection.collapsed(offset: salvo.length),
+          );
+          _aplicandoRascunho = false;
+        }
+      }),
+    );
   }
 
   List<MensagemChat> _obterMensagensSelecionadas(ConversaChat conversa) {
@@ -221,6 +254,7 @@ class _PainelConversaAtivaWidgetState extends State<PainelConversaAtivaWidget> {
   @override
   void dispose() {
     _timerDestaque?.cancel();
+    _mensagemController.removeListener(_aoAlterarTextoMensagem);
     _mensagensScrollController.removeListener(_verificarPosicaoScroll);
     _mensagemController.dispose();
     _buscaConversaController.dispose();
@@ -238,6 +272,9 @@ class _PainelConversaAtivaWidgetState extends State<PainelConversaAtivaWidget> {
       widget.controller.aceitarSolicitacao(conv);
     }
     _mensagemController.clear();
+    if (conv != null) {
+      unawaited(ChatRascunhosService.limparChat(conv.id));
+    }
     widget.onEnviarTexto(texto);
   }
 
@@ -360,17 +397,22 @@ class _PainelConversaAtivaWidgetState extends State<PainelConversaAtivaWidget> {
     }
 
     if (_ultimoIdConversa != conversa.id) {
-      _ultimoIdConversa = conversa.id;
+      final novoId = conversa.id;
+      _ultimoIdConversa = novoId;
       _pesquisaAtiva = false;
       _mostrarBotaoDescer = false;
       _mensagensSelecionadasIds.clear();
       _mensagemDestacadaId = null;
       _timerDestaque?.cancel();
-      if (_buscaConversaController.text.isNotEmpty) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) _buscaConversaController.clear();
-        });
-      }
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        if (_buscaConversaController.text.isNotEmpty) {
+          _buscaConversaController.clear();
+        }
+        if (_ultimoIdConversa == novoId) {
+          _carregarRascunhoParaConversa(novoId);
+        }
+      });
     }
 
     final termoBusca = _buscaConversaController.text.trim().toLowerCase();

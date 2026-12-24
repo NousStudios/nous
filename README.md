@@ -127,8 +127,8 @@ lib/
 
 ## Nerd Trivia & Project Stats
 
-- **Production Codebase (`lib/`):** **283,680 lines of Dart** across **995 source files**.
-- **Automated Test Suite (`test/`):** **545 automated tests** passing across **89 test files**, covering SQLite WAL persistence, store deletion tombstones, monotonic partial credit (`À Prazo`) and cash drawer closing merging, real-time preference/theme sync, thermal printer hardware/config separation, E2EE/Ed25519 signatures, and concurrent REST/WebSocket stress tests.
+- **Production Codebase (`lib/`):** **284,473 lines of Dart** across **997 source files**.
+- **Automated Test Suite (`test/`):** **551 automated tests** passing across **91 test files**, covering SQLite WAL persistence, store deletion tombstones, monotonic partial credit (`À Prazo`) and cash drawer closing merging, real-time preference/theme sync, thermal printer hardware/config separation, E2EE/Ed25519 signatures, and concurrent REST/WebSocket stress tests.
 - **Zero-Cloud Runtime:** Runs 100% offline with automatic daily JSON backups, self-healing P2P media mesh, and zero Big Tech API dependencies.
 
 ---
@@ -264,6 +264,6 @@ lib/
 
 ## Curiosidades para Nerds (Nerd Trivia)
 
-- **Tamanho do Código em Produção (`lib/`):** **283.680 linhas de código Dart** distribuídas em **995 arquivos** dentro de `lib/`.
-- **Suíte de Testes Automatizados (`test/`):** **545 testes automatizados** passando em **89 arquivos de teste**, validando persistência SQLite WAL, tombstones de lojas excluídas, soma monotônica de abatimentos parciais no fiado (`À Prazo`) e fechamento de caixa, sincronização em tempo real de preferências e tema, separação entre hardware local e opções compartilhadas de impressora, assinaturas Ed25519 e estresse concorrente REST/WebSocket.
+- **Tamanho do Código em Produção (`lib/`):** **284.473 linhas de código Dart** distribuídas em **997 arquivos** dentro de `lib/`.
+- **Suíte de Testes Automatizados (`test/`):** **551 testes automatizados** passando em **91 arquivos de teste**, validando persistência SQLite WAL, tombstones de lojas excluídas, soma monotônica de abatimentos parciais no fiado (`À Prazo`) e fechamento de caixa, sincronização em tempo real de preferências e tema, separação entre hardware local e opções compartilhadas de impressora, assinaturas Ed25519 e estresse concorrente REST/WebSocket.
 - **Execução 100% Soberana:** Zero dependência de nuvem no uso diário, backups JSON automáticos locais, autocura simétrica de mídias entre aparelhos na mesma rede Wi-Fi e zero APIs de Big Techs.

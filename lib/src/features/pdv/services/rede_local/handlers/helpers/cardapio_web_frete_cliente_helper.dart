@@ -11,7 +11,7 @@ class ResultadoFreteWeb {
   final double valor;
   final double? distanciaKm;
 
-  /// `'retirada'`, `'ficha_cliente'`, `'tabela_km'`, `'fora_da_area'` ou `'a_combinar'`.
+  /// `'retirada'`, `'isento_cliente'`, `'ficha_cliente'`, `'tabela_km'`, `'fora_da_area'` ou `'a_combinar'`.
   final String origem;
   final bool foraDaArea;
   final bool clienteReconhecido;
@@ -416,6 +416,23 @@ class CardapioWebFreteClienteHelper {
     final geometria =
         incluirGeometria ? _simplificarPontosRota(rota.pontos) : null;
 
+    if (clienteNaLoja != null && clienteNaLoja.isentoFrete) {
+      return ResultadoFreteWeb(
+        valor: 0.0,
+        distanciaKm: kmArredondado,
+        origem: 'isento_cliente',
+        foraDaArea: false,
+        clienteReconhecido: true,
+        distanciaTipo: tipoDist,
+        duracaoSegundos: rota.duracaoSegundos,
+        origemLat: lojaLat,
+        origemLng: lojaLng,
+        destinoLat: latitudeCliente,
+        destinoLng: longitudeCliente,
+        rotaPontos: geometria,
+      );
+    }
+
     if (clienteNaLoja != null && clienteNaLoja.fretePadrao > 0) {
       return ResultadoFreteWeb(
         valor: clienteNaLoja.fretePadrao,
@@ -504,6 +521,15 @@ class CardapioWebFreteClienteHelper {
         valor: 0.0,
         origem: 'retirada',
         clienteReconhecido: reconhecido,
+      );
+    }
+
+    if (clienteNaLoja != null && clienteNaLoja.isentoFrete) {
+      return ResultadoFreteWeb(
+        valor: 0.0,
+        origem: 'isento_cliente',
+        foraDaArea: false,
+        clienteReconhecido: true,
       );
     }
 

@@ -135,7 +135,9 @@ class NovaVendaBuscaHelper {
     required TextEditingController freteController,
   }) {
     clienteController.text = cliente.nome;
-    if (cliente.fretePadrao > 0) {
+    if (cliente.isentoFrete) {
+      freteController.clear();
+    } else if (cliente.fretePadrao > 0) {
       freteController.text =
           cliente.fretePadrao.toStringAsFixed(2).replaceAll('.', ',');
     } else {
@@ -160,7 +162,9 @@ class NovaVendaBuscaHelper {
     final atualizado = buscarCliente(id);
     if (atualizado != null) {
       clienteController.text = atualizado.nome;
-      if (atualizado.fretePadrao > 0) {
+      if (atualizado.isentoFrete) {
+        freteController.clear();
+      } else if (atualizado.fretePadrao > 0) {
         freteController.text =
             atualizado.fretePadrao.toStringAsFixed(2).replaceAll('.', ',');
       } else if ((clienteSelecionado?.fretePadrao ?? 0) > 0) {

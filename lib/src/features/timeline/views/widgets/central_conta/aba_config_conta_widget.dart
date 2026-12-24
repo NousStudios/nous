@@ -7,6 +7,7 @@ import 'package:nous/src/features/auth/providers/auth_provider.dart';
 import 'package:nous/src/features/auth/views/widgets/editar_perfil_dialog.dart';
 import 'package:nous/src/features/timeline/models/publicacao_social.dart';
 import 'package:nous/src/features/timeline/services/timeline_service.dart';
+import 'package:nous/src/features/timeline/views/widgets/central_conta/secao_bloqueios_e_silenciados_widget.dart';
 
 /// Aba visual de Configurações e Visibilidade de Timelines da Central da Conta.
 class AbaConfigContaWidget extends StatelessWidget {
@@ -136,6 +137,7 @@ class AbaConfigContaWidget extends StatelessWidget {
                 theme: theme,
               ),
             ),
+        SecaoBloqueiosESilenciadosWidget(theme: theme),
       ],
     );
   }

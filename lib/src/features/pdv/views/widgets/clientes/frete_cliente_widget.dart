@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
+import 'package:nous/src/core/widgets/themed_switch.dart';
 import 'package:nous/src/features/pdv/models/cliente.dart';
 
 class FreteClienteWidget extends StatefulWidget {
@@ -8,6 +9,8 @@ class FreteClienteWidget extends StatefulWidget {
   final Cliente cliente;
   final ValueChanged<double> onSalvarFrete;
   final ValueChanged<double>? onFreteAlterado;
+  final ValueChanged<bool>? onIsentoAlterado;
+  final void Function(double valor, bool isento)? onSalvarConfigFrete;
 
   const FreteClienteWidget({
     super.key,
@@ -15,6 +18,8 @@ class FreteClienteWidget extends StatefulWidget {
     required this.cliente,
     required this.onSalvarFrete,
     this.onFreteAlterado,
+    this.onIsentoAlterado,
+    this.onSalvarConfigFrete,
   });
 
   @override
@@ -23,6 +28,7 @@ class FreteClienteWidget extends StatefulWidget {
 
 class _FreteClienteWidgetState extends State<FreteClienteWidget> {
   late final TextEditingController _freteController;
+  late bool _isentoFrete;
   bool _salvo = false;
 
   AppTheme get theme => widget.theme;
@@ -30,8 +36,9 @@ class _FreteClienteWidgetState extends State<FreteClienteWidget> {
   @override
   void initState() {
     super.initState();
+    _isentoFrete = widget.cliente.isentoFrete;
     _freteController = TextEditingController(
-      text: widget.cliente.fretePadrao > 0
+      text: !_isentoFrete && widget.cliente.fretePadrao > 0
           ? widget.cliente.fretePadrao.toStringAsFixed(2).replaceAll('.', ',')
           : '',
     );
@@ -41,8 +48,10 @@ class _FreteClienteWidgetState extends State<FreteClienteWidget> {
   void didUpdateWidget(covariant FreteClienteWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.cliente.id != widget.cliente.id ||
-        oldWidget.cliente.fretePadrao != widget.cliente.fretePadrao) {
-      _freteController.text = widget.cliente.fretePadrao > 0
+        oldWidget.cliente.fretePadrao != widget.cliente.fretePadrao ||
+        oldWidget.cliente.isentoFrete != widget.cliente.isentoFrete) {
+      _isentoFrete = widget.cliente.isentoFrete;
+      _freteController.text = !_isentoFrete && widget.cliente.fretePadrao > 0
           ? widget.cliente.fretePadrao.toStringAsFixed(2).replaceAll('.', ',')
           : '';
       _salvo = false;
@@ -57,8 +66,13 @@ class _FreteClienteWidgetState extends State<FreteClienteWidget> {
 
   void _aplicar() {
     final texto = _freteController.text.trim().replaceAll(',', '.');
-    final valor = double.tryParse(texto) ?? 0.0;
-    widget.onSalvarFrete(valor < 0 ? 0.0 : valor);
+    final parsed = double.tryParse(texto) ?? 0.0;
+    final valor = _isentoFrete ? 0.0 : (parsed < 0 ? 0.0 : parsed);
+    if (widget.onSalvarConfigFrete != null) {
+      widget.onSalvarConfigFrete!(valor, _isentoFrete);
+    } else {
+      widget.onSalvarFrete(valor);
+    }
     setState(() => _salvo = true);
   }
 
@@ -102,6 +116,62 @@ class _FreteClienteWidgetState extends State<FreteClienteWidget> {
             ),
           ),
           const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: BoxDecoration(
+              color: theme.backgroundColor.withValues(alpha: 0.55),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: _isentoFrete
+                    ? theme.textColor.withValues(alpha: 0.55)
+                    : theme.borderColor.withValues(alpha: 0.5),
+              ),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Sem frete (isento)',
+                        style: theme.getTextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: theme.textColor,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Quando identificado (inclusive na página web e fora da área de entrega), não cobra frete.',
+                        style: theme.getTextStyle(
+                          fontSize: 10.5,
+                          color: theme.secondaryTextColor,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                ThemedSwitch(
+                  theme: theme,
+                  value: _isentoFrete,
+                  onChanged: (val) {
+                    setState(() {
+                      _isentoFrete = val;
+                      _salvo = false;
+                      if (val) _freteController.clear();
+                    });
+                    widget.onIsentoAlterado?.call(val);
+                    if (val) {
+                      widget.onFreteAlterado?.call(0.0);
+                    }
+                  },
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -109,6 +179,7 @@ class _FreteClienteWidgetState extends State<FreteClienteWidget> {
                 width: 140,
                 child: TextField(
                   controller: _freteController,
+                  enabled: !_isentoFrete,
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true),
                   inputFormatters: [
@@ -194,7 +265,17 @@ class _FreteClienteWidgetState extends State<FreteClienteWidget> {
               ),
             ],
           ),
-          if (valorAtual > 0) ...[
+          if (widget.cliente.isentoFrete) ...[
+            const SizedBox(height: 6),
+            Text(
+              'Frete atual configurado: Isento (R\$ 0,00 — liberado fora da área)',
+              textAlign: TextAlign.center,
+              style: theme.getTextStyle(
+                fontSize: 11,
+                color: theme.secondaryTextColor,
+              ),
+            ),
+          ] else if (valorAtual > 0) ...[
             const SizedBox(height: 6),
             Text(
               'Frete atual configurado: R\$ ${valorAtual.toStringAsFixed(2).replaceAll('.', ',')}',

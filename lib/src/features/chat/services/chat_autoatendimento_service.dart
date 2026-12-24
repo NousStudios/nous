@@ -193,6 +193,7 @@ class ChatAutoatendimentoService {
       final antigo = clientes[idx];
       consolidado = clienteAtualizado.copyWith(
         fretePadrao: antigo.fretePadrao,
+        isentoFrete: antigo.isentoFrete,
       );
       clientes[idx] = consolidado;
     } else {

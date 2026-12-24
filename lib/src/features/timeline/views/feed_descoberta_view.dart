@@ -149,9 +149,11 @@ class _FeedDescobertaViewState extends State<FeedDescobertaView> {
       ...(contaAtual?.contasSilenciadas ?? const []),
     }.map((c) => c.replaceAll(RegExp(r'\D'), '')).toSet();
 
+    final seguindoCpfs = contaAtual?.seguindo ?? const <String>[];
     pubs = pubs.where((p) {
       final cpfAutor = p.autorCpf.replaceAll(RegExp(r'\D'), '');
-      return !bloqueadosOuSilenciados.contains(cpfAutor);
+      if (bloqueadosOuSilenciados.contains(cpfAutor)) return false;
+      return p.visivelPara(contaAtual?.cpf, seguindoCpfs: seguindoCpfs);
     }).toList();
 
     final termo = _buscaTagCtrl.text

@@ -194,16 +194,33 @@ class _CardEscritoWidgetState extends State<CardEscritoWidget> {
   Future<void> _abrirMenuOpcoes(bool ehAutor) async {
     final theme = widget.theme;
     final u = _obterUsuarioEfetivo();
+    final ehCoautor = DialogOpcoesPublicacao.usuarioEhCoautor(_pub, u?.cpf);
     final acao = await DialogOpcoesPublicacao.mostrarMenuOpcoes(
       context,
       theme: theme,
       publicacao: _pub,
       ehAutor: ehAutor,
+      ehCoautor: ehCoautor,
       podeDenunciar: !ehAutor && u != null,
     );
     if (!mounted || acao == null) return;
 
-    if (acao == 'editar') {
+    if (acao == 'copiar') {
+      await DialogOpcoesPublicacao.copiarTextoPublicacao(
+        context,
+        publicacao: _pub,
+      );
+    } else if (acao == 'sair_colab') {
+      final atualizada = await DialogOpcoesPublicacao.confirmarESairColaboracao(
+        context,
+        theme: theme,
+        publicacao: _pub,
+        usuarioCpf: u?.cpf ?? '',
+      );
+      if (atualizada != null && mounted) {
+        setState(() => _pub = atualizada);
+      }
+    } else if (acao == 'editar') {
       final atualizada = await DialogEditarPublicacao.mostrar(
         context,
         theme: theme,

@@ -174,4 +174,43 @@ class TimelinePublicacaoColaboracaoHelper {
       publicacaoId: publicacao.id,
     );
   }
+
+  /// Remove o próprio usuário da lista de coautores aceitos/pendentes e sincroniza na rede.
+  static Future<PublicacaoSocial?> sairDaColaboracao({
+    required String publicacaoId,
+    required String usuarioCpf,
+    VoidCallback? onNotificar,
+  }) async {
+    final cpfNorm = TimelineRepositorioSqlite.normalizarCpf(usuarioCpf);
+    if (cpfNorm.isEmpty) return null;
+    final pub = await TimelineRepositorioSqlite.buscarPublicacaoPorId(
+      publicacaoId,
+    );
+    if (pub == null) return null;
+    final autorNorm = TimelineRepositorioSqlite.normalizarCpf(pub.autorCpf);
+    if (cpfNorm == autorNorm) return pub;
+
+    final novosAceitos = pub.coautoresCpfs
+        .map(TimelineRepositorioSqlite.normalizarCpf)
+        .where((c) => c.isNotEmpty && c != cpfNorm)
+        .toSet()
+        .toList();
+    final novosPendentes = pub.coautoresPendentesCpfs
+        .map(TimelineRepositorioSqlite.normalizarCpf)
+        .where((c) => c.isNotEmpty && c != cpfNorm)
+        .toSet()
+        .toList();
+    final atualizada = pub.copyWith(
+      coautoresCpfs: novosAceitos,
+      coautoresPendentesCpfs: novosPendentes,
+      atualizadaEm: DateTime.now(),
+    );
+    await TimelineRepositorioSqlite.salvarPublicacao(atualizada);
+    onNotificar?.call();
+    TimelineSyncService.despacharEventoRede(
+      'timeline_publicacao',
+      {'publicacao': atualizada.toJson()},
+    );
+    return atualizada;
+  }
 }

@@ -138,6 +138,7 @@ class _ClientesConteudoState extends State<_ClientesConteudo> {
   String? _avisoPagamento;
   String _ultimoDocConsultado = '';
   double? _freteDigitado;
+  bool? _isentoFreteDigitado;
 
   AppTheme get theme => widget.theme;
 
@@ -271,12 +272,14 @@ class _ClientesConteudoState extends State<_ClientesConteudo> {
     _pagamentoController.clear();
     _avisoPagamento = null;
     _freteDigitado = null;
+    _isentoFreteDigitado = null;
   }
 
   void _abrirEdicao(Cliente cliente) {
     setState(() {
       _editando = cliente;
       _freteDigitado = null;
+      _isentoFreteDigitado = null;
       _foto = cliente.foto;
       _aviso = null;
       _avisoPagamento = null;
@@ -317,6 +320,7 @@ class _ClientesConteudoState extends State<_ClientesConteudo> {
       return;
     }
 
+    final isentoFrete = _isentoFreteDigitado ?? (_editando?.isentoFrete ?? false);
     final cliente = Cliente(
       id: _editando?.id ?? DateTime.now().millisecondsSinceEpoch.toString(),
       nome: nome,
@@ -328,7 +332,10 @@ class _ClientesConteudoState extends State<_ClientesConteudo> {
       redesSociais: _redesSociaisController.text.trim(),
       descricao: _descricaoController.text.trim(),
       foto: _foto,
-      fretePadrao: _freteDigitado ?? (_editando?.fretePadrao ?? 0.0),
+      fretePadrao:
+          isentoFrete ? 0.0 : (_freteDigitado ?? (_editando?.fretePadrao ?? 0.0)),
+      isentoFrete: isentoFrete,
+      atualizadaEm: DateTime.now().toUtc(),
     );
 
     widget.onSalvar(cliente);
@@ -511,8 +518,17 @@ class _ClientesConteudoState extends State<_ClientesConteudo> {
     });
   }
 
-  void _salvarFreteCliente(Cliente cliente, double novoFrete) {
-    final atualizado = cliente.copyWith(fretePadrao: novoFrete);
+  void _salvarFreteCliente(
+    Cliente cliente,
+    double novoFrete, {
+    bool? isentoFrete,
+  }) {
+    final isentoFinal = isentoFrete ?? cliente.isentoFrete;
+    final atualizado = cliente.copyWith(
+      fretePadrao: isentoFinal ? 0.0 : novoFrete,
+      isentoFrete: isentoFinal,
+      atualizadaEm: DateTime.now().toUtc(),
+    );
     widget.onSalvar(atualizado);
     setState(() {
       final idx = _clientes.indexWhere((c) => c.id == cliente.id);
@@ -628,9 +644,21 @@ class _ClientesConteudoState extends State<_ClientesConteudo> {
                                     theme: theme,
                                     cliente: editando,
                                     onFreteAlterado: (v) => _freteDigitado = v,
+                                    onIsentoAlterado: (v) =>
+                                        _isentoFreteDigitado = v,
                                     onSalvarFrete: (valor) {
                                       _freteDigitado = null;
+                                      _isentoFreteDigitado = null;
                                       _salvarFreteCliente(editando, valor);
+                                    },
+                                    onSalvarConfigFrete: (valor, isento) {
+                                      _freteDigitado = null;
+                                      _isentoFreteDigitado = null;
+                                      _salvarFreteCliente(
+                                        editando,
+                                        valor,
+                                        isentoFrete: isento,
+                                      );
                                     },
                                   ),
                                 ],
@@ -703,9 +731,21 @@ class _ClientesConteudoState extends State<_ClientesConteudo> {
                             theme: theme,
                             cliente: editando,
                             onFreteAlterado: (v) => _freteDigitado = v,
+                            onIsentoAlterado: (v) =>
+                                _isentoFreteDigitado = v,
                             onSalvarFrete: (valor) {
                               _freteDigitado = null;
+                              _isentoFreteDigitado = null;
                               _salvarFreteCliente(editando, valor);
+                            },
+                            onSalvarConfigFrete: (valor, isento) {
+                              _freteDigitado = null;
+                              _isentoFreteDigitado = null;
+                              _salvarFreteCliente(
+                                editando,
+                                valor,
+                                isentoFrete: isento,
+                              );
                             },
                           ),
                         ],

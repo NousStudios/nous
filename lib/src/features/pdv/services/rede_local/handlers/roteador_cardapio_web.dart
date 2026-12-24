@@ -327,7 +327,9 @@ class RoteadorCardapioWeb {
       final incluirRota = dados['incluirRota'] == true;
       final coords = (tipoEntrega == 'entrega' &&
               (incluirRota ||
-                  (!(clienteLoja != null && clienteLoja.fretePadrao > 0) &&
+                  (!(clienteLoja != null &&
+                          (clienteLoja.isentoFrete ||
+                              clienteLoja.fretePadrao > 0)) &&
                       loja.faixasFreteKm.isNotEmpty)))
           ? await CardapioWebFreteClienteHelper.resolverCoordenadas(
               loja: loja,
@@ -597,7 +599,8 @@ class RoteadorCardapioWeb {
         }
 
         final coords = (tipoEntrega == 'entrega' &&
-                !(clienteNaLoja.fretePadrao > 0) &&
+                !(clienteNaLoja.isentoFrete ||
+                    clienteNaLoja.fretePadrao > 0) &&
                 loja.faixasFreteKm.isNotEmpty)
             ? await CardapioWebFreteClienteHelper.resolverCoordenadas(
                 loja: loja,

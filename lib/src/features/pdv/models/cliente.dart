@@ -12,6 +12,7 @@ class Cliente {
   final String descricao;
   final String foto;
   final double fretePadrao;
+  final bool isentoFrete;
   final DateTime? atualizadaEm;
   final bool excluido;
 
@@ -27,6 +28,7 @@ class Cliente {
     this.descricao = '',
     this.foto = '',
     this.fretePadrao = 0.0,
+    this.isentoFrete = false,
     this.atualizadaEm,
     this.excluido = false,
   });
@@ -42,6 +44,7 @@ class Cliente {
     String? descricao,
     String? foto,
     double? fretePadrao,
+    bool? isentoFrete,
     DateTime? atualizadaEm,
     bool? excluido,
   }) {
@@ -57,6 +60,7 @@ class Cliente {
       descricao: descricao ?? this.descricao,
       foto: foto ?? this.foto,
       fretePadrao: fretePadrao ?? this.fretePadrao,
+      isentoFrete: isentoFrete ?? this.isentoFrete,
       atualizadaEm: atualizadaEm ?? this.atualizadaEm,
       excluido: excluido ?? this.excluido,
     );
@@ -75,6 +79,7 @@ class Cliente {
       'descricao': descricao,
       'foto': foto,
       'fretePadrao': fretePadrao,
+      'isentoFrete': isentoFrete,
       if (atualizadaEm != null) 'atualizadaEm': atualizadaEm!.toIso8601String(),
       'excluido': excluido,
     };
@@ -93,6 +98,7 @@ class Cliente {
       descricao: json['descricao'] as String? ?? '',
       foto: json['foto'] as String? ?? '',
       fretePadrao: (json['fretePadrao'] as num?)?.toDouble() ?? 0.0,
+      isentoFrete: json['isentoFrete'] as bool? ?? false,
       atualizadaEm: json['atualizadaEm'] != null
           ? DateTime.tryParse(json['atualizadaEm'] as String)
           : null,

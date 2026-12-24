@@ -137,14 +137,37 @@ class _CardPublicacaoCompletoWidgetState
   Future<void> _abrirMenuOpcoes(bool ehAutor) async {
     final theme = widget.theme;
     final u = _obterUsuarioEfetivo();
+    final ehCoautor = DialogOpcoesPublicacao.usuarioEhCoautor(_pub, u?.cpf);
     final acao = await DialogOpcoesPublicacao.mostrarMenuOpcoes(
       context,
       theme: theme,
       publicacao: _pub,
       ehAutor: ehAutor,
+      ehCoautor: ehCoautor,
       podeDenunciar: u != null,
     );
     if (!mounted || acao == null) return;
+
+    if (acao == 'copiar') {
+      await DialogOpcoesPublicacao.copiarTextoPublicacao(
+        context,
+        publicacao: _pub,
+      );
+      return;
+    }
+
+    if (acao == 'sair_colab') {
+      final atualizada = await DialogOpcoesPublicacao.confirmarESairColaboracao(
+        context,
+        theme: theme,
+        publicacao: _pub,
+        usuarioCpf: u?.cpf ?? '',
+      );
+      if (atualizada != null && mounted) {
+        setState(() => _pub = atualizada);
+      }
+      return;
+    }
 
     if (acao == 'fixar') {
       final atualizada = await TimelineService.alternarFixarPublicacao(_pub);

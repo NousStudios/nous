@@ -2,6 +2,25 @@
 
 Uma linha por mudança, da mais recente para a mais antiga. O agente deve acrescentar aqui o que fez em cada ciclo (versão do `pubspec.yaml` + o que mudou). Este arquivo guarda **histórico**; a descrição atual do app fica em `MAPA_DO_APP.md`.
 
+## v1.2.20 (build 222) — 24/12/2026
+
+- **Isenção de Frete por Cliente (`pdv`, `chat`):**
+  - Adicionado campo persistido **`isentoFrete`** em `Cliente` ([cliente.dart](file:///d:/Nous/nous/lib/src/features/pdv/models/cliente.dart)) com preservação no chat de autoatendimento ([chat_autoatendimento_service.dart](file:///d:/Nous/nous/lib/src/features/chat/services/chat_autoatendimento_service.dart)).
+  - Adicionado interruptor **Sem frete (isento)** em `FreteClienteWidget` e `ClientesDialog`: desabilita o valor fixo, grava `fretePadrao = 0` e libera o cliente mesmo fora das faixas de distância da tabela de frete.
+  - Integrado ao cálculo do **Cardápio Web** (`origem: 'isento_cliente'`, `valor: 0.0`, `foraDaArea: false`), à comanda (`Isento (0,00)`), ao frontend JS e à busca de clientes em `NovaVendaBuscaHelper`.
+  - Adicionado teste [cliente_isento_frete_test.dart](file:///d:/Nous/nous/test/cliente_isento_frete_test.dart) (**2/2 passando**).
+
+- **Complementos da Rede Social e Rascunhos no Chat (`timeline`, `chat`, `auth`):**
+  - Implementada opção **Sair da colaboração** com confirmação em `AlertDialog` no menu de 3 pontos (`DialogOpcoesPublicacao`, `DetalhesPubAcoesWidget`, `CardEscritoWidget`, `CardPublicacaoCompletoWidget`) e método `sairDaColaboracao` (`TimelinePublicacaoColaboracaoHelper`, `TimelinePublicacoesService`, `TimelineService`) com persistência SQLite e despacho na rede local.
+  - Adicionada opção **Copiar texto** no menu de 3 pontos das publicações (copia texto e letra/cifra) e blindada a altura do diálogo (`maxHeight` + `SingleChildScrollView`).
+  - Adicionado campo persistido **`somenteSeguidores`** em `PublicacaoSocial` (`copyWith`, `toJson`, `fromJson`, `visivelPara`) com switch em `DialogCriarPublicacao` e filtro em `FeedDescobertaView`.
+  - Implementados **rascunhos locais** tanto na criação de publicação (`DialogCriarPublicacao` com aviso *Rascunho local restaurado* e botão *Descartar*) quanto **por conversa no chat** via [chat_rascunhos_service.dart](file:///d:/Nous/nous/lib/src/features/chat/services/chat_rascunhos_service.dart) integrado a `PainelConversaAtivaWidget` (salvo com debounce em `PreferenciasSoberanasService` e limpo ao enviar).
+  - Adicionada seção **Contas Bloqueadas e Silenciadas** ([secao_bloqueios_e_silenciados_widget.dart](file:///d:/Nous/nous/lib/src/features/timeline/views/widgets/central_conta/secao_bloqueios_e_silenciados_widget.dart)) na aba *Config* da Central da Conta para desbloquear/dessilenciar facilmente.
+  - Adicionada suíte [rede_social_complementos_test.dart](file:///d:/Nous/nous/test/rede_social_complementos_test.dart) (**4/4 passando**, **0 issues** no `flutter analyze`).
+
+- **Roteiro Vivo de Vídeos (`docs/roteiro-tutorial.md`):**
+  - Reestruturado em tabelas de gravação (`Tempo | O que mostrar na tela | Fala sugerida`) com títulos de capa, checklist antes de gravar, novo **Episódio 8** (*Compras, Carrinho Multi-Loja e Carteira Nous*), **Episódio 1** reescrito com foco pé no chão em anarquismo, plataformismo e o personagem-guia vivendo em sociedade autogerida, e os jogos (*Friends vs Pigs* e *Arkhein*) movidos para o **Episódio 12**.
+
 ## v1.2.19 (build 221) — 24/12/2026
 
 - **Dependências SQLite, Integridade de Dados e Release (`pubspec.yaml`, `pdv`, `core`):**

@@ -26,6 +26,7 @@ class PublicacaoCriarPubHelper {
     required double? proporcaoCustom,
     required int colunasMosaico,
     required bool permitirDownload,
+    bool somenteSeguidores = false,
     required String cifraLetra,
   }) async {
     final midias = <MidiaPublicacao>[];
@@ -102,6 +103,7 @@ class PublicacaoCriarPubHelper {
       proporcaoCustom: proporcaoCustom,
       colunasMosaico: colunasMosaico,
       permitirDownload: permitirDownload,
+      somenteSeguidores: somenteSeguidores,
       alinhamentoX: primeiroAjuste?.x ?? alinhamentoX,
       alinhamentoY: primeiroAjuste?.y ?? alinhamentoY,
       escalaZoom: primeiroAjuste?.zoom ?? escalaZoom,

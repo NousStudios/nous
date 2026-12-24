@@ -40,6 +40,7 @@ class CardapioWebJsCatalogoSnippet {
     function rotuloFreteAtual() {
       const tipo = document.getElementById('cliTipoEntrega')?.value || 'entrega';
       if (tipo === 'retirada') return 'Grátis (retirada)';
+      if (freteAtual.origem === 'isento_cliente') return 'Isento (R$ 0,00)';
       if (freteAtual.origem === 'ficha_cliente') return brl(freteAtual.valor);
       if (freteAtual.origem === 'tabela_km') {
         return freteAtual.valor <= 0 ? 'Grátis' : brl(freteAtual.valor);
@@ -150,7 +151,10 @@ class CardapioWebJsCatalogoSnippet {
     function atualizarTextoFreteInfo() {
       const el = document.getElementById('txtFreteInfo');
       if (!el) return;
-      if (freteAtual.origem === 'ficha_cliente') {
+      if (freteAtual.origem === 'isento_cliente') {
+        el.style.color = 'var(--green)';
+        el.textContent = 'Cliente isento de frete (R$ 0,00).';
+      } else if (freteAtual.origem === 'ficha_cliente') {
         el.style.color = 'var(--green)';
         el.textContent = `Frete fixo da sua ficha: ${brl(freteAtual.valor)}`;
       } else if (freteAtual.origem === 'tabela_km') {
@@ -294,7 +298,10 @@ class CardapioWebJsCatalogoSnippet {
         const kmTxt = freteAtual.distanciaKm != null ? ` • ${String(freteAtual.distanciaKm).replace('.', ',')} km` : '';
         const tipoRotaTxt = data.distanciaTipo === 'rota_real' ? ' (rota real)' : (data.distanciaTipo === 'estimada_urbana' ? ' (estimativa urbana)' : '');
         resEl.style.display = 'block';
-        if (freteAtual.origem === 'ficha_cliente') {
+        if (freteAtual.origem === 'isento_cliente') {
+          resEl.style.borderColor = 'var(--green)';
+          resEl.innerHTML = `<div style="font-size:16px;font-weight:700;color:var(--green)">Frete Isento</div><div style="font-size:11.5px;color:var(--muted);margin-top:3px">Cliente isento pela loja (liberado mesmo fora da área)${kmTxt}${tipoRotaTxt}</div>`;
+        } else if (freteAtual.origem === 'ficha_cliente') {
           resEl.style.borderColor = 'var(--border)';
           resEl.innerHTML = `<div style="font-size:16px;font-weight:700;color:var(--text)">${brl(freteAtual.valor)}</div><div style="font-size:11.5px;color:var(--muted);margin-top:3px">Frete fixo da sua ficha na loja${kmTxt}${tipoRotaTxt}</div>`;
         } else if (freteAtual.origem === 'tabela_km') {

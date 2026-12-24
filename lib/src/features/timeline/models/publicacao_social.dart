@@ -132,6 +132,7 @@ class PublicacaoSocial {
   final bool excluida;
   final bool arquivada;
   final bool fixada;
+  final bool somenteSeguidores;
   final int ordemManual;
   final int visualizacoes;
   final Map<String, int> visualizacoesPorOrigem;
@@ -171,6 +172,7 @@ class PublicacaoSocial {
     this.excluida = false,
     this.arquivada = false,
     this.fixada = false,
+    this.somenteSeguidores = false,
     this.ordemManual = 0,
     this.visualizacoes = 0,
     this.visualizacoesPorOrigem = const {},
@@ -214,6 +216,23 @@ class PublicacaoSocial {
 
   /// Total de visualizações únicas (1 por usuário identificado).
   int get totalVisualizacoesUnicas => visualizadoresUnicosCpfs.length;
+
+  /// Verifica se esta publicação pode ser exibida para [cpfVisualizador].
+  bool visivelPara(
+    String? cpfVisualizador, {
+    Iterable<String> seguindoCpfs = const [],
+  }) {
+    if (!somenteSeguidores) return true;
+    final norm = (cpfVisualizador ?? '').replaceAll(RegExp(r'\D'), '');
+    if (norm.isEmpty) return false;
+    final autorNorm = autorCpf.replaceAll(RegExp(r'\D'), '');
+    if (norm == autorNorm) return true;
+    if (coautoresCpfs.any((c) => c.replaceAll(RegExp(r'\D'), '') == norm)) {
+      return true;
+    }
+    return seguindoCpfs
+        .any((c) => c.replaceAll(RegExp(r'\D'), '') == autorNorm);
+  }
 
   double? get aspectRatioEfetivo {
     switch (padraoExibicao) {
@@ -263,6 +282,7 @@ class PublicacaoSocial {
     bool? excluida,
     bool? arquivada,
     bool? fixada,
+    bool? somenteSeguidores,
     int? ordemManual,
     int? visualizacoes,
     Map<String, int>? visualizacoesPorOrigem,
@@ -303,6 +323,7 @@ class PublicacaoSocial {
       excluida: excluida ?? this.excluida,
       arquivada: arquivada ?? this.arquivada,
       fixada: fixada ?? this.fixada,
+      somenteSeguidores: somenteSeguidores ?? this.somenteSeguidores,
       ordemManual: ordemManual ?? this.ordemManual,
       visualizacoes: visualizacoes ?? this.visualizacoes,
       visualizacoesPorOrigem:
@@ -348,6 +369,7 @@ class PublicacaoSocial {
         'excluida': excluida,
         'arquivada': arquivada,
         'fixada': fixada,
+        'somenteSeguidores': somenteSeguidores,
         'ordemManual': ordemManual,
         'visualizacoes': visualizacoes,
         'visualizacoesPorOrigem': visualizacoesPorOrigem,
@@ -410,6 +432,8 @@ class PublicacaoSocial {
       excluida: json['excluida'] == true || json['excluida'] == 1,
       arquivada: json['arquivada'] == true || json['arquivada'] == 1,
       fixada: json['fixada'] == true || json['fixada'] == 1,
+      somenteSeguidores: json['somenteSeguidores'] == true ||
+          json['somenteSeguidores'] == 1,
       ordemManual: (json['ordemManual'] as num?)?.toInt() ?? 0,
       visualizacoes: (json['visualizacoes'] as num?)?.toInt() ?? 0,
       visualizacoesPorOrigem:

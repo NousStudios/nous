@@ -31,6 +31,7 @@ class TimelinePublicacoesService {
     double? proporcaoCustom,
     int colunasMosaico = 3,
     bool permitirDownload = true,
+    bool somenteSeguidores = false,
     double alinhamentoX = 0.0,
     double alinhamentoY = 0.0,
     double escalaZoom = 1.0,
@@ -66,6 +67,7 @@ class TimelinePublicacoesService {
       proporcaoCustom: proporcaoCustom,
       colunasMosaico: colunasMosaico.clamp(1, 6),
       permitirDownload: permitirDownload,
+      somenteSeguidores: somenteSeguidores,
       alinhamentoX: alinhamentoX.clamp(-1.0, 1.0),
       alinhamentoY: alinhamentoY.clamp(-1.0, 1.0),
       escalaZoom: escalaZoom.clamp(1.0, 3.5),
@@ -356,6 +358,17 @@ class TimelinePublicacoesService {
       TimelinePublicacaoColaboracaoHelper.reenviarConviteColaboracao(
         publicacao: publicacao,
         cpfAlvo: cpfAlvo,
+      );
+
+  static Future<PublicacaoSocial?> sairDaColaboracao({
+    required String publicacaoId,
+    required String usuarioCpf,
+    VoidCallback? onNotificar,
+  }) =>
+      TimelinePublicacaoColaboracaoHelper.sairDaColaboracao(
+        publicacaoId: publicacaoId,
+        usuarioCpf: usuarioCpf,
+        onNotificar: onNotificar,
       );
 
   static Future<List<PublicacaoSocial>> listarFeedDoUsuario({

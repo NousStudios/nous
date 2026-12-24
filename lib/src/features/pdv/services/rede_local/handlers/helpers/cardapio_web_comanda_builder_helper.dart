@@ -176,9 +176,13 @@ class CardapioWebComandaBuilderHelper {
     final dataFmt = formatarDataHora(agora);
     final agendadoFmt =
         ehAgendado && agendadoPara != null ? formatarDataHora(agendadoPara) : '';
-    final rotuloFrete = origemFrete == 'a_combinar'
-        ? 'A combinar'
-        : (origemFrete == 'fora_da_area' ? 'Fora da area' : moeda(valorFrete));
+    final rotuloFrete = origemFrete == 'isento_cliente'
+        ? 'Isento (0,00)'
+        : (origemFrete == 'a_combinar'
+            ? 'A combinar'
+            : (origemFrete == 'fora_da_area'
+                ? 'Fora da area'
+                : moeda(valorFrete)));
 
     final comandaBuffer = StringBuffer()
       ..writeln(_duplo)

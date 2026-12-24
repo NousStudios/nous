@@ -251,16 +251,37 @@ class DetalhesPubAcoesWidget extends StatelessWidget {
     required VoidCallback onBaixarMidia,
     required VoidCallback onFecharTela,
   }) async {
+    final ehCoautor = DialogOpcoesPublicacao.usuarioEhCoautor(
+      publicacao,
+      usuarioEfetivo?.cpf,
+    );
     final acao = await DialogOpcoesPublicacao.mostrarMenuOpcoes(
       context,
       theme: theme,
       publicacao: publicacao,
       ehAutor: ehAutor,
+      ehCoautor: ehCoautor,
       podeDenunciar: usuarioEfetivo != null,
     );
 
     if (!context.mounted || acao == null) return;
     switch (acao) {
+      case 'copiar':
+        await DialogOpcoesPublicacao.copiarTextoPublicacao(
+          context,
+          publicacao: publicacao,
+        );
+      case 'sair_colab':
+        final atualizada =
+            await DialogOpcoesPublicacao.confirmarESairColaboracao(
+          context,
+          theme: theme,
+          publicacao: publicacao,
+          usuarioCpf: usuarioEfetivo?.cpf ?? '',
+        );
+        if (atualizada != null && context.mounted) {
+          onPublicacaoAtualizada(atualizada);
+        }
       case 'fixar':
         final atualizada =
             await TimelineService.alternarFixarPublicacao(publicacao);
