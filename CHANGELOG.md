@@ -2,6 +2,15 @@
 
 Uma linha por mudança, da mais recente para a mais antiga. O agente deve acrescentar aqui o que fez em cada ciclo (versão do `pubspec.yaml` + o que mudou). Este arquivo guarda **histórico**; a descrição atual do app fica em `MAPA_DO_APP.md`.
 
+## v1.2.21 (build 223) — 28/12/2026
+
+- **Frases Rotativas da Tela de Login e Site (`auth`, `nous-site`):**
+  - Atualizadas e ampliadas as frases rotativas de [login_view.dart](file:///d:/Nous/nous/lib/src/features/auth/views/login_view.dart) e do site oficial (`site-shell.js`) para 18 frases alinhadas entre si (com versão bilíngue no site), incluindo *"Todo apoio ao EZLN (Exército Zapatista de Libertação Nacional)"*.
+
+- **Gestão Financeira do Nous espelhada do site (`pdv`, `assets/hardware/`):**
+  - Modularizada [gestao_financeira_nous_view.dart](file:///d:/Nous/nous/lib/src/features/pdv/views/gestao_financeira_nous_view.dart) com [gestao_financeira_nous_dados.dart](file:///d:/Nous/nous/lib/src/features/pdv/data/gestao_financeira_nous_dados.dart), [carrossel_etapas_nous_widget.dart](file:///d:/Nous/nous/lib/src/features/pdv/views/widgets/gestao_nous/carrossel_etapas_nous_widget.dart), [secao_apoio_nous_widget.dart](file:///d:/Nous/nous/lib/src/features/pdv/views/widgets/gestao_nous/secao_apoio_nous_widget.dart) e [carrossel_hardware_nous_widget.dart](file:///d:/Nous/nous/lib/src/features/pdv/views/widgets/gestao_nous/carrossel_hardware_nous_widget.dart), trazendo o mesmo conteúdo e formato de `www.nousstudios.com.br/apoio.html` (carrossel das 5 etapas, custos imediatos, Pix/APOIA.se/e-mail e carrossel das 9 peças do computador com fotos locais em `assets/hardware/`).
+  - Mantida a Pasta Pública "Nous" (`CardPastaNousGestaoWidget`), removidas cores fixas e `&` em textos visíveis e ocultadas as barras de rolagem mantendo o arraste horizontal.
+
 ## v1.2.20 (build 222) — 24/12/2026
 
 - **Isenção de Frete por Cliente (`pdv`, `chat`):**

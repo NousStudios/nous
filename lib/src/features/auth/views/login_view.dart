@@ -18,16 +18,24 @@ class LoginView extends StatefulWidget {
 
 class _LoginViewState extends State<LoginView> {
   static const List<String> _frases = [
-    'O “Estado” na mão do povo, em forma de software — literalmente.\nConstruído para extinguir as classes políticas burguesas e a lógica do capitalismo.',
-    'Negação do Arkhon, mas não do Arkhein — leia o livro para entender.',
+    'O “Estado” na mão do povo — literalmente — em forma de software.\nConstruído para extinguir as classes políticas burguesas e a lógica do capitalismo.',
+    'Negação do Arkhon, mas não do Arkhein — leia o livro Nous.',
     'Planejamento coletivo sem classe política.\nA internet de volta às mãos de quem a constrói.',
     'Uma mente coletiva em código aberto.',
     'Trabalhar todos, trabalhar menos, produzir o necessário, distribuir tudo.',
     'Viva os 100 anos da Plataforma Organizacional da União Geral dos Anarquistas 🏴‍☠️',
     'Organização sem hierarquia. Tecnologia sem dono.',
-    'Organização massiva para a esquerda radical enfrentar coordenadamente o neonazismo emergente.',
+    'Organização massiva e descentralizada para a esquerda radical.',
     'Um único software para todas as coisas.',
     'Feito pelo povo para o povo!',
+    'Organização massiva para a esquerda radical enfrentar coordenadamente o neonazismo emergente.',
+    'Descentralização e despersonalização da política.',
+    'Educação autogestionária para subversão do poder.',
+    'Agricultura familiar massiva coordenada pela aplicação.',
+    'Construção de movimentos políticos, não de candidatos.',
+    'Princípio cósmico inteligente, eterno e ilimitado, capaz de ordenar os elementos materiais que compõem o universo — Anaxágoras.',
+    'A instauração de uma ditadura invisível — como nos ensina Bakunin.',
+    'Todo apoio ao EZLN (Exército Zapatista de Libertação Nacional)',
   ];
 
   Timer? _timerFrases;
