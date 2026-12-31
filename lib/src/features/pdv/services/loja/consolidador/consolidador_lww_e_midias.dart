@@ -205,8 +205,9 @@ class ConsolidadorLwwEMidias {
         manterItensAusentes: manterItensAusentes,
       );
 
-  /// Mescla duas versões de [Cliente] respeitando LWW + tombstone (`excluido`)
-  /// e preservando a foto física existente no disco local.
+  /// Mescla duas versões de [Cliente] respeitando LWW + tombstone (`excluido`),
+  /// preservando a foto física local e unindo telefones, e-mails e endereços adicionais
+  /// para evitar perda de dados em edições concorrentes offline.
   static Cliente mesclarDoisClientes(Cliente a, Cliente b) {
     final vencedor = _escolherVencedorLww(
       a,
@@ -217,7 +218,36 @@ class ConsolidadorLwwEMidias {
       excluidoB: b.excluido,
     );
     final outro = identical(vencedor, a) ? b : a;
-    return vencedor.copyWith(foto: resolverFotoEntidade(vencedor.foto, outro.foto));
+    var mesclado = vencedor.copyWith(
+      foto: resolverFotoEntidade(vencedor.foto, outro.foto),
+    );
+    for (final tel in outro.todosTelefones) {
+      mesclado = mesclado.adicionarTelefoneSeNovo(tel);
+    }
+    for (final email in outro.todosEmails) {
+      mesclado = mesclado.adicionarEmailSeNovo(email);
+    }
+    for (final end in outro.todosEnderecos) {
+      if (end.vazio) continue;
+      mesclado = mesclado.adicionarEnderecoSeNovo(
+        endereco: end.endereco,
+        numero: end.numero,
+        complemento: end.complemento,
+        cep: end.cep,
+        rotulo: end.rotulo,
+      );
+      if (end.freteFixo != null) {
+        final extras = mesclado.enderecosAdicionais.map((e) {
+          if (e.chaveNormalizada == end.chaveNormalizada &&
+              e.freteFixo == null) {
+            return e.copyWith(freteFixo: end.freteFixo);
+          }
+          return e;
+        }).toList();
+        mesclado = mesclado.copyWith(enderecosAdicionais: extras);
+      }
+    }
+    return mesclado;
   }
 
   static List<Cliente> consolidarClientes(

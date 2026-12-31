@@ -50,6 +50,7 @@ class FinalizadorNovaVenda {
     required dynamic Function(String id) buscarCategoria,
     required String nomeVendedor,
     required String cnpjVendedor,
+    String enderecoEntrega = '',
     required int proximoNumero,
     required String cpfAutor,
     required String nomeAutor,
@@ -157,6 +158,7 @@ class FinalizadorNovaVenda {
       acrescimo: acrescimo,
       nomeVendedor: nomeVendedor,
       cnpjVendedor: cnpjVendedor,
+      enderecoEntrega: enderecoEntrega,
       agoraCustomizado: agoraRede,
     );
     if (!resultadoMontagem.valido) {

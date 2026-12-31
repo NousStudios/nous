@@ -103,7 +103,10 @@ class _PedidoAceitoConteudo extends StatelessWidget {
       pedido: pedido,
       largura: 360,
       cliente: cliente,
-      camposClienteComanda: config.camposClienteComanda,
+      camposClienteComanda: config.resolverCamposClienteComanda(
+        camposPedido: pedido.camposClienteComanda,
+        camposCliente: cliente?.camposClienteComanda,
+      ),
       configuracoesImpressora: config,
       dividaCliente: dividaCliente,
     );
@@ -134,6 +137,10 @@ class _PedidoAceitoConteudo extends StatelessWidget {
         config: config,
         pedido: pedido,
         cliente: cliente,
+        camposClienteComanda: config.resolverCamposClienteComanda(
+          camposPedido: pedido.camposClienteComanda,
+          camposCliente: cliente?.camposClienteComanda,
+        ),
         dividaCliente: dividaCliente,
       );
       if (context.mounted) {

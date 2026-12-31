@@ -58,7 +58,9 @@ class _PerfisPdvViewState extends State<PerfisPdvView> {
       if (plataforma != TargetPlatform.windows &&
           plataforma != TargetPlatform.linux &&
           plataforma != TargetPlatform.macOS) {
-        await ClienteRedeLocal().tentarAutoConectarSeDisponivel(pdv, auth);
+        unawaited(
+          ClienteRedeLocal().tentarAutoConectarSeDisponivel(pdv, auth),
+        );
       }
       unawaited(ClienteRedeLocal().verificarAtualizacaoLocal());
 

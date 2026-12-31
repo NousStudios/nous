@@ -48,7 +48,10 @@ class _LoginViewState extends State<LoginView> {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
       final restaurou = await SessaoRetornoHelper.tentarRestaurarSessao(context);
-      if (!restaurou && mounted) {
+      if (restaurou || !mounted) return;
+      final autoEntrouDesktop =
+          await SessaoRetornoHelper.tentarAutoLoginDesktop(context);
+      if (!autoEntrouDesktop && mounted) {
         unawaited(BiometriaAuthService.tentarLoginAutomatico(context));
       }
     });

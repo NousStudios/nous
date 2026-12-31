@@ -1,6 +1,7 @@
 import 'package:nous/src/features/auth/models/usuario_nous_mesclagem_helper.dart';
 import 'package:nous/src/features/delivery/models/configuracao_motorista.dart';
 import 'package:nous/src/features/delivery/models/veiculo_motorista.dart';
+import 'package:nous/src/features/pdv/models/cliente.dart';
 
 class UsuarioNous {
   final String cpf;
@@ -20,6 +21,9 @@ class UsuarioNous {
   final String cepResidencial;
   final String enderecoResidencial;
   final String numeroResidencial;
+  final String telefone;
+  final List<String> telefonesAdicionais;
+  final List<EnderecoCliente> enderecosAdicionais;
   final String biografia;
   final String nomePublico;
   final String apelidoPublico;
@@ -98,6 +102,9 @@ class UsuarioNous {
     this.cepResidencial = '',
     this.enderecoResidencial = '',
     this.numeroResidencial = '',
+    this.telefone = '',
+    this.telefonesAdicionais = const [],
+    this.enderecosAdicionais = const [],
     this.biografia = '',
     this.nomePublico = '',
     this.apelidoPublico = '',
@@ -136,6 +143,20 @@ class UsuarioNous {
 
   List<VeiculoMotorista> get veiculosAtivos =>
       veiculos.where((v) => !v.excluido).toList();
+
+  List<String> get todosTelefones =>
+      UsuarioNousMesclagemHelper.consolidarTelefones(
+        telefone,
+        telefonesAdicionais,
+      );
+
+  List<EnderecoCliente> get todosEnderecos =>
+      UsuarioNousMesclagemHelper.consolidarEnderecos(
+        cepResidencial: cepResidencial,
+        enderecoResidencial: enderecoResidencial,
+        numeroResidencial: numeroResidencial,
+        adicionais: enderecosAdicionais,
+      );
 
   bool get temNotaPensamentoAtiva {
     if (notaPensamento.trim().isEmpty) return false;
@@ -333,6 +354,9 @@ class UsuarioNous {
     String? cepResidencial,
     String? enderecoResidencial,
     String? numeroResidencial,
+    String? telefone,
+    List<String>? telefonesAdicionais,
+    List<EnderecoCliente>? enderecosAdicionais,
     String? biografia,
     String? nomePublico,
     String? apelidoPublico,
@@ -386,6 +410,9 @@ class UsuarioNous {
       cepResidencial: cepResidencial ?? this.cepResidencial,
       enderecoResidencial: enderecoResidencial ?? this.enderecoResidencial,
       numeroResidencial: numeroResidencial ?? this.numeroResidencial,
+      telefone: telefone ?? this.telefone,
+      telefonesAdicionais: telefonesAdicionais ?? this.telefonesAdicionais,
+      enderecosAdicionais: enderecosAdicionais ?? this.enderecosAdicionais,
       biografia: biografia ?? this.biografia,
       nomePublico: nomePublico ?? this.nomePublico,
       apelidoPublico: apelidoPublico ?? this.apelidoPublico,
@@ -446,6 +473,10 @@ class UsuarioNous {
       'cepResidencial': cepResidencial,
       'enderecoResidencial': enderecoResidencial,
       'numeroResidencial': numeroResidencial,
+      'telefone': telefone,
+      'telefonesAdicionais': telefonesAdicionais,
+      'enderecosAdicionais':
+          enderecosAdicionais.map((e) => e.toJson()).toList(),
       'biografia': biografia,
       'nomePublico': nomePublico,
       'apelidoPublico': apelidoPublico,
@@ -507,6 +538,20 @@ class UsuarioNous {
       cepResidencial: json['cepResidencial'] as String? ?? '',
       enderecoResidencial: json['enderecoResidencial'] as String? ?? '',
       numeroResidencial: json['numeroResidencial'] as String? ?? '',
+      telefone: json['telefone'] as String? ?? '',
+      telefonesAdicionais:
+          (json['telefonesAdicionais'] as List<dynamic>? ?? const [])
+              .map((e) => e.toString())
+              .where((e) => e.trim().isNotEmpty)
+              .toList(),
+      enderecosAdicionais:
+          (json['enderecosAdicionais'] as List<dynamic>? ?? const [])
+              .whereType<Map>()
+              .map(
+                (e) => EnderecoCliente.fromJson(Map<String, dynamic>.from(e)),
+              )
+              .where((e) => !e.vazio)
+              .toList(),
       biografia: json['biografia'] as String? ?? '',
       nomePublico: json['nomePublico'] as String? ?? '',
       apelidoPublico: json['apelidoPublico'] as String? ?? '',
@@ -690,9 +735,11 @@ class UsuarioNous {
       apelido: escolher(apelido, outro.apelido, permitirVazioNoOutro: true),
       nomeDeUsuario: escolher(nomeDeUsuario, outro.nomeDeUsuario, permitirVazioNoOutro: true),
       dataNascimento: escolher(dataNascimento, outro.dataNascimento),
-      emails: usarOutro
-          ? (outro.emails.isNotEmpty ? outro.emails : emails)
-          : {...emails, ...outro.emails}.toList(),
+      emails: UsuarioNousMesclagemHelper.mesclarEmails(
+        emails,
+        outro.emails,
+        usarOutro,
+      ),
       emailsVerificados:
           {...emailsVerificados, ...outro.emailsVerificados}.toList(),
       foto: escolher(foto, outro.foto),
@@ -717,6 +764,27 @@ class UsuarioNous {
         outro.numeroResidencial,
         permitirVazioNoOutro: true,
       ),
+      telefone: escolher(
+        telefone,
+        outro.telefone,
+        permitirVazioNoOutro: true,
+      ),
+      telefonesAdicionais: usarOutro
+          ? outro.telefonesAdicionais
+          : UsuarioNousMesclagemHelper.mesclarTelefonesAdicionais(
+              telefone,
+              telefonesAdicionais,
+              outro.telefone,
+              outro.telefonesAdicionais,
+              false,
+            ),
+      enderecosAdicionais: usarOutro
+          ? outro.enderecosAdicionais
+          : UsuarioNousMesclagemHelper.mesclarEnderecos(
+              enderecosAdicionais,
+              outro.enderecosAdicionais,
+              false,
+            ),
       biografia: escolher(biografia, outro.biografia, permitirVazioNoOutro: true),
       nomePublico: escolher(nomePublico, outro.nomePublico, permitirVazioNoOutro: true),
       apelidoPublico: escolher(apelidoPublico, outro.apelidoPublico, permitirVazioNoOutro: true),

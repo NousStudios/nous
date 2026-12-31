@@ -26,6 +26,10 @@ class PedidoProgramado {
   final DateTime dataCriacao;
   final DateTime? ultimaDataGerado; // Data do último dia em que gerou pedido em "Novos"
   final String observacao;
+
+  /// Campos de dados do cliente escolhidos para as comandas geradas por esta
+  /// programação. `null` herda da ficha do cliente ou do padrão da loja.
+  final List<String>? camposClienteComanda;
   final DateTime? atualizadaEm;
   final bool excluido;
 
@@ -52,6 +56,7 @@ class PedidoProgramado {
     required this.dataCriacao,
     this.ultimaDataGerado,
     this.observacao = '',
+    this.camposClienteComanda,
     this.atualizadaEm,
     this.excluido = false,
   });
@@ -75,6 +80,7 @@ class PedidoProgramado {
     List<DateTime> datasEspecificas = const [],
     DateTime? dataProgramada,
     String observacao = '',
+    List<String>? camposClienteComanda,
   }) {
     final agora = RelogioRedeService.agora();
     return PedidoProgramado(
@@ -99,6 +105,7 @@ class PedidoProgramado {
       ativo: true,
       dataCriacao: agora,
       observacao: observacao,
+      camposClienteComanda: camposClienteComanda,
       atualizadaEm: agora.toUtc(),
     );
   }
@@ -262,7 +269,10 @@ class PedidoProgramado {
       cnpjVendedor: cnpjVendedor,
       lojaId: lojaId ?? this.lojaId,
       modalidadeEntrega: ehServicoFretes ? 'entrega' : '',
-      enderecoEntrega: ehServicoFretes ? clienteEndereco : '',
+      enderecoEntrega: clienteEndereco.trim(),
+      camposClienteComanda: camposClienteComanda != null
+          ? List.of(camposClienteComanda!)
+          : null,
     );
   }
 
@@ -357,6 +367,8 @@ class PedidoProgramado {
     DateTime? dataCriacao,
     DateTime? ultimaDataGerado,
     String? observacao,
+    List<String>? camposClienteComanda,
+    bool limparCamposClienteComanda = false,
     DateTime? atualizadaEm,
     bool? excluido,
   }) {
@@ -383,6 +395,9 @@ class PedidoProgramado {
       dataCriacao: dataCriacao ?? this.dataCriacao,
       ultimaDataGerado: ultimaDataGerado ?? this.ultimaDataGerado,
       observacao: observacao ?? this.observacao,
+      camposClienteComanda: limparCamposClienteComanda
+          ? null
+          : (camposClienteComanda ?? this.camposClienteComanda),
       atualizadaEm: atualizadaEm ?? this.atualizadaEm,
       excluido: excluido ?? this.excluido,
     );
@@ -413,6 +428,8 @@ class PedidoProgramado {
       'dataCriacao': dataCriacao.toIso8601String(),
       'ultimaDataGerado': ultimaDataGerado?.toIso8601String(),
       'observacao': observacao,
+      if (camposClienteComanda != null)
+        'camposClienteComanda': camposClienteComanda,
       if (atualizadaEm != null)
         'atualizadaEm': atualizadaEm!.toIso8601String(),
       'excluido': excluido,
@@ -461,6 +478,9 @@ class PedidoProgramado {
           ? DateTime.tryParse(json['ultimaDataGerado'] as String)
           : null,
       observacao: json['observacao'] as String? ?? '',
+      camposClienteComanda: (json['camposClienteComanda'] as List<dynamic>?)
+          ?.map((e) => e as String)
+          .toList(),
       atualizadaEm:
           atualizadaEmStr != null ? DateTime.tryParse(atualizadaEmStr) : null,
       excluido: json['excluido'] as bool? ?? false,

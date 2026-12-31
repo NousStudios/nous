@@ -126,7 +126,7 @@ class BackupMergeHelper {
         if (cImp.id.isNotEmpty && cImp.id != atual.id) {
           mapaClienteIds[cImp.id] = atual.id;
         }
-        clientesMesclados[idx] = atual.copyWith(
+        var mesclado = atual.copyWith(
           cnpj: atual.cnpj.trim().isNotEmpty ? atual.cnpj : cImp.cnpj,
           telefone: atual.telefone.trim().isNotEmpty
               ? atual.telefone
@@ -143,7 +143,39 @@ class BackupMergeHelper {
               ? atual.descricao
               : cImp.descricao,
           foto: atual.foto.trim().isNotEmpty ? atual.foto : cImp.foto,
+          fretePadrao:
+              atual.fretePadrao > 0 ? atual.fretePadrao : cImp.fretePadrao,
+          isentoFrete: atual.isentoFrete || cImp.isentoFrete,
+          camposClienteComanda:
+              atual.camposClienteComanda ?? cImp.camposClienteComanda,
         );
+        for (final tel in cImp.todosTelefones) {
+          mesclado = mesclado.adicionarTelefoneSeNovo(tel);
+        }
+        for (final email in cImp.todosEmails) {
+          mesclado = mesclado.adicionarEmailSeNovo(email);
+        }
+        for (final end in cImp.todosEnderecos) {
+          if (end.vazio) continue;
+          mesclado = mesclado.adicionarEnderecoSeNovo(
+            endereco: end.endereco,
+            numero: end.numero,
+            complemento: end.complemento,
+            cep: end.cep,
+            rotulo: end.rotulo,
+          );
+          if (end.freteFixo != null) {
+            final extras = mesclado.enderecosAdicionais.map((e) {
+              if (e.chaveNormalizada == end.chaveNormalizada &&
+                  e.freteFixo == null) {
+                return e.copyWith(freteFixo: end.freteFixo);
+              }
+              return e;
+            }).toList();
+            mesclado = mesclado.copyWith(enderecosAdicionais: extras);
+          }
+        }
+        clientesMesclados[idx] = mesclado;
       }
     }
 

@@ -112,8 +112,15 @@ class SincronizadorUsuariosMesclagemHelper {
   /// Determina se uma conta local possui dados ou mídias que precisam ser
   /// enviados ao servidor balcão.
   static bool contaLocalPrecisaEnvio(UsuarioNous conta, UsuarioNous? srv) {
-    return srv == null ||
-        (conta.chavePublica.isNotEmpty &&
+    if (srv == null) return true;
+    final emailsLocais = conta.emails.map((e) => e.trim().toLowerCase()).toSet();
+    final emailsSrv = srv.emails.map((e) => e.trim().toLowerCase()).toSet();
+    final telsLocais = conta.todosTelefones.toSet();
+    final telsSrv = srv.todosTelefones.toSet();
+    final endsLocais =
+        conta.todosEnderecos.map((e) => e.chaveNormalizada).toSet();
+    final endsSrv = srv.todosEnderecos.map((e) => e.chaveNormalizada).toSet();
+    return (conta.chavePublica.isNotEmpty &&
             conta.chavePublica != srv.chavePublica) ||
         (conta.chaveTrocaPublica.isNotEmpty &&
             conta.chaveTrocaPublica != srv.chaveTrocaPublica) ||
@@ -125,7 +132,16 @@ class SincronizadorUsuariosMesclagemHelper {
         conta.apelidoPublico != srv.apelidoPublico ||
         conta.nomePublico != srv.nomePublico ||
         conta.links.length != srv.links.length ||
-        conta.emails.length != srv.emails.length ||
+        emailsLocais.length != emailsSrv.length ||
+        !emailsLocais.containsAll(emailsSrv) ||
+        conta.telefone != srv.telefone ||
+        telsLocais.length != telsSrv.length ||
+        !telsLocais.containsAll(telsSrv) ||
+        conta.cepResidencial != srv.cepResidencial ||
+        conta.enderecoResidencial != srv.enderecoResidencial ||
+        conta.numeroResidencial != srv.numeroResidencial ||
+        endsLocais.length != endsSrv.length ||
+        !endsLocais.containsAll(endsSrv) ||
         conta.seguindo.length != srv.seguindo.length ||
         conta.validacoes.length != srv.validacoes.length ||
         (conta.atualizadoEm.isNotEmpty &&

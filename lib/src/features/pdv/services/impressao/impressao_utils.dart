@@ -116,6 +116,7 @@ class ImpressaoUtils {
     Cliente? cliente,
     List<String> camposSelecionados, {
     double? dividaCliente,
+    String enderecoEntrega = '',
   }) {
     final linhas = <MapEntry<String, String>>[];
     if (cliente != null) {
@@ -124,24 +125,28 @@ class ImpressaoUtils {
         linhas.add(MapEntry('CNPJ', cliente.cnpj.trim()));
       }
       if (camposSelecionados.contains('telefone') &&
-          cliente.telefone.trim().isNotEmpty) {
-        linhas.add(MapEntry('Telefone', cliente.telefone.trim()));
+          cliente.todosTelefones.isNotEmpty) {
+        linhas.add(MapEntry('Telefone', cliente.todosTelefones.join(' / ')));
       }
       if (camposSelecionados.contains('endereco')) {
-        final endereco = cliente.endereco.trim();
-        final numero = cliente.numero.trim();
-        if (endereco.isNotEmpty) {
-          linhas.add(MapEntry(
-            'Endereço',
-            numero.isEmpty ? endereco : '$endereco, $numero',
-          ));
-        } else if (numero.isNotEmpty) {
-          linhas.add(MapEntry('Número', numero));
+        if (enderecoEntrega.trim().isNotEmpty) {
+          linhas.add(MapEntry('Endereço', enderecoEntrega.trim()));
+        } else {
+          final endereco = cliente.endereco.trim();
+          final numero = cliente.numero.trim();
+          if (endereco.isNotEmpty) {
+            linhas.add(MapEntry(
+              'Endereço',
+              numero.isEmpty ? endereco : '$endereco, $numero',
+            ));
+          } else if (numero.isNotEmpty) {
+            linhas.add(MapEntry('Número', numero));
+          }
         }
       }
       if (camposSelecionados.contains('email') &&
-          cliente.email.trim().isNotEmpty) {
-        linhas.add(MapEntry('Email', cliente.email.trim()));
+          cliente.todosEmails.isNotEmpty) {
+        linhas.add(MapEntry('Email', cliente.todosEmails.join(' / ')));
       }
       if (camposSelecionados.contains('redesSociais') &&
           cliente.redesSociais.trim().isNotEmpty) {
@@ -151,6 +156,9 @@ class ImpressaoUtils {
           cliente.descricao.trim().isNotEmpty) {
         linhas.add(MapEntry('Descrição', cliente.descricao.trim()));
       }
+    } else if (camposSelecionados.contains('endereco') &&
+        enderecoEntrega.trim().isNotEmpty) {
+      linhas.add(MapEntry('Endereço', enderecoEntrega.trim()));
     }
     if (camposSelecionados.contains('divida') &&
         dividaCliente != null &&

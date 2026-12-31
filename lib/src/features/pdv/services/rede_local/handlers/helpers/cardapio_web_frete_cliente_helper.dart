@@ -87,6 +87,36 @@ class CardapioWebFreteClienteHelper {
     return d1 == int.parse(cpf[9]) && d2 == int.parse(cpf[10]);
   }
 
+  /// Validação oficial dos dígitos verificadores do CNPJ (14 dígitos).
+  static bool validarCnpj(String cnpjBruto) {
+    final cnpj = somenteDigitos(cnpjBruto);
+    if (cnpj.length != 14) return false;
+    if (RegExp(r'^(\d)\1{13}$').hasMatch(cnpj)) return false;
+
+    int calcDigito(List<int> pesos) {
+      var soma = 0;
+      for (var i = 0; i < pesos.length; i++) {
+        soma += int.parse(cnpj[i]) * pesos[i];
+      }
+      final resto = soma % 11;
+      return resto < 2 ? 0 : 11 - resto;
+    }
+
+    const pesos1 = [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+    const pesos2 = [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+    final d1 = calcDigito(pesos1);
+    final d2 = calcDigito(pesos2);
+    return d1 == int.parse(cnpj[12]) && d2 == int.parse(cnpj[13]);
+  }
+
+  /// Aceita tanto CPF (11 dígitos) quanto CNPJ (14 dígitos) válidos.
+  static bool validarCpfOuCnpj(String docBruto) {
+    final d = somenteDigitos(docBruto);
+    if (d.length == 11) return validarCpf(d);
+    if (d.length == 14) return validarCnpj(d);
+    return false;
+  }
+
   static String _normalizarTexto(String texto) => texto
       .toLowerCase()
       .replaceAll(RegExp(r'\s+'), ' ')
@@ -108,57 +138,66 @@ class CardapioWebFreteClienteHelper {
     return true;
   }
 
-  /// Procura cliente já cadastrado na própria loja (CPF → telefone → endereço).
+  /// Procura cliente já cadastrado na própria loja (CPF/CNPJ → telefone → endereço).
   static int buscarIndiceClienteNaLoja(
     List<Cliente> clientes, {
     required String cpf,
     required String telefone,
     String endereco = '',
   }) {
-    final cpfLimpo = somenteDigitos(cpf);
-    if (cpfLimpo.length == 11) {
-      final idxCpf = clientes.indexWhere(
-        (c) => !c.excluido && somenteDigitos(c.cnpj) == cpfLimpo,
+    final docLimpo = somenteDigitos(cpf);
+    if (docLimpo.length == 11 || docLimpo.length == 14) {
+      final idxDoc = clientes.indexWhere(
+        (c) => !c.excluido && somenteDigitos(c.cnpj) == docLimpo,
       );
-      if (idxCpf != -1) return idxCpf;
+      if (idxDoc != -1) return idxDoc;
     }
 
     final telLimpo = somenteDigitos(telefone);
     if (telLimpo.length >= 8) {
       final idxTel = clientes.indexWhere(
-        (c) => !c.excluido && telefonesIguais(c.telefone, telLimpo),
+        (c) =>
+            !c.excluido &&
+            (telefonesIguais(c.telefone, telLimpo) ||
+                c.telefonesAdicionais.any((t) => telefonesIguais(t, telLimpo))),
       );
       if (idxTel != -1) return idxTel;
     }
 
     final endNorm = _normalizarTexto(endereco);
     if (endNorm.length >= 12) {
-      final idxEnd = clientes.indexWhere(
-        (c) =>
-            !c.excluido &&
-            c.endereco.trim().isNotEmpty &&
-            _normalizarTexto(c.endereco) == endNorm,
-      );
+      final idxEnd = clientes.indexWhere((c) {
+        if (c.excluido) return false;
+        if (c.endereco.trim().isNotEmpty &&
+            _normalizarTexto(c.endereco) == endNorm) {
+          return true;
+        }
+        return c.enderecosAdicionais.any(
+          (e) =>
+              e.endereco.trim().isNotEmpty &&
+              _normalizarTexto(e.endereco) == endNorm,
+        );
+      });
       if (idxEnd != -1) return idxEnd;
     }
 
     return -1;
   }
 
-  /// Verifica se o CPF já existe em outra loja conhecida no mesmo balcão.
+  /// Verifica se o CPF ou CNPJ já existe em outra loja conhecida no mesmo balcão.
   /// Usado apenas internamente no servidor (nunca exposto à web).
   static Cliente? buscarClientePorCpfEmOutrasLojas(
     List<Loja> lojas, {
     required String lojaAtualId,
     required String cpf,
   }) {
-    final cpfLimpo = somenteDigitos(cpf);
-    if (cpfLimpo.length != 11) return null;
+    final docLimpo = somenteDigitos(cpf);
+    if (docLimpo.length != 11 && docLimpo.length != 14) return null;
     for (final l in lojas) {
       if (l.id == lojaAtualId || l.excluido) continue;
       for (final c in l.clientesLoja) {
         if (c.excluido) continue;
-        if (somenteDigitos(c.cnpj) == cpfLimpo) {
+        if (somenteDigitos(c.cnpj) == docLimpo) {
           return c;
         }
       }
@@ -180,31 +219,83 @@ class CardapioWebFreteClienteHelper {
         .trim();
   }
 
-  /// Resolve os dados básicos de autopreenchimento a partir de um CPF válido,
+  /// Confirma se os 4 últimos dígitos informados coincidem com algum telefone
+  /// cadastrado na ficha do cliente (proteção contra sobrescrita por terceiros).
+  static bool ultimos4DigitosBatem(Cliente? cliente, String confirmacao) {
+    if (cliente == null) return false;
+    final confDig = somenteDigitos(confirmacao);
+    if (confDig.length < 4) return false;
+    final alvo = confDig.substring(confDig.length - 4);
+    return cliente.todosTelefones.any((tel) {
+      final d = somenteDigitos(tel);
+      return d.length >= 4 && d.substring(d.length - 4) == alvo;
+    });
+  }
+
+  /// Mascara um telefone preservando DDD e apenas os 2 últimos dígitos.
+  static String mascararTelefone(String telefone) {
+    final d = somenteDigitos(telefone);
+    if (d.length < 4) return '';
+    final ult2 = d.substring(d.length - 2);
+    return d.length >= 10 ? '(${d.substring(0, 2)}) •••••-••$ult2' : '••••-••$ult2';
+  }
+
+  /// Localiza o endereço selecionado pelo cliente na ficha (por ID ou texto normalizado).
+  static EnderecoCliente? resolverEnderecoSelecionado(
+    Cliente? cliente, {
+    String? enderecoId,
+    String? endereco,
+    String? numero,
+  }) {
+    if (cliente == null) return null;
+    final lista = cliente.todosEnderecos;
+    if (lista.isEmpty) return null;
+    final idLimpo = (enderecoId ?? '').trim();
+    if (idLimpo.isNotEmpty) {
+      final porId = lista.where((e) => e.id == idLimpo).firstOrNull;
+      if (porId != null) return porId;
+    }
+    final endLimpo = _limparSufixoCepEndereco((endereco ?? '').trim());
+    if (endLimpo.isNotEmpty) {
+      final chave = EnderecoCliente.gerarChaveNormalizada(
+        endereco: endLimpo,
+        numero: (numero ?? '').trim(),
+      );
+      final porChave =
+          lista.where((e) => e.chaveNormalizada == chave).firstOrNull;
+      if (porChave != null) return porChave;
+    }
+    return null;
+  }
+
+  /// Resolve os dados básicos de autopreenchimento a partir de um CPF ou CNPJ válido,
   /// combinando (nesta ordem de prioridade):
   /// 1. Ficha do cliente na própria loja
   /// 2. Ficha do cliente em outra loja sincronizada no balcão
-  /// 3. Conta Nous registrada localmente/sincronizada na rede
+  /// 3. Conta Nous registrada localmente/sincronizada na rede (quando CPF)
   ///
-  /// Por privacidade, retorna apenas os campos do formulário de pedido.
+  /// Por privacidade, retorna apenas os campos do formulário de pedido e os
+  /// endereços vinculados à ficha.
   static Future<Map<String, dynamic>?> buscarPerfilAutopreenchimentoPorCpf({
     required Loja loja,
     required List<Loja> todasLojas,
     required String cpfBruto,
   }) async {
-    if (!validarCpf(cpfBruto)) return null;
-    final cpfLimpo = somenteDigitos(cpfBruto);
+    if (!validarCpfOuCnpj(cpfBruto)) return null;
+    final docLimpo = somenteDigitos(cpfBruto);
 
     final idxLoja = loja.clientesLoja.indexWhere(
-      (c) => !c.excluido && somenteDigitos(c.cnpj) == cpfLimpo,
+      (c) => !c.excluido && somenteDigitos(c.cnpj) == docLimpo,
     );
     final clienteLoja = idxLoja != -1 ? loja.clientesLoja[idxLoja] : null;
     final clienteOutraLoja = buscarClientePorCpfEmOutrasLojas(
       todasLojas,
       lojaAtualId: loja.id,
-      cpf: cpfLimpo,
+      cpf: docLimpo,
     );
-    final contaNous = await ContasNousService.buscarPorCpf(cpfLimpo);
+    final contaNous = docLimpo.length == 11
+        ? await ContasNousService.buscarPorCpf(docLimpo)
+        : null;
 
     if (clienteLoja == null && clienteOutraLoja == null && contaNous == null) {
       return null;
@@ -218,13 +309,6 @@ class CardapioWebFreteClienteHelper {
       return '';
     }
 
-    final endContaNous = contaNous != null
-        ? [
-            contaNous.enderecoResidencial.trim(),
-            contaNous.numeroResidencial.trim(),
-          ].where((p) => p.isNotEmpty).join(', ')
-        : '';
-
     final nome = primeiroNaoVazio([
       clienteLoja?.nome ?? '',
       clienteOutraLoja?.nome ?? '',
@@ -237,14 +321,7 @@ class CardapioWebFreteClienteHelper {
       clienteOutraLoja?.telefone ?? '',
     ]);
 
-    final enderecoBruto = primeiroNaoVazio([
-      clienteLoja?.endereco ?? '',
-      clienteOutraLoja?.endereco ?? '',
-      endContaNous,
-    ]);
-    final endereco = _limparSufixoCepEndereco(enderecoBruto);
-
-    final cep = primeiroNaoVazio([
+    final cepPrincipal = primeiroNaoVazio([
       _extrairCepDeTexto(clienteLoja?.descricao ?? ''),
       _extrairCepDeTexto(clienteLoja?.endereco ?? ''),
       _extrairCepDeTexto(clienteOutraLoja?.descricao ?? ''),
@@ -252,18 +329,136 @@ class CardapioWebFreteClienteHelper {
       contaNous?.cepResidencial ?? '',
     ]);
 
+    final enderecosMap = <Map<String, dynamic>>[];
+    final chavesVistas = <String>{};
+
+    void adicionarEnderecoLista({
+      required String id,
+      required String enderecoBruto,
+      String numero = '',
+      String complemento = '',
+      String cep = '',
+      String rotulo = '',
+      bool principal = false,
+      double? freteFixo,
+    }) {
+      final endLimpo = _limparSufixoCepEndereco(enderecoBruto);
+      final numLimpo = numero.trim();
+      if (endLimpo.isEmpty && numLimpo.isEmpty) return;
+      final chave = EnderecoCliente.gerarChaveNormalizada(
+        endereco: endLimpo,
+        numero: numLimpo,
+      );
+      if (chave.isEmpty || chavesVistas.contains(chave)) return;
+      chavesVistas.add(chave);
+      enderecosMap.add({
+        'id': id,
+        'endereco': endLimpo,
+        'numero': numLimpo,
+        'complemento': complemento.trim(),
+        'cep': cep.trim(),
+        'rotulo': rotulo.trim(),
+        'principal': principal,
+        'freteFixo': ?freteFixo,
+      });
+    }
+
+    if (clienteLoja != null) {
+      adicionarEnderecoLista(
+        id: 'principal',
+        enderecoBruto: clienteLoja.endereco,
+        numero: clienteLoja.numero,
+        cep: primeiroNaoVazio([
+          _extrairCepDeTexto(clienteLoja.endereco),
+          _extrairCepDeTexto(clienteLoja.descricao),
+          cepPrincipal,
+        ]),
+        rotulo: 'Principal',
+        principal: true,
+      );
+      for (final extra in clienteLoja.enderecosAdicionais) {
+        adicionarEnderecoLista(
+          id: extra.id,
+          enderecoBruto: extra.endereco,
+          numero: extra.numero,
+          complemento: extra.complemento,
+          cep: extra.cep,
+          rotulo: extra.rotulo,
+          freteFixo: extra.freteFixo,
+        );
+      }
+    }
+
+    if (clienteOutraLoja != null) {
+      adicionarEnderecoLista(
+        id: 'rede_principal',
+        enderecoBruto: clienteOutraLoja.endereco,
+        numero: clienteOutraLoja.numero,
+        cep: primeiroNaoVazio([
+          _extrairCepDeTexto(clienteOutraLoja.endereco),
+          _extrairCepDeTexto(clienteOutraLoja.descricao),
+        ]),
+        principal: enderecosMap.isEmpty,
+      );
+      for (final extra in clienteOutraLoja.enderecosAdicionais) {
+        adicionarEnderecoLista(
+          id: extra.id,
+          enderecoBruto: extra.endereco,
+          numero: extra.numero,
+          complemento: extra.complemento,
+          cep: extra.cep,
+          rotulo: extra.rotulo,
+          freteFixo: extra.freteFixo,
+        );
+      }
+    }
+
+    if (contaNous != null && contaNous.enderecoResidencial.trim().isNotEmpty) {
+      adicionarEnderecoLista(
+        id: 'conta_nous',
+        enderecoBruto: contaNous.enderecoResidencial,
+        numero: contaNous.numeroResidencial,
+        cep: contaNous.cepResidencial,
+        rotulo: 'Conta Nous',
+        principal: enderecosMap.isEmpty,
+      );
+    }
+
+    final primeiroEnd = enderecosMap.isNotEmpty ? enderecosMap.first : null;
     final origem = clienteLoja != null
         ? 'loja'
         : (clienteOutraLoja != null ? 'rede' : 'conta_nous');
+    final telefonesLista = <String>{
+      if (clienteLoja != null) ...clienteLoja.todosTelefones,
+      if (clienteOutraLoja != null) ...clienteOutraLoja.todosTelefones,
+    }.toList();
+    final emailsLista = <String>{
+      if (clienteLoja != null) ...clienteLoja.todosEmails,
+      if (clienteOutraLoja != null) ...clienteOutraLoja.todosEmails,
+      if (contaNous != null && contaNous.emails.isNotEmpty)
+        ...contaNous.emails.map((e) => e.trim()).where((e) => e.isNotEmpty),
+    }.toList();
+    final emailPrincipal = emailsLista.isNotEmpty ? emailsLista.first : '';
 
     return {
       'encontrado': true,
       'contaNous': contaNous != null,
+      'ehCnpj': docLimpo.length == 14,
       'origem': origem,
       'nome': nome,
       'telefone': telefone,
-      'endereco': endereco,
-      'cep': cep,
+      'telefoneMascarado': mascararTelefone(telefone),
+      'telefones': telefonesLista,
+      'email': emailPrincipal,
+      'emails': emailsLista,
+      'endereco': (primeiroEnd?['endereco'] as String?) ?? '',
+      'numero': (primeiroEnd?['numero'] as String?) ?? '',
+      'complemento': (primeiroEnd?['complemento'] as String?) ?? '',
+      'cep': primeiroNaoVazio([
+        (primeiroEnd?['cep'] as String?) ?? '',
+        cepPrincipal,
+      ]),
+      'enderecos': enderecosMap,
     };
   }
 
@@ -364,6 +559,7 @@ class CardapioWebFreteClienteHelper {
   static Future<ResultadoFreteWeb> calcularFreteComRota({
     required Loja loja,
     required Cliente? clienteNaLoja,
+    EnderecoCliente? enderecoSelecionado,
     required String tipoEntrega,
     double? latitudeLoja,
     double? longitudeLoja,
@@ -391,6 +587,7 @@ class CardapioWebFreteClienteHelper {
       return calcularFrete(
         loja: loja,
         clienteNaLoja: clienteNaLoja,
+        enderecoSelecionado: enderecoSelecionado,
         tipoEntrega: tipoEntrega,
         latitudeLoja: latitudeLoja,
         longitudeLoja: longitudeLoja,
@@ -416,28 +613,14 @@ class CardapioWebFreteClienteHelper {
     final geometria =
         incluirGeometria ? _simplificarPontosRota(rota.pontos) : null;
 
-    if (clienteNaLoja != null && clienteNaLoja.isentoFrete) {
+    final regraFixa =
+        clienteNaLoja?.resolverFreteParaEndereco(enderecoSelecionado);
+    if (regraFixa != null) {
       return ResultadoFreteWeb(
-        valor: 0.0,
+        valor: regraFixa.valor,
         distanciaKm: kmArredondado,
-        origem: 'isento_cliente',
+        origem: regraFixa.origem,
         foraDaArea: false,
-        clienteReconhecido: true,
-        distanciaTipo: tipoDist,
-        duracaoSegundos: rota.duracaoSegundos,
-        origemLat: lojaLat,
-        origemLng: lojaLng,
-        destinoLat: latitudeCliente,
-        destinoLng: longitudeCliente,
-        rotaPontos: geometria,
-      );
-    }
-
-    if (clienteNaLoja != null && clienteNaLoja.fretePadrao > 0) {
-      return ResultadoFreteWeb(
-        valor: clienteNaLoja.fretePadrao,
-        distanciaKm: kmArredondado,
-        origem: 'ficha_cliente',
         clienteReconhecido: true,
         distanciaTipo: tipoDist,
         duracaoSegundos: rota.duracaoSegundos,
@@ -509,6 +692,7 @@ class CardapioWebFreteClienteHelper {
   static ResultadoFreteWeb calcularFrete({
     required Loja loja,
     required Cliente? clienteNaLoja,
+    EnderecoCliente? enderecoSelecionado,
     required String tipoEntrega,
     double? latitudeLoja,
     double? longitudeLoja,
@@ -524,19 +708,13 @@ class CardapioWebFreteClienteHelper {
       );
     }
 
-    if (clienteNaLoja != null && clienteNaLoja.isentoFrete) {
+    final regraFixa =
+        clienteNaLoja?.resolverFreteParaEndereco(enderecoSelecionado);
+    if (regraFixa != null) {
       return ResultadoFreteWeb(
-        valor: 0.0,
-        origem: 'isento_cliente',
+        valor: regraFixa.valor,
+        origem: regraFixa.origem,
         foraDaArea: false,
-        clienteReconhecido: true,
-      );
-    }
-
-    if (clienteNaLoja != null && clienteNaLoja.fretePadrao > 0) {
-      return ResultadoFreteWeb(
-        valor: clienteNaLoja.fretePadrao,
-        origem: 'ficha_cliente',
         clienteReconhecido: true,
       );
     }

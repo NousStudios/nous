@@ -341,17 +341,24 @@ class GerenciadorWsClienteHelper {
 
     await iniciarDescoberta();
 
-    // 1. Prioridade máxima: servidores descobertos no Wi-Fi local (menor latência)
+    // 1. Prioridade máxima: servidores conhecidos descobertos no Wi-Fi local (menor latência)
     final lojas = obterLojasEncontradas();
     if (!conectado() && !conectando() && lojas.isNotEmpty) {
-      final primeiro = lojas.first;
-      final ok = await conectar(
-        ip: primeiro.ip,
-        porta: primeiro.porta,
-        pdv: pdv,
-        auth: auth,
-      );
-      if (ok) return;
+      for (final candidato in lojas) {
+        final conhecido = await GerenciadorDispositivoLocal.ehServidorConhecido(
+          lojaId: candidato.lojaId,
+          ip: candidato.ip,
+          porta: candidato.porta,
+        );
+        if (!conhecido) continue;
+        final ok = await conectar(
+          ip: candidato.ip,
+          porta: candidato.porta,
+          pdv: pdv,
+          auth: auth,
+        );
+        if (ok) return;
+      }
     }
 
     // 2. Tenta o último balcão salvo (LAN ou nuvem)

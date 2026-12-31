@@ -306,7 +306,14 @@ void main() {
       await tester.tap(find.text('Vincular E-mail'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Vincular E-mail Google'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(Dialog),
+          matching: find.text('Vincular E-mail'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Adicionar manualmente (offline)'), findsOneWidget);
       expect(find.text('Continuar com Google'), findsOneWidget);
     });
 

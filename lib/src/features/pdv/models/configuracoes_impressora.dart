@@ -44,6 +44,18 @@ class ConfiguracoesImpressora {
     this.atualizadaEm,
   });
 
+  /// Resolve quais campos do cliente devem ser exibidos/impressos na comanda.
+  /// Precedência: (1) configuração própria do pedido/comanda,
+  /// (2) configuração padrão da ficha do cliente, (3) padrão global da loja.
+  List<String> resolverCamposClienteComanda({
+    List<String>? camposPedido,
+    List<String>? camposCliente,
+  }) {
+    if (camposPedido != null) return List.of(camposPedido);
+    if (camposCliente != null) return List.of(camposCliente);
+    return List.of(camposClienteComanda);
+  }
+
   /// Indica se esta configuração foi explicitamente alterada em relação ao padrão de fábrica.
   bool get ehPersonalizada =>
       atualizadaEm != null ||

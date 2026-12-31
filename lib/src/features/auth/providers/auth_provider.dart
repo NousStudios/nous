@@ -9,6 +9,7 @@ import 'package:nous/src/features/busca/services/mapa_presenca_ao_vivo_service.d
 import 'package:nous/src/features/busca/services/notificacao_rotas_android_service.dart';
 import 'package:nous/src/features/delivery/models/configuracao_motorista.dart';
 import 'package:nous/src/features/delivery/models/veiculo_motorista.dart';
+import 'package:nous/src/features/pdv/models/cliente.dart';
 import 'package:nous/src/features/delivery/services/delivery_service.dart';
 import 'package:nous/src/features/auth/providers/helpers/auth_conta_sincronizacao_helper.dart';
 import 'package:nous/src/features/auth/providers/helpers/auth_emails_helper.dart';
@@ -432,18 +433,24 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> removerEmail(String email) async {
+  Future<String?> removerEmail(
+    String email, {
+    bool exigirMinimoUm = false,
+  }) async {
     final conta = _contaAtual;
-    if (conta == null) return;
+    if (conta == null) return null;
     final resultado = await AuthEmailsHelper.removerEmail(
       conta: conta,
       email: email,
       emailAtivoAtual: _emailAtivo,
+      exigirMinimoUm: exigirMinimoUm,
       propagarUsuarioAtualizado: _propagarUsuarioAtualizado,
     );
+    if (resultado.erro != null) return resultado.erro;
     _contaAtual = resultado.contaAtualizada;
     _emailAtivo = resultado.novoEmailAtivo;
     notifyListeners();
+    return null;
   }
 
   Future<void> excluirConta([String? cpfAlvo]) async {
@@ -608,6 +615,9 @@ class AuthProvider extends ChangeNotifier {
     String? cepResidencial,
     String? enderecoResidencial,
     String? numeroResidencial,
+    String? telefone,
+    List<String>? telefonesAdicionais,
+    List<EnderecoCliente>? enderecosAdicionais,
     List<String>? possesExtras,
     List<String>? documentosExtras,
     ConfiguracaoMotorista? cnhCondutor,
@@ -627,6 +637,9 @@ class AuthProvider extends ChangeNotifier {
       cepResidencial: cepResidencial,
       enderecoResidencial: enderecoResidencial,
       numeroResidencial: numeroResidencial,
+      telefone: telefone,
+      telefonesAdicionais: telefonesAdicionais,
+      enderecosAdicionais: enderecosAdicionais,
       possesExtras: possesExtras,
       documentosExtras: documentosExtras,
       cnhCondutor: cnhCondutor,

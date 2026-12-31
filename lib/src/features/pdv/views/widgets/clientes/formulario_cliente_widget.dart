@@ -8,6 +8,8 @@ import 'package:nous/src/features/pdv/models/cliente.dart';
 import 'package:nous/src/features/pdv/services/cnpj_ou_cpf_input_formatter.dart';
 import 'package:nous/src/features/pdv/services/imagem_service.dart';
 import 'package:nous/src/features/pdv/services/telefone_input_formatter.dart';
+import 'package:nous/src/features/pdv/views/widgets/clientes/lista_contatos_adicionais_widget.dart';
+import 'package:nous/src/features/pdv/views/widgets/clientes/lista_enderecos_adicionais_widget.dart';
 import 'package:nous/src/features/pdv/views/widgets/opcoes_imagem_dialog.dart';
 
 class FormularioClienteWidget extends StatelessWidget {
@@ -18,9 +20,20 @@ class FormularioClienteWidget extends StatelessWidget {
   final TextEditingController nomeController;
   final TextEditingController cnpjController;
   final TextEditingController telefoneController;
+  final List<TextEditingController> telefonesAdicionais;
+  final VoidCallback onAdicionarTelefone;
+  final ValueChanged<int> onRemoverTelefone;
   final TextEditingController enderecoController;
   final TextEditingController numeroController;
+  final List<EnderecoAdicionalFormItem> enderecosAdicionais;
+  final VoidCallback onAdicionarEndereco;
+  final ValueChanged<int> onRemoverEndereco;
+  final bool sugestaoSeparacaoEndereco;
+  final VoidCallback? onSepararEnderecoLegado;
   final TextEditingController emailController;
+  final List<TextEditingController> emailsAdicionais;
+  final VoidCallback onAdicionarEmail;
+  final ValueChanged<int> onRemoverEmail;
   final TextEditingController redesSociaisController;
   final TextEditingController descricaoController;
   final ValueChanged<String> onFotoAlterada;
@@ -37,9 +50,20 @@ class FormularioClienteWidget extends StatelessWidget {
     required this.nomeController,
     required this.cnpjController,
     required this.telefoneController,
+    this.telefonesAdicionais = const [],
+    required this.onAdicionarTelefone,
+    required this.onRemoverTelefone,
     required this.enderecoController,
     required this.numeroController,
+    this.enderecosAdicionais = const [],
+    required this.onAdicionarEndereco,
+    required this.onRemoverEndereco,
+    this.sugestaoSeparacaoEndereco = false,
+    this.onSepararEnderecoLegado,
     required this.emailController,
+    this.emailsAdicionais = const [],
+    required this.onAdicionarEmail,
+    required this.onRemoverEmail,
     required this.redesSociaisController,
     required this.descricaoController,
     required this.onFotoAlterada,
@@ -78,7 +102,7 @@ class FormularioClienteWidget extends StatelessWidget {
             backgroundColor: theme.cardBackgroundColor,
             content: Text(
               'A foto deve ser uma imagem válida de até meio giga (500MB).',
-              style: theme.getTextStyle(color: Colors.redAccent),
+              style: theme.getTextStyle(color: theme.dangerColor),
             ),
           ),
         );
@@ -218,6 +242,12 @@ class FormularioClienteWidget extends StatelessWidget {
               ),
             ],
           ),
+          ListaTelefonesAdicionaisWidget(
+            theme: theme,
+            controllers: telefonesAdicionais,
+            onAdicionar: onAdicionarTelefone,
+            onRemover: onRemoverTelefone,
+          ),
           const SizedBox(height: 12),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -243,12 +273,72 @@ class FormularioClienteWidget extends StatelessWidget {
               ),
             ],
           ),
+          if (sugestaoSeparacaoEndereco && onSepararEnderecoLegado != null) ...[
+            const SizedBox(height: 6),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: theme.backgroundColor.withValues(alpha: 0.45),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: theme.borderColor.withValues(alpha: 0.65),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.auto_fix_high_outlined,
+                    size: 16,
+                    color: theme.secondaryTextColor,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Endereço antigo com número, complemento ou CEP juntos.',
+                      style: theme.getTextStyle(
+                        fontSize: 11,
+                        color: theme.secondaryTextColor,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                    ),
+                    onPressed: onSepararEnderecoLegado,
+                    child: Text(
+                      'Separar',
+                      style: theme.getTextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.bold,
+                        color: theme.textColor,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          ListaEnderecosAdicionaisWidget(
+            theme: theme,
+            itens: enderecosAdicionais,
+            onAdicionar: onAdicionarEndereco,
+            onRemover: onRemoverEndereco,
+          ),
           const SizedBox(height: 12),
           ThemedTextField(
             theme: theme,
             controller: emailController,
             label: 'Email',
             tipoDeTeclado: TextInputType.emailAddress,
+          ),
+          ListaEmailsAdicionaisWidget(
+            theme: theme,
+            controllers: emailsAdicionais,
+            onAdicionar: onAdicionarEmail,
+            onRemover: onRemoverEmail,
           ),
           const SizedBox(height: 12),
           ThemedTextField(

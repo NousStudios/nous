@@ -5,11 +5,11 @@ import 'package:nous/src/core/services/relogio_rede_service.dart';
 import 'package:nous/src/core/services/som_service.dart';
 import 'package:nous/src/core/utils/json_isolate_utils.dart';
 import 'package:nous/src/features/pdv/models/categoria_loja.dart';
-import 'package:nous/src/features/pdv/models/cliente.dart';
 import 'package:nous/src/features/pdv/models/item_loja.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/services/lojas_service.dart';
+import 'package:nous/src/features/pdv/services/rede_local/handlers/helpers/cardapio_web_cliente_sync_helper.dart';
 import 'package:nous/src/features/pdv/services/rede_local/handlers/helpers/cardapio_web_comanda_builder_helper.dart';
 import 'package:nous/src/features/pdv/services/rede_local/handlers/helpers/cardapio_web_frete_cliente_helper.dart';
 import 'package:nous/src/features/pdv/services/rede_local/handlers/helpers/cardapio_web_html_template.dart';
@@ -286,6 +286,13 @@ class RoteadorCardapioWeb {
       );
     }
 
+    if (path == '/api/web/ultimo-pedido' && method == 'POST') {
+      return CardapioWebClienteSyncHelper.atenderUltimoPedidoCliente(
+        request,
+        loja: _resolverLojaAlvo(request, servidor),
+      );
+    }
+
     return false;
   }
 
@@ -311,6 +318,8 @@ class RoteadorCardapioWeb {
       final cpf = (dados['cpf']?.toString() ?? '').trim();
       final telefone = (dados['telefone']?.toString() ?? '').trim();
       final endereco = (dados['endereco']?.toString() ?? '').trim();
+      final enderecoSelId =
+          (dados['enderecoSelecionadoId']?.toString() ?? '').trim();
       final cep = (dados['cep']?.toString() ?? '').trim();
       final tipoEntrega =
           (dados['tipoEntrega']?.toString() ?? 'entrega').trim();
@@ -324,13 +333,18 @@ class RoteadorCardapioWeb {
         endereco: endereco,
       );
       final clienteLoja = idx != -1 ? loja.clientesLoja[idx] : null;
+      final enderecoSel =
+          CardapioWebFreteClienteHelper.resolverEnderecoSelecionado(
+        clienteLoja,
+        enderecoId: enderecoSelId,
+        endereco: endereco,
+      );
+      final temFreteFixo =
+          clienteLoja?.resolverFreteParaEndereco(enderecoSel) != null;
       final incluirRota = dados['incluirRota'] == true;
       final coords = (tipoEntrega == 'entrega' &&
               (incluirRota ||
-                  (!(clienteLoja != null &&
-                          (clienteLoja.isentoFrete ||
-                              clienteLoja.fretePadrao > 0)) &&
-                      loja.faixasFreteKm.isNotEmpty)))
+                  (!temFreteFixo && loja.faixasFreteKm.isNotEmpty)))
           ? await CardapioWebFreteClienteHelper.resolverCoordenadas(
               loja: loja,
               tipoEntrega: tipoEntrega,
@@ -343,6 +357,7 @@ class RoteadorCardapioWeb {
       final res = await CardapioWebFreteClienteHelper.calcularFreteComRota(
         loja: loja,
         clienteNaLoja: clienteLoja,
+        enderecoSelecionado: enderecoSel,
         tipoEntrega: tipoEntrega,
         latitudeLoja: coords.loja?.latitude,
         longitudeLoja: coords.loja?.longitude,
@@ -441,10 +456,21 @@ class RoteadorCardapioWeb {
       final cpfCli = (cliMap['cpf']?.toString() ?? '').trim();
       final cpfLimpo = CardapioWebFreteClienteHelper.somenteDigitos(cpfCli);
       final telefoneCli = (cliMap['telefone']?.toString() ?? '').trim();
+      final emailCli = (cliMap['email']?.toString() ?? '').trim();
+      final atualizarDadosPrincipais =
+          cliMap['atualizarDadosPrincipais'] == true;
+      final confirmacaoUlt4 =
+          (cliMap['confirmacaoUltimosDigitos']?.toString() ?? '').trim();
+      final enderecoSelIdCli =
+          (cliMap['enderecoSelecionadoId']?.toString() ?? '').trim();
       final telLimpo = CardapioWebFreteClienteHelper.somenteDigitos(telefoneCli);
       final tipoEntrega =
           (cliMap['tipoEntrega']?.toString() ?? 'entrega').trim();
       final enderecoCli = (cliMap['endereco']?.toString() ?? '').trim();
+      final enderecoBaseCli =
+          (cliMap['enderecoBase']?.toString() ?? '').trim();
+      final numeroCli = (cliMap['numero']?.toString() ?? '').trim();
+      final complementoCli = (cliMap['complemento']?.toString() ?? '').trim();
       final cepCli = (cliMap['cep']?.toString() ?? '').trim();
       final latCli = (cliMap['latitude'] as num?)?.toDouble();
       final lngCli = (cliMap['longitude'] as num?)?.toDouble();
@@ -486,10 +512,10 @@ class RoteadorCardapioWeb {
         return true;
       }
 
-      if (!CardapioWebFreteClienteHelper.validarCpf(cpfCli)) {
+      if (!CardapioWebFreteClienteHelper.validarCpfOuCnpj(cpfCli)) {
         ServidorRedeLocal.responderJson(
           request,
-          {'sucesso': false, 'mensagem': 'Informe um CPF válido.'},
+          {'sucesso': false, 'mensagem': 'Informe um CPF ou CNPJ válido.'},
           statusCode: HttpStatus.badRequest,
         );
         return true;
@@ -548,59 +574,47 @@ class RoteadorCardapioWeb {
         }
 
         final agora = RelogioRedeService.agora();
+        final endBaseEfetivo =
+            enderecoBaseCli.isNotEmpty ? enderecoBaseCli : enderecoCli;
         final enderecoCompleto = cepCli.isNotEmpty && enderecoCli.isNotEmpty
             ? '$enderecoCli (CEP $cepCli)'
             : enderecoCli;
 
-        // Localiza cliente existente (CPF → telefone → endereço) sem duplicar.
-        // Se não estiver nesta loja, verifica se o CPF já existe em outra loja do balcão.
-        final clientes = List<Cliente>.from(loja.clientesLoja);
-        final idxCli = CardapioWebFreteClienteHelper.buscarIndiceClienteNaLoja(
-          clientes,
-          cpf: cpfLimpo,
-          telefone: telLimpo,
-          endereco: enderecoCompleto,
+        final resCli =
+            CardapioWebClienteSyncHelper.mesclarOuCriarClientePedidoWeb(
+          loja: loja,
+          todasLojas: servidor.pdvProvider!.lojas,
+          agora: agora,
+          nomeCli: nomeCli,
+          cpfCli: cpfCli,
+          cpfLimpo: cpfLimpo,
+          telefoneCli: telefoneCli,
+          telLimpo: telLimpo,
+          emailCli: emailCli,
+          tipoEntrega: tipoEntrega,
+          enderecoBaseCli: endBaseEfetivo,
+          enderecoCompleto: enderecoCompleto,
+          numeroCli: numeroCli,
+          complementoCli: complementoCli,
+          cepCli: cepCli,
+          atualizarDadosPrincipais: atualizarDadosPrincipais,
+          confirmacaoUlt4: confirmacaoUlt4,
         );
-        final String clienteId;
-        Cliente? clienteNaLoja;
-        if (idxCli != -1) {
-          final antigo = clientes[idxCli];
-          clienteId = antigo.id;
-          final atualizado = antigo.copyWith(
-            nome: nomeCli,
-            cnpj: antigo.cnpj.trim().isNotEmpty ? antigo.cnpj : cpfCli,
-            telefone: telefoneCli,
-            endereco:
-                enderecoCompleto.isNotEmpty ? enderecoCompleto : antigo.endereco,
-            descricao: cepCli.isNotEmpty ? 'CEP: $cepCli' : antigo.descricao,
-            atualizadaEm: agora.toUtc(),
-          );
-          clientes[idxCli] = atualizado;
-          clienteNaLoja = atualizado;
-        } else {
-          final outro =
-              CardapioWebFreteClienteHelper.buscarClientePorCpfEmOutrasLojas(
-            servidor.pdvProvider!.lojas,
-            lojaAtualId: loja.id,
-            cpf: cpfLimpo,
-          );
-          clienteId = outro?.id ?? 'cli_${gerarIdUnico()}';
-          final novoCli = Cliente(
-            id: clienteId,
-            nome: nomeCli,
-            cnpj: cpfCli,
-            telefone: telefoneCli,
-            endereco: enderecoCompleto,
-            descricao: cepCli.isNotEmpty ? 'CEP: $cepCli' : '',
-            atualizadaEm: agora.toUtc(),
-          );
-          clientes.add(novoCli);
-          clienteNaLoja = novoCli;
-        }
+        final clientes = resCli.clientes;
+        final clienteNaLoja = resCli.cliente;
+        final clienteId = resCli.clienteId;
 
+        final enderecoSelPedido =
+            CardapioWebFreteClienteHelper.resolverEnderecoSelecionado(
+          clienteNaLoja,
+          enderecoId: enderecoSelIdCli,
+          endereco: endBaseEfetivo,
+          numero: numeroCli,
+        );
+        final temFreteFixo =
+            clienteNaLoja.resolverFreteParaEndereco(enderecoSelPedido) != null;
         final coords = (tipoEntrega == 'entrega' &&
-                !(clienteNaLoja.isentoFrete ||
-                    clienteNaLoja.fretePadrao > 0) &&
+                !temFreteFixo &&
                 loja.faixasFreteKm.isNotEmpty)
             ? await CardapioWebFreteClienteHelper.resolverCoordenadas(
                 loja: loja,
@@ -615,6 +629,7 @@ class RoteadorCardapioWeb {
             await CardapioWebFreteClienteHelper.calcularFreteComRota(
           loja: loja,
           clienteNaLoja: clienteNaLoja,
+          enderecoSelecionado: enderecoSelPedido,
           tipoEntrega: tipoEntrega,
           latitudeLoja: coords.loja?.latitude,
           longitudeLoja: coords.loja?.longitude,
@@ -689,6 +704,8 @@ class RoteadorCardapioWeb {
           nomeVendedor: loja.nome,
           cnpjVendedor: loja.cnpj,
           lojaId: loja.id,
+          modalidadeEntrega: tipoEntrega,
+          enderecoEntrega: tipoEntrega == 'entrega' ? enderecoCompleto : '',
           tokenWeb: tokenWeb,
           atualizadaEm: agora.toUtc(),
         );

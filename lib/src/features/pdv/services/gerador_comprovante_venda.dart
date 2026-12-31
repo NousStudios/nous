@@ -16,6 +16,7 @@ class GeradorComprovanteVenda {
     required DateTime dataHora,
     required String nomeClienteDigitado,
     required Cliente? clienteSelecionado,
+    String enderecoEntrega = '',
     required bool Function(String campo) deveMostrarCampoCliente,
     required List<LinhaCarrinho> carrinho,
     required String Function(LinhaCarrinho) nomeExibicaoLinha,
@@ -63,21 +64,25 @@ class GeradorComprovanteVenda {
       if (deveMostrarCampoCliente('cnpj') && c.cnpj.trim().isNotEmpty) {
         buffer.writeln('CNPJ: ${c.cnpj.trim()}');
       }
-      if (deveMostrarCampoCliente('telefone') && c.telefone.trim().isNotEmpty) {
-        buffer.writeln('Telefone: ${c.telefone.trim()}');
+      if (deveMostrarCampoCliente('telefone') && c.todosTelefones.isNotEmpty) {
+        buffer.writeln('Telefone: ${c.todosTelefones.join(' / ')}');
       }
       if (deveMostrarCampoCliente('endereco')) {
-        final endereco = c.endereco.trim();
-        final numero = c.numero.trim();
-        if (endereco.isNotEmpty) {
-          final completo = numero.isEmpty ? endereco : '$endereco, $numero';
-          buffer.writeln('Endereco: $completo');
-        } else if (numero.isNotEmpty) {
-          buffer.writeln('Numero: $numero');
+        if (enderecoEntrega.trim().isNotEmpty) {
+          buffer.writeln('Endereco: ${enderecoEntrega.trim()}');
+        } else {
+          final endereco = c.endereco.trim();
+          final numero = c.numero.trim();
+          if (endereco.isNotEmpty) {
+            final completo = numero.isEmpty ? endereco : '$endereco, $numero';
+            buffer.writeln('Endereco: $completo');
+          } else if (numero.isNotEmpty) {
+            buffer.writeln('Numero: $numero');
+          }
         }
       }
-      if (deveMostrarCampoCliente('email') && c.email.trim().isNotEmpty) {
-        buffer.writeln('Email: ${c.email.trim()}');
+      if (deveMostrarCampoCliente('email') && c.todosEmails.isNotEmpty) {
+        buffer.writeln('Email: ${c.todosEmails.join(' / ')}');
       }
       if (deveMostrarCampoCliente('redesSociais') &&
           c.redesSociais.trim().isNotEmpty) {

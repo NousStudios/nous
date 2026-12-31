@@ -48,6 +48,7 @@ class ProgramarPedidoHelper {
     required List<int> diasSemana,
     required List<DateTime> datasEspecificas,
     required String observacao,
+    List<String>? camposClienteComanda,
   }) {
     if (existente != null) {
       return existente.copyWith(
@@ -72,6 +73,8 @@ class ProgramarPedidoHelper {
         datasEspecificas: datasEspecificas,
         dataProgramada: datasEspecificas.isNotEmpty ? datasEspecificas.first : null,
         observacao: observacao,
+        camposClienteComanda: camposClienteComanda,
+        limparCamposClienteComanda: camposClienteComanda == null,
         atualizadaEm: RelogioRedeService.agora().toUtc(),
       );
     }
@@ -95,6 +98,7 @@ class ProgramarPedidoHelper {
       datasEspecificas: datasEspecificas,
       dataProgramada: datasEspecificas.isNotEmpty ? datasEspecificas.first : null,
       observacao: observacao,
+      camposClienteComanda: camposClienteComanda,
     );
   }
 }

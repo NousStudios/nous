@@ -52,6 +52,7 @@ class ServicoFinalizacaoVenda {
     double? trocoInformado,
     String nomeVendedor = '',
     String cnpjVendedor = '',
+    String enderecoEntrega = '',
     DateTime? agoraCustomizado,
     bool exigirClienteIdSePrazo = true,
   }) {
@@ -184,6 +185,7 @@ class ServicoFinalizacaoVenda {
       nomeVendedor: nomeVendedor,
       cnpjVendedor: cnpjVendedor,
       lojaId: lojaId,
+      enderecoEntrega: enderecoEntrega.trim(),
     );
 
     return ResultadoFinalizacaoVenda.sucesso(pedido);

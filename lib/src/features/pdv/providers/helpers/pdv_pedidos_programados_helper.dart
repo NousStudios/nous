@@ -112,6 +112,7 @@ class PdvPedidosProgramadosHelper {
             dataCriacao: pedido.dataCriacao,
             ultimaDataGerado: null,
             observacao: pedido.observacao,
+            camposClienteComanda: pedido.camposClienteComanda,
             atualizadaEm: agoraUtc,
             excluido: pedido.excluido,
           )

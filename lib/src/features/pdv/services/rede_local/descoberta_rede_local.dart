@@ -14,7 +14,9 @@ class DescobertaRedeLocal {
   StreamSubscription<RawSocketEvent>? _subSocketDescoberta;
   Timer? _timerRevarredura;
   bool _varreduraAtiva = false;
+  bool _ativo = false;
   int _idVarredura = 0;
+  int _tentativasSemHost = 0;
 
   final ValueNotifier<List<DispositivoLojaInfo>> lojasEncontradas;
   final void Function(DispositivoLojaInfo info) onServidorDescoberto;
@@ -28,6 +30,8 @@ class DescobertaRedeLocal {
   /// acompanhada de radar ativo HTTP pela sub-rede local.
   Future<void> iniciarDescoberta() async {
     pararDescoberta();
+    _ativo = true;
+    _tentativasSemHost = 0;
     lojasEncontradas.value = [];
 
     // 1. Escuta passiva UDP porta 45454
@@ -53,15 +57,30 @@ class DescobertaRedeLocal {
     // 2. Radar ativo HTTP pela sub-rede (imune a filtros UDP e sono do Wi-Fi)
     unawaited(_iniciarVarreduraAtivaHttp());
 
-    // 3. Se nenhum host for encontrado na primeira varredura, repete periodicamente
-    _timerRevarredura = Timer.periodic(const Duration(seconds: 8), (_) {
+    // 3. Revarredura com backoff progressivo (12s -> 25s -> 45s -> 60s)
+    // para não travar CPU/bateria quando o usuário está fora da rede do servidor.
+    _agendarProximaRevarredura();
+  }
+
+  void _agendarProximaRevarredura() {
+    _timerRevarredura?.cancel();
+    if (!_ativo || ServidorRedeLocal().ativo) return;
+    const atrasos = <int>[12, 25, 45, 60];
+    final idx = _tentativasSemHost.clamp(0, atrasos.length - 1);
+    _timerRevarredura = Timer(Duration(seconds: atrasos[idx]), () {
+      if (!_ativo || ServidorRedeLocal().ativo) return;
       if (lojasEncontradas.value.isEmpty && !_varreduraAtiva) {
+        _tentativasSemHost = (_tentativasSemHost + 1).clamp(0, atrasos.length - 1);
         unawaited(_iniciarVarreduraAtivaHttp());
+      } else if (lojasEncontradas.value.isNotEmpty) {
+        _tentativasSemHost = 0;
       }
+      _agendarProximaRevarredura();
     });
   }
 
   void pararDescoberta() {
+    _ativo = false;
     _timerRevarredura?.cancel();
     _timerRevarredura = null;
     _varreduraAtiva = false;
@@ -121,12 +140,12 @@ class DescobertaRedeLocal {
   }
 
   Future<void> _iniciarVarreduraAtivaHttp() async {
-    if (ServidorRedeLocal().ativo) return;
+    if (ServidorRedeLocal().ativo || _varreduraAtiva || !_ativo) return;
     final idAtual = ++_idVarredura;
     _varreduraAtiva = true;
 
     try {
-      // 1. Testa primeiro o último IP salvo imediatamente (se existir)
+      // 1. Testa primeiro o último IP salvo e endereços conhecidos imediatamente
       try {
         final prefs = await SharedPreferences.getInstance();
         final ultimoIp = prefs.getString('nous_ultimo_ip_balcao');
@@ -134,6 +153,18 @@ class DescobertaRedeLocal {
             prefs.getInt('nous_ultima_porta_balcao') ?? ServidorRedeLocal.portaPadraoHttp;
         if (ultimoIp != null && ultimoIp.isNotEmpty) {
           final achou = await _testarIpServidorHttp(ultimoIp, ultimaPorta);
+          if (achou || !_varreduraAtiva || idAtual != _idVarredura) return;
+        }
+        final conhecidos =
+            prefs.getStringList('nous_servidores_conhecidos') ?? const [];
+        for (final entrada in conhecidos) {
+          if (!entrada.startsWith('addr:')) continue;
+          final partes = entrada.substring(5).split(':');
+          if (partes.length != 2) continue;
+          final ip = partes[0].trim();
+          final porta = int.tryParse(partes[1]) ?? ServidorRedeLocal.portaPadraoHttp;
+          if (ip.isEmpty || (ip == ultimoIp && porta == ultimaPorta)) continue;
+          final achou = await _testarIpServidorHttp(ip, porta);
           if (achou || !_varreduraAtiva || idAtual != _idVarredura) return;
         }
       } catch (_) {}
@@ -205,10 +236,10 @@ class DescobertaRedeLocal {
   Future<bool> _testarIpServidorHttp(String ip, int porta) async {
     HttpClient? client;
     try {
-      client = HttpClient()..connectionTimeout = const Duration(milliseconds: 500);
+      client = HttpClient()..connectionTimeout = const Duration(milliseconds: 450);
       final uri = Uri.parse('http://$ip:$porta/api/status');
-      final req = await client.getUrl(uri).timeout(const Duration(milliseconds: 500));
-      final resp = await req.close().timeout(const Duration(milliseconds: 500));
+      final req = await client.getUrl(uri).timeout(const Duration(milliseconds: 450));
+      final resp = await req.close().timeout(const Duration(milliseconds: 450));
       if (resp.statusCode == HttpStatus.ok) {
         final body = await utf8.decodeStream(resp);
         final json = jsonDecode(body) as Map<String, dynamic>;

@@ -6,6 +6,7 @@ import 'package:nous/src/features/auth/providers/auth_provider.dart';
 import 'package:nous/src/features/chat/controllers/mensageria_controller.dart';
 import 'package:nous/src/features/chat/models/conversa_chat.dart';
 import 'package:nous/src/features/chat/services/chat_autoatendimento_service.dart';
+import 'package:nous/src/features/chat/services/chat_service.dart';
 import 'package:nous/src/features/chat/views/dialogs/dialog_editar_ficha_cliente_loja.dart';
 import 'package:nous/src/features/chat/views/dialogs/widgets/fazer_pedido/barra_categorias_e_pesquisa_chat_widget.dart';
 import 'package:nous/src/features/chat/views/dialogs/widgets/fazer_pedido/cabecalho_fazer_pedido_widget.dart';
@@ -67,11 +68,31 @@ class _DialogFazerPedidoChatState extends State<DialogFazerPedidoChat> {
   bool _vendoCarrinho = false;
   bool _carregandoLoja = true;
   Loja? _lojaResolvida;
+  Cliente? _clienteFicha;
+  EnderecoCliente? _enderecoEntregaSelecionado;
 
   @override
   void initState() {
     super.initState();
     _carregarCatalogoLoja();
+  }
+
+  void _resolverClienteFichaLocal(Loja? loja) {
+    if (loja == null) return;
+    final auth = context.read<AuthProvider>();
+    final cpfAlvo = widget.controller.modoLoja
+        ? ChatService.normalizarCpf(widget.conversa.identificador)
+        : ChatService.normalizarCpf(auth.cpf);
+    if (cpfAlvo.isEmpty) return;
+    final achado = loja.clientesLoja
+        .where((c) =>
+            !c.excluido && ChatService.normalizarCpf(c.cnpj) == cpfAlvo)
+        .firstOrNull;
+    if (achado != null) {
+      _clienteFicha = achado;
+      final ends = achado.todosEnderecos;
+      _enderecoEntregaSelecionado = ends.isNotEmpty ? ends.first : null;
+    }
   }
 
   Future<void> _carregarCatalogoLoja() async {
@@ -89,6 +110,7 @@ class _DialogFazerPedidoChatState extends State<DialogFazerPedidoChat> {
     if (mounted) {
       setState(() {
         _lojaResolvida = loja;
+        _resolverClienteFichaLocal(loja);
         _carregandoLoja = false;
       });
     }
@@ -186,6 +208,7 @@ class _DialogFazerPedidoChatState extends State<DialogFazerPedidoChat> {
       theme: widget.theme,
       lojaId: loja.id,
       cliente: cliente,
+      onSalvo: () => _carregarCatalogoLoja(),
     );
   }
 
@@ -216,6 +239,7 @@ class _DialogFazerPedidoChatState extends State<DialogFazerPedidoChat> {
         identificadorClienteConversa: widget.conversa.identificador,
         nomeClienteConversa: widget.conversa.titulo,
         fotoClienteConversa: widget.conversa.foto,
+        enderecoEntrega: _enderecoEntregaSelecionado?.formatado ?? '',
       );
 
       if (mounted) {
@@ -516,7 +540,102 @@ class _DialogFazerPedidoChatState extends State<DialogFazerPedidoChat> {
             ),
             Expanded(
               child: _vendoCarrinho
-                  ? VisaoCarrinhoChatWidget(
+                  ? Column(
+                      children: [
+                        if (_clienteFicha != null &&
+                            _clienteFicha!.todosEnderecos.length > 1)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                            child: Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: theme.backgroundColor
+                                    .withValues(alpha: 0.35),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: theme.borderColor
+                                      .withValues(alpha: 0.55),
+                                ),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          'Endereço de entrega',
+                                          style: theme.getTextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600,
+                                            color: theme.textColor,
+                                          ),
+                                        ),
+                                      ),
+                                      TextButton(
+                                        style: TextButton.styleFrom(
+                                          visualDensity: VisualDensity.compact,
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 6),
+                                        ),
+                                        onPressed: () =>
+                                            _abrirMinhaFichaCliente(loja),
+                                        child: Text(
+                                          'Editar / + Novo',
+                                          style: theme.getTextStyle(
+                                            fontSize: 11,
+                                            color: theme.secondaryTextColor,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  Wrap(
+                                    spacing: 6,
+                                    runSpacing: 6,
+                                    children: [
+                                      for (final end
+                                          in _clienteFicha!.todosEnderecos)
+                                        ChoiceChip(
+                                          label: Text(
+                                            end.tituloExibicao,
+                                            style: theme.getTextStyle(
+                                              fontSize: 11,
+                                              color:
+                                                  _enderecoEntregaSelecionado
+                                                              ?.id ==
+                                                          end.id
+                                                      ? theme.buttonTextColor
+                                                      : theme.textColor,
+                                            ),
+                                          ),
+                                          selected:
+                                              _enderecoEntregaSelecionado?.id ==
+                                                  end.id,
+                                          selectedColor: theme.buttonColor,
+                                          backgroundColor: Colors.transparent,
+                                          side: BorderSide(
+                                            color: _enderecoEntregaSelecionado
+                                                        ?.id ==
+                                                    end.id
+                                                ? theme.textColor
+                                                : theme.borderColor,
+                                          ),
+                                          visualDensity: VisualDensity.compact,
+                                          onSelected: (_) => setState(
+                                            () => _enderecoEntregaSelecionado =
+                                                end,
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        Expanded(
+                          child: VisaoCarrinhoChatWidget(
                       theme: theme,
                       loja: loja,
                       carrinho: _carrinho,
@@ -543,6 +662,9 @@ class _DialogFazerPedidoChatState extends State<DialogFazerPedidoChat> {
                       },
                       onSelecionarFormaPagamento: (fp) =>
                           setState(() => _formaPagamento = fp),
+                    ),
+                        ),
+                      ],
                     )
                   : Column(
                       children: [

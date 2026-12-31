@@ -128,10 +128,27 @@ class ChatAutoatendimentoService {
     if (porNome != null) {
       if (meuCpf.length == 11 &&
           ChatService.normalizarCpf(porNome.cnpj) != meuCpf) {
-        final atualizado = porNome.copyWith(
+        var atualizado = porNome.copyWith(
           cnpj: usuario.cpf,
           foto: porNome.foto.isNotEmpty ? porNome.foto : usuario.fotoExibicao,
+          atualizadaEm: DateTime.now().toUtc(),
         );
+        for (final tel in usuario.todosTelefones) {
+          atualizado = atualizado.adicionarTelefoneSeNovo(tel);
+        }
+        for (final email in usuario.emails) {
+          atualizado = atualizado.adicionarEmailSeNovo(email);
+        }
+        for (final end in usuario.todosEnderecos) {
+          if (end.vazio) continue;
+          atualizado = atualizado.adicionarEnderecoSeNovo(
+            endereco: end.endereco,
+            numero: end.numero,
+            complemento: end.complemento,
+            cep: end.cep,
+            rotulo: end.rotulo,
+          );
+        }
         await atualizarFichaCliente(
           lojaId: loja.id,
           clienteAtualizado: atualizado,
@@ -143,17 +160,34 @@ class ChatAutoatendimentoService {
     }
 
     // 3. Se não existe, cria ficha nova automaticamente vinculada aos dados do cidadão
-    final novoCliente = Cliente(
+    var novoCliente = Cliente(
       id: gerarIdUnico(),
       nome: meuNome,
       cnpj: usuario.cpf,
-      telefone: '',
-      endereco: '',
-      numero: '',
+      telefone: usuario.telefone,
+      endereco: usuario.enderecoResidencial,
+      numero: usuario.numeroResidencial,
       email: usuario.emails.isNotEmpty ? usuario.emails.first : '',
       foto: usuario.fotoExibicao,
       descricao: 'Cliente cadastrado via Autoatendimento no Chat',
+      atualizadaEm: DateTime.now().toUtc(),
     );
+    for (final tel in usuario.telefonesAdicionais) {
+      novoCliente = novoCliente.adicionarTelefoneSeNovo(tel);
+    }
+    for (final email in usuario.emails.skip(1)) {
+      novoCliente = novoCliente.adicionarEmailSeNovo(email);
+    }
+    for (final end in usuario.enderecosAdicionais) {
+      if (end.vazio) continue;
+      novoCliente = novoCliente.adicionarEnderecoSeNovo(
+        endereco: end.endereco,
+        numero: end.numero,
+        complemento: end.complemento,
+        cep: end.cep,
+        rotulo: end.rotulo,
+      );
+    }
 
     final clientesAtualizados = List<Cliente>.from(loja.clientesLoja)
       ..add(novoCliente);
@@ -194,6 +228,8 @@ class ChatAutoatendimentoService {
       consolidado = clienteAtualizado.copyWith(
         fretePadrao: antigo.fretePadrao,
         isentoFrete: antigo.isentoFrete,
+        camposClienteComanda: antigo.camposClienteComanda,
+        atualizadaEm: DateTime.now().toUtc(),
       );
       clientes[idx] = consolidado;
     } else {
@@ -262,6 +298,7 @@ class ChatAutoatendimentoService {
     String? identificadorClienteConversa,
     String? nomeClienteConversa,
     String? fotoClienteConversa,
+    String enderecoEntrega = '',
   }) async {
     final pdv = context.read<PdvProvider>();
     final auth = context.read<AuthProvider>();
@@ -319,10 +356,13 @@ class ChatAutoatendimentoService {
     if (cliente.telefone.isNotEmpty) {
       bufferComanda.writeln('📞 Tel: ${cliente.telefone}');
     }
-    if (cliente.endereco.isNotEmpty) {
-      bufferComanda.writeln(
-        '📍 Entrega: ${cliente.endereco}${cliente.numero.isNotEmpty ? ', Nº ${cliente.numero}' : ''}',
-      );
+    final endEntregaEfetivo = enderecoEntrega.trim().isNotEmpty
+        ? enderecoEntrega.trim()
+        : (cliente.endereco.isNotEmpty
+            ? '${cliente.endereco}${cliente.numero.isNotEmpty ? ', Nº ${cliente.numero}' : ''}'
+            : '');
+    if (endEntregaEfetivo.isNotEmpty) {
+      bufferComanda.writeln('📍 Entrega: $endEntregaEfetivo');
     }
     bufferComanda.writeln('--------------------------------');
 
@@ -387,6 +427,7 @@ class ChatAutoatendimentoService {
       nomeVendedor: loja.nome,
       cnpjVendedor: loja.cnpj,
       lojaId: loja.id,
+      enderecoEntrega: endEntregaEfetivo,
     );
 
     final payloadMap = pedido.toJson();

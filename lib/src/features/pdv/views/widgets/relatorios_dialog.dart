@@ -413,6 +413,13 @@ class _RelatoriosConteudoState extends State<_RelatoriosConteudo> {
 
   Widget _blocoRelatorios({required bool ehFretes}) {
     final vendas = _filtrados;
+    final hoje = DateTime.now();
+    final qtdAntigosAceitos = _pedidos.where((p) {
+      if (p.excluido || p.status != StatusPedido.aceito) return false;
+      return p.dataHora.year != hoje.year ||
+          p.dataHora.month != hoje.month ||
+          p.dataHora.day != hoje.day;
+    }).length;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(12),
@@ -453,6 +460,41 @@ class _RelatoriosConteudoState extends State<_RelatoriosConteudo> {
             },
             dataInicial: _dataInicial,
           ),
+          if (qtdAntigosAceitos > 0)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Container(
+                width: double.infinity,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                decoration: BoxDecoration(
+                  color: theme.backgroundColor.withValues(alpha: 0.45),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: theme.dangerColor.withValues(alpha: 0.55),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.schedule_outlined,
+                      size: 15,
+                      color: theme.dangerColor,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        '$qtdAntigosAceitos ${qtdAntigosAceitos == 1 ? "pedido aceito" : "pedidos aceitos"} de dias anteriores aguardando revisão.',
+                        style: theme.getTextStyle(
+                          fontSize: 11,
+                          color: theme.textColor,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           if (_dataInvalida)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),

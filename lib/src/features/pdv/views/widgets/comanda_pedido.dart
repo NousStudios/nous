@@ -200,21 +200,31 @@ class ComandaPedido extends StatelessWidget {
       if (_deveMostrar('cnpj') && cliente!.cnpj.trim().isNotEmpty) {
         linhas.add(_linhaDadoCliente('CNPJ', cliente!.cnpj.trim()));
       }
-      if (_deveMostrar('telefone') && cliente!.telefone.trim().isNotEmpty) {
-        linhas.add(_linhaDadoCliente('Telefone', cliente!.telefone.trim()));
+      if (_deveMostrar('telefone') && cliente!.todosTelefones.isNotEmpty) {
+        linhas.add(
+          _linhaDadoCliente('Telefone', cliente!.todosTelefones.join(' / ')),
+        );
       }
       if (_deveMostrar('endereco')) {
-        final endereco = cliente!.endereco.trim();
-        final numero = cliente!.numero.trim();
-        if (endereco.isNotEmpty) {
-          final completo = numero.isEmpty ? endereco : '$endereco, $numero';
-          linhas.add(_linhaDadoCliente('Endereço', completo));
-        } else if (numero.isNotEmpty) {
-          linhas.add(_linhaDadoCliente('Número', numero));
+        if (pedido.enderecoEntrega.trim().isNotEmpty) {
+          linhas.add(
+            _linhaDadoCliente('Endereço', pedido.enderecoEntrega.trim()),
+          );
+        } else {
+          final endereco = cliente!.endereco.trim();
+          final numero = cliente!.numero.trim();
+          if (endereco.isNotEmpty) {
+            final completo = numero.isEmpty ? endereco : '$endereco, $numero';
+            linhas.add(_linhaDadoCliente('Endereço', completo));
+          } else if (numero.isNotEmpty) {
+            linhas.add(_linhaDadoCliente('Número', numero));
+          }
         }
       }
-      if (_deveMostrar('email') && cliente!.email.trim().isNotEmpty) {
-        linhas.add(_linhaDadoCliente('Email', cliente!.email.trim()));
+      if (_deveMostrar('email') && cliente!.todosEmails.isNotEmpty) {
+        linhas.add(
+          _linhaDadoCliente('Email', cliente!.todosEmails.join(' / ')),
+        );
       }
       if (_deveMostrar('redesSociais') &&
           cliente!.redesSociais.trim().isNotEmpty) {
@@ -224,6 +234,9 @@ class ComandaPedido extends StatelessWidget {
       if (_deveMostrar('descricao') && cliente!.descricao.trim().isNotEmpty) {
         linhas.add(_linhaDadoCliente('Descrição', cliente!.descricao.trim()));
       }
+    } else if (_deveMostrar('endereco') &&
+        pedido.enderecoEntrega.trim().isNotEmpty) {
+      linhas.add(_linhaDadoCliente('Endereço', pedido.enderecoEntrega.trim()));
     }
     if (_deveMostrar('divida') &&
         dividaCliente != null &&

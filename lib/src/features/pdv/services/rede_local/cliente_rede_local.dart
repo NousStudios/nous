@@ -1,8 +1,9 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:nous/src/core/services/log_diagnostico_service.dart';
+import 'package:nous/src/core/services/navigator_key_service.dart';
 import 'package:nous/src/features/auth/models/usuario_nous.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
 import 'package:nous/src/features/chat/models/mensagem_chat.dart';
@@ -27,6 +28,7 @@ import 'package:nous/src/features/pdv/services/rede_local/reconciliador_loja_red
 import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.dart';
 import 'package:nous/src/features/pdv/services/rede_local/sincronizador_usuarios_rede.dart';
 import 'package:nous/src/features/pdv/services/rede_local/transferencia_arquivos_rede.dart';
+import 'package:nous/src/features/pdv/views/widgets/sincronizacao_rede_dialog.dart';
 
 export 'package:nous/src/features/pdv/models/dispositivo_loja_info.dart';
 
@@ -54,14 +56,74 @@ class ClienteRedeLocal {
   final ValueNotifier<List<TerminalConectadoInfo>> presencasAtivas =
       ValueNotifier<List<TerminalConectadoInfo>>([]);
 
+  final Set<String> _servidoresNovosAlertados = <String>{};
+  final Map<String, DateTime> _ultimasFalhasConexaoAuto = <String, DateTime>{};
+  static const Duration _cooldownFalhaAuto = Duration(seconds: 6);
+
   late final DescobertaRedeLocal _descoberta = DescobertaRedeLocal(
     lojasEncontradas: lojasEncontradas,
     onServidorDescoberto: (info) {
       if (!conectado && !_conectando && _pdvProvider != null) {
-        conectar(ip: info.ip, porta: info.porta, pdv: _pdvProvider!, auth: _authProvider);
+        unawaited(_tratarServidorDescoberto(info));
       }
     },
   );
+
+  Future<void> _tratarServidorDescoberto(DispositivoLojaInfo info) async {
+    if (ServidorRedeLocal().ativo || conectado || _conectando) return;
+    final conhecido = await GerenciadorDispositivoLocal.ehServidorConhecido(
+      lojaId: info.lojaId,
+      ip: info.ip,
+      porta: info.porta,
+    );
+    if (ServidorRedeLocal().ativo || conectado || _conectando) return;
+    if (conhecido) {
+      final chaveAddr = '${info.ip}:${info.porta}';
+      final ultimaFalha = _ultimasFalhasConexaoAuto[chaveAddr];
+      if (ultimaFalha != null &&
+          DateTime.now().difference(ultimaFalha) < _cooldownFalhaAuto) {
+        return;
+      }
+      if (_pdvProvider != null) {
+        final ok = await conectar(
+          ip: info.ip,
+          porta: info.porta,
+          pdv: _pdvProvider!,
+          auth: _authProvider,
+        );
+        if (!ok) {
+          _ultimasFalhasConexaoAuto[chaveAddr] = DateTime.now();
+        } else {
+          _ultimasFalhasConexaoAuto.remove(chaveAddr);
+        }
+      }
+      return;
+    }
+
+    // Servidor aberto ainda não conectado: exibe a tela de sincronização uma vez por sessão.
+    final chave = info.lojaId.isNotEmpty
+        ? 'loja:${info.lojaId}'
+        : 'addr:${info.ip}:${info.porta}';
+    if (_servidoresNovosAlertados.contains(chave) ||
+        SincronizacaoRedeDialog.dialogoAberto) {
+      return;
+    }
+    _servidoresNovosAlertados.add(chave);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (ServidorRedeLocal().ativo ||
+          conectado ||
+          _conectando ||
+          SincronizacaoRedeDialog.dialogoAberto) {
+        return;
+      }
+      final ctx = NavigatorKeyService.currentContext;
+      if (ctx == null || !ctx.mounted) {
+        _servidoresNovosAlertados.remove(chave);
+        return;
+      }
+      unawaited(SincronizacaoRedeDialog.mostrar(ctx, modoLogin: true));
+    });
+  }
 
   bool _aplicandoAtualizacaoRemota = false;
   bool get aplicandoAtualizacaoRemota => _aplicandoAtualizacaoRemota;
@@ -238,6 +300,13 @@ class ClienteRedeLocal {
       }
 
       _lojaSincronizada = resultadoSnapshot.lojaConsolidada;
+      unawaited(
+        GerenciadorDispositivoLocal.registrarServidorConhecido(
+          lojaId: _lojaSincronizada?.id,
+          ip: _ipServidor!,
+          porta: _portaServidor!,
+        ),
+      );
       if (resultadoSnapshot.presencas != null) {
         presencasAtivas.value = resultadoSnapshot.presencas!;
       }

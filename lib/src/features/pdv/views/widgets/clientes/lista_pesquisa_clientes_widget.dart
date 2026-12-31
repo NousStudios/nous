@@ -111,12 +111,20 @@ class ListaPesquisaClientesWidget extends StatelessWidget {
                 separatorBuilder: (context, index) => const SizedBox(height: 8),
                 itemBuilder: (context, index) {
                   final cliente = filtrados[index];
-                  final temEndereco =
-                      cliente.endereco.isNotEmpty || cliente.numero.isNotEmpty;
-                  final enderecoTexto = [
+                  final temEndereco = cliente.endereco.isNotEmpty ||
+                      cliente.numero.isNotEmpty ||
+                      cliente.enderecosAdicionais.any((e) => !e.vazio);
+                  final extrasCount =
+                      cliente.enderecosAdicionais.where((e) => !e.vazio).length;
+                  final enderecoBase = [
                     if (cliente.endereco.isNotEmpty) cliente.endereco,
                     if (cliente.numero.isNotEmpty) 'nº ${cliente.numero}',
                   ].join(', ');
+                  final enderecoTexto = extrasCount > 0
+                      ? (enderecoBase.isNotEmpty
+                          ? '$enderecoBase (+$extrasCount)'
+                          : '+$extrasCount ${extrasCount == 1 ? "endereço" : "endereços"}')
+                      : enderecoBase;
                   final divida = obterDividaCliente?.call(cliente) ?? 0.0;
                   final temDivida = divida > 0.005;
 

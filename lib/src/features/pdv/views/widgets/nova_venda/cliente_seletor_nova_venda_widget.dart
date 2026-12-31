@@ -8,6 +8,8 @@ class ClienteSeletorNovaVendaWidget extends StatelessWidget {
   final TextEditingController clienteController;
   final FocusNode clienteFocusNode;
   final Cliente? clienteSelecionado;
+  final EnderecoCliente? enderecoSelecionado;
+  final ValueChanged<EnderecoCliente>? onSelecionarEndereco;
   final bool clienteFocado;
   final List<Cliente> sugestoes;
   final List<Cliente> todosClientes;
@@ -29,6 +31,8 @@ class ClienteSeletorNovaVendaWidget extends StatelessWidget {
     required this.clienteController,
     required this.clienteFocusNode,
     required this.clienteSelecionado,
+    this.enderecoSelecionado,
+    this.onSelecionarEndereco,
     required this.clienteFocado,
     required this.sugestoes,
     required this.todosClientes,
@@ -248,6 +252,52 @@ class ClienteSeletorNovaVendaWidget extends StatelessWidget {
                   );
                 },
               ),
+              if (clienteSelecionado!.todosEnderecos.length > 1 &&
+                  onSelecionarEndereco != null) ...[
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final end in clienteSelecionado!.todosEnderecos)
+                      Builder(
+                        builder: (context) {
+                          final ativo = enderecoSelecionado?.id == end.id ||
+                              (enderecoSelecionado == null && end.principal);
+                          final freteTxt = end.freteFixo == null
+                              ? ''
+                              : (end.freteFixo! <= 0
+                                  ? ' • Isento'
+                                  : ' • R\$ ${end.freteFixo!.toStringAsFixed(2).replaceAll('.', ',')}');
+                          return ChoiceChip(
+                            label: Text(
+                              '${end.tituloExibicao}$freteTxt',
+                              style: theme.getTextStyle(
+                                fontSize: 11,
+                                fontWeight: ativo
+                                    ? FontWeight.bold
+                                    : FontWeight.normal,
+                                color: ativo
+                                    ? theme.buttonTextColor
+                                    : theme.textColor,
+                              ),
+                            ),
+                            selected: ativo,
+                            selectedColor: theme.buttonColor,
+                            backgroundColor: Colors.transparent,
+                            side: BorderSide(
+                              color: ativo
+                                  ? theme.textColor
+                                  : theme.borderColor.withValues(alpha: 0.7),
+                            ),
+                            visualDensity: VisualDensity.compact,
+                            onSelected: (_) => onSelecionarEndereco!(end),
+                          );
+                        },
+                      ),
+                  ],
+                ),
+              ],
             ],
           ],
         ),

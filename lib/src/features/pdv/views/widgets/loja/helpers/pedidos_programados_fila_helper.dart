@@ -34,6 +34,10 @@ class PedidosProgramadosFilaHelper {
   final Set<String> _avisosMostradosNaSessao;
   bool _processandoFilaNovosPedidos = false;
 
+  /// Cache em memória da sessão do app (por loja, dia e pedido) para não
+  /// reabrir o alerta ao sair e voltar para a mesma loja no mesmo dia.
+  static final Set<String> _perguntadosSessaoApp = <String>{};
+
   PedidosProgramadosFilaHelper({
     required this.obterContext,
     required this.estaMontado,
@@ -63,14 +67,22 @@ class PedidosProgramadosFilaHelper {
     if (!estaMontado() || obterTempoConclusaoMinutos() <= 0) return;
     final agora = DateTime.now();
     for (final pedido in obterPedidos()) {
-      if (pedido.status == StatusPedido.aceito &&
-          !_pedidosPerguntados.contains(pedido.id)) {
-        final minutosDecorridos = agora.difference(pedido.dataHora).inMinutes;
-        if (minutosDecorridos >= obterTempoConclusaoMinutos()) {
-          _pedidosPerguntados.add(pedido.id);
-          perguntarConclusaoPedido(pedido);
-          break;
-        }
+      if (pedido.excluido || pedido.status != StatusPedido.aceito) continue;
+      // Ignora pedidos antigos de dias anteriores para evitar pop-ups repetidos
+      // ao conectar ou sincronizar um celular com o histórico do balcão.
+      if (_ehDiaPassado(pedido.dataHora, agora)) continue;
+      final chaveSessao =
+          '${lojaId}_${agora.year}_${agora.month}_${agora.day}_${pedido.id}';
+      if (_pedidosPerguntados.contains(pedido.id) ||
+          _perguntadosSessaoApp.contains(chaveSessao)) {
+        continue;
+      }
+      final minutosDecorridos = agora.difference(pedido.dataHora).inMinutes;
+      if (minutosDecorridos >= obterTempoConclusaoMinutos()) {
+        _pedidosPerguntados.add(pedido.id);
+        _perguntadosSessaoApp.add(chaveSessao);
+        perguntarConclusaoPedido(pedido);
+        break;
       }
     }
   }
@@ -299,11 +311,17 @@ class PedidosProgramadosFilaHelper {
                     pedidoAtual: pedidoMaisRecente,
                   )
                 : null;
+            final camposComanda = lojaPosEdicao.configuracoesImpressora
+                .resolverCamposClienteComanda(
+              camposPedido: pedidoMaisRecente.camposClienteComanda,
+              camposCliente: cliente?.camposClienteComanda,
+            );
             unawaited(
               ImpressaoService.imprimirComanda(
                 config: lojaPosEdicao.configuracoesImpressora,
                 pedido: pedidoMaisRecente.copyWith(status: StatusPedido.aceito),
                 cliente: cliente,
+                camposClienteComanda: camposComanda,
                 dividaCliente: dividaCliente,
               ),
             );

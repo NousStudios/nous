@@ -1,7 +1,11 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/features/auth/models/usuario_nous.dart';
+import 'package:nous/src/features/auth/views/widgets/ficha_usuario/bloco_enderecos_edicao_usuario.dart';
+import 'package:nous/src/features/pdv/services/telefone_input_formatter.dart';
+import 'package:nous/src/features/pdv/views/widgets/clientes/lista_contatos_adicionais_widget.dart';
 import 'linha_info_usuario.dart';
 
 /// Bloco encapsulado de exibição e edição dos Dados Pessoais do Usuário.
@@ -25,6 +29,14 @@ class BlocoDadosPessoaisUsuario extends StatelessWidget {
   final TextEditingController cepResidencialController;
   final TextEditingController enderecoResidencialController;
   final TextEditingController numeroResidencialController;
+  final TextEditingController telefoneController;
+  final List<TextEditingController> telefonesAdicionaisControllers;
+  final List<EnderecoUsuarioFormItem> enderecosAdicionaisItens;
+  final VoidCallback onAdicionarTelefone;
+  final ValueChanged<int> onRemoverTelefone;
+  final VoidCallback onAdicionarEndereco;
+  final ValueChanged<int> onRemoverEndereco;
+  final void Function(int index, String cep) onAlterarCepAdicional;
   final bool buscandoCep;
   final ValueChanged<String> onAlterarCep;
   final VoidCallback onIniciarEdicao;
@@ -53,6 +65,14 @@ class BlocoDadosPessoaisUsuario extends StatelessWidget {
     required this.cepResidencialController,
     required this.enderecoResidencialController,
     required this.numeroResidencialController,
+    required this.telefoneController,
+    this.telefonesAdicionaisControllers = const [],
+    this.enderecosAdicionaisItens = const [],
+    required this.onAdicionarTelefone,
+    required this.onRemoverTelefone,
+    required this.onAdicionarEndereco,
+    required this.onRemoverEndereco,
+    required this.onAlterarCepAdicional,
     this.buscandoCep = false,
     required this.onAlterarCep,
     required this.onIniciarEdicao,
@@ -66,6 +86,7 @@ class BlocoDadosPessoaisUsuario extends StatelessWidget {
     TextEditingController controller, {
     String? dica,
     TextInputType? keyboardType,
+    List<TextInputFormatter>? formatadores,
     ValueChanged<String>? onChanged,
     Widget? sufixo,
   }) {
@@ -85,6 +106,7 @@ class BlocoDadosPessoaisUsuario extends StatelessWidget {
           TextField(
             controller: controller,
             keyboardType: keyboardType,
+            inputFormatters: formatadores,
             onChanged: onChanged,
             style: theme.getTextStyle(fontSize: 13, color: theme.textColor),
             cursorColor: theme.textColor,
@@ -199,6 +221,30 @@ class BlocoDadosPessoaisUsuario extends StatelessWidget {
                 numeroResidencialController,
                 dica: 'Ex: 120, Bloco B, Apto 302',
               ),
+              BlocoEnderecosEdicaoUsuario(
+                theme: theme,
+                itens: enderecosAdicionaisItens,
+                onAdicionar: onAdicionarEndereco,
+                onRemover: onRemoverEndereco,
+                onAlterarCep: onAlterarCepAdicional,
+              ),
+              const SizedBox(height: 6),
+              _campoEdicao(
+                'Telefone principal',
+                telefoneController,
+                dica: '(00) 00000-0000',
+                keyboardType: TextInputType.phone,
+                formatadores: [TelefoneInputFormatter()],
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: ListaTelefonesAdicionaisWidget(
+                  theme: theme,
+                  controllers: telefonesAdicionaisControllers,
+                  onAdicionar: onAdicionarTelefone,
+                  onRemover: onRemoverTelefone,
+                ),
+              ),
               const SizedBox(height: 8),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -307,7 +353,19 @@ class BlocoDadosPessoaisUsuario extends StatelessWidget {
                 usuario: usuario,
                 onSolicitarAcesso: onSolicitarAcesso,
               ),
-              if (telefone != null && telefone!.isNotEmpty)
+              if (usuario.todosTelefones.isNotEmpty)
+                for (var i = 0; i < usuario.todosTelefones.length; i++)
+                  LinhaInfoUsuario(
+                    theme: theme,
+                    rotulo: i == 0 ? 'Telefone' : 'Telefone ${i + 1}',
+                    valor: usuario.todosTelefones[i],
+                    chavePrivacidade: 'telefone',
+                    ehProprioUsuario: ehProprioUsuario,
+                    cpfVisualizador: cpfVisualizador,
+                    usuario: usuario,
+                    onSolicitarAcesso: onSolicitarAcesso,
+                  )
+              else if (telefone != null && telefone!.isNotEmpty)
                 LinhaInfoUsuario(
                   theme: theme,
                   rotulo: 'Telefone',
@@ -339,6 +397,19 @@ class BlocoDadosPessoaisUsuario extends StatelessWidget {
                           ? '${usuario.enderecoResidencial}, ${usuario.numeroResidencial}'
                           : usuario.enderecoResidencial)
                       : endereco!,
+                  chavePrivacidade: 'endereco',
+                  ehProprioUsuario: ehProprioUsuario,
+                  cpfVisualizador: cpfVisualizador,
+                  usuario: usuario,
+                  onSolicitarAcesso: onSolicitarAcesso,
+                ),
+              for (var i = 0; i < usuario.enderecosAdicionais.length; i++)
+                LinhaInfoUsuario(
+                  theme: theme,
+                  rotulo: usuario.enderecosAdicionais[i].rotulo.trim().isNotEmpty
+                      ? usuario.enderecosAdicionais[i].rotulo.trim()
+                      : 'Endereço ${i + 2}',
+                  valor: usuario.enderecosAdicionais[i].formatado,
                   chavePrivacidade: 'endereco',
                   ehProprioUsuario: ehProprioUsuario,
                   cpfVisualizador: cpfVisualizador,

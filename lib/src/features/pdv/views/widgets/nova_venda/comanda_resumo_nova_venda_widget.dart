@@ -17,6 +17,7 @@ class ComandaResumoNovaVendaWidget extends StatelessWidget {
   final String dataHoraFormatada;
   final String nomeClienteDigitado;
   final Cliente? clienteSelecionado;
+  final String enderecoEntrega;
   final bool Function(String) deveMostrarCampoCliente;
   final List<LinhaCarrinho> carrinho;
   final String Function(LinhaCarrinho) nomeExibicaoLinha;
@@ -50,6 +51,7 @@ class ComandaResumoNovaVendaWidget extends StatelessWidget {
     required this.dataHoraFormatada,
     required this.nomeClienteDigitado,
     required this.clienteSelecionado,
+    this.enderecoEntrega = '',
     required this.deveMostrarCampoCliente,
     required this.carrinho,
     required this.nomeExibicaoLinha,
@@ -248,11 +250,15 @@ class ComandaResumoNovaVendaWidget extends StatelessWidget {
                           _linhaComanda(
                               'CNPJ', clienteSelecionado!.cnpj.trim()),
                         if (deveMostrarCampoCliente('telefone') &&
-                            clienteSelecionado!.telefone.trim().isNotEmpty)
-                          _linhaComanda('Telefone',
-                              clienteSelecionado!.telefone.trim()),
+                            clienteSelecionado!.todosTelefones.isNotEmpty)
+                          _linhaComanda(
+                            'Telefone',
+                            clienteSelecionado!.todosTelefones.join(' / '),
+                          ),
                         if (deveMostrarCampoCliente('endereco')) ...[
-                          if (clienteSelecionado!.endereco.trim().isNotEmpty)
+                          if (enderecoEntrega.trim().isNotEmpty)
+                            _linhaComanda('Endereço', enderecoEntrega.trim())
+                          else if (clienteSelecionado!.endereco.trim().isNotEmpty)
                             _linhaComanda(
                               'Endereço',
                               clienteSelecionado!.numero.trim().isEmpty
@@ -267,9 +273,11 @@ class ComandaResumoNovaVendaWidget extends StatelessWidget {
                             ),
                         ],
                         if (deveMostrarCampoCliente('email') &&
-                            clienteSelecionado!.email.trim().isNotEmpty)
+                            clienteSelecionado!.todosEmails.isNotEmpty)
                           _linhaComanda(
-                              'Email', clienteSelecionado!.email.trim()),
+                            'Email',
+                            clienteSelecionado!.todosEmails.join(' / '),
+                          ),
                         if (deveMostrarCampoCliente('redesSociais') &&
                             clienteSelecionado!.redesSociais.trim().isNotEmpty)
                           _linhaComanda('Redes sociais',

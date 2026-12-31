@@ -75,12 +75,69 @@ class GerenciadorDispositivoLocal {
     }
   }
 
+  static const String _chaveServidoresConhecidos =
+      'nous_servidores_conhecidos';
+
   static Future<void> salvarUltimoBalcao(String ip, int porta) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('nous_ultimo_ip_balcao', ip);
       await prefs.setInt('nous_ultima_porta_balcao', porta);
+      await registrarServidorConhecido(ip: ip, porta: porta);
     } catch (_) {}
+  }
+
+  /// Registra um servidor (por lojaId e/ou ip:porta) como já conectado neste aparelho.
+  static Future<void> registrarServidorConhecido({
+    String? lojaId,
+    required String ip,
+    required int porta,
+  }) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final atuais =
+          prefs.getStringList(_chaveServidoresConhecidos)?.toSet() ?? <String>{};
+      final ipLimpo = ip.trim();
+      if (ipLimpo.isNotEmpty) {
+        atuais.add('addr:$ipLimpo:$porta');
+      }
+      final lojaLimpa = lojaId?.trim() ?? '';
+      if (lojaLimpa.isNotEmpty) {
+        atuais.add('loja:$lojaLimpa');
+      }
+      await prefs.setStringList(_chaveServidoresConhecidos, atuais.toList());
+    } catch (_) {}
+  }
+
+  /// Indica se este aparelho já se conectou anteriormente a este servidor.
+  static Future<bool> ehServidorConhecido({
+    String? lojaId,
+    required String ip,
+    required int porta,
+  }) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final conhecidos =
+          prefs.getStringList(_chaveServidoresConhecidos) ?? const [];
+      final ipLimpo = ip.trim();
+      final lojaLimpa = lojaId?.trim() ?? '';
+      if (lojaLimpa.isNotEmpty && conhecidos.contains('loja:$lojaLimpa')) {
+        return true;
+      }
+      if (ipLimpo.isNotEmpty && conhecidos.contains('addr:$ipLimpo:$porta')) {
+        return true;
+      }
+      final ultimoIp = prefs.getString('nous_ultimo_ip_balcao')?.trim() ?? '';
+      final ultimaPorta = prefs.getInt('nous_ultima_porta_balcao');
+      if (ultimoIp.isNotEmpty &&
+          ultimoIp == ipLimpo &&
+          (ultimaPorta == null || ultimaPorta == porta)) {
+        return true;
+      }
+      return false;
+    } catch (_) {
+      return false;
+    }
   }
 
   static Future<({String? ip, int? porta})> obterUltimoBalcao() async {

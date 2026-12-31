@@ -10,6 +10,7 @@ import 'package:nous/src/features/pdv/models/pedido_programado.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:nous/src/features/pdv/services/helpers/item_comanda_montagem_helper.dart';
 import 'package:nous/src/features/pdv/views/dialogs/dialog_comentario_comanda.dart';
+import 'package:nous/src/features/pdv/views/widgets/nova_venda/campos_cliente_comanda_checkbox_widget.dart';
 import 'package:nous/src/features/pdv/views/widgets/programar_pedido/bloco_frequencia_horario_widget.dart';
 import 'package:nous/src/features/pdv/views/widgets/programar_pedido/bloco_selecao_item_programado_widget.dart';
 import 'package:nous/src/features/pdv/views/widgets/programar_pedido/bloco_comanda_programada_widget.dart';
@@ -99,6 +100,8 @@ class _ProgramarPedidoDialogState extends State<ProgramarPedidoDialog> {
   final _destinoFretesCtrl = TextEditingController();
   final _kmFretesCtrl = TextEditingController();
   final _valorFretesCtrl = TextEditingController();
+  List<String>? _camposClientePersonalizados;
+  EnderecoCliente? _enderecoSelecionado;
 
   static const List<String> _formas = [
     'Dinheiro',
@@ -162,9 +165,36 @@ class _ProgramarPedidoDialogState extends State<ProgramarPedidoDialog> {
         _acrescimoController.text =
             existente.acrescimo.toStringAsFixed(2).replaceAll('.', ',');
       }
-    } else if (widget.cliente.fretePadrao > 0) {
-      _freteController.text =
-          widget.cliente.fretePadrao.toStringAsFixed(2).replaceAll('.', ',');
+      if (existente.camposClienteComanda != null) {
+        _camposClientePersonalizados = List.of(existente.camposClienteComanda!);
+      }
+      final enderecosCli = widget.cliente.todosEnderecos;
+      if (enderecosCli.isNotEmpty) {
+        final extEnd = existente.clienteEndereco.trim();
+        _enderecoSelecionado = enderecosCli
+                .where((e) =>
+                    extEnd.isNotEmpty &&
+                    (e.formatado == extEnd ||
+                        EnderecoCliente.gerarChaveNormalizada(
+                              endereco: e.endereco,
+                              numero: e.numero,
+                            ) ==
+                            EnderecoCliente.gerarChaveNormalizada(
+                              endereco: extEnd,
+                            )))
+                .firstOrNull ??
+            enderecosCli.first;
+      }
+    } else {
+      final enderecosCli = widget.cliente.todosEnderecos;
+      _enderecoSelecionado =
+          enderecosCli.isNotEmpty ? enderecosCli.first : null;
+      final regra =
+          widget.cliente.resolverFreteParaEndereco(_enderecoSelecionado);
+      if (regra != null && !regra.isento && regra.valor > 0) {
+        _freteController.text =
+            regra.valor.toStringAsFixed(2).replaceAll('.', ',');
+      }
     }
 
     // Pré-preenche dados de Fretes e Viagens se existentes ou pelo cliente
@@ -372,10 +402,13 @@ class _ProgramarPedidoDialogState extends State<ProgramarPedidoDialog> {
       }
       itensParaSalvar = _itensAdicionados;
       valorParaSalvar = _totalGeralPedido;
-      enderecoParaSalvar = [
-        widget.cliente.endereco,
-        widget.cliente.numero,
-      ].where((e) => e.trim().isNotEmpty).join(', ');
+      enderecoParaSalvar = _enderecoSelecionado != null &&
+              !_enderecoSelecionado!.vazio
+          ? _enderecoSelecionado!.formatado
+          : [
+              widget.cliente.endereco,
+              widget.cliente.numero,
+            ].where((e) => e.trim().isNotEmpty).join(', ');
     }
 
     if (_modoProgramacao == 'dias_semana' && _diasSemanaSelecionados.isEmpty) {
@@ -415,6 +448,9 @@ class _ProgramarPedidoDialogState extends State<ProgramarPedidoDialog> {
       diasSemana: diasSemanaList,
       datasEspecificas: datasList,
       observacao: _obsGeralController.text.trim(),
+      camposClienteComanda: _camposClientePersonalizados != null
+          ? List.of(_camposClientePersonalizados!)
+          : null,
     );
     final pdv = context.read<PdvProvider>();
     if (existente != null) {
@@ -525,6 +561,105 @@ class _ProgramarPedidoDialogState extends State<ProgramarPedidoDialog> {
                         child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                          if (!ehFretes &&
+                              widget.cliente.todosEnderecos.length > 1) ...[
+                            Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: theme.backgroundColor
+                                    .withValues(alpha: 0.35),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: theme.borderColor
+                                      .withValues(alpha: 0.55),
+                                ),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Endereço de entrega deste agendamento',
+                                    style: theme.getTextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: theme.textColor,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Wrap(
+                                    spacing: 6,
+                                    runSpacing: 6,
+                                    children: [
+                                      for (final end
+                                          in widget.cliente.todosEnderecos)
+                                        Builder(
+                                          builder: (_) {
+                                            final ativo =
+                                                _enderecoSelecionado?.id ==
+                                                    end.id;
+                                            return ChoiceChip(
+                                              label: Text(
+                                                end.tituloExibicao,
+                                                style: theme.getTextStyle(
+                                                  fontSize: 11,
+                                                  fontWeight: ativo
+                                                      ? FontWeight.bold
+                                                      : FontWeight.normal,
+                                                  color: ativo
+                                                      ? theme.buttonTextColor
+                                                      : theme.textColor,
+                                                ),
+                                              ),
+                                              selected: ativo,
+                                              selectedColor: theme.buttonColor,
+                                              backgroundColor:
+                                                  Colors.transparent,
+                                              side: BorderSide(
+                                                color: ativo
+                                                    ? theme.textColor
+                                                    : theme.borderColor,
+                                              ),
+                                              visualDensity:
+                                                  VisualDensity.compact,
+                                              onSelected: (_) {
+                                                setState(() {
+                                                  _enderecoSelecionado = end;
+                                                  final regra = widget.cliente
+                                                      .resolverFreteParaEndereco(
+                                                          end);
+                                                  if (regra != null &&
+                                                      !regra.isento &&
+                                                      regra.valor > 0) {
+                                                    _freteController.text =
+                                                        regra.valor
+                                                            .toStringAsFixed(2)
+                                                            .replaceAll(
+                                                                '.', ',');
+                                                  } else {
+                                                    _freteController.clear();
+                                                  }
+                                                });
+                                              },
+                                            );
+                                          },
+                                        ),
+                                    ],
+                                  ),
+                                  if (_enderecoSelecionado != null) ...[
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      _enderecoSelecionado!.formatado,
+                                      style: theme.getTextStyle(
+                                        fontSize: 11,
+                                        color: theme.secondaryTextColor,
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                          ],
                           // ═════════════════════════════════════════════════
                           BlocoFrequenciaHorarioWidget(
                             theme: theme,
@@ -708,6 +843,77 @@ class _ProgramarPedidoDialogState extends State<ProgramarPedidoDialog> {
                               acrescimoController: _acrescimoController,
                               onAjustesAlterados: () => setState(() {}),
                               valorFormatado: _valorFormatado,
+                            ),
+                            const SizedBox(height: 12),
+                            Builder(
+                              builder: (ctx) {
+                                final camposAtuais =
+                                    loja?.configuracoesImpressora
+                                            .resolverCamposClienteComanda(
+                                          camposPedido:
+                                              _camposClientePersonalizados,
+                                          camposCliente:
+                                              widget.cliente.camposClienteComanda,
+                                        ) ??
+                                        List.of(
+                                          _camposClientePersonalizados ??
+                                              widget.cliente
+                                                  .camposClienteComanda ??
+                                              const [],
+                                        );
+                                return Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    CamposClienteComandaCheckboxWidget(
+                                      theme: theme,
+                                      cliente: widget.cliente,
+                                      camposSelecionados: camposAtuais,
+                                      onAlternarCampo: (chave) {
+                                        setState(() {
+                                          final lista = List.of(camposAtuais);
+                                          if (lista.contains(chave)) {
+                                            lista.remove(chave);
+                                          } else {
+                                            lista.add(chave);
+                                          }
+                                          _camposClientePersonalizados = lista;
+                                        });
+                                      },
+                                    ),
+                                    if (_camposClientePersonalizados != null)
+                                      Align(
+                                        alignment: Alignment.centerRight,
+                                        child: TextButton(
+                                          style: TextButton.styleFrom(
+                                            visualDensity:
+                                                VisualDensity.compact,
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 8,
+                                            ),
+                                          ),
+                                          onPressed: () {
+                                            setState(() {
+                                              _camposClientePersonalizados =
+                                                  null;
+                                            });
+                                          },
+                                          child: Text(
+                                            widget.cliente
+                                                        .camposClienteComanda !=
+                                                    null
+                                                ? 'Voltar ao padrão do cliente'
+                                                : 'Voltar ao padrão da loja',
+                                            style: theme.getTextStyle(
+                                              fontSize: 11,
+                                              color: theme.secondaryTextColor,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                );
+                              },
                             ),
                           ],
                         ],

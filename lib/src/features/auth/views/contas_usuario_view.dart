@@ -15,6 +15,7 @@ import 'package:nous/src/features/auth/views/widgets/contas/secao_emails_usuario
 import 'package:nous/src/features/notificacoes/providers/notificacoes_provider.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:nous/src/features/pdv/services/rede_local/cliente_rede_local.dart';
+import 'package:nous/src/features/pdv/services/rede_local/helpers/servidor_auto_start_service.dart';
 
 class ContasUsuarioView extends StatefulWidget {
   const ContasUsuarioView({super.key});
@@ -135,6 +136,7 @@ class _ContasUsuarioViewState extends State<ContasUsuarioView> {
   }) async {
     final auth = context.read<AuthProvider>();
     auth.definirEmailAtivo(emailAtivo);
+    unawaited(ServidorAutoStartService.registrarLogoutExplicito(false));
     unawaited(ClienteRedeLocal().verificarAtualizacaoLocal());
     final cpf = auth.cpf;
     final pdv = context.read<PdvProvider>();
@@ -144,6 +146,12 @@ class _ContasUsuarioViewState extends State<ContasUsuarioView> {
         await context.read<NotificacoesProvider>().carregarParaCpf(cpf);
       }
     }
+    unawaited(
+      ServidorAutoStartService.restaurarServidoresSeDesejado(
+        pdv: pdv,
+        auth: auth,
+      ),
+    );
 
     final telaInicial = await FloatingBottomNavBar.obterTelaInicialPorCpf(cpf);
     if (!context.mounted) return;
@@ -198,6 +206,7 @@ class _ContasUsuarioViewState extends State<ContasUsuarioView> {
   }
 
   void _voltar(BuildContext context) {
+    unawaited(ServidorAutoStartService.registrarLogoutExplicito(true));
     context.read<AuthProvider>().sair();
     context.read<PdvProvider>().limparSessao();
     context.read<NotificacoesProvider>().limpar();
@@ -209,13 +218,29 @@ class _ContasUsuarioViewState extends State<ContasUsuarioView> {
   }
 
   Future<void> _removerEmail(BuildContext context, String email) async {
+    final auth = context.read<AuthProvider>();
+    if ((auth.contaAtual?.emails.length ?? 0) <= 1) {
+      AcoesContaUsuario.mostrarErro(
+        context,
+        ThemeController.currentTheme.value,
+        'É obrigatório manter pelo menos 1 e-mail associado ao CPF.',
+      );
+      return;
+    }
     final confirmar = await AcoesContaUsuario.confirmarExclusaoEmail(
       context,
       ThemeController.currentTheme.value,
       email,
     );
     if (confirmar && context.mounted) {
-      await context.read<AuthProvider>().removerEmail(email);
+      final erro = await auth.removerEmail(email, exigirMinimoUm: true);
+      if (erro != null && context.mounted) {
+        AcoesContaUsuario.mostrarErro(
+          context,
+          ThemeController.currentTheme.value,
+          erro,
+        );
+      }
     }
   }
 

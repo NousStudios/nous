@@ -246,6 +246,14 @@ class ComandaPedidoDialog extends StatelessWidget {
                 .where((p) => p.id == pedido.id)
                 .firstOrNull ??
             pedido;
+        final camposClienteComanda =
+            configImpressora?.resolverCamposClienteComanda(
+                  camposPedido: pedidoEfetivo.camposClienteComanda,
+                  camposCliente: cliente?.camposClienteComanda,
+                ) ??
+                pedidoEfetivo.camposClienteComanda ??
+                cliente?.camposClienteComanda ??
+                kCamposClienteComandaPadrao;
         final dividaCliente = (loja != null && cliente != null)
             ? PedidoLoja.calcularDividaCliente(
                 loja.pedidosLoja,
@@ -374,9 +382,7 @@ class ComandaPedidoDialog extends StatelessWidget {
                         cliente: cliente,
                         largura: 360,
                         mostrarTitulo: false,
-                        camposClienteComanda:
-                            configImpressora?.camposClienteComanda ??
-                            kCamposClienteComandaPadrao,
+                        camposClienteComanda: camposClienteComanda,
                         configuracoesImpressora: configImpressora,
                         dividaCliente: dividaCliente,
                       ),
@@ -404,6 +410,7 @@ class ComandaPedidoDialog extends StatelessWidget {
                                 config: configImpressora,
                                 pedido: pedidoEfetivo,
                                 cliente: cliente,
+                                camposClienteComanda: camposClienteComanda,
                                 dividaCliente: dividaCliente,
                               );
                               if (context.mounted) {

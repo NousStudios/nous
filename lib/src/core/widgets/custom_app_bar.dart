@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
@@ -12,6 +13,7 @@ import 'package:nous/src/features/notificacoes/providers/notificacoes_provider.d
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:nous/src/features/pdv/views/perfis_pdv_view.dart';
 import 'package:nous/src/features/pdv/services/rede_local/cliente_rede_local.dart';
+import 'package:nous/src/features/pdv/services/rede_local/helpers/servidor_auto_start_service.dart';
 import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.dart';
 
 class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
@@ -142,6 +144,7 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
   }
 
   void _efetuarLogoutPadrao(BuildContext context) {
+    unawaited(ServidorAutoStartService.registrarLogoutExplicito(true));
     try {
       ClienteRedeLocal().desconectar(manual: true);
     } catch (_) {}

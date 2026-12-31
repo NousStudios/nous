@@ -246,6 +246,19 @@ class CardapioWebHtmlTemplate {
     }
     .erro-txt { color: var(--red); font-size: 12px; margin-top: 6px; }
     .ok-box { text-align: center; padding: 14px 4px; }
+    .enderecos-salvos {
+      display: flex; flex-direction: column; gap: 6px; margin-top: 6px; margin-bottom: 10px;
+    }
+    .end-opcao {
+      text-align: left; width: 100%; background: #000000; color: var(--text);
+      border: 1px solid var(--border); border-radius: 10px; padding: 9px 11px;
+      font-size: 12px; cursor: pointer; transition: border-color 0.15s, background 0.15s;
+    }
+    .end-opcao:hover { border-color: var(--text); background: #141414; }
+    .end-opcao.ativo { border-color: var(--green); }
+    .end-opcao-tag {
+      font-size: 10px; color: var(--muted); display: block; margin-bottom: 2px;
+    }
     /*__CSS_CHAT_HIST__*/
     /*__CSS_MAPA_FRETE__*/
   </style>
@@ -278,6 +291,15 @@ class CardapioWebHtmlTemplate {
 
     <div class="layout">
       <div>
+        <div id="boxUltimoPedidoWeb" style="display:none;border:1px solid var(--border);border-radius:12px;padding:11px 12px;margin-bottom:12px">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+            <div style="font-size:12px">
+              <strong id="ultimoPedidoTitulo">Seu último pedido</strong>
+              <div id="ultimoPedidoResumo" style="color:var(--muted);font-size:11px;margin-top:2px"></div>
+            </div>
+            <button type="button" class="btn-sec" style="flex:none;padding:7px 11px;font-size:12px" onclick="repetirUltimoPedidoWeb()">↻ Repetir pedido</button>
+          </div>
+        </div>
         <div id="bannersWeb" class="banners-web" style="display:none"></div>
         <div id="chipsCategorias" class="chips"></div>
         <input id="campoBusca" class="busca" placeholder="Pesquisar itens no catálogo..." />
@@ -346,13 +368,24 @@ class CardapioWebHtmlTemplate {
       <div style="font-size:12px;color:var(--muted);margin-bottom:8px">
         Seus dados ficam salvos neste navegador para os próximos pedidos.
       </div>
-      <label class="label">CPF *</label>
-      <input id="cliCpf" class="campo" inputmode="numeric" maxlength="14" placeholder="000.000.000-00" />
+      <label class="label">CPF ou CNPJ *</label>
+      <input id="cliCpf" class="campo" inputmode="numeric" maxlength="18" placeholder="000.000.000-00 ou 00.000.000/0000-00" />
       <div id="txtCpfInfo" style="font-size:11.5px;color:var(--green);margin-top:-6px;margin-bottom:8px;display:none"></div>
       <label class="label">Nome *</label>
       <input id="cliNome" class="campo" placeholder="Seu nome completo" />
       <label class="label">Telefone / WhatsApp *</label>
+      <div id="boxTelefonesSalvos" style="display:none;margin-top:4px;margin-bottom:6px;gap:6px;flex-wrap:wrap"></div>
       <input id="cliTelefone" class="campo" placeholder="(00) 00000-0000" />
+      <label class="label">Email (opcional)</label>
+      <input id="cliEmail" class="campo" type="email" placeholder="voce@email.com" />
+      <div id="boxConfirmarAtualizacaoDados" style="display:none;border:1px solid var(--border);border-radius:10px;padding:9px;margin-bottom:10px;font-size:11.5px;color:var(--muted)">
+        <div>Detectamos um nome ou telefone diferente do cadastro principal. Por segurança, o novo telefone será adicionado como contato extra sem apagar o principal.</div>
+        <label style="display:flex;align-items:center;gap:6px;margin-top:6px;color:var(--text)">
+          <input id="chkAtualizarDadosPrincipais" type="checkbox" />
+          <span>Quero atualizar meu nome e telefone principal</span>
+        </label>
+        <input id="cliConfirmacaoUlt4" class="campo" inputmode="numeric" maxlength="4" placeholder="4 últimos dígitos do telefone cadastrado" style="margin-top:6px;margin-bottom:0" />
+      </div>
       <div id="boxTipoEntrega">
         <label class="label">Tipo de entrega</label>
         <select id="cliTipoEntrega" class="campo" onchange="alternarCamposEntrega(); atualizarFreteWeb();">
@@ -361,6 +394,13 @@ class CardapioWebHtmlTemplate {
         </select>
       </div>
       <div id="boxEndereco">
+        <div id="boxEnderecosSalvos" style="display:none;margin-bottom:10px">
+          <label class="label">Endereços cadastrados</label>
+          <div id="listaEnderecosSalvos" class="enderecos-salvos"></div>
+          <div id="txtNovoEndInfo" style="font-size:11px;color:var(--muted);display:none;margin-top:-4px;margin-bottom:6px">
+            Preencha abaixo o novo endereço — ele será adicionado à sua ficha ao enviar o pedido.
+          </div>
+        </div>
         <label class="label">Endereço completo *</label>
         <input id="cliEndereco" class="campo" placeholder="Rua, bairro, cidade" />
         <div style="display:flex;gap:8px">

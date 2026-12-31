@@ -10,6 +10,7 @@ import 'package:nous/src/features/chat/services/chat_service.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/membro_loja.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
+import 'package:nous/src/features/pdv/services/rede_local/helpers/servidor_auto_start_service.dart';
 import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.dart';
 import 'package:nous/src/features/pdv/views/dialogs/dialog_agendamento_funcionamento.dart';
 import 'package:nous/src/features/pdv/views/widgets/sincronizacao_rede/tunel_cloudflare_card.dart';
@@ -354,13 +355,22 @@ class _StatusLojaViewState extends State<StatusLojaView> {
                                 (pdv.lojas.isNotEmpty ? pdv.lojas.first : null);
                             if (ligar) {
                               if (lojaAtual != null) {
-                                await servidor.iniciar(
+                                final ok = await servidor.iniciar(
                                   loja: lojaAtual,
                                   pdv: pdv,
                                   auth: auth,
                                 );
+                                if (ok) {
+                                  await ServidorAutoStartService
+                                      .registrarServidorLocal(
+                                    ativo: true,
+                                    lojaId: lojaAtual.id,
+                                  );
+                                }
                               }
                             } else {
+                              await ServidorAutoStartService
+                                  .registrarServidorLocal(ativo: false);
                               await servidor.parar();
                             }
                           },

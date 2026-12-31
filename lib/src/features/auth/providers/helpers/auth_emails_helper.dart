@@ -146,17 +146,33 @@ class AuthEmailsHelper {
     return atualizado;
   }
 
-  static Future<({UsuarioNous contaAtualizada, String? novoEmailAtivo})>
+  static Future<
+      ({String? erro, UsuarioNous contaAtualizada, String? novoEmailAtivo})>
       removerEmail({
     required UsuarioNous conta,
     required String email,
     required String? emailAtivoAtual,
+    bool exigirMinimoUm = false,
     required void Function(UsuarioNous) propagarUsuarioAtualizado,
   }) async {
+    if (exigirMinimoUm && conta.emails.length <= 1) {
+      return (
+        erro: 'É obrigatório manter pelo menos 1 e-mail associado ao CPF.',
+        contaAtualizada: conta,
+        novoEmailAtivo: emailAtivoAtual,
+      );
+    }
     final emailLimpo = email.trim().toLowerCase();
     final novosEmails = conta.emails
         .where((e) => e.trim().toLowerCase() != emailLimpo)
         .toList();
+    if (exigirMinimoUm && novosEmails.isEmpty) {
+      return (
+        erro: 'É obrigatório manter pelo menos 1 e-mail associado ao CPF.',
+        contaAtualizada: conta,
+        novoEmailAtivo: emailAtivoAtual,
+      );
+    }
     final novosVerificados = conta.emailsVerificados
         .where((e) => e.trim().toLowerCase() != emailLimpo)
         .toList();
@@ -179,6 +195,10 @@ class AuthEmailsHelper {
         : emailAtivoAtual;
 
     propagarUsuarioAtualizado(atualizado);
-    return (contaAtualizada: atualizado, novoEmailAtivo: proximoAtivo);
+    return (
+      erro: null,
+      contaAtualizada: atualizado,
+      novoEmailAtivo: proximoAtivo,
+    );
   }
 }

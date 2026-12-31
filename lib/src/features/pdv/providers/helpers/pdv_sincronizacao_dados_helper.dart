@@ -98,6 +98,7 @@ class PdvSincronizacaoDadosHelper {
     final digitos = cpf.replaceAll(RegExp(r'[^0-9]'), '');
     if (digitos.isEmpty) return false;
     var houveAlteracaoGeral = false;
+    final agora = DateTime.now().toUtc();
 
     for (int i = 0; i < lojas.length; i++) {
       final loja = lojas[i];
@@ -106,7 +107,7 @@ class PdvSincronizacaoDadosHelper {
         final cDigits = c.cnpj.replaceAll(RegExp(r'[^0-9]'), '');
         if (cDigits == digitos && c.foto != novaFoto) {
           alterou = true;
-          return c.copyWith(foto: novaFoto);
+          return c.copyWith(foto: novaFoto, atualizadaEm: agora);
         }
         return c;
       }).toList();
@@ -115,7 +116,7 @@ class PdvSincronizacaoDadosHelper {
         final fDigits = f.cnpj.replaceAll(RegExp(r'[^0-9]'), '');
         if (fDigits == digitos && f.foto != novaFoto) {
           alterou = true;
-          return f.copyWith(foto: novaFoto);
+          return f.copyWith(foto: novaFoto, atualizadaEm: agora);
         }
         return f;
       }).toList();
@@ -133,7 +134,8 @@ class PdvSincronizacaoDadosHelper {
     return houveAlteracaoGeral;
   }
 
-  /// Atualiza o nome e foto do usuário em membros, clientes e fornecedores de todas as lojas
+  /// Atualiza nome, foto, e-mails, telefones e endereços do usuário em membros,
+  /// clientes e fornecedores de todas as lojas (sem apagar dados locais já salvos na loja).
   static Future<bool> sincronizarDadosUsuarioEmLojas({
     required List<Loja> lojas,
     required UsuarioNous usuario,
@@ -145,6 +147,7 @@ class PdvSincronizacaoDadosHelper {
     final ehNomeSpurio = nomeValido.isEmpty ||
         nomeValido.toLowerCase() == 'blackview' ||
         nomeValido.toLowerCase() == 'celular';
+    final agora = DateTime.now().toUtc();
 
     var houveAlteracaoGeral = false;
 
@@ -165,17 +168,55 @@ class PdvSincronizacaoDadosHelper {
 
       final novosClientes = loja.clientesLoja.map((c) {
         final cDigits = c.cnpj.replaceAll(RegExp(r'[^0-9]'), '');
-        if (cDigits == digitos) {
-          var clienteAtualizado = c;
-          if (usuario.foto.isNotEmpty && c.foto != usuario.foto) {
-            alterou = true;
-            clienteAtualizado = clienteAtualizado.copyWith(foto: usuario.foto);
+        if (cDigits != digitos) return c;
+
+        var cli = c;
+        var cliAlterado = false;
+
+        if (usuario.foto.isNotEmpty && cli.foto != usuario.foto) {
+          cli = cli.copyWith(foto: usuario.foto);
+          cliAlterado = true;
+        }
+        if (!ehNomeSpurio && cli.nome != nomeValido) {
+          cli = cli.copyWith(nome: nomeValido);
+          cliAlterado = true;
+        }
+        for (final email in usuario.emails) {
+          final limpo = email.trim();
+          if (limpo.isEmpty) continue;
+          final res = cli.adicionarEmailSeNovo(limpo);
+          if (!identical(res, cli)) {
+            cli = res;
+            cliAlterado = true;
           }
-          if (!ehNomeSpurio && c.nome != nomeValido) {
-            alterou = true;
-            clienteAtualizado = clienteAtualizado.copyWith(nome: nomeValido);
+        }
+        for (final tel in usuario.todosTelefones) {
+          final limpo = tel.trim();
+          if (limpo.isEmpty) continue;
+          final res = cli.adicionarTelefoneSeNovo(limpo);
+          if (!identical(res, cli)) {
+            cli = res;
+            cliAlterado = true;
           }
-          return clienteAtualizado;
+        }
+        for (final end in usuario.todosEnderecos) {
+          if (end.vazio) continue;
+          final res = cli.adicionarEnderecoSeNovo(
+            endereco: end.endereco,
+            numero: end.numero,
+            complemento: end.complemento,
+            cep: end.cep,
+            rotulo: end.rotulo,
+          );
+          if (!identical(res, cli)) {
+            cli = res;
+            cliAlterado = true;
+          }
+        }
+
+        if (cliAlterado) {
+          alterou = true;
+          return cli.copyWith(atualizadaEm: agora);
         }
         return c;
       }).toList();
@@ -186,7 +227,7 @@ class PdvSincronizacaoDadosHelper {
             usuario.foto.isNotEmpty &&
             f.foto != usuario.foto) {
           alterou = true;
-          return f.copyWith(foto: usuario.foto);
+          return f.copyWith(foto: usuario.foto, atualizadaEm: agora);
         }
         return f;
       }).toList();

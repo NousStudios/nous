@@ -130,6 +130,28 @@ class NovaVendaController extends ChangeNotifier {
   }
 
   late List<String> camposClienteComanda;
+  EnderecoCliente? enderecoSelecionado;
+
+  String get enderecoEntregaSelecionado {
+    final end = enderecoSelecionado;
+    if (end != null && !end.vazio) return end.formatado;
+    final cli = clienteSelecionado;
+    if (cli == null) return '';
+    final lista = cli.todosEnderecos;
+    return lista.isNotEmpty ? lista.first.formatado : '';
+  }
+
+  void _aplicarFreteParaEnderecoAtual() {
+    final cli = clienteSelecionado;
+    if (cli == null) return;
+    final regra = cli.resolverFreteParaEndereco(enderecoSelecionado);
+    if (regra != null && !regra.isento && regra.valor > 0) {
+      freteController.text =
+          regra.valor.toStringAsFixed(2).replaceAll('.', ',');
+    } else {
+      freteController.clear();
+    }
+  }
 
   void _aoAlterarTextoBusca() {
     if (buscaFocusNode.hasFocus) {
@@ -461,6 +483,7 @@ class NovaVendaController extends ChangeNotifier {
 
   void aoDigitarCliente(String texto) {
     clienteFocado = true;
+    final anterior = clienteSelecionado;
     clienteSelecionado = NovaVendaBuscaHelper.aoDigitarCliente(
       texto: texto,
       clienteSelecionado: clienteSelecionado,
@@ -469,18 +492,30 @@ class NovaVendaController extends ChangeNotifier {
       onRemoverForma: removerForma,
       formaAPrazo: formaAPrazo,
     );
+    if (anterior != null && clienteSelecionado == null) {
+      enderecoSelecionado = null;
+    }
     notifyListeners();
   }
 
   void selecionarCliente(Cliente cliente) {
     clienteSelecionado = cliente;
+    final enderecos = cliente.todosEnderecos;
+    enderecoSelecionado = enderecos.isNotEmpty ? enderecos.first : null;
     clienteFocado = false;
     aviso = null;
-    NovaVendaBuscaHelper.aplicarClienteSelecionado(
-      cliente: cliente,
-      clienteController: clienteController,
-      freteController: freteController,
-    );
+    if (cliente.camposClienteComanda != null) {
+      camposClienteComanda = List.of(cliente.camposClienteComanda!);
+    }
+    clienteController.text = cliente.nome;
+    _aplicarFreteParaEnderecoAtual();
+    notifyListeners();
+  }
+
+  void selecionarEnderecoCliente(EnderecoCliente endereco) {
+    if (clienteSelecionado == null) return;
+    enderecoSelecionado = endereco;
+    _aplicarFreteParaEnderecoAtual();
     notifyListeners();
   }
 

@@ -13,6 +13,7 @@ import 'package:nous/src/features/pdv/models/item_loja.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:nous/src/features/pdv/services/imagem_service.dart';
+import 'package:nous/src/features/pdv/services/loja/consolidador/consolidador_lww_e_midias.dart';
 import 'package:nous/src/features/pdv/services/loja/consolidador_loja_local.dart';
 import 'package:nous/src/features/pdv/services/loja/pedidos_repositorio_loja.dart';
 import 'package:nous/src/features/pdv/services/lojas_service.dart';
@@ -495,36 +496,41 @@ class ReconciliadorLojaRede {
     }
     lojaParaServidor = lojaParaServidor.copyWith(itensLoja: novosItensServidor);
 
-    // D. Clientes da Loja
+    // D. Clientes da Loja (mescla dados textuais/listas concorrentes e cura fotos)
     final novosClientesServidor = <Cliente>[];
     for (final cliRemoto in lojaRemota.clientesLoja) {
-      final precisaFoto =
-          imagensAusentesNoServidor.contains('cliente_${cliRemoto.id}') ||
-              cliRemoto.foto.trim().isEmpty;
-      if (precisaFoto) {
-        Cliente? cliLocal;
-        for (final cl in lojaLocal.clientesLoja) {
-          if (cl.id == cliRemoto.id ||
-              (cl.cnpj.isNotEmpty && cl.cnpj == cliRemoto.cnpj)) {
-            cliLocal = cl;
-            break;
-          }
+      Cliente? cliLocal;
+      for (final cl in lojaLocal.clientesLoja) {
+        if (cl.id == cliRemoto.id ||
+            (cl.cnpj.isNotEmpty && cl.cnpj == cliRemoto.cnpj)) {
+          cliLocal = cl;
+          break;
         }
-        if (cliLocal != null && cliLocal.foto.trim().isNotEmpty) {
-          final fotoResolvida =
-              ImagemService.resolverCaminhoExistente(cliLocal.foto);
-          if (fotoResolvida != null && File(fotoResolvida).existsSync()) {
-            final fotoServidor = await enviarUpload(fotoResolvida);
-            if (fotoServidor.isNotEmpty && fotoServidor != fotoResolvida) {
-              novosClientesServidor
-                  .add(cliRemoto.copyWith(foto: fotoServidor));
-              houveCuraNoServidor = true;
-              continue;
-            }
+      }
+      var cliBase = cliRemoto;
+      if (cliLocal != null) {
+        final mesclado =
+            ConsolidadorLwwEMidias.mesclarDoisClientes(cliRemoto, cliLocal);
+        if (jsonEncode(mesclado.toJson()) != jsonEncode(cliRemoto.toJson())) {
+          cliBase = mesclado;
+          houveCuraNoServidor = true;
+        }
+      }
+      final precisaFoto =
+          imagensAusentesNoServidor.contains('cliente_${cliBase.id}') ||
+              cliBase.foto.trim().isEmpty;
+      if (precisaFoto && cliLocal != null && cliLocal.foto.trim().isNotEmpty) {
+        final fotoResolvida =
+            ImagemService.resolverCaminhoExistente(cliLocal.foto);
+        if (fotoResolvida != null && File(fotoResolvida).existsSync()) {
+          final fotoServidor = await enviarUpload(fotoResolvida);
+          if (fotoServidor.isNotEmpty && fotoServidor != fotoResolvida) {
+            cliBase = cliBase.copyWith(foto: fotoServidor);
+            houveCuraNoServidor = true;
           }
         }
       }
-      novosClientesServidor.add(cliRemoto);
+      novosClientesServidor.add(cliBase);
     }
     final idsClientes = novosClientesServidor.map((c) => c.id).toSet();
     for (final cLocal in lojaLocal.clientesLoja) {

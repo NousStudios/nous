@@ -135,6 +135,7 @@ class _ComandaNovoPedidoDialogState extends State<ComandaNovoPedidoDialog> {
     required AppTheme theme,
     required ConfiguracoesImpressora? configImpressora,
     required PedidoLoja pedido,
+    required List<String> camposClienteComanda,
     required double? dividaCliente,
   }) {
     return OutlinedButton.icon(
@@ -175,6 +176,7 @@ class _ComandaNovoPedidoDialogState extends State<ComandaNovoPedidoDialog> {
           config: configImpressora,
           pedido: pedido,
           cliente: widget.cliente,
+          camposClienteComanda: camposClienteComanda,
           dividaCliente: dividaCliente,
         );
         if (mounted) {
@@ -230,6 +232,14 @@ class _ComandaNovoPedidoDialogState extends State<ComandaNovoPedidoDialog> {
         final loja = pdv.buscarPorId(widget.lojaId);
         final configImpressora = loja?.configuracoesImpressora;
         final pedido = _pedidoAtual;
+        final camposClienteComanda =
+            configImpressora?.resolverCamposClienteComanda(
+                  camposPedido: pedido.camposClienteComanda,
+                  camposCliente: widget.cliente?.camposClienteComanda,
+                ) ??
+                pedido.camposClienteComanda ??
+                widget.cliente?.camposClienteComanda ??
+                kCamposClienteComandaPadrao;
         final dividaCliente = (loja != null && widget.cliente != null)
             ? PedidoLoja.calcularDividaCliente(
                 loja.pedidosLoja,
@@ -398,9 +408,7 @@ class _ComandaNovoPedidoDialogState extends State<ComandaNovoPedidoDialog> {
                             cliente: widget.cliente,
                             largura: 380,
                             mostrarTitulo: false,
-                            camposClienteComanda:
-                                configImpressora?.camposClienteComanda ??
-                                    kCamposClienteComandaPadrao,
+                            camposClienteComanda: camposClienteComanda,
                             configuracoesImpressora: configImpressora,
                             dividaCliente: dividaCliente,
                           ),
@@ -422,6 +430,7 @@ class _ComandaNovoPedidoDialogState extends State<ComandaNovoPedidoDialog> {
                                     theme: theme,
                                     configImpressora: configImpressora,
                                     pedido: pedido,
+                                    camposClienteComanda: camposClienteComanda,
                                     dividaCliente: dividaCliente,
                                   ),
                                 ),
@@ -441,6 +450,7 @@ class _ComandaNovoPedidoDialogState extends State<ComandaNovoPedidoDialog> {
                                 theme: theme,
                                 configImpressora: configImpressora,
                                 pedido: pedido,
+                                camposClienteComanda: camposClienteComanda,
                                 dividaCliente: dividaCliente,
                               ),
                             ),

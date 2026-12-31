@@ -4,8 +4,10 @@ import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/core/widgets/themed_switch.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/services/lojas_service.dart';
+import 'package:nous/src/features/pdv/services/rede_local/helpers/servidor_auto_start_service.dart';
 import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.dart';
 import 'package:nous/src/features/pdv/services/rede_local/tunel_cloudflare_service.dart';
+import 'package:nous/src/features/pdv/views/dialogs/banners_loja_dialog.dart';
 
 /// Cartão de controle do Túnel Cloudflare em 1 clique dentro do Balcão.
 class TunelCloudflareCard extends StatefulWidget {
@@ -56,9 +58,11 @@ class _TunelCloudflareCardState extends State<TunelCloudflareCard> {
 
   Future<void> _alternarTunel(bool ligar) async {
     if (!ligar) {
+      await ServidorAutoStartService.registrarCloudflare(ativo: false);
       await _tunel.parar();
       return;
     }
+    await ServidorAutoStartService.registrarCloudflare(ativo: true);
     await _tunel.iniciar(
       portaLocal: widget.servidor.porta,
       tokenFixo: _tokenFixo.isNotEmpty ? _tokenFixo : null,
@@ -211,16 +215,20 @@ class _TunelCloudflareCardState extends State<TunelCloudflareCard> {
           widget.lojaAtiva!.nome,
         );
 
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: widget.theme.backgroundColor.withValues(alpha: 0.45),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: widget.theme.borderColor.withValues(alpha: 0.5),
-        ),
-      ),
-      child: ValueListenableBuilder<EstadoTunelCloudflare>(
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: widget.theme.backgroundColor.withValues(alpha: 0.45),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: widget.theme.borderColor.withValues(alpha: 0.5),
+            ),
+          ),
+          child: ValueListenableBuilder<EstadoTunelCloudflare>(
         valueListenable: _tunel.estado,
         builder: (context, estado, _) {
           final ligado = estado == EstadoTunelCloudflare.baixando ||
@@ -433,6 +441,40 @@ class _TunelCloudflareCardState extends State<TunelCloudflareCard> {
           );
         },
       ),
+        ),
+        if (ehLojaValida) ...[
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: () => BannersLojaDialog.mostrar(
+              context,
+              lojaId: widget.lojaAtiva!.id,
+            ),
+            icon: Icon(
+              Icons.campaign_outlined,
+              size: 16,
+              color: widget.theme.textColor,
+            ),
+            label: Text(
+              'Banner',
+              style: widget.theme.getTextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: widget.theme.textColor,
+              ),
+            ),
+            style: OutlinedButton.styleFrom(
+              side: BorderSide(color: widget.theme.borderColor),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 10,
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+          ),
+        ],
+      ],
     );
   }
 }

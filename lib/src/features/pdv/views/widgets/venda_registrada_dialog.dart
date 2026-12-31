@@ -163,7 +163,10 @@ class _VendaConteudoState extends State<_VendaConteudo> {
                   pedido: pedido,
                   largura: _larguraBloco,
                   cliente: cliente,
-                  camposClienteComanda: config.camposClienteComanda,
+                  camposClienteComanda: config.resolverCamposClienteComanda(
+                    camposPedido: pedido.camposClienteComanda,
+                    camposCliente: cliente?.camposClienteComanda,
+                  ),
                   configuracoesImpressora: config,
                   dividaCliente: cliente != null
                       ? (() {

@@ -10,6 +10,10 @@ set(BINARY_NAME "nous")
 # versions of CMake.
 cmake_policy(VERSION 3.14...3.25)
 
+# Silencia o aviso CMP0175 do plugin de terceiros media_kit_libs_windows_video
+# em versões recentes do CMake, preservando o comportamento compatível (POST_BUILD).
+set(CMAKE_POLICY_DEFAULT_CMP0175 OLD)
+
 # Define build configuration option.
 get_property(IS_MULTICONFIG GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
 if(IS_MULTICONFIG)

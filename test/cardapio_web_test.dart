@@ -112,6 +112,10 @@ void main() {
       expect(html, contains('Pesquisar itens no catálogo...'));
       expect(html, contains('nousstudios.com.br'));
       expect(html, contains('Destaques'));
+      expect(html, contains('Repetir pedido'));
+      expect(html, contains('id="cliEmail"'));
+      expect(html, contains('id="boxConfirmarAtualizacaoDados"'));
+      expect(html, contains('id="boxTelefonesSalvos"'));
 
       final reqCatHtml = await client.getUrl(Uri.parse('http://127.0.0.1:$porta/catalogo'));
       final respCatHtml = await reqCatHtml.close();
@@ -173,7 +177,130 @@ void main() {
       expect(lojaAtual.pedidosLoja.first.valor, 50.0);
       expect(lojaAtual.clientesLoja.length, 1);
       expect(lojaAtual.clientesLoja.first.nome, 'João da Silva');
-      expect(lojaAtual.clientesLoja.first.endereco, contains('15000-000'));
+      expect(lojaAtual.clientesLoja.first.endereco, 'Rua das Flores, 100');
+      expect(lojaAtual.clientesLoja.first.descricao, contains('15000-000'));
+
+      // Segundo pedido do mesmo CPF com endereço novo deve acrescentar sem sobrescrever o principal.
+      final req2 = await client.postUrl(Uri.parse('http://127.0.0.1:$porta/api/web/pedido'));
+      req2.headers.contentType = ContentType.json;
+      req2.write(jsonEncode({
+        'cliente': {
+          'nome': 'João da Silva',
+          'cpf': '52998224725',
+          'telefone': '(17) 99999-1234',
+          'tipoEntrega': 'entrega',
+          'endereco': 'Avenida Brasil, 250 (Sala 4)',
+          'enderecoBase': 'Avenida Brasil',
+          'numero': '250',
+          'complemento': 'Sala 4',
+          'cep': '15010-000',
+        },
+        'formaPagamento': 'Pix',
+        'itens': [
+          {
+            'itemId': 'item_marmita',
+            'quantidade': 1,
+            'opcoesIds': <String>[],
+          },
+        ],
+      }));
+      final resp2 = await req2.close();
+      expect(resp2.statusCode, HttpStatus.ok);
+      await resp2.drain();
+
+      final lojaDepois = pdvProvider.buscarPorId(lojaId)!;
+      expect(lojaDepois.clientesLoja.length, 1);
+      final cli = lojaDepois.clientesLoja.first;
+      expect(cli.endereco, 'Rua das Flores, 100');
+      expect(cli.enderecosAdicionais.length, 1);
+      expect(cli.enderecosAdicionais.first.endereco, 'Avenida Brasil');
+      expect(cli.enderecosAdicionais.first.numero, '250');
+
+      final reqBusca = await client.postUrl(Uri.parse('http://127.0.0.1:$porta/api/web/cliente-por-cpf'));
+      reqBusca.headers.contentType = ContentType.json;
+      reqBusca.write(jsonEncode({'cpf': '529.982.247-25'}));
+      final respBusca = await reqBusca.close();
+      expect(respBusca.statusCode, HttpStatus.ok);
+      final buscaBody = jsonDecode(await utf8.decodeStream(respBusca)) as Map<String, dynamic>;
+      expect(buscaBody['encontrado'], isTrue);
+      expect((buscaBody['enderecos'] as List<dynamic>).length, 2);
+      expect(lojaDepois.pedidosLoja.first.enderecoEntrega, contains('Avenida Brasil'));
+
+      // Terceiro pedido com nome/telefone diferentes SEM confirmação:
+      // preserva dados principais e adiciona o novo telefone e e-mail como extras.
+      final req3 = await client.postUrl(Uri.parse('http://127.0.0.1:$porta/api/web/pedido'));
+      req3.headers.contentType = ContentType.json;
+      req3.write(jsonEncode({
+        'cliente': {
+          'nome': 'Outro Nome Sem Confirmar',
+          'cpf': '52998224725',
+          'telefone': '(17) 97777-4321',
+          'email': 'extra@joao.com',
+          'tipoEntrega': 'retirada',
+        },
+        'formaPagamento': 'Pix',
+        'itens': [
+          {
+            'itemId': 'item_marmita',
+            'quantidade': 1,
+            'opcoesIds': <String>[],
+          },
+        ],
+      }));
+      final resp3 = await req3.close();
+      expect(resp3.statusCode, HttpStatus.ok);
+      await resp3.drain();
+
+      final cliProtegido = pdvProvider.buscarPorId(lojaId)!.clientesLoja.first;
+      expect(cliProtegido.nome, 'João da Silva');
+      expect(cliProtegido.telefone, '(17) 99999-1234');
+      expect(cliProtegido.telefonesAdicionais, contains('(17) 97777-4321'));
+      expect(cliProtegido.todosEmails, contains('extra@joao.com'));
+
+      // Endpoint /api/web/ultimo-pedido exige os 4 últimos dígitos do telefone.
+      final reqUltNegado = await client.postUrl(Uri.parse('http://127.0.0.1:$porta/api/web/ultimo-pedido'));
+      reqUltNegado.headers.contentType = ContentType.json;
+      reqUltNegado.write(jsonEncode({'cpf': '52998224725', 'ultimos4Digitos': '0000'}));
+      final respUltNegado = await reqUltNegado.close();
+      expect(respUltNegado.statusCode, HttpStatus.forbidden);
+      await respUltNegado.drain();
+
+      final reqUltOk = await client.postUrl(Uri.parse('http://127.0.0.1:$porta/api/web/ultimo-pedido'));
+      reqUltOk.headers.contentType = ContentType.json;
+      reqUltOk.write(jsonEncode({'cpf': '52998224725', 'ultimos4Digitos': '1234'}));
+      final respUltOk = await reqUltOk.close();
+      expect(respUltOk.statusCode, HttpStatus.ok);
+      final ultBody = jsonDecode(await utf8.decodeStream(respUltOk)) as Map<String, dynamic>;
+      expect(ultBody['encontrado'], isTrue);
+      expect(ultBody['pedido'], isNotNull);
+
+      // Com confirmação dos 4 dígitos, permite atualizar nome e telefone principais.
+      final req4 = await client.postUrl(Uri.parse('http://127.0.0.1:$porta/api/web/pedido'));
+      req4.headers.contentType = ContentType.json;
+      req4.write(jsonEncode({
+        'cliente': {
+          'nome': 'João Silva Atualizado',
+          'cpf': '52998224725',
+          'telefone': '(17) 96666-9999',
+          'atualizarDadosPrincipais': true,
+          'confirmacaoUltimosDigitos': '1234',
+          'tipoEntrega': 'retirada',
+        },
+        'formaPagamento': 'Pix',
+        'itens': [
+          {
+            'itemId': 'item_marmita',
+            'quantidade': 1,
+            'opcoesIds': <String>[],
+          },
+        ],
+      }));
+      final resp4 = await req4.close();
+      expect(resp4.statusCode, HttpStatus.ok);
+      await resp4.drain();
+      final cliAtualizado = pdvProvider.buscarPorId(lojaId)!.clientesLoja.first;
+      expect(cliAtualizado.nome, 'João Silva Atualizado');
+      expect(cliAtualizado.telefone, '(17) 96666-9999');
     } finally {
       client.close(force: true);
     }

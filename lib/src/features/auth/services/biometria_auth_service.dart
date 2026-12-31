@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -6,13 +7,13 @@ import 'package:local_auth/local_auth.dart';
 import 'package:local_auth_android/local_auth_android.dart';
 import 'package:provider/provider.dart';
 import 'package:nous/src/core/services/preferencias_soberanas_service.dart';
-import 'package:nous/src/core/theme/theme_controller.dart';
+import 'package:nous/src/core/widgets/floating_bottom_nav_bar.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
 import 'package:nous/src/features/auth/services/biometrias_dispositivo_service.dart';
 import 'package:nous/src/features/auth/views/contas_usuario_view.dart';
 import 'package:nous/src/features/notificacoes/providers/notificacoes_provider.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
-import 'package:nous/src/features/pdv/views/widgets/sincronizacao_rede_dialog.dart';
+import 'package:nous/src/features/pdv/services/rede_local/cliente_rede_local.dart';
 
 /// Serviço de autenticação biométrica para celulares (Android/iOS).
 /// Associa a biometria utilizada no aparelho a um CPF no `PreferenciasSoberanasService`
@@ -187,13 +188,6 @@ class BiometriaAuthService {
     );
     if (!autenticado || !context.mounted) return false;
 
-    await SincronizacaoRedeDialog.mostrar(
-      context,
-      theme: ThemeController.currentTheme.value,
-      modoLogin: true,
-    );
-    if (!context.mounted) return false;
-
     final authProvider = context.read<AuthProvider>();
     final notificacoesProvider = context.read<NotificacoesProvider>();
     final pdvProvider = context.read<PdvProvider>();
@@ -207,6 +201,35 @@ class BiometriaAuthService {
     await pdvProvider.entrarComCpf(cpfVinculado);
 
     if (!context.mounted) return false;
+
+    // Sincronização automática em segundo plano sem bloquear a navegação:
+    // - Se já conectado anteriormente ao servidor desta rede, sincroniza em silêncio.
+    // - Se descobrir um servidor aberto novo na rede Wi-Fi, abre a tela de sincronização.
+    unawaited(
+      ClienteRedeLocal().tentarAutoConectarSeDisponivel(
+        pdvProvider,
+        authProvider,
+      ),
+    );
+
+    // Atalho direto para usuários com apenas um e-mail já verificado:
+    // pula a seleção de e-mail e abre diretamente a última tela utilizada.
+    final conta = authProvider.contaAtual;
+    if (conta != null &&
+        conta.emails.length == 1 &&
+        conta.emailEstaVerificado(conta.emails.first)) {
+      authProvider.definirEmailAtivo(conta.emails.first);
+      unawaited(ClienteRedeLocal().verificarAtualizacaoLocal());
+      final telaInicial =
+          await FloatingBottomNavBar.obterTelaInicialPorCpf(cpfVinculado);
+      if (!context.mounted) return false;
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (_) => telaInicial),
+        (route) => false,
+      );
+      return true;
+    }
 
     Navigator.pushAndRemoveUntil(
       context,

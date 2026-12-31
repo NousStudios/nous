@@ -1,5 +1,6 @@
 import 'package:nous/src/features/delivery/models/configuracao_motorista.dart';
 import 'package:nous/src/features/delivery/models/veiculo_motorista.dart';
+import 'package:nous/src/features/pdv/models/cliente.dart';
 
 /// Helpers puros de mesclagem LWW de campos de [UsuarioNous].
 class UsuarioNousMesclagemHelper {
@@ -49,6 +50,132 @@ class UsuarioNousMesclagemHelper {
       if (dtL.isAfter(dtO)) return local;
     }
     return usarOutro ? outro : local;
+  }
+
+  static String normalizarTelefone(String tel) =>
+      tel.replaceAll(RegExp(r'\D'), '');
+
+  static bool mesmoTelefone(String a, String b) {
+    final dA = normalizarTelefone(a);
+    final dB = normalizarTelefone(b);
+    if (dA.isEmpty || dB.isEmpty) return false;
+    if (dA == dB) return true;
+    final minLen = dA.length < dB.length ? dA.length : dB.length;
+    if (minLen >= 10) {
+      return dA.substring(dA.length - 10) == dB.substring(dB.length - 10);
+    }
+    return false;
+  }
+
+  static List<String> consolidarTelefones(
+    String principal,
+    List<String> adicionais,
+  ) {
+    final lista = <String>[];
+    void addSeNovo(String valor) {
+      final limpo = valor.trim();
+      if (limpo.isEmpty) return;
+      if (lista.any((existente) => mesmoTelefone(existente, limpo))) return;
+      lista.add(limpo);
+    }
+
+    addSeNovo(principal);
+    for (final t in adicionais) {
+      addSeNovo(t);
+    }
+    return lista;
+  }
+
+  static List<EnderecoCliente> consolidarEnderecos({
+    required String cepResidencial,
+    required String enderecoResidencial,
+    required String numeroResidencial,
+    required List<EnderecoCliente> adicionais,
+  }) {
+    final lista = <EnderecoCliente>[];
+    final chaves = <String>{};
+    final endLimpo = enderecoResidencial.trim();
+    if (endLimpo.isNotEmpty) {
+      final principal = EnderecoCliente(
+        id: 'residencial',
+        cep: cepResidencial.trim(),
+        endereco: endLimpo,
+        numero: numeroResidencial.trim(),
+        rotulo: 'Residencial',
+        principal: true,
+      );
+      chaves.add(principal.chaveNormalizada);
+      lista.add(principal);
+    }
+    for (final e in adicionais) {
+      if (e.vazio) continue;
+      if (chaves.add(e.chaveNormalizada)) {
+        lista.add(e);
+      }
+    }
+    return lista;
+  }
+
+  static List<String> mesclarTelefonesAdicionais(
+    String telLocal,
+    List<String> adicLocal,
+    String telOutro,
+    List<String> adicOutro,
+    bool usarOutro,
+  ) {
+    final principalFinal = usarOutro
+        ? (telOutro.trim().isNotEmpty ? telOutro.trim() : telLocal.trim())
+        : (telLocal.trim().isNotEmpty ? telLocal.trim() : telOutro.trim());
+    final ordem = usarOutro
+        ? [...adicOutro, ...adicLocal, if (telLocal.trim().isNotEmpty) telLocal]
+        : [...adicLocal, ...adicOutro, if (telOutro.trim().isNotEmpty) telOutro];
+    final resultado = <String>[];
+    for (final t in ordem) {
+      final limpo = t.trim();
+      if (limpo.isEmpty) continue;
+      if (principalFinal.isNotEmpty && mesmoTelefone(principalFinal, limpo)) {
+        continue;
+      }
+      if (resultado.any((x) => mesmoTelefone(x, limpo))) continue;
+      resultado.add(limpo);
+    }
+    return resultado;
+  }
+
+  static List<EnderecoCliente> mesclarEnderecos(
+    List<EnderecoCliente> locais,
+    List<EnderecoCliente> outros,
+    bool usarOutro,
+  ) {
+    final resultado = <EnderecoCliente>[];
+    final chaves = <String>{};
+    final ordem = usarOutro ? [...outros, ...locais] : [...locais, ...outros];
+    for (final e in ordem) {
+      if (e.vazio) continue;
+      if (chaves.add(e.chaveNormalizada)) {
+        resultado.add(e);
+      }
+    }
+    return resultado;
+  }
+
+  static List<String> mesclarEmails(
+    List<String> locais,
+    List<String> outros,
+    bool usarOutro,
+  ) {
+    if (usarOutro && outros.isNotEmpty) {
+      return outros;
+    }
+    final resultado = <String>[];
+    final vistos = <String>{};
+    for (final e in [...locais, ...outros]) {
+      final limpo = e.trim();
+      final chave = limpo.toLowerCase();
+      if (chave.isEmpty || !vistos.add(chave)) continue;
+      resultado.add(limpo);
+    }
+    return resultado;
   }
 
   static List<VeiculoMotorista> mesclarVeiculos(

@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/core/utils/texto_utils.dart';
 import 'package:nous/src/features/pdv/models/categoria_loja.dart';
+import 'package:nous/src/features/pdv/models/cliente.dart';
 import 'package:nous/src/features/pdv/models/item_loja.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/services/helpers/item_comanda_montagem_helper.dart';
 import 'package:nous/src/features/pdv/services/pedido_edicao_helper.dart';
 import 'package:nous/src/features/pdv/views/dialogs/dialog_comentario_comanda.dart';
+import 'package:nous/src/features/pdv/views/widgets/nova_venda/campos_cliente_comanda_checkbox_widget.dart';
 import 'package:nous/src/features/pdv/views/widgets/programar_pedido/bloco_selecao_item_programado_widget.dart';
 
 /// Diálogo modular para editar itens e observação de um pedido em aberto
@@ -62,6 +64,9 @@ class _EditarItensObservacaoPedidoDialogState
   int _quantidadeItem = 1;
   final Map<String, int> _acompanhamentosQuantidades = {};
   final _obsItemController = TextEditingController();
+  Cliente? _clienteDoPedido;
+  late List<String> _camposClienteComanda;
+  bool _personalizouCamposCliente = false;
 
   AppTheme get theme => widget.theme;
 
@@ -71,6 +76,42 @@ class _EditarItensObservacaoPedidoDialogState
     _itens = List<ItemVendido>.from(widget.pedido.itens);
     _obsController = TextEditingController(text: widget.pedido.comentario);
     _usarSelecaoPorCategoria = widget.loja.categoriasLoja.isNotEmpty;
+    _clienteDoPedido = widget.loja.clientesLoja
+        .where((c) =>
+            (widget.pedido.clienteId != null &&
+                widget.pedido.clienteId!.isNotEmpty &&
+                c.id == widget.pedido.clienteId) ||
+            (widget.pedido.clienteNome.trim().isNotEmpty &&
+                c.nome.trim().toLowerCase() ==
+                    widget.pedido.clienteNome.trim().toLowerCase()))
+        .firstOrNull;
+    _personalizouCamposCliente = widget.pedido.camposClienteComanda != null;
+    _camposClienteComanda = widget.loja.configuracoesImpressora
+        .resolverCamposClienteComanda(
+      camposPedido: widget.pedido.camposClienteComanda,
+      camposCliente: _clienteDoPedido?.camposClienteComanda,
+    );
+  }
+
+  void _alternarCampoCliente(String chave) {
+    setState(() {
+      _personalizouCamposCliente = true;
+      if (_camposClienteComanda.contains(chave)) {
+        _camposClienteComanda.remove(chave);
+      } else {
+        _camposClienteComanda.add(chave);
+      }
+    });
+  }
+
+  void _restaurarPadraoCamposCliente() {
+    setState(() {
+      _personalizouCamposCliente = false;
+      _camposClienteComanda = widget.loja.configuracoesImpressora
+          .resolverCamposClienteComanda(
+        camposCliente: _clienteDoPedido?.camposClienteComanda,
+      );
+    });
   }
 
   @override
@@ -262,12 +303,17 @@ class _EditarItensObservacaoPedidoDialogState
     }
 
     final obs = _obsController.text.trim();
-    final atualizado = PedidoEdicaoHelper.aplicarEdicaoItens(
+    final editadoBase = PedidoEdicaoHelper.aplicarEdicaoItens(
       pedidoOriginal: widget.pedido,
       itensAtualizados: _itens,
       novoTotal: _totalCalculado,
       observacao: obs,
     );
+    final atualizado = _personalizouCamposCliente
+        ? editadoBase.copyWith(
+            camposClienteComanda: List.of(_camposClienteComanda),
+          )
+        : editadoBase.copyWith(limparCamposClienteComanda: true);
     Navigator.of(context).pop(atualizado);
   }
 
@@ -697,6 +743,36 @@ class _EditarItensObservacaoPedidoDialogState
                           ),
                         ),
                       ),
+                      if (_clienteDoPedido != null) ...[
+                        const SizedBox(height: 12),
+                        CamposClienteComandaCheckboxWidget(
+                          theme: theme,
+                          cliente: _clienteDoPedido,
+                          camposSelecionados: _camposClienteComanda,
+                          onAlternarCampo: _alternarCampoCliente,
+                        ),
+                        if (_personalizouCamposCliente)
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton(
+                              style: TextButton.styleFrom(
+                                visualDensity: VisualDensity.compact,
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 8),
+                              ),
+                              onPressed: _restaurarPadraoCamposCliente,
+                              child: Text(
+                                _clienteDoPedido?.camposClienteComanda != null
+                                    ? 'Voltar ao padrão do cliente'
+                                    : 'Voltar ao padrão da loja',
+                                style: theme.getTextStyle(
+                                  fontSize: 11,
+                                  color: theme.secondaryTextColor,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
                     ],
                   ),
                 ),

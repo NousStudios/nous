@@ -240,6 +240,7 @@ class CardapioWebJsPedidoSnippet {
         if (salvo.nome) document.getElementById('cliNome').value = salvo.nome;
         if (salvo.cpf) document.getElementById('cliCpf').value = formatarCpf(salvo.cpf);
         if (salvo.telefone) document.getElementById('cliTelefone').value = salvo.telefone;
+        if (salvo.email && document.getElementById('cliEmail')) document.getElementById('cliEmail').value = salvo.email;
         if (salvo.endereco) document.getElementById('cliEndereco').value = salvo.endereco;
         if (salvo.numero) document.getElementById('cliNumero').value = salvo.numero;
         if (salvo.complemento) document.getElementById('cliComplemento').value = salvo.complemento;
@@ -247,6 +248,7 @@ class CardapioWebJsPedidoSnippet {
         if (salvo.tipoEntrega) document.getElementById('cliTipoEntrega').value = salvo.tipoEntrega;
         atualizarBotaoPerfil(salvo.nome || '');
         alternarCamposEntrega();
+        if (salvo.cpf) agendarBuscaClientePorCpf();
         atualizarFreteWeb();
       } catch (_) {}
     }
@@ -331,6 +333,12 @@ class CardapioWebJsPedidoSnippet {
       const nome = document.getElementById('cliNome').value.trim();
       const cpf = document.getElementById('cliCpf').value.trim();
       const telefone = document.getElementById('cliTelefone').value.trim();
+      const email = (document.getElementById('cliEmail')?.value || '').trim();
+      const atualizarDadosPrincipais = !!(document.getElementById('chkAtualizarDadosPrincipais')?.checked);
+      const confirmacaoUltimosDigitos = (document.getElementById('cliConfirmacaoUlt4')?.value || '').trim();
+      const enderecoSelecionadoId = (enderecoSalvoIdx >= 0 && enderecosSalvosWeb[enderecoSalvoIdx])
+        ? (enderecosSalvosWeb[enderecoSalvoIdx].id || '')
+        : '';
       const tipoEntrega = document.getElementById('cliTipoEntrega').value;
       const enderecoBase = document.getElementById('cliEndereco').value.trim();
       const numero = document.getElementById('cliNumero').value.trim();
@@ -349,7 +357,7 @@ class CardapioWebJsPedidoSnippet {
 
       const err = document.getElementById('modalClienteErro');
       if (!nome) { err.textContent = 'Informe seu nome.'; return; }
-      if (!validarCpfJs(cpf)) { err.textContent = 'Informe um CPF válido.'; return; }
+      if (!validarCpfOuCnpjJs(cpf)) { err.textContent = 'Informe um CPF ou CNPJ válido.'; return; }
       if (telefone.replace(/\D/g, '').length < 8) { err.textContent = 'Informe um telefone válido.'; return; }
       if (tipoEntrega === 'entrega' && !enderecoBase) { err.textContent = 'Informe o endereço de entrega.'; return; }
       if (tipoEntrega === 'entrega' && !numero) { err.textContent = 'Informe o número do local.'; return; }
@@ -367,7 +375,7 @@ class CardapioWebJsPedidoSnippet {
       }
 
       try {
-        localStorage.setItem('nous_web_cliente', JSON.stringify({ nome, cpf, telefone, endereco: enderecoBase, numero, complemento, cep, tipoEntrega }));
+        localStorage.setItem('nous_web_cliente', JSON.stringify({ nome, cpf, telefone, email, endereco: enderecoBase, numero, complemento, cep, tipoEntrega }));
         atualizarBotaoPerfil(nome);
         renderizarComanda();
       } catch (_) {}
@@ -389,7 +397,14 @@ class CardapioWebJsPedidoSnippet {
               nome,
               cpf,
               telefone,
+              email,
+              atualizarDadosPrincipais,
+              confirmacaoUltimosDigitos,
+              enderecoSelecionadoId,
               endereco,
+              enderecoBase,
+              numero,
+              complemento,
               cep,
               tipoEntrega,
               latitude: coordsCliente.lat,
@@ -414,8 +429,10 @@ class CardapioWebJsPedidoSnippet {
           return;
         }
         fecharModalCliente();
+        ultimoCpfConsultado = '';
         ultimoPedidoEnviado = { pedidoId: data.pedidoId, token: data.token, numero: data.numero, comanda: data.comanda || '' };
         salvarPedidoNoHistorico(data.pedidoId, data.token, data.numero);
+        if (typeof verificarUltimoPedidoBannerWeb === 'function') verificarUltimoPedidoBannerWeb();
         document.getElementById('confirmadoTexto').textContent =
           `Pedido #${String(data.numero).padStart(4, '0')} recebido pelo balcão!`;
         const confComanda = document.getElementById('confirmadoComanda');
@@ -480,7 +497,11 @@ class CardapioWebJsPedidoSnippet {
       agendarBuscaClientePorCpf();
       agendarCalculoFrete();
     });
-    document.getElementById('cliTelefone').addEventListener('input', agendarCalculoFrete);
+    document.getElementById('cliNome').addEventListener('input', verificarAlteracaoDadosPrincipais);
+    document.getElementById('cliTelefone').addEventListener('input', () => {
+      verificarAlteracaoDadosPrincipais();
+      agendarCalculoFrete();
+    });
     document.getElementById('cliEndereco').addEventListener('input', agendarCalculoFrete);
     document.getElementById('cliNumero').addEventListener('input', agendarCalculoFrete);
     document.getElementById('cliCep').addEventListener('input', agendarCalculoFrete);
@@ -490,5 +511,6 @@ class CardapioWebJsPedidoSnippet {
       chatInp.addEventListener('keydown', (e) => { if (e.key === 'Enter') enviarMensagemChatWeb(); });
     }
     carregarCatalogo();
+    if (typeof verificarUltimoPedidoBannerWeb === 'function') verificarUltimoPedidoBannerWeb();
 ''';
 }

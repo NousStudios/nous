@@ -40,6 +40,7 @@ class ExportadorPdfComanda {
       cliente,
       camposClienteComanda,
       dividaCliente: dividaCliente,
+      enderecoEntrega: pedido.enderecoEntrega,
     );
     final pagamentos = pedido.todosPagamentos;
 

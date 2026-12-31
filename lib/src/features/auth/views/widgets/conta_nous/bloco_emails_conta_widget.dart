@@ -25,6 +25,18 @@ class BlocoEmailsContaWidget extends StatelessWidget {
   }
 
   Future<void> _removerEmail(BuildContext context, String email) async {
+    final auth = context.read<AuthProvider>();
+    if ((auth.contaAtual?.emails.length ?? 0) <= 1) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text(
+            'É obrigatório manter pelo menos 1 e-mail associado ao CPF.',
+          ),
+          backgroundColor: theme.dangerColor,
+        ),
+      );
+      return;
+    }
     final confirmar = await showDialog<bool>(
       context: context,
       builder: (dialogContext) {
@@ -70,7 +82,15 @@ class BlocoEmailsContaWidget extends StatelessWidget {
     );
 
     if (confirmar == true && context.mounted) {
-      await context.read<AuthProvider>().removerEmail(email);
+      final erro = await auth.removerEmail(email, exigirMinimoUm: true);
+      if (erro != null && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(erro),
+            backgroundColor: theme.dangerColor,
+          ),
+        );
+      }
     }
   }
 

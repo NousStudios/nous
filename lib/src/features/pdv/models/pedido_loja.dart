@@ -308,6 +308,10 @@ class PedidoLoja {
   final String enderecoEntrega;
   final String corridaFreteId;
   final String entregadorNome;
+
+  /// Campos de dados do cliente escolhidos especificamente para esta comanda.
+  /// `null` indica herança da ficha do cliente (se configurada) ou da loja.
+  final List<String>? camposClienteComanda;
   final DateTime? atualizadaEm;
   final bool excluido;
 
@@ -351,6 +355,7 @@ class PedidoLoja {
     this.enderecoEntrega = '',
     this.corridaFreteId = '',
     this.entregadorNome = '',
+    this.camposClienteComanda,
     this.atualizadaEm,
     this.excluido = false,
   });
@@ -558,6 +563,8 @@ class PedidoLoja {
     String? enderecoEntrega,
     String? corridaFreteId,
     String? entregadorNome,
+    List<String>? camposClienteComanda,
+    bool limparCamposClienteComanda = false,
     DateTime? atualizadaEm,
     bool? excluido,
   }) {
@@ -609,6 +616,9 @@ class PedidoLoja {
       enderecoEntrega: enderecoEntrega ?? this.enderecoEntrega,
       corridaFreteId: corridaFreteId ?? this.corridaFreteId,
       entregadorNome: entregadorNome ?? this.entregadorNome,
+      camposClienteComanda: limparCamposClienteComanda
+          ? null
+          : (camposClienteComanda ?? this.camposClienteComanda),
       atualizadaEm: atualizadaEm ?? this.atualizadaEm,
       excluido: excluido ?? this.excluido,
     );
@@ -656,6 +666,8 @@ class PedidoLoja {
       'enderecoEntrega': enderecoEntrega,
       'corridaFreteId': corridaFreteId,
       'entregadorNome': entregadorNome,
+      if (camposClienteComanda != null)
+        'camposClienteComanda': camposClienteComanda,
       if (atualizadaEm != null)
         'atualizadaEm': atualizadaEm!.toIso8601String(),
       'excluido': excluido,
@@ -740,6 +752,9 @@ class PedidoLoja {
       enderecoEntrega: json['enderecoEntrega'] as String? ?? '',
       corridaFreteId: json['corridaFreteId'] as String? ?? '',
       entregadorNome: json['entregadorNome'] as String? ?? '',
+      camposClienteComanda: (json['camposClienteComanda'] as List<dynamic>?)
+          ?.map((e) => e as String)
+          .toList(),
       atualizadaEm:
           atualizadaEmStr == null ? null : DateTime.tryParse(atualizadaEmStr),
       excluido: json['excluido'] as bool? ?? false,

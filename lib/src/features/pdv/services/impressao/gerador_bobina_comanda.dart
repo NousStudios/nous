@@ -193,6 +193,7 @@ class GeradorBobinaComanda {
       cliente,
       camposClienteComanda,
       dividaCliente: dividaCliente,
+      enderecoEntrega: pedido.enderecoEntrega,
     );
     final subtotal = pedido.itens.fold<double>(0.0, (s, i) => s + i.subtotal);
     final pagamentos = pedido.todosPagamentos;

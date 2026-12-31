@@ -180,9 +180,11 @@ class _VendaConcluidaConteudoState extends State<_VendaConcluidaConteudo> {
         configCampos.length == kCamposClienteComanda.length &&
         kCamposClienteComanda.every((ch) => configCampos.contains(ch));
 
-    _camposClienteComanda = ehPadraoAntigoCompleto
-        ? List.of(kCamposClienteComandaPadrao)
-        : List.of(configCampos);
+    _camposClienteComanda = widget.pedido.camposClienteComanda != null
+        ? List.of(widget.pedido.camposClienteComanda!)
+        : (ehPadraoAntigoCompleto
+            ? List.of(kCamposClienteComandaPadrao)
+            : List.of(configCampos));
 
     if (config.imprimirAutomaticoAoConcluir) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -478,10 +480,10 @@ class _VendaConcluidaConteudoState extends State<_VendaConcluidaConteudo> {
                       ),
                       onPressed: () async {
                         final cli = widget.cliente;
-                        final destino = cli != null && cli.endereco.isNotEmpty
-                            ? '${cli.endereco}${cli.numero.isNotEmpty ? ', ${cli.numero}' : ''}'
-                            : (pedido.enderecoEntrega.isNotEmpty
-                                ? pedido.enderecoEntrega
+                        final destino = pedido.enderecoEntrega.trim().isNotEmpty
+                            ? pedido.enderecoEntrega.trim()
+                            : (cli != null && cli.endereco.isNotEmpty
+                                ? '${cli.endereco}${cli.numero.isNotEmpty ? ', ${cli.numero}' : ''}'
                                 : 'Endereço de ${pedido.clienteNome}');
                         final criada = await DialogSolicitarMotoristaMapa.mostrar(
                           context,

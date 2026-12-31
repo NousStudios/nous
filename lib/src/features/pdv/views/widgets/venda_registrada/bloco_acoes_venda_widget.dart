@@ -88,10 +88,15 @@ class _BlocoAcoesVendaWidgetState extends State<BlocoAcoesVendaWidget> {
               pedidoAtual: widget.pedido,
             )
           : null;
+      final camposResolvidos = config.resolverCamposClienteComanda(
+        camposPedido: widget.pedido.camposClienteComanda,
+        camposCliente: cliente?.camposClienteComanda,
+      );
       await ImpressaoService.imprimirComanda(
         config: config,
         pedido: widget.pedido,
         cliente: cliente,
+        camposClienteComanda: camposResolvidos,
         dividaCliente: dividaCliente,
       );
       if (!mounted) return;
@@ -126,11 +131,15 @@ class _BlocoAcoesVendaWidgetState extends State<BlocoAcoesVendaWidget> {
             )
           : null;
 
+      final camposResolvidos = config.resolverCamposClienteComanda(
+        camposPedido: widget.pedido.camposClienteComanda,
+        camposCliente: cliente?.camposClienteComanda,
+      );
       final imagemGerada = await ComandaImagemService.gerarImagemComanda(
         context: context,
         theme: theme,
         pedido: widget.pedido,
-        config: config,
+        config: config.copyWith(camposClienteComanda: camposResolvidos),
         cliente: cliente,
         dividaCliente: dividaCliente,
       );
@@ -198,7 +207,10 @@ class _BlocoAcoesVendaWidgetState extends State<BlocoAcoesVendaWidget> {
         pedido: widget.pedido,
         rodape: config.rodape,
         cliente: cliente,
-        camposClienteComanda: config.camposClienteComanda,
+        camposClienteComanda: config.resolverCamposClienteComanda(
+          camposPedido: widget.pedido.camposClienteComanda,
+          camposCliente: cliente?.camposClienteComanda,
+        ),
         dividaCliente: dividaCliente,
       );
       if (!mounted) return;

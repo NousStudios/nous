@@ -80,6 +80,7 @@ class BlocoPedidosGestaoWidget extends StatefulWidget {
 
 class _BlocoPedidosGestaoWidgetState extends State<BlocoPedidosGestaoWidget> {
   final TextEditingController _buscaPedidosController = TextEditingController();
+  bool _filtrarApenasAntigosAceitos = false;
   final List<PedidoLoja> _pedidosExtrasBanco = [];
   Timer? _debounceBuscaBanco;
 
@@ -479,6 +480,9 @@ class _BlocoPedidosGestaoWidgetState extends State<BlocoPedidosGestaoWidget> {
       if (statusDaAba == StatusPedido.novo) {
         return mesmoDia(pedido.dataHora, agora);
       }
+      if (statusDaAba == StatusPedido.aceito && _filtrarApenasAntigosAceitos) {
+        return !mesmoDia(pedido.dataHora, agora);
+      }
       if ((statusDaAba == StatusPedido.concluido ||
               statusDaAba == StatusPedido.cancelado) &&
           !aplicarBusca) {
@@ -549,9 +553,19 @@ class _BlocoPedidosGestaoWidgetState extends State<BlocoPedidosGestaoWidget> {
     );
   }
 
+  bool _mesmoDia(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
+
   @override
   Widget build(BuildContext context) {
     const exibirBusca = true;
+    final agora = DateTime.now();
+    final qtdAntigosAceitos = _todosPedidosCombinados()
+        .where((p) =>
+            !p.excluido &&
+            p.status == StatusPedido.aceito &&
+            !_mesmoDia(p.dataHora, agora))
+        .length;
 
     return Container(
       width: double.infinity,
@@ -618,6 +632,60 @@ class _BlocoPedidosGestaoWidgetState extends State<BlocoPedidosGestaoWidget> {
                         )
                       : null,
                   border: InputBorder.none,
+                ),
+              ),
+            ),
+          ],
+          if (qtdAntigosAceitos > 0) ...[
+            const SizedBox(height: 10),
+            InkWell(
+              borderRadius: BorderRadius.circular(10),
+              onTap: () {
+                setState(() {
+                  if (widget.abaPedidos == AbaPedidos.aceitos &&
+                      _filtrarApenasAntigosAceitos) {
+                    _filtrarApenasAntigosAceitos = false;
+                  } else {
+                    _filtrarApenasAntigosAceitos = true;
+                    if (widget.abaPedidos != AbaPedidos.aceitos) {
+                      widget.aoTrocarAbaPedidos(AbaPedidos.aceitos);
+                    }
+                  }
+                });
+              },
+              child: Container(
+                width: double.infinity,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                decoration: BoxDecoration(
+                  color: theme.backgroundColor.withValues(alpha: 0.45),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: _filtrarApenasAntigosAceitos
+                        ? theme.textColor
+                        : theme.dangerColor.withValues(alpha: 0.6),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.schedule_outlined,
+                      size: 16,
+                      color: theme.dangerColor,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        '$qtdAntigosAceitos ${qtdAntigosAceitos == 1 ? "pedido em aberto" : "pedidos em aberto"} de dias anteriores'
+                        '${_filtrarApenasAntigosAceitos ? " (filtrando — tocar para limpar)" : " — tocar para revisar"}',
+                        style: theme.getTextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: theme.textColor,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),

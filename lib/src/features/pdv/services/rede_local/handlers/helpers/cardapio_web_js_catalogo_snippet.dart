@@ -13,16 +13,26 @@ class CardapioWebJsCatalogoSnippet {
     let timerFrete = null;
     let timerBuscaCpf = null;
     let ultimoCpfConsultado = '';
+    let enderecosSalvosWeb = [];
+    let enderecoSalvoIdx = -1;
+    let telefonesSalvosWeb = [];
+    let nomePrincipalSalvoWeb = '';
+    let telPrincipalSalvoWeb = '';
+    let ultimoPedidoBannerCache = null;
 
     const brl = (v) => 'R$ ' + Number(v || 0).toFixed(2).replace('.', ',');
     const somenteDigitos = (s) => String(s || '').replace(/\D/g, '');
 
     function formatarCpf(v) {
-      const d = somenteDigitos(v).slice(0, 11);
-      if (d.length <= 3) return d;
-      if (d.length <= 6) return d.slice(0, 3) + '.' + d.slice(3);
-      if (d.length <= 9) return d.slice(0, 3) + '.' + d.slice(3, 6) + '.' + d.slice(6);
-      return d.slice(0, 3) + '.' + d.slice(3, 6) + '.' + d.slice(6, 9) + '-' + d.slice(9);
+      const d = somenteDigitos(v).slice(0, 14);
+      if (d.length <= 11) {
+        if (d.length <= 3) return d;
+        if (d.length <= 6) return d.slice(0, 3) + '.' + d.slice(3);
+        if (d.length <= 9) return d.slice(0, 3) + '.' + d.slice(3, 6) + '.' + d.slice(6);
+        return d.slice(0, 3) + '.' + d.slice(3, 6) + '.' + d.slice(6, 9) + '-' + d.slice(9);
+      }
+      if (d.length <= 12) return d.slice(0, 2) + '.' + d.slice(2, 5) + '.' + d.slice(5, 8) + '/' + d.slice(8);
+      return d.slice(0, 2) + '.' + d.slice(2, 5) + '.' + d.slice(5, 8) + '/' + d.slice(8, 12) + '-' + d.slice(12);
     }
 
     function validarCpfJs(v) {
@@ -37,11 +47,162 @@ class CardapioWebJsCatalogoSnippet {
       return calc(10) === Number(cpf[9]) && calc(11) === Number(cpf[10]);
     }
 
+    function validarCnpjJs(v) {
+      const cnpj = somenteDigitos(v);
+      if (cnpj.length !== 14 || /^(\d)\1{13}$/.test(cnpj)) return false;
+      const calc = (pesos) => {
+        let soma = 0;
+        for (let i = 0; i < pesos.length; i++) soma += Number(cnpj[i]) * pesos[i];
+        const r = soma % 11;
+        return r < 2 ? 0 : 11 - r;
+      };
+      const d1 = calc([5,4,3,2,9,8,7,6,5,4,3,2]);
+      const d2 = calc([6,5,4,3,2,9,8,7,6,5,4,3,2]);
+      return d1 === Number(cnpj[12]) && d2 === Number(cnpj[13]);
+    }
+
+    function validarCpfOuCnpjJs(v) {
+      const d = somenteDigitos(v);
+      if (d.length === 11) return validarCpfJs(d);
+      if (d.length === 14) return validarCnpjJs(d);
+      return false;
+    }
+
+    function formatarEnderecoResumo(end) {
+      const base = [end.endereco || '', end.numero ? `nº ${end.numero}` : ''].filter(Boolean).join(', ');
+      const extras = [end.complemento || '', end.cep ? `CEP ${end.cep}` : ''].filter(Boolean).join(' • ');
+      if (!base) return extras;
+      return extras ? `${base} (${extras})` : base;
+    }
+
+    function renderizarEnderecosSalvosWeb() {
+      const box = document.getElementById('boxEnderecosSalvos');
+      const lista = document.getElementById('listaEnderecosSalvos');
+      const infoNovo = document.getElementById('txtNovoEndInfo');
+      if (!box || !lista) return;
+      if (!enderecosSalvosWeb.length) {
+        box.style.display = 'none';
+        lista.innerHTML = '';
+        if (infoNovo) infoNovo.style.display = 'none';
+        return;
+      }
+      box.style.display = 'block';
+      const botoes = enderecosSalvosWeb.map((end, idx) => {
+        const tagBase = end.principal ? 'Endereço principal' : (end.rotulo || `Endereço ${idx + 1}`);
+        const freteTag = end.freteFixo == null
+          ? ''
+          : (Number(end.freteFixo) <= 0 ? ' • Frete isento' : ` • Frete ${brl(end.freteFixo)}`);
+        const tag = `${tagBase}${freteTag}`;
+        const ativo = idx === enderecoSalvoIdx ? ' ativo' : '';
+        return `<button type="button" class="end-opcao${ativo}" onclick="selecionarEnderecoSalvoWeb(${idx})">
+          <span class="end-opcao-tag">${escapeHtml(tag)}</span>
+          <span>${escapeHtml(formatarEnderecoResumo(end))}</span>
+        </button>`;
+      });
+      const novoAtivo = enderecoSalvoIdx === -1 ? ' ativo' : '';
+      botoes.push(`<button type="button" class="end-opcao${novoAtivo}" onclick="iniciarNovoEnderecoWeb()">
+        <strong>+ Adicionar novo endereço</strong>
+      </button>`);
+      lista.innerHTML = botoes.join('');
+      if (infoNovo) infoNovo.style.display = enderecoSalvoIdx === -1 ? 'block' : 'none';
+    }
+
+    function selecionarEnderecoSalvoWeb(idx) {
+      const end = enderecosSalvosWeb[idx];
+      if (!end) return;
+      enderecoSalvoIdx = idx;
+      const inpEnd = document.getElementById('cliEndereco');
+      const inpNum = document.getElementById('cliNumero');
+      const inpComp = document.getElementById('cliComplemento');
+      const inpCep = document.getElementById('cliCep');
+      if (inpEnd) inpEnd.value = end.endereco || '';
+      if (inpNum) inpNum.value = end.numero || '';
+      if (inpComp) inpComp.value = end.complemento || '';
+      if (inpCep) inpCep.value = end.cep || '';
+      renderizarEnderecosSalvosWeb();
+      atualizarFreteWeb();
+      renderizarComanda();
+    }
+
+    function iniciarNovoEnderecoWeb() {
+      enderecoSalvoIdx = -1;
+      const inpEnd = document.getElementById('cliEndereco');
+      const inpNum = document.getElementById('cliNumero');
+      const inpComp = document.getElementById('cliComplemento');
+      const inpCep = document.getElementById('cliCep');
+      if (inpEnd) inpEnd.value = '';
+      if (inpNum) inpNum.value = '';
+      if (inpComp) inpComp.value = '';
+      if (inpCep) inpCep.value = '';
+      renderizarEnderecosSalvosWeb();
+      if (inpEnd) inpEnd.focus();
+      atualizarFreteWeb();
+      renderizarComanda();
+    }
+
+    function renderizarTelefonesSalvosWeb() {
+      const box = document.getElementById('boxTelefonesSalvos');
+      if (!box) return;
+      if (telefonesSalvosWeb.length < 2) {
+        box.style.display = 'none';
+        box.innerHTML = '';
+        return;
+      }
+      box.style.display = 'flex';
+      box.innerHTML = telefonesSalvosWeb.map((tel) =>
+        `<button type="button" class="btn-mini" onclick="document.getElementById('cliTelefone').value='${escapeHtml(tel)}';verificarAlteracaoDadosPrincipais();atualizarFreteWeb();">${escapeHtml(tel)}</button>`
+      ).join('');
+    }
+
+    function verificarAlteracaoDadosPrincipais() {
+      const box = document.getElementById('boxConfirmarAtualizacaoDados');
+      if (!box) return;
+      const nomeAtual = (document.getElementById('cliNome')?.value || '').trim();
+      const telAtualDig = somenteDigitos(document.getElementById('cliTelefone')?.value || '');
+      const telSalvoDig = somenteDigitos(telPrincipalSalvoWeb);
+      const mudouNome = !!nomePrincipalSalvoWeb && nomeAtual && nomeAtual.toLowerCase() !== nomePrincipalSalvoWeb.toLowerCase();
+      const mudouTel = !!telSalvoDig && telAtualDig.length >= 8 && telAtualDig !== telSalvoDig;
+      box.style.display = (mudouNome || mudouTel) ? 'block' : 'none';
+    }
+
+    async function verificarUltimoPedidoBannerWeb() {
+      const box = document.getElementById('boxUltimoPedidoWeb');
+      if (!box || typeof lerPedidosSalvos !== 'function') return;
+      const salvos = lerPedidosSalvos();
+      if (!salvos.length) {
+        box.style.display = 'none';
+        return;
+      }
+      try {
+        const resp = await fetch('/api/web/pedidos/historico' + window.location.search, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ itens: salvos.slice(0, 1).map(p => ({ pedidoId: p.pedidoId, token: p.token })) }),
+        });
+        const data = await resp.json();
+        const primeiro = (data && data.sucesso && Array.isArray(data.pedidos) && data.pedidos.length) ? data.pedidos[0] : null;
+        if (!primeiro || !Array.isArray(primeiro.itens) || !primeiro.itens.length) {
+          box.style.display = 'none';
+          return;
+        }
+        ultimoPedidoBannerCache = primeiro;
+        document.getElementById('ultimoPedidoTitulo').textContent = `Seu último pedido (#${String(primeiro.numero).padStart(4, '0')})`;
+        document.getElementById('ultimoPedidoResumo').textContent = `${primeiro.produtoNome || ''} • ${brl(primeiro.valor)}`;
+        box.style.display = 'block';
+      } catch (_) {}
+    }
+
+    function repetirUltimoPedidoWeb() {
+      if (ultimoPedidoBannerCache && typeof aplicarItensNoCarrinho === 'function') {
+        aplicarItensNoCarrinho(ultimoPedidoBannerCache.itens || []);
+      }
+    }
+
     function rotuloFreteAtual() {
       const tipo = document.getElementById('cliTipoEntrega')?.value || 'entrega';
       if (tipo === 'retirada') return 'Grátis (retirada)';
-      if (freteAtual.origem === 'isento_cliente') return 'Isento (R$ 0,00)';
-      if (freteAtual.origem === 'ficha_cliente') return brl(freteAtual.valor);
+      if (freteAtual.origem === 'isento_endereco' || freteAtual.origem === 'isento_cliente') return 'Isento (R$ 0,00)';
+      if (freteAtual.origem === 'ficha_endereco' || freteAtual.origem === 'ficha_cliente') return brl(freteAtual.valor);
       if (freteAtual.origem === 'tabela_km') {
         return freteAtual.valor <= 0 ? 'Grátis' : brl(freteAtual.valor);
       }
@@ -58,8 +219,11 @@ class CardapioWebJsCatalogoSnippet {
       const cpfFmt = document.getElementById('cliCpf')?.value || '';
       const cpfDig = somenteDigitos(cpfFmt);
       const infoEl = document.getElementById('txtCpfInfo');
-      if (cpfDig.length < 11 || !validarCpfJs(cpfFmt)) {
+      if (!validarCpfOuCnpjJs(cpfFmt)) {
         ultimoCpfConsultado = '';
+        enderecosSalvosWeb = [];
+        enderecoSalvoIdx = -1;
+        renderizarEnderecosSalvosWeb();
         if (infoEl) {
           infoEl.style.display = 'none';
           infoEl.textContent = '';
@@ -87,25 +251,62 @@ class CardapioWebJsCatalogoSnippet {
         if (data.sucesso && data.encontrado) {
           const inpNome = document.getElementById('cliNome');
           const inpTel = document.getElementById('cliTelefone');
+          const inpEmail = document.getElementById('cliEmail');
           const inpEnd = document.getElementById('cliEndereco');
+          const inpNum = document.getElementById('cliNumero');
+          const inpComp = document.getElementById('cliComplemento');
           const inpCep = document.getElementById('cliCep');
+          nomePrincipalSalvoWeb = data.nome || '';
+          telPrincipalSalvoWeb = data.telefone || '';
+          telefonesSalvosWeb = Array.isArray(data.telefones) ? data.telefones : (data.telefone ? [data.telefone] : []);
           if (data.nome && inpNome) inpNome.value = data.nome;
           if (data.telefone && inpTel) inpTel.value = data.telefone;
-          if (data.endereco && inpEnd) inpEnd.value = data.endereco;
-          if (data.cep && inpCep) inpCep.value = data.cep;
+          if (data.email && inpEmail && !inpEmail.value) inpEmail.value = data.email;
+          renderizarTelefonesSalvosWeb();
+          verificarAlteracaoDadosPrincipais();
+          enderecosSalvosWeb = Array.isArray(data.enderecos) ? data.enderecos : [];
+          if (!enderecosSalvosWeb.length && (data.endereco || data.numero)) {
+            enderecosSalvosWeb = [{
+              id: 'principal',
+              endereco: data.endereco || '',
+              numero: data.numero || '',
+              complemento: data.complemento || '',
+              cep: data.cep || '',
+              principal: true,
+            }];
+          }
+          if (enderecosSalvosWeb.length) {
+            selecionarEnderecoSalvoWeb(0);
+          } else {
+            if (data.endereco && inpEnd) inpEnd.value = data.endereco;
+            if (data.numero && inpNum) inpNum.value = data.numero;
+            if (data.complemento && inpComp) inpComp.value = data.complemento;
+            if (data.cep && inpCep) inpCep.value = data.cep;
+            renderizarEnderecosSalvosWeb();
+          }
           if (data.nome) atualizarBotaoPerfil(data.nome);
           if (infoEl) {
             infoEl.style.display = 'block';
             infoEl.style.color = 'var(--green)';
             infoEl.textContent = data.contaNous
               ? '✓ Conta Nous encontrada — dados preenchidos automaticamente.'
-              : '✓ Cliente encontrado — dados preenchidos automaticamente.';
+              : '✓ Cliente encontrado — escolha um endereço ou adicione um novo.';
           }
           atualizarFreteWeb();
           renderizarComanda();
-        } else if (infoEl) {
-          infoEl.style.display = 'none';
-          infoEl.textContent = '';
+        } else {
+          enderecosSalvosWeb = [];
+          enderecoSalvoIdx = -1;
+          telefonesSalvosWeb = [];
+          nomePrincipalSalvoWeb = '';
+          telPrincipalSalvoWeb = '';
+          renderizarEnderecosSalvosWeb();
+          renderizarTelefonesSalvosWeb();
+          verificarAlteracaoDadosPrincipais();
+          if (infoEl) {
+            infoEl.style.display = 'none';
+            infoEl.textContent = '';
+          }
         }
       } catch (_) {}
     }
@@ -119,6 +320,9 @@ class CardapioWebJsCatalogoSnippet {
       const endereco = endBase && numEnd ? `${endBase}, ${numEnd}` : endBase;
       const cep = (document.getElementById('cliCep')?.value || '').trim();
       const tipoEntrega = document.getElementById('cliTipoEntrega')?.value || 'entrega';
+      const endSelId = (enderecoSalvoIdx >= 0 && enderecosSalvosWeb[enderecoSalvoIdx])
+        ? (enderecosSalvosWeb[enderecoSalvoIdx].id || '')
+        : '';
       try {
         const resp = await fetch('/api/web/calcular-frete' + window.location.search, {
           method: 'POST',
@@ -127,6 +331,7 @@ class CardapioWebJsCatalogoSnippet {
             cpf,
             telefone,
             endereco,
+            enderecoSelecionadoId: endSelId,
             cep,
             tipoEntrega,
             latitude: coordsCliente.lat,
@@ -151,7 +356,13 @@ class CardapioWebJsCatalogoSnippet {
     function atualizarTextoFreteInfo() {
       const el = document.getElementById('txtFreteInfo');
       if (!el) return;
-      if (freteAtual.origem === 'isento_cliente') {
+      if (freteAtual.origem === 'isento_endereco') {
+        el.style.color = 'var(--green)';
+        el.textContent = 'Isento de frete para este endereço (R$ 0,00).';
+      } else if (freteAtual.origem === 'ficha_endereco') {
+        el.style.color = 'var(--green)';
+        el.textContent = `Frete fixo deste endereço: ${brl(freteAtual.valor)}`;
+      } else if (freteAtual.origem === 'isento_cliente') {
         el.style.color = 'var(--green)';
         el.textContent = 'Cliente isento de frete (R$ 0,00).';
       } else if (freteAtual.origem === 'ficha_cliente') {

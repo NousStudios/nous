@@ -9,9 +9,12 @@ class DadosAutopreenchimento {
   final String apelido;
   final String dataNascimento;
   final String telefone;
+  final List<String> telefonesAdicionais;
   final String endereco;
   final String numero;
+  final List<EnderecoCliente> enderecosAdicionais;
   final String email;
+  final List<String> emailsAdicionais;
   final String redesSociais;
   final String descricao;
   final String foto;
@@ -22,9 +25,12 @@ class DadosAutopreenchimento {
     this.apelido = '',
     this.dataNascimento = '',
     this.telefone = '',
+    this.telefonesAdicionais = const [],
     this.endereco = '',
     this.numero = '',
+    this.enderecosAdicionais = const [],
     this.email = '',
+    this.emailsAdicionais = const [],
     this.redesSociais = '',
     this.descricao = '',
     this.foto = '',
@@ -56,10 +62,20 @@ class DadosLocaisService {
     String dataNascimento = conta?.dataNascimento ?? '';
     String email =
         (conta != null && conta.emails.isNotEmpty) ? conta.emails.first : '';
+    final emailsAdicionais = <String>[
+      if (conta != null && conta.emails.length > 1)
+        ...conta.emails.skip(1),
+    ];
     String foto = conta?.foto ?? '';
-    String telefone = '';
-    String endereco = '';
-    String numero = '';
+    String telefone = conta?.telefone ?? '';
+    final telefonesAdicionais = <String>[
+      if (conta != null) ...conta.telefonesAdicionais,
+    ];
+    String endereco = conta?.enderecoResidencial ?? '';
+    String numero = conta?.numeroResidencial ?? '';
+    final enderecosAdicionais = <EnderecoCliente>[
+      if (conta != null) ...conta.enderecosAdicionais,
+    ];
     String redesSociais = '';
     String descricao = '';
     String origem = conta != null ? 'Conta Nous (${conta.nome})' : '';
@@ -74,20 +90,54 @@ class DadosLocaisService {
       final cNome = c.nome.trim().toLowerCase();
 
       final mesmoDoc = cDoc.isNotEmpty && cDoc == digitos;
-      final mesmoEmail = cEmail.isNotEmpty && emailsConta.contains(cEmail);
+      final mesmoEmail = (cEmail.isNotEmpty && emailsConta.contains(cEmail)) ||
+          c.emailsAdicionais.any(
+            (e) => emailsConta.contains(e.trim().toLowerCase()),
+          );
       final mesmoNome = nomeConta.isNotEmpty && cNome == nomeConta;
 
       if (mesmoDoc || mesmoEmail || mesmoNome) {
         if (nome.isEmpty && c.nome.isNotEmpty) nome = c.nome;
         if (email.isEmpty && c.email.isNotEmpty) email = c.email;
+        for (final e in c.todosEmails) {
+          final limpo = e.trim();
+          if (limpo.isEmpty) continue;
+          if (limpo.toLowerCase() == email.trim().toLowerCase()) continue;
+          if (!emailsAdicionais
+              .any((x) => x.trim().toLowerCase() == limpo.toLowerCase())) {
+            emailsAdicionais.add(limpo);
+          }
+        }
         if (telefone.isEmpty && c.telefone.isNotEmpty) {
           telefone = c.telefone;
+        }
+        for (final t in c.todosTelefones) {
+          final limpo = t.trim();
+          if (limpo.isEmpty || limpo == telefone.trim()) continue;
+          if (!telefonesAdicionais.contains(limpo)) {
+            telefonesAdicionais.add(limpo);
+          }
         }
         if (endereco.isEmpty && c.endereco.isNotEmpty) {
           endereco = c.endereco;
         }
         if (numero.isEmpty && c.numero.isNotEmpty) {
           numero = c.numero;
+        }
+        final chavesEnd = enderecosAdicionais
+            .map((x) => x.chaveNormalizada)
+            .toSet();
+        for (final end in c.todosEnderecos) {
+          if (end.vazio) continue;
+          if (endereco.isNotEmpty &&
+              end.endereco.trim().toLowerCase() ==
+                  endereco.trim().toLowerCase() &&
+              end.numero.trim().toLowerCase() == numero.trim().toLowerCase()) {
+            continue;
+          }
+          if (chavesEnd.add(end.chaveNormalizada)) {
+            enderecosAdicionais.add(end);
+          }
         }
         if (redesSociais.isEmpty && c.redesSociais.isNotEmpty) {
           redesSociais = c.redesSociais;
@@ -227,9 +277,12 @@ class DadosLocaisService {
       apelido: conta?.apelido ?? '',
       dataNascimento: dataNascimento,
       telefone: telefone,
+      telefonesAdicionais: telefonesAdicionais,
       endereco: endereco,
       numero: numero,
+      enderecosAdicionais: enderecosAdicionais,
       email: email,
+      emailsAdicionais: emailsAdicionais,
       redesSociais: redesSociais,
       descricao: descricao,
       foto: foto,

@@ -7,12 +7,15 @@ import 'package:nous/src/features/auth/models/usuario_nous.dart';
 import 'package:nous/src/features/pdv/services/cep_service.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
 import 'package:nous/src/features/auth/services/cpf_validator.dart';
+import 'package:nous/src/features/auth/views/widgets/adicionar_email_dialog.dart';
+import 'package:nous/src/features/auth/views/widgets/contas/acoes_conta_usuario.dart';
 import 'package:nous/src/features/auth/views/widgets/ficha/cabecalho_ficha_usuario.dart';
 import 'package:nous/src/features/auth/views/widgets/ficha/solicitar_acesso_dado_dialog.dart';
 import 'package:nous/src/features/auth/views/widgets/ficha_usuario/bloco_biometrias_usuario.dart';
 import 'package:nous/src/features/auth/views/widgets/ficha_usuario/bloco_dados_pessoais_usuario.dart';
 import 'package:nous/src/features/auth/views/widgets/ficha_usuario/bloco_documentos_posses_usuario.dart';
 import 'package:nous/src/features/auth/views/widgets/ficha_usuario/bloco_emails_usuario.dart';
+import 'package:nous/src/features/auth/views/widgets/ficha_usuario/bloco_enderecos_edicao_usuario.dart';
 import 'package:nous/src/features/auth/views/widgets/ficha_usuario/bloco_lojas_usuario.dart';
 import 'package:nous/src/features/auth/views/widgets/ficha_usuario/bloco_registro_conta_usuario.dart';
 import 'package:nous/src/features/auth/views/widgets/ficha_usuario/bloco_registros_identidade_usuario.dart';
@@ -91,6 +94,9 @@ class _FichaUsuarioConteudoState extends State<_FichaUsuarioConteudo> {
   late final TextEditingController _cepResidencialController;
   late final TextEditingController _enderecoResidencialController;
   late final TextEditingController _numeroResidencialController;
+  late final TextEditingController _telefoneController;
+  final List<TextEditingController> _telefonesAdicionaisControllers = [];
+  final List<EnderecoUsuarioFormItem> _enderecosAdicionaisItens = [];
   bool _buscandoCep = false;
   String _ultimoCepConsultado = '';
 
@@ -124,12 +130,27 @@ class _FichaUsuarioConteudoState extends State<_FichaUsuarioConteudo> {
         TextEditingController(text: widget.usuarioInicial.enderecoResidencial);
     _numeroResidencialController =
         TextEditingController(text: widget.usuarioInicial.numeroResidencial);
+    _telefoneController =
+        TextEditingController(text: widget.usuarioInicial.telefone);
     _ultimoCepConsultado =
         CepService.normalizarDigitos(widget.usuarioInicial.cepResidencial);
   }
 
+  void _limparListasEdicao() {
+    for (final c in _telefonesAdicionaisControllers) {
+      c.dispose();
+    }
+    _telefonesAdicionaisControllers.clear();
+    for (final item in _enderecosAdicionaisItens) {
+      item.dispose();
+    }
+    _enderecosAdicionaisItens.clear();
+  }
+
   @override
   void dispose() {
+    _limparListasEdicao();
+    _telefoneController.dispose();
     _nomeController.dispose();
     _apelidoController.dispose();
     _dataNascController.dispose();
@@ -172,8 +193,79 @@ class _FichaUsuarioConteudoState extends State<_FichaUsuarioConteudo> {
     _cepResidencialController.text = atual.cepResidencial;
     _enderecoResidencialController.text = atual.enderecoResidencial;
     _numeroResidencialController.text = atual.numeroResidencial;
+    _telefoneController.text = atual.telefone;
+    _limparListasEdicao();
+    for (final t in atual.telefonesAdicionais) {
+      _telefonesAdicionaisControllers.add(TextEditingController(text: t));
+    }
+    for (final e in atual.enderecosAdicionais) {
+      _enderecosAdicionaisItens.add(EnderecoUsuarioFormItem.fromEndereco(e));
+    }
     _ultimoCepConsultado = CepService.normalizarDigitos(atual.cepResidencial);
     setState(() => _editandoDados = true);
+  }
+
+  Future<void> _aoAlterarCepAdicional(int index, String valor) async {
+    if (index < 0 || index >= _enderecosAdicionaisItens.length) return;
+    final item = _enderecosAdicionaisItens[index];
+    final digitos = CepService.normalizarDigitos(valor);
+    if (digitos.length != 8 || digitos == item.ultimoCepConsultado) return;
+    item.ultimoCepConsultado = digitos;
+    final res = await CepService.buscar(digitos);
+    if (!mounted || res == null || index >= _enderecosAdicionaisItens.length) {
+      return;
+    }
+    final partes = <String>[
+      if (res.logradouro.isNotEmpty) res.logradouro,
+      if (res.bairro.isNotEmpty) res.bairro,
+      if (res.cidade.isNotEmpty)
+        res.uf.isNotEmpty ? '${res.cidade} - ${res.uf}' : res.cidade,
+    ];
+    if (partes.isNotEmpty) {
+      setState(() => item.endereco.text = partes.join(', '));
+    }
+  }
+
+  Future<void> _adicionarEmail() async {
+    final ok = await AdicionarEmailDialog.mostrar(context, theme: theme);
+    if (ok == true && mounted) {
+      final auth = context.read<AuthProvider>();
+      final atual = auth.contaAtual;
+      if (atual != null) {
+        context.read<PdvProvider>().sincronizarDadosUsuarioEmLojas(atual);
+        setState(() => _usuario = atual);
+      }
+    }
+  }
+
+  Future<void> _removerEmail(String email) async {
+    final auth = context.read<AuthProvider>();
+    final atual = auth.contaAtual ?? _usuario;
+    if (atual.emails.length <= 1) {
+      AcoesContaUsuario.mostrarErro(
+        context,
+        theme,
+        'É obrigatório manter pelo menos 1 e-mail associado ao CPF.',
+      );
+      return;
+    }
+    final confirmar = await AcoesContaUsuario.confirmarExclusaoEmail(
+      context,
+      theme,
+      email,
+    );
+    if (!confirmar || !mounted) return;
+    final erro = await auth.removerEmail(email, exigirMinimoUm: true);
+    if (!mounted) return;
+    if (erro != null) {
+      AcoesContaUsuario.mostrarErro(context, theme, erro);
+      return;
+    }
+    final novaConta = auth.contaAtual;
+    if (novaConta != null) {
+      context.read<PdvProvider>().sincronizarDadosUsuarioEmLojas(novaConta);
+      setState(() => _usuario = novaConta);
+    }
   }
 
   Future<void> _aoAlterarCep(String valor) async {
@@ -214,6 +306,15 @@ class _FichaUsuarioConteudoState extends State<_FichaUsuarioConteudo> {
     final cepRes = _cepResidencialController.text.trim();
     final enderecoRes = _enderecoResidencialController.text.trim();
     final numeroRes = _numeroResidencialController.text.trim();
+    final telefone = _telefoneController.text.trim();
+    final telefonesAdic = _telefonesAdicionaisControllers
+        .map((c) => c.text.trim())
+        .where((t) => t.isNotEmpty)
+        .toList();
+    final enderecosAdic = _enderecosAdicionaisItens
+        .map((item) => item.toEndereco())
+        .where((e) => !e.vazio)
+        .toList();
 
     await auth.atualizarDadosPessoais(
       dataNascimento: dataNasc,
@@ -226,22 +327,31 @@ class _FichaUsuarioConteudoState extends State<_FichaUsuarioConteudo> {
       cepResidencial: cepRes,
       enderecoResidencial: enderecoRes,
       numeroResidencial: numeroRes,
+      telefone: telefone,
+      telefonesAdicionais: telefonesAdic,
+      enderecosAdicionais: enderecosAdic,
     );
 
     if (!mounted) return;
+    final contaAtualizada = auth.contaAtual ??
+        _usuario.copyWith(
+          dataNascimento: dataNasc,
+          nomeMae: mae,
+          nomePai: pai,
+          localNascimento: local,
+          tipoSanguineo: sangue,
+          estadoCivil: estadoCiv,
+          sexo: sexo,
+          cepResidencial: cepRes,
+          enderecoResidencial: enderecoRes,
+          numeroResidencial: numeroRes,
+          telefone: telefone,
+          telefonesAdicionais: telefonesAdic,
+          enderecosAdicionais: enderecosAdic,
+        );
+    context.read<PdvProvider>().sincronizarDadosUsuarioEmLojas(contaAtualizada);
     setState(() {
-      _usuario = _usuario.copyWith(
-        dataNascimento: dataNasc,
-        nomeMae: mae,
-        nomePai: pai,
-        localNascimento: local,
-        tipoSanguineo: sangue,
-        estadoCivil: estadoCiv,
-        sexo: sexo,
-        cepResidencial: cepRes,
-        enderecoResidencial: enderecoRes,
-        numeroResidencial: numeroRes,
-      );
+      _usuario = contaAtualizada;
       _editandoDados = false;
     });
   }
@@ -409,6 +519,26 @@ class _FichaUsuarioConteudoState extends State<_FichaUsuarioConteudo> {
             cepResidencialController: _cepResidencialController,
             enderecoResidencialController: _enderecoResidencialController,
             numeroResidencialController: _numeroResidencialController,
+            telefoneController: _telefoneController,
+            telefonesAdicionaisControllers: _telefonesAdicionaisControllers,
+            enderecosAdicionaisItens: _enderecosAdicionaisItens,
+            onAdicionarTelefone: () => setState(
+              () => _telefonesAdicionaisControllers.add(TextEditingController()),
+            ),
+            onRemoverTelefone: (idx) => setState(() {
+              _telefonesAdicionaisControllers.removeAt(idx).dispose();
+            }),
+            onAdicionarEndereco: () => setState(
+              () => _enderecosAdicionaisItens.add(
+                EnderecoUsuarioFormItem(
+                  id: 'end_${DateTime.now().microsecondsSinceEpoch}',
+                ),
+              ),
+            ),
+            onRemoverEndereco: (idx) => setState(() {
+              _enderecosAdicionaisItens.removeAt(idx).dispose();
+            }),
+            onAlterarCepAdicional: _aoAlterarCepAdicional,
             buscandoCep: _buscandoCep,
             onAlterarCep: _aoAlterarCep,
             onIniciarEdicao: () => _iniciarEdicao(contaAtualizada),
@@ -424,8 +554,11 @@ class _FichaUsuarioConteudoState extends State<_FichaUsuarioConteudo> {
             theme: theme,
             usuario: contaAtualizada,
             emailAtivo: auth.emailAtivo,
+            ehProprioUsuario: ehProprioUsuario,
             ocultarDados: _ocultarDados,
             decoracao: _decoracaoDoBloco,
+            onAdicionarEmail: ehProprioUsuario ? _adicionarEmail : null,
+            onRemoverEmail: ehProprioUsuario ? _removerEmail : null,
           ),
 
           const SizedBox(height: 12),

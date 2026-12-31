@@ -4,6 +4,7 @@ import 'package:nous/src/core/services/relogio_rede_service.dart';
 import 'package:nous/src/features/auth/models/usuario_nous.dart';
 import 'package:nous/src/features/delivery/models/configuracao_motorista.dart';
 import 'package:nous/src/features/delivery/models/veiculo_motorista.dart';
+import 'package:nous/src/features/pdv/models/cliente.dart';
 import 'package:nous/src/features/auth/services/contas_nous_service.dart';
 import 'package:nous/src/features/auth/services/cpf_validator.dart';
 import 'package:nous/src/features/pdv/services/rede_local/cliente_rede_local.dart';
@@ -202,6 +203,9 @@ class AuthPerfilOperacoesHelper {
     String? cepResidencial,
     String? enderecoResidencial,
     String? numeroResidencial,
+    String? telefone,
+    List<String>? telefonesAdicionais,
+    List<EnderecoCliente>? enderecosAdicionais,
     List<String>? possesExtras,
     List<String>? documentosExtras,
     ConfiguracaoMotorista? cnhCondutor,
@@ -219,6 +223,9 @@ class AuthPerfilOperacoesHelper {
       cepResidencial: cepResidencial,
       enderecoResidencial: enderecoResidencial,
       numeroResidencial: numeroResidencial,
+      telefone: telefone,
+      telefonesAdicionais: telefonesAdicionais,
+      enderecosAdicionais: enderecosAdicionais,
       possesExtras: possesExtras,
       documentosExtras: documentosExtras,
       cnhCondutor: cnhCondutor,

@@ -8,6 +8,7 @@ import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:nous/src/features/pdv/services/lojas_service.dart';
 import 'package:nous/src/features/pdv/services/rede_local/cliente_rede_local.dart';
 import 'package:nous/src/features/pdv/services/rede_local/helpers/gerenciador_dispositivo_local.dart';
+import 'package:nous/src/features/pdv/services/rede_local/helpers/servidor_auto_start_service.dart';
 import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.dart';
 import 'package:nous/src/features/pdv/views/widgets/sincronizacao_rede/identidade_ativa_card_widget.dart';
 import 'package:nous/src/features/pdv/views/widgets/sincronizacao_rede/servidor_balcao_widget.dart';
@@ -25,21 +26,29 @@ class SincronizacaoRedeDialog extends StatefulWidget {
     this.modoLogin = false,
   });
 
+  static bool dialogoAberto = false;
+
   static Future<void> mostrar(
     BuildContext context, {
     Loja? loja,
     AppTheme? theme,
     bool modoLogin = false,
-  }) {
+  }) async {
+    if (dialogoAberto) return;
+    dialogoAberto = true;
     final t = theme ?? ThemeController.currentTheme.value;
-    return showDialog<void>(
-      context: context,
-      builder: (ctx) => SincronizacaoRedeDialog(
-        loja: loja,
-        theme: t,
-        modoLogin: modoLogin,
-      ),
-    );
+    try {
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => SincronizacaoRedeDialog(
+          loja: loja,
+          theme: t,
+          modoLogin: modoLogin,
+        ),
+      );
+    } finally {
+      dialogoAberto = false;
+    }
   }
 
   @override
@@ -155,6 +164,10 @@ class _SincronizacaoRedeDialogState extends State<SincronizacaoRedeDialog> {
           loja: lojaSelecionada, pdv: pdv, auth: auth);
       if (!mounted) return;
       if (sucesso) {
+        await ServidorAutoStartService.registrarServidorLocal(
+          ativo: true,
+          lojaId: lojaSelecionada?.id,
+        );
         final rotuloHost = lojaSelecionada != null
             ? 'como Loja "${lojaSelecionada.nome}"'
             : 'em Modo Usuário Nous';
@@ -168,6 +181,7 @@ class _SincronizacaoRedeDialogState extends State<SincronizacaoRedeDialog> {
         });
       }
     } else {
+      await ServidorAutoStartService.registrarServidorLocal(ativo: false);
       await _servidor.parar();
       if (!mounted) return;
       setState(() {

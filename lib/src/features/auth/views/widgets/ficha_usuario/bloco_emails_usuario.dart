@@ -4,25 +4,32 @@ import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/core/widgets/texto_rolante.dart';
 import 'package:nous/src/features/auth/models/usuario_nous.dart';
 
-/// Bloco que exibe os e-mails associados ao CPF do usuário.
+/// Bloco que exibe e gerencia os e-mails associados ao CPF do usuário.
 class BlocoEmailsUsuario extends StatelessWidget {
   final AppTheme theme;
   final UsuarioNous usuario;
   final String? emailAtivo;
+  final bool ehProprioUsuario;
   final bool ocultarDados;
   final BoxDecoration decoracao;
+  final VoidCallback? onAdicionarEmail;
+  final ValueChanged<String>? onRemoverEmail;
 
   const BlocoEmailsUsuario({
     super.key,
     required this.theme,
     required this.usuario,
     required this.emailAtivo,
+    this.ehProprioUsuario = false,
     required this.ocultarDados,
     required this.decoracao,
+    this.onAdicionarEmail,
+    this.onRemoverEmail,
   });
 
   @override
   Widget build(BuildContext context) {
+    final podeRemover = usuario.emails.length > 1;
     final conteudo = Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(vertical: 12),
@@ -58,7 +65,7 @@ class BlocoEmailsUsuario extends StatelessWidget {
             for (final email in usuario.emails)
               Padding(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 20,
+                  horizontal: 16,
                   vertical: 3,
                 ),
                 child: Row(
@@ -69,36 +76,113 @@ class BlocoEmailsUsuario extends StatelessWidget {
                           : Icons.mail_outline,
                       size: 16,
                       color: emailAtivo == email
-                          ? theme.buttonColor
+                          ? theme.textColor
                           : theme.secondaryTextColor,
                     ),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: TextoRolante(
-                        texto: email,
-                        style: theme.getTextStyle(
-                          fontSize: 12,
-                          color: emailAtivo == email
-                              ? theme.textColor
-                              : theme.secondaryTextColor,
-                          fontWeight: emailAtivo == email
-                              ? FontWeight.bold
-                              : FontWeight.normal,
-                        ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          TextoRolante(
+                            texto: email,
+                            style: theme.getTextStyle(
+                              fontSize: 12,
+                              color: emailAtivo == email
+                                  ? theme.textColor
+                                  : theme.secondaryTextColor,
+                              fontWeight: emailAtivo == email
+                                  ? FontWeight.bold
+                                  : FontWeight.normal,
+                            ),
+                          ),
+                          if (!usuario.emailEstaVerificado(email))
+                            Text(
+                              'Pendente de verificação Google',
+                              style: theme.getTextStyle(
+                                fontSize: 10,
+                                color: theme.secondaryTextColor,
+                              ),
+                            ),
+                        ],
                       ),
                     ),
-                    if (emailAtivo == email)
+                    if (emailAtivo == email) ...[
                       Text(
                         'Ativo',
                         style: theme.getTextStyle(
                           fontSize: 10,
-                          color: theme.buttonColor,
+                          color: theme.textColor,
                           fontWeight: FontWeight.bold,
                         ),
+                      ),
+                      const SizedBox(width: 4),
+                    ],
+                    if (ehProprioUsuario && onRemoverEmail != null)
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 28,
+                          minHeight: 28,
+                        ),
+                        tooltip: podeRemover
+                            ? 'Desassociar e-mail'
+                            : 'Mínimo de 1 e-mail obrigatório',
+                        icon: Icon(
+                          Icons.delete_outline,
+                          size: 17,
+                          color: podeRemover
+                              ? theme.dangerColor
+                              : theme.secondaryTextColor.withValues(alpha: 0.4),
+                        ),
+                        onPressed: podeRemover
+                            ? () => onRemoverEmail!(email)
+                            : null,
                       ),
                   ],
                 ),
               ),
+          if (ehProprioUsuario && !podeRemover && usuario.emails.length == 1)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+              child: Text(
+                'O único e-mail associado ao CPF não pode ser removido.',
+                textAlign: TextAlign.center,
+                style: theme.getTextStyle(
+                  fontSize: 10.5,
+                  color: theme.secondaryTextColor,
+                ),
+              ),
+            ),
+          if (ehProprioUsuario && onAdicionarEmail != null) ...[
+            const SizedBox(height: 10),
+            Center(
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: theme.textColor,
+                  side: BorderSide(color: theme.borderColor),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+                onPressed: onAdicionarEmail,
+                icon: Icon(Icons.add, size: 16, color: theme.textColor),
+                label: Text(
+                  'Adicionar e-mail',
+                  style: theme.getTextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: theme.textColor,
+                  ),
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );

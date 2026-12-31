@@ -1,17 +1,18 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:nous/src/core/services/janela_windows_service.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
+import 'package:nous/src/core/widgets/texto_rolante.dart';
 import 'package:nous/src/features/pdv/models/cliente.dart';
+import 'package:nous/src/features/pdv/models/configuracoes_impressora.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
-import 'package:nous/src/features/pdv/services/dados_locais_service.dart';
+import 'package:nous/src/features/pdv/views/widgets/clientes/clientes_dialog_controller.dart';
 import 'package:nous/src/features/pdv/views/widgets/clientes/divida_cliente_widget.dart';
 import 'package:nous/src/features/pdv/views/widgets/clientes/formulario_cliente_widget.dart';
 import 'package:nous/src/features/pdv/views/widgets/clientes/frete_cliente_widget.dart';
 import 'package:nous/src/features/pdv/views/widgets/clientes/historico_compras_cliente_widget.dart';
+import 'package:nous/src/features/pdv/views/widgets/clientes/impressao_cliente_widget.dart';
 import 'package:nous/src/features/pdv/views/widgets/clientes/lista_pesquisa_clientes_widget.dart';
 import 'package:nous/src/features/pdv/views/widgets/clientes/pedidos_programados_cliente_widget.dart';
 import 'package:provider/provider.dart';
@@ -119,282 +120,58 @@ class _ClientesConteudo extends StatefulWidget {
 }
 
 class _ClientesConteudoState extends State<_ClientesConteudo> {
-  final _nomeController = TextEditingController();
-  final _cnpjController = TextEditingController();
-  final _telefoneController = TextEditingController();
-  final _enderecoController = TextEditingController();
-  final _numeroController = TextEditingController();
-  final _emailController = TextEditingController();
-  final _redesSociaisController = TextEditingController();
-  final _descricaoController = TextEditingController();
-  final _pagamentoController = TextEditingController();
-  final _pesquisaController = TextEditingController();
-
-  late List<Cliente> _clientes;
-  late List<PedidoLoja> _pedidos;
-  Cliente? _editando;
-  String _foto = '';
-  String? _aviso;
-  String? _avisoPagamento;
-  String _ultimoDocConsultado = '';
-  double? _freteDigitado;
-  bool? _isentoFreteDigitado;
+  late final ClientesDialogController _ctrl;
 
   AppTheme get theme => widget.theme;
 
   @override
   void initState() {
     super.initState();
-    _clientes = List.of(widget.clientes);
-    _pedidos = List.of(widget.pedidos);
-
-    final id = widget.clienteInicialId;
-    if (id != null && id.isNotEmpty) {
-      final indice = _clientes.indexWhere((c) => c.id == id);
-      if (indice != -1) {
-        _editando = _clientes[indice];
-        final c = _clientes[indice];
-        _foto = c.foto;
-        _nomeController.text = c.nome;
-        _cnpjController.text = c.cnpj;
-        _telefoneController.text = c.telefone;
-        _enderecoController.text = c.endereco;
-        _numeroController.text = c.numero;
-        _emailController.text = c.email;
-        _redesSociaisController.text = c.redesSociais;
-        _descricaoController.text = c.descricao;
-        _ultimoDocConsultado = c.cnpj.replaceAll(RegExp(r'[^0-9]'), '');
-      }
-    }
-
-    _cnpjController.addListener(_aoAlterarDocumento);
+    _ctrl = ClientesDialogController(
+      clientesIniciais: widget.clientes,
+      pedidosIniciais: widget.pedidos,
+      onSalvar: widget.onSalvar,
+      onPagar: widget.onPagar,
+      onExcluir: widget.onExcluir,
+      clienteInicialId: widget.clienteInicialId,
+      onNotificar: (msg) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: theme.cardBackgroundColor,
+            content: Text(msg, style: theme.getTextStyle(color: theme.textColor)),
+            duration: const Duration(seconds: 3),
+          ),
+        );
+      },
+    );
+    _ctrl.addListener(_aoAtualizar);
   }
 
-  String _assinaturaPedidos(List<PedidoLoja> lista) => lista
-      .map((p) =>
-          '${p.id}:${p.excluido}:${p.status.name}:${p.valor.toStringAsFixed(2)}:${p.quitado}:${p.valorPago.toStringAsFixed(2)}:${p.pagamentosFiado.length}')
-      .join('|');
+  void _aoAtualizar() {
+    if (mounted) setState(() {});
+  }
 
   @override
   void didUpdateWidget(covariant _ClientesConteudo oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!identical(widget.clientes, oldWidget.clientes) ||
-        widget.clientes.length != oldWidget.clientes.length) {
-      _clientes = List.of(widget.clientes);
-    }
-    if (!identical(widget.pedidos, oldWidget.pedidos) ||
-        widget.pedidos.length != oldWidget.pedidos.length ||
-        _assinaturaPedidos(widget.pedidos) != _assinaturaPedidos(_pedidos)) {
-      _pedidos = List.of(widget.pedidos);
-    }
+    _ctrl.sincronizarListas(
+      novosClientes: widget.clientes,
+      novosPedidos: widget.pedidos,
+    );
   }
 
   @override
   void dispose() {
-    _cnpjController.removeListener(_aoAlterarDocumento);
-    _nomeController.dispose();
-    _cnpjController.dispose();
-    _telefoneController.dispose();
-    _enderecoController.dispose();
-    _numeroController.dispose();
-    _emailController.dispose();
-    _redesSociaisController.dispose();
-    _descricaoController.dispose();
-    _pagamentoController.dispose();
-    _pesquisaController.dispose();
+    _ctrl.removeListener(_aoAtualizar);
+    _ctrl.dispose();
     super.dispose();
   }
 
-  void _aoAlterarDocumento() {
-    final digitos = _cnpjController.text.replaceAll(RegExp(r'[^0-9]'), '');
-    if (digitos.length != 11 && digitos.length != 14) {
-      if (digitos.isEmpty) {
-        _ultimoDocConsultado = '';
-      }
-      return;
-    }
-
-    if (digitos == _ultimoDocConsultado) return;
-    _ultimoDocConsultado = digitos;
-
-    _consultarEAutopreencher(digitos);
-  }
-
-  Future<void> _consultarEAutopreencher(String digitos) async {
-    final dados = await DadosLocaisService.buscarPorDocumento(digitos);
-    if (!mounted || dados == null) return;
-
-    final digitosAtuais =
-        _cnpjController.text.replaceAll(RegExp(r'[^0-9]'), '');
-    if (digitosAtuais != digitos) return;
-
-    setState(() {
-      if (dados.nome.isNotEmpty) _nomeController.text = dados.nome;
-      if (dados.telefone.isNotEmpty) _telefoneController.text = dados.telefone;
-      if (dados.endereco.isNotEmpty) _enderecoController.text = dados.endereco;
-      if (dados.numero.isNotEmpty) _numeroController.text = dados.numero;
-      if (dados.email.isNotEmpty) _emailController.text = dados.email;
-      if (dados.redesSociais.isNotEmpty) {
-        _redesSociaisController.text = dados.redesSociais;
-      }
-      if (dados.descricao.isNotEmpty && _descricaoController.text.isEmpty) {
-        _descricaoController.text = dados.descricao;
-      }
-      if (dados.foto.isNotEmpty && File(dados.foto).existsSync()) {
-        _foto = dados.foto;
-      }
-      _aviso = 'Dados preenchidos a partir de ${dados.origem}.';
-    });
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        backgroundColor: theme.cardBackgroundColor,
-        content: Text(
-          'Dados encontrados e preenchidos a partir de ${dados.origem}.',
-          style: theme.getTextStyle(color: theme.textColor),
-        ),
-        duration: const Duration(seconds: 3),
-      ),
-    );
-  }
-
-  void _limparCampos() {
-    _foto = '';
-    _ultimoDocConsultado = '';
-    _nomeController.clear();
-    _cnpjController.clear();
-    _telefoneController.clear();
-    _enderecoController.clear();
-    _numeroController.clear();
-    _emailController.clear();
-    _redesSociaisController.clear();
-    _descricaoController.clear();
-    _pagamentoController.clear();
-    _avisoPagamento = null;
-    _freteDigitado = null;
-    _isentoFreteDigitado = null;
-  }
-
-  void _abrirEdicao(Cliente cliente) {
-    setState(() {
-      _editando = cliente;
-      _freteDigitado = null;
-      _isentoFreteDigitado = null;
-      _foto = cliente.foto;
-      _aviso = null;
-      _avisoPagamento = null;
-      _ultimoDocConsultado = cliente.cnpj.replaceAll(RegExp(r'[^0-9]'), '');
-      _pagamentoController.clear();
-      _nomeController.text = cliente.nome;
-      _cnpjController.text = cliente.cnpj;
-      _telefoneController.text = cliente.telefone;
-      _enderecoController.text = cliente.endereco;
-      _numeroController.text = cliente.numero;
-      _emailController.text = cliente.email;
-      _redesSociaisController.text = cliente.redesSociais;
-      _descricaoController.text = cliente.descricao;
-    });
-  }
-
-  void _cancelarEdicao() {
-    setState(() {
-      _editando = null;
-      _aviso = null;
-      _limparCampos();
-    });
-  }
-
-  String _capitalizarPalavras(String texto) {
-    if (texto.trim().isEmpty) return '';
-    return texto.split(' ').map((palavra) {
-      if (palavra.isEmpty) return '';
-      if (palavra.length == 1) return palavra.toUpperCase();
-      return palavra[0].toUpperCase() + palavra.substring(1);
-    }).join(' ');
-  }
-
-  void _salvar() {
-    final nome = _capitalizarPalavras(_nomeController.text.trim());
-    if (nome.isEmpty) {
-      setState(() => _aviso = 'Informe o nome do cliente.');
-      return;
-    }
-
-    final isentoFrete = _isentoFreteDigitado ?? (_editando?.isentoFrete ?? false);
-    final cliente = Cliente(
-      id: _editando?.id ?? DateTime.now().millisecondsSinceEpoch.toString(),
-      nome: nome,
-      cnpj: _cnpjController.text.trim(),
-      telefone: _telefoneController.text.trim(),
-      endereco: _enderecoController.text.trim(),
-      numero: _numeroController.text.trim(),
-      email: _emailController.text.trim(),
-      redesSociais: _redesSociaisController.text.trim(),
-      descricao: _descricaoController.text.trim(),
-      foto: _foto,
-      fretePadrao:
-          isentoFrete ? 0.0 : (_freteDigitado ?? (_editando?.fretePadrao ?? 0.0)),
-      isentoFrete: isentoFrete,
-      atualizadaEm: DateTime.now().toUtc(),
-    );
-
-    widget.onSalvar(cliente);
-
-    setState(() {
-      final indice = _clientes.indexWhere((c) => c.id == cliente.id);
-      if (indice == -1) {
-        _clientes.add(cliente);
-      } else {
-        _clientes[indice] = cliente;
-      }
-      _editando = null;
-      _aviso = null;
-      _limparCampos();
-    });
-  }
-
-  bool _pagando = false;
-
-  Future<void> _aplicarPagamento(
-    String clienteId,
-    double valor,
-    String formaPagamento, {
-    String comentario = '',
-  }) async {
-    if (_pagando) return;
-    _pagando = true;
-    final assinaturaAntes = _assinaturaPedidos(_pedidos);
-    try {
-      await widget.onPagar(
-        clienteId,
-        valor,
-        formaPagamento,
-        comentario: comentario,
-      );
-      if (!mounted) return;
-      setState(() {
-        if (_assinaturaPedidos(_pedidos) == assinaturaAntes) {
-          _pedidos = aplicarPagamentoAPrazo(
-            _pedidos,
-            clienteId,
-            valor,
-            clienteNome: _editando?.nome,
-            formaPagamento: formaPagamento,
-            comentario: comentario,
-          );
-        }
-        _pagamentoController.clear();
-        _avisoPagamento = null;
-      });
-    } finally {
-      _pagando = false;
-    }
-  }
-
   Future<void> _quitarTudo() async {
-    final cliente = _editando;
+    final cliente = _ctrl.clienteAtual;
     if (cliente == null) return;
-    final devido = _devido(cliente.id, nome: cliente.nome);
+    final devido = _ctrl.devido(cliente.id, nome: cliente.nome);
     if (devido <= 0) return;
 
     final resultado = await DividaClienteWidget.confirmarAbateDivida(
@@ -405,8 +182,7 @@ class _ClientesConteudoState extends State<_ClientesConteudo> {
       devido: devido,
     );
     if (resultado == null) return;
-
-    await _aplicarPagamento(
+    await _ctrl.aplicarPagamento(
       cliente.id,
       devido,
       resultado.forma,
@@ -415,22 +191,19 @@ class _ClientesConteudoState extends State<_ClientesConteudo> {
   }
 
   Future<void> _quitarValor() async {
-    final cliente = _editando;
+    final cliente = _ctrl.clienteAtual;
     if (cliente == null) return;
-
-    final texto = _pagamentoController.text.trim().replaceAll(',', '.');
+    final texto = _ctrl.pagamentoController.text.trim().replaceAll(',', '.');
     final valor = double.tryParse(texto);
     if (valor == null || valor <= 0) {
-      setState(() => _avisoPagamento = 'Informe um valor válido.');
+      _ctrl.definirAvisoPagamento('Informe um valor válido.');
       return;
     }
-
-    final devido = _devido(cliente.id, nome: cliente.nome);
+    final devido = _ctrl.devido(cliente.id, nome: cliente.nome);
     if (valor > devido + 0.005) {
-      setState(() => _avisoPagamento = 'Valor maior que o devido.');
+      _ctrl.definirAvisoPagamento('Valor maior que o devido.');
       return;
     }
-
     final resultado = await DividaClienteWidget.confirmarAbateDivida(
       context: context,
       theme: theme,
@@ -439,8 +212,7 @@ class _ClientesConteudoState extends State<_ClientesConteudo> {
       devido: devido,
     );
     if (resultado == null) return;
-
-    await _aplicarPagamento(
+    await _ctrl.aplicarPagamento(
       cliente.id,
       valor,
       resultado.forma,
@@ -449,7 +221,7 @@ class _ClientesConteudoState extends State<_ClientesConteudo> {
   }
 
   Future<void> _confirmarExclusao(Cliente cliente) async {
-    final devido = _devido(cliente.id, nome: cliente.nome);
+    final devido = _ctrl.devido(cliente.id, nome: cliente.nome);
     final aviso = devido > 0
         ? 'Atenção: este cliente tem ${_valor(devido)} em aberto. '
             'Os pedidos pendentes continuarão registrados em Relatórios > Pendências, '
@@ -460,130 +232,90 @@ class _ClientesConteudoState extends State<_ClientesConteudo> {
 
     final confirmou = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          backgroundColor: theme.cardBackgroundColor,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: BorderSide(color: theme.borderColor),
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: theme.cardBackgroundColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: theme.borderColor),
+        ),
+        title: Text(
+          'Excluir Cliente',
+          textAlign: TextAlign.center,
+          style: theme.getTextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+            color: theme.textColor,
           ),
-          title: Text(
-            'Excluir Cliente',
+        ),
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 500),
+          child: Text(
+            aviso,
             textAlign: TextAlign.center,
-            style: theme.getTextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              color: theme.textColor,
-            ),
+            style: theme.getTextStyle(fontSize: 14),
           ),
-          content: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 500),
+        ),
+        actionsAlignment: MainAxisAlignment.center,
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
             child: Text(
-              aviso,
-              textAlign: TextAlign.center,
-              style: theme.getTextStyle(fontSize: 14),
+              'Cancelar',
+              style: theme.getTextStyle(color: theme.secondaryTextColor),
             ),
           ),
-          actionsAlignment: MainAxisAlignment.center,
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: Text(
-                'Cancelar',
-                style: theme.getTextStyle(color: theme.secondaryTextColor),
-              ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(
+              'Excluir',
+              style: theme.getTextStyle(color: theme.dangerColor),
             ),
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: Text(
-                'Excluir',
-                style: theme.getTextStyle(color: theme.dangerColor),
-              ),
-            ),
-          ],
-        );
-      },
+          ),
+        ],
+      ),
     );
-
-    if (confirmou != true) return;
-
-    widget.onExcluir(cliente.id);
-
-    if (!mounted) return;
-    setState(() {
-      _clientes.removeWhere((c) => c.id == cliente.id);
-      _editando = null;
-      _aviso = null;
-      _limparCampos();
-    });
-  }
-
-  void _salvarFreteCliente(
-    Cliente cliente,
-    double novoFrete, {
-    bool? isentoFrete,
-  }) {
-    final isentoFinal = isentoFrete ?? cliente.isentoFrete;
-    final atualizado = cliente.copyWith(
-      fretePadrao: isentoFinal ? 0.0 : novoFrete,
-      isentoFrete: isentoFinal,
-      atualizadaEm: DateTime.now().toUtc(),
-    );
-    widget.onSalvar(atualizado);
-    setState(() {
-      final idx = _clientes.indexWhere((c) => c.id == cliente.id);
-      if (idx != -1) {
-        _clientes[idx] = atualizado;
-      }
-      if (_editando?.id == cliente.id) {
-        _editando = atualizado;
-      }
-    });
-  }
-
-  double _devido(String clienteId, {String? nome}) {
-    return PedidoLoja.calcularDividaCliente(
-      _pedidos,
-      clienteId: clienteId,
-      clienteNome: nome,
-    );
-  }
-
-  List<PedidoLoja> _historico(String clienteId, {String? nome}) {
-    final lista = _pedidos
-        .where((p) =>
-            !p.excluido &&
-            p.pertenceAoCliente(clienteId, clienteNomeAlvo: nome))
-        .toList();
-    lista.sort((a, b) => b.dataHora.compareTo(a.dataHora));
-    return lista;
+    if (confirmou == true && mounted) {
+      _ctrl.removerClienteExcluido(cliente.id);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final editando = _editando;
-    final ehFretes = context
-            .watch<PdvProvider>()
-            .buscarPorId(widget.lojaId)
-            ?.ehFretesEViagens ??
-        false;
+    final editando = _ctrl.editando;
+    final clienteAtual = _ctrl.clienteAtual;
+    final lojaAtual = context.watch<PdvProvider>().buscarPorId(widget.lojaId);
+    final ehFretes = lojaAtual?.ehFretesEViagens ?? false;
+    final camposPadraoLoja =
+        lojaAtual?.configuracoesImpressora.camposClienteComanda ??
+            kCamposClienteComandaPadrao;
 
     final widgetFormulario = FormularioClienteWidget(
       theme: theme,
       editando: editando,
-      foto: _foto,
-      aviso: _aviso,
-      nomeController: _nomeController,
-      cnpjController: _cnpjController,
-      telefoneController: _telefoneController,
-      enderecoController: _enderecoController,
-      numeroController: _numeroController,
-      emailController: _emailController,
-      redesSociaisController: _redesSociaisController,
-      descricaoController: _descricaoController,
-      onFotoAlterada: (novaFoto) => setState(() => _foto = novaFoto),
-      onSalvar: _salvar,
-      onCancelar: _cancelarEdicao,
+      foto: _ctrl.foto,
+      aviso: _ctrl.aviso,
+      nomeController: _ctrl.nomeController,
+      cnpjController: _ctrl.cnpjController,
+      telefoneController: _ctrl.telefoneController,
+      telefonesAdicionais: _ctrl.telefonesAdicionais,
+      onAdicionarTelefone: _ctrl.adicionarTelefoneAdicional,
+      onRemoverTelefone: _ctrl.removerTelefoneAdicional,
+      enderecoController: _ctrl.enderecoController,
+      numeroController: _ctrl.numeroController,
+      enderecosAdicionais: _ctrl.enderecosAdicionais,
+      onAdicionarEndereco: _ctrl.adicionarEnderecoAdicional,
+      onRemoverEndereco: _ctrl.removerEnderecoAdicional,
+      sugestaoSeparacaoEndereco: _ctrl.sugestaoEnderecoLegado != null,
+      onSepararEnderecoLegado: _ctrl.aplicarSeparacaoEnderecoLegado,
+      emailController: _ctrl.emailController,
+      emailsAdicionais: _ctrl.emailsAdicionais,
+      onAdicionarEmail: _ctrl.adicionarEmailAdicional,
+      onRemoverEmail: _ctrl.removerEmailAdicional,
+      redesSociaisController: _ctrl.redesSociaisController,
+      descricaoController: _ctrl.descricaoController,
+      onFotoAlterada: _ctrl.alterarFoto,
+      onSalvar: _ctrl.salvar,
+      onCancelar: _ctrl.cancelarEdicao,
       onExcluir: () {
         if (editando != null) _confirmarExclusao(editando);
       },
@@ -592,12 +324,74 @@ class _ClientesConteudoState extends State<_ClientesConteudo> {
     final widgetLista = ListaPesquisaClientesWidget(
       theme: theme,
       expandido: widget.expandido,
-      clientes: _clientes,
-      pesquisaController: _pesquisaController,
-      onSelecionarCliente: _abrirEdicao,
-      onPesquisaAlterada: () => setState(() {}),
-      obterDividaCliente: (c) => _devido(c.id, nome: c.nome),
+      clientes: _ctrl.clientes,
+      pesquisaController: _ctrl.pesquisaController,
+      onSelecionarCliente: _ctrl.abrirEdicao,
+      onPesquisaAlterada: _ctrl.atualizarPesquisa,
+      obterDividaCliente: (c) => _ctrl.devido(c.id, nome: c.nome),
     );
+
+    final widgetFrete = clienteAtual == null
+        ? null
+        : FreteClienteWidget(
+            theme: theme,
+            cliente: clienteAtual,
+            onFreteAlterado: (v) => _ctrl.freteDigitado = v,
+            onIsentoAlterado: (v) => _ctrl.isentoFreteDigitado = v,
+            onSalvarFrete: (valor) {
+              _ctrl.freteDigitado = null;
+              _ctrl.isentoFreteDigitado = null;
+              _ctrl.salvarFreteCliente(clienteAtual, valor);
+            },
+            onSalvarConfigFrete: (valor, isento) {
+              _ctrl.freteDigitado = null;
+              _ctrl.isentoFreteDigitado = null;
+              _ctrl.salvarFreteCliente(
+                clienteAtual,
+                valor,
+                isentoFrete: isento,
+              );
+            },
+          );
+
+    final widgetImpressao = clienteAtual == null
+        ? null
+        : ImpressaoClienteWidget(
+            theme: theme,
+            cliente: clienteAtual,
+            camposPadraoLoja: camposPadraoLoja,
+            onSalvarCampos: (campos) =>
+                _ctrl.salvarCamposImpressaoCliente(clienteAtual, campos),
+          );
+
+    final widgetDivida = clienteAtual == null
+        ? null
+        : DividaClienteWidget(
+            theme: theme,
+            cliente: clienteAtual,
+            devido: _ctrl.devido(clienteAtual.id, nome: clienteAtual.nome),
+            pagamentoController: _ctrl.pagamentoController,
+            avisoPagamento: _ctrl.avisoPagamento,
+            onQuitarValor: _quitarValor,
+            onQuitarTudo: _quitarTudo,
+          );
+
+    final widgetProgramados = clienteAtual == null
+        ? null
+        : PedidosProgramadosClienteWidget(
+            theme: theme,
+            lojaId: widget.lojaId,
+            cliente: clienteAtual,
+          );
+
+    final widgetHistorico = clienteAtual == null
+        ? null
+        : HistoricoComprasClienteWidget(
+            theme: theme,
+            lojaId: widget.lojaId,
+            cliente: clienteAtual,
+            historico: _ctrl.historico(clienteAtual.id, nome: clienteAtual.nome),
+          );
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -607,12 +401,19 @@ class _ClientesConteudoState extends State<_ClientesConteudo> {
           child: Row(
             children: [
               IconButton(
+                tooltip: clienteAtual != null ? 'Voltar para Clientes' : 'Fechar',
                 icon: Icon(Icons.arrow_back, color: theme.textColor),
-                onPressed: () => Navigator.of(context).pop(),
+                onPressed: () {
+                  if (editando != null) {
+                    _ctrl.cancelarEdicao();
+                  } else {
+                    Navigator.of(context).pop();
+                  }
+                },
               ),
               Expanded(
-                child: Text(
-                  'Clientes',
+                child: TextoRolante(
+                  texto: clienteAtual != null ? clienteAtual.nome : 'Clientes',
                   textAlign: TextAlign.center,
                   style: theme.getTextStyle(
                     fontSize: 16,
@@ -629,7 +430,7 @@ class _ClientesConteudoState extends State<_ClientesConteudo> {
           child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
             child: widget.expandido
-                ? (editando != null
+                ? (clienteAtual != null
                     ? Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -638,41 +439,14 @@ class _ClientesConteudoState extends State<_ClientesConteudo> {
                             child: Column(
                               children: [
                                 widgetFormulario,
-                                if (!ehFretes) ...[
+                                if (!ehFretes && widgetFrete != null) ...[
                                   const SizedBox(height: 12),
-                                  FreteClienteWidget(
-                                    theme: theme,
-                                    cliente: editando,
-                                    onFreteAlterado: (v) => _freteDigitado = v,
-                                    onIsentoAlterado: (v) =>
-                                        _isentoFreteDigitado = v,
-                                    onSalvarFrete: (valor) {
-                                      _freteDigitado = null;
-                                      _isentoFreteDigitado = null;
-                                      _salvarFreteCliente(editando, valor);
-                                    },
-                                    onSalvarConfigFrete: (valor, isento) {
-                                      _freteDigitado = null;
-                                      _isentoFreteDigitado = null;
-                                      _salvarFreteCliente(
-                                        editando,
-                                        valor,
-                                        isentoFrete: isento,
-                                      );
-                                    },
-                                  ),
+                                  widgetFrete,
                                 ],
-                                const SizedBox(height: 12),
-                                DividaClienteWidget(
-                                  theme: theme,
-                                  cliente: editando,
-                                  devido: _devido(editando.id,
-                                      nome: editando.nome),
-                                  pagamentoController: _pagamentoController,
-                                  avisoPagamento: _avisoPagamento,
-                                  onQuitarValor: _quitarValor,
-                                  onQuitarTudo: _quitarTudo,
-                                ),
+                                if (widgetImpressao != null) ...[
+                                  const SizedBox(height: 12),
+                                  widgetImpressao,
+                                ],
                               ],
                             ),
                           ),
@@ -681,19 +455,15 @@ class _ClientesConteudoState extends State<_ClientesConteudo> {
                             flex: 5,
                             child: Column(
                               children: [
-                                PedidosProgramadosClienteWidget(
-                                  theme: theme,
-                                  lojaId: widget.lojaId,
-                                  cliente: editando,
-                                ),
-                                const SizedBox(height: 12),
-                                HistoricoComprasClienteWidget(
-                                  theme: theme,
-                                  lojaId: widget.lojaId,
-                                  cliente: editando,
-                                  historico: _historico(editando.id,
-                                      nome: editando.nome),
-                                ),
+                                if (widgetDivida != null) ...[
+                                  widgetDivida,
+                                  const SizedBox(height: 12),
+                                ],
+                                if (widgetProgramados != null) ...[
+                                  widgetProgramados,
+                                  const SizedBox(height: 12),
+                                ],
+                                ?widgetHistorico,
                               ],
                             ),
                           ),
@@ -702,78 +472,35 @@ class _ClientesConteudoState extends State<_ClientesConteudo> {
                     : Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Expanded(
-                            flex: 5,
-                            child: Column(
-                              children: [
-                                widgetLista,
-                              ],
-                            ),
-                          ),
+                          Expanded(flex: 5, child: widgetLista),
                           const SizedBox(width: 16),
-                          Expanded(
-                            flex: 5,
-                            child: Column(
-                              children: [
-                                widgetFormulario,
-                              ],
-                            ),
-                          ),
+                          Expanded(flex: 5, child: widgetFormulario),
                         ],
                       ))
                 : Column(
                     children: [
-                      if (editando != null) ...[
+                      if (clienteAtual != null) ...[
                         widgetFormulario,
-                        if (!ehFretes) ...[
+                        if (!ehFretes && widgetFrete != null) ...[
                           const SizedBox(height: 12),
-                          FreteClienteWidget(
-                            theme: theme,
-                            cliente: editando,
-                            onFreteAlterado: (v) => _freteDigitado = v,
-                            onIsentoAlterado: (v) =>
-                                _isentoFreteDigitado = v,
-                            onSalvarFrete: (valor) {
-                              _freteDigitado = null;
-                              _isentoFreteDigitado = null;
-                              _salvarFreteCliente(editando, valor);
-                            },
-                            onSalvarConfigFrete: (valor, isento) {
-                              _freteDigitado = null;
-                              _isentoFreteDigitado = null;
-                              _salvarFreteCliente(
-                                editando,
-                                valor,
-                                isentoFrete: isento,
-                              );
-                            },
-                          ),
+                          widgetFrete,
                         ],
-                        const SizedBox(height: 12),
-                        DividaClienteWidget(
-                          theme: theme,
-                          cliente: editando,
-                          devido:
-                              _devido(editando.id, nome: editando.nome),
-                          pagamentoController: _pagamentoController,
-                          avisoPagamento: _avisoPagamento,
-                          onQuitarValor: _quitarValor,
-                          onQuitarTudo: _quitarTudo,
-                        ),
-                        const SizedBox(height: 12),
-                        PedidosProgramadosClienteWidget(
-                          theme: theme,
-                          lojaId: widget.lojaId,
-                          cliente: editando,
-                        ),
-                        const SizedBox(height: 12),
-                        HistoricoComprasClienteWidget(
-                          theme: theme,
-                          lojaId: widget.lojaId,
-                          cliente: editando,
-                          historico: _historico(editando.id,
-                              nome: editando.nome),
-                        ),
+                        if (widgetImpressao != null) ...[
+                          const SizedBox(height: 12),
+                          widgetImpressao,
+                        ],
+                        if (widgetDivida != null) ...[
+                          const SizedBox(height: 12),
+                          widgetDivida,
+                        ],
+                        if (widgetProgramados != null) ...[
+                          const SizedBox(height: 12),
+                          widgetProgramados,
+                        ],
+                        if (widgetHistorico != null) ...[
+                          const SizedBox(height: 12),
+                          widgetHistorico,
+                        ],
                       ] else ...[
                         widgetLista,
                         const SizedBox(height: 12),
