@@ -157,7 +157,9 @@ class BancoDadosService {
     debugPrint('[BancoDadosService] Iniciando manutenção preventiva do SQLite (VACUUM e PRAGMA)...');
 
     // 1. Verificação de integridade
-    final integridadeRes = await database.rawQuery('PRAGMA integrity_check');
+    final integridadeRes = forcar
+        ? await database.rawQuery('PRAGMA integrity_check')
+        : const <Map<String, Object?>>[];
     final statusIntegridade = integridadeRes.isNotEmpty
         ? integridadeRes.first.values.first?.toString() ?? 'ok'
         : 'ok';

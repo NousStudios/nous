@@ -65,8 +65,9 @@ class ChatAutoatendimentoService {
         } catch (_) {}
       }
       if (ip != null && ip.isNotEmpty) {
+        HttpClient? client;
         try {
-          final client = HttpClient()
+          client = HttpClient()
             ..connectionTimeout = const Duration(seconds: 4);
           final uri = ResolvedorUrlRede.montarUriHttp(
             hostOuIp: ip,
@@ -74,10 +75,13 @@ class ChatAutoatendimentoService {
             path: '/api/loja',
             queryParameters: {'lojaId': idLimpo},
           );
-          final req = await client.getUrl(uri);
-          final resp = await req.close();
+          final req =
+              await client.getUrl(uri).timeout(const Duration(seconds: 5));
+          final resp = await req.close().timeout(const Duration(seconds: 5));
           if (resp.statusCode == HttpStatus.ok) {
-            final body = await utf8.decodeStream(resp);
+            final body = await utf8
+                .decodeStream(resp)
+                .timeout(const Duration(seconds: 6));
             final dados = jsonDecode(body) as Map<String, dynamic>;
             if (dados['loja'] is Map<String, dynamic>) {
               final lojaRemota = Loja.fromJson(
@@ -90,6 +94,8 @@ class ChatAutoatendimentoService {
           }
         } catch (e) {
           debugPrint('[ChatAutoatendimento] Falha ao buscar catálogo remoto: $e');
+        } finally {
+          client?.close(force: true);
         }
       }
     }
@@ -120,14 +126,14 @@ class ChatAutoatendimentoService {
       }
     }
 
-    // 2. Busca por Nome idêntico (insensível a maiúsculas)
+    // 2. Busca por Nome idêntico apenas em fichas SEM CPF/CNPJ (evita sequestrar homônimos)
     final porNome = loja.clientesLoja.where((c) {
-      return c.nome.trim().toLowerCase() == meuNome.toLowerCase();
+      return ChatService.normalizarCpf(c.cnpj).isEmpty &&
+          c.nome.trim().toLowerCase() == meuNome.toLowerCase();
     }).firstOrNull;
 
     if (porNome != null) {
-      if (meuCpf.length == 11 &&
-          ChatService.normalizarCpf(porNome.cnpj) != meuCpf) {
+      if (meuCpf.length == 11 && ChatService.normalizarCpf(porNome.cnpj).isEmpty) {
         var atualizado = porNome.copyWith(
           cnpj: usuario.cpf,
           foto: porNome.foto.isNotEmpty ? porNome.foto : usuario.fotoExibicao,

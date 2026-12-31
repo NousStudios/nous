@@ -21,6 +21,17 @@ class PdvSincronizacaoDadosHelper {
 
     for (final loja in lojasAlvo) {
       final mapaReal = saldosReaisPorLoja?[loja.id];
+      final Map<String, double> mapaFallback = {};
+      final Set<String> itensComMovFallback = {};
+      if (mapaReal == null) {
+        for (final m in loja.movimentosEstoque) {
+          if (!m.excluido) {
+            mapaFallback[m.itemId] =
+                (mapaFallback[m.itemId] ?? 0.0) + m.quantidadeComSinal;
+            itensComMovFallback.add(m.itemId);
+          }
+        }
+      }
       for (final item in loja.itensAtivos) {
         if (item.tipo == TipoItemLoja.servico) continue;
         double saldo = 0.0;
@@ -30,13 +41,9 @@ class PdvSincronizacaoDadosHelper {
             saldo = mapaReal[item.id]!;
             temMovimento = true;
           }
-        } else {
-          for (final m in loja.movimentosEstoque) {
-            if (!m.excluido && m.itemId == item.id) {
-              saldo += m.quantidadeComSinal;
-              temMovimento = true;
-            }
-          }
+        } else if (itensComMovFallback.contains(item.id)) {
+          saldo = mapaFallback[item.id] ?? 0.0;
+          temMovimento = true;
         }
         if (temMovimento && saldo < 10) {
           alertas.add((
@@ -99,8 +106,11 @@ class PdvSincronizacaoDadosHelper {
     if (digitos.isEmpty) return false;
     var houveAlteracaoGeral = false;
     final agora = DateTime.now().toUtc();
+    final idsSnapshot = lojas.map((l) => l.id).toList(growable: false);
 
-    for (int i = 0; i < lojas.length; i++) {
+    for (final lojaId in idsSnapshot) {
+      final i = lojas.indexWhere((l) => l.id == lojaId);
+      if (i == -1) continue;
       final loja = lojas[i];
       var alterou = false;
       final novosClientes = loja.clientesLoja.map((c) {
@@ -127,7 +137,10 @@ class PdvSincronizacaoDadosHelper {
           clientesLoja: novosClientes,
           fornecedoresLoja: novosFornecedores,
         );
-        lojas[i] = atualizada;
+        final idxAtual = lojas.indexWhere((l) => l.id == lojaId);
+        if (idxAtual != -1) {
+          lojas[idxAtual] = atualizada;
+        }
         await salvarNoCofre(atualizada);
       }
     }
@@ -150,8 +163,11 @@ class PdvSincronizacaoDadosHelper {
     final agora = DateTime.now().toUtc();
 
     var houveAlteracaoGeral = false;
+    final idsSnapshot = lojas.map((l) => l.id).toList(growable: false);
 
-    for (int i = 0; i < lojas.length; i++) {
+    for (final lojaId in idsSnapshot) {
+      final i = lojas.indexWhere((l) => l.id == lojaId);
+      if (i == -1) continue;
       final loja = lojas[i];
       var alterou = false;
 
@@ -239,7 +255,10 @@ class PdvSincronizacaoDadosHelper {
           clientesLoja: novosClientes,
           fornecedoresLoja: novosFornecedores,
         );
-        lojas[i] = atualizada;
+        final idxAtual = lojas.indexWhere((l) => l.id == lojaId);
+        if (idxAtual != -1) {
+          lojas[idxAtual] = atualizada;
+        }
         await salvarNoCofre(atualizada);
       }
     }

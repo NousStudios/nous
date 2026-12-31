@@ -496,22 +496,41 @@ class ReconciliadorLojaRede {
     }
     lojaParaServidor = lojaParaServidor.copyWith(itensLoja: novosItensServidor);
 
-    // D. Clientes da Loja (mescla dados textuais/listas concorrentes e cura fotos)
+    // D. Clientes da Loja (mescla dados textuais/listas concorrentes e cura fotos em O(N))
+    final clientesLocalPorId = <String, Cliente>{
+      for (final cl in lojaLocal.clientesLoja)
+        if (cl.id.isNotEmpty) cl.id: cl,
+    };
+    final clientesLocalPorCnpj = <String, Cliente>{
+      for (final cl in lojaLocal.clientesLoja)
+        if (cl.cnpj.trim().isNotEmpty) cl.cnpj.trim(): cl,
+    };
+    bool clienteMudouSignificativamente(Cliente a, Cliente b) {
+      return a.nome != b.nome ||
+          a.cnpj != b.cnpj ||
+          a.telefone != b.telefone ||
+          a.telefonesAdicionais.length != b.telefonesAdicionais.length ||
+          a.email != b.email ||
+          a.emailsAdicionais.length != b.emailsAdicionais.length ||
+          a.endereco != b.endereco ||
+          a.numero != b.numero ||
+          a.enderecosAdicionais.length != b.enderecosAdicionais.length ||
+          a.foto != b.foto ||
+          a.excluido != b.excluido ||
+          a.atualizadaEm != b.atualizadaEm;
+    }
+
     final novosClientesServidor = <Cliente>[];
     for (final cliRemoto in lojaRemota.clientesLoja) {
-      Cliente? cliLocal;
-      for (final cl in lojaLocal.clientesLoja) {
-        if (cl.id == cliRemoto.id ||
-            (cl.cnpj.isNotEmpty && cl.cnpj == cliRemoto.cnpj)) {
-          cliLocal = cl;
-          break;
-        }
-      }
+      final cliLocal = clientesLocalPorId[cliRemoto.id] ??
+          (cliRemoto.cnpj.trim().isNotEmpty
+              ? clientesLocalPorCnpj[cliRemoto.cnpj.trim()]
+              : null);
       var cliBase = cliRemoto;
       if (cliLocal != null) {
         final mesclado =
             ConsolidadorLwwEMidias.mesclarDoisClientes(cliRemoto, cliLocal);
-        if (jsonEncode(mesclado.toJson()) != jsonEncode(cliRemoto.toJson())) {
+        if (clienteMudouSignificativamente(mesclado, cliRemoto)) {
           cliBase = mesclado;
           houveCuraNoServidor = true;
         }

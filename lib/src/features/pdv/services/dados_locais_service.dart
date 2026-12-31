@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:nous/src/core/services/banco_dados_service.dart';
+import 'package:nous/src/features/auth/models/usuario_nous_mesclagem_helper.dart';
 import 'package:nous/src/features/auth/services/contas_nous_service.dart';
 import 'package:nous/src/features/pdv/models/cliente.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
@@ -90,11 +91,14 @@ class DadosLocaisService {
       final cNome = c.nome.trim().toLowerCase();
 
       final mesmoDoc = cDoc.isNotEmpty && cDoc == digitos;
-      final mesmoEmail = (cEmail.isNotEmpty && emailsConta.contains(cEmail)) ||
-          c.emailsAdicionais.any(
-            (e) => emailsConta.contains(e.trim().toLowerCase()),
-          );
-      final mesmoNome = nomeConta.isNotEmpty && cNome == nomeConta;
+      final semDocConflitante = cDoc.isEmpty || cDoc == digitos;
+      final mesmoEmail = semDocConflitante &&
+          ((cEmail.isNotEmpty && emailsConta.contains(cEmail)) ||
+              c.emailsAdicionais.any(
+                (e) => emailsConta.contains(e.trim().toLowerCase()),
+              ));
+      final mesmoNome =
+          semDocConflitante && nomeConta.isNotEmpty && cNome == nomeConta;
 
       if (mesmoDoc || mesmoEmail || mesmoNome) {
         if (nome.isEmpty && c.nome.isNotEmpty) nome = c.nome;
@@ -113,8 +117,13 @@ class DadosLocaisService {
         }
         for (final t in c.todosTelefones) {
           final limpo = t.trim();
-          if (limpo.isEmpty || limpo == telefone.trim()) continue;
-          if (!telefonesAdicionais.contains(limpo)) {
+          if (limpo.isEmpty) continue;
+          if (telefone.isNotEmpty &&
+              UsuarioNousMesclagemHelper.mesmoTelefone(telefone, limpo)) {
+            continue;
+          }
+          if (!telefonesAdicionais
+              .any((x) => UsuarioNousMesclagemHelper.mesmoTelefone(x, limpo))) {
             telefonesAdicionais.add(limpo);
           }
         }
@@ -124,15 +133,17 @@ class DadosLocaisService {
         if (numero.isEmpty && c.numero.isNotEmpty) {
           numero = c.numero;
         }
+        final chavePrincipal = EnderecoCliente.gerarChaveNormalizada(
+          endereco: endereco,
+          numero: numero,
+        );
         final chavesEnd = enderecosAdicionais
             .map((x) => x.chaveNormalizada)
             .toSet();
         for (final end in c.todosEnderecos) {
           if (end.vazio) continue;
-          if (endereco.isNotEmpty &&
-              end.endereco.trim().toLowerCase() ==
-                  endereco.trim().toLowerCase() &&
-              end.numero.trim().toLowerCase() == numero.trim().toLowerCase()) {
+          if (chavePrincipal.isNotEmpty &&
+              end.chaveNormalizada == chavePrincipal) {
             continue;
           }
           if (chavesEnd.add(end.chaveNormalizada)) {
@@ -171,6 +182,7 @@ class DadosLocaisService {
 
       try {
         final loja = Loja.fromJson(jsonDecode(texto) as Map<String, dynamic>);
+        if (loja.excluido) continue;
         final chave = 'nous_lojas_${row['cpf_dono']}';
 
           // 1. Vasculha cadastros de clientes da loja (fallback legado)

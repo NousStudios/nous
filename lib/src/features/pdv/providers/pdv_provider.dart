@@ -218,7 +218,7 @@ class PdvProvider extends ChangeNotifier
   bool possoExcluirLoja(String lojaId) =>
       PdvPermissoesHelper.podeExcluirLoja(buscarPorId(lojaId), _cpfAtual);
 
-  Future<void> entrarComCpf(String cpf) async {
+  Future<void> entrarComCpf(String cpf, {bool autoConectarRede = true}) async {
     _modoVisitante = false;
     _cpfAtual = cpf;
     _saldosEstoquePorLoja.clear();
@@ -229,7 +229,9 @@ class PdvProvider extends ChangeNotifier
       ..addAll(lojasCompletas);
     await _herdarCalibracaoImpressoraEntreLojasLocais();
     notifyListeners();
-    PdvSessaoRedeHelper.tentarAutoConectarRedeLocal(this);
+    if (autoConectarRede) {
+      PdvSessaoRedeHelper.tentarAutoConectarRedeLocal(this);
+    }
   }
 
   Future<void> _herdarCalibracaoImpressoraEntreLojasLocais() =>

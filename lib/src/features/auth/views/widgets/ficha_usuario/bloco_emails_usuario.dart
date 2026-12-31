@@ -71,11 +71,13 @@ class BlocoEmailsUsuario extends StatelessWidget {
                 child: Row(
                   children: [
                     Icon(
-                      emailAtivo == email
+                      (emailAtivo?.trim().toLowerCase() ==
+                              email.trim().toLowerCase())
                           ? Icons.check_circle_outline
                           : Icons.mail_outline,
                       size: 16,
-                      color: emailAtivo == email
+                      color: (emailAtivo?.trim().toLowerCase() ==
+                              email.trim().toLowerCase())
                           ? theme.textColor
                           : theme.secondaryTextColor,
                     ),
@@ -88,10 +90,12 @@ class BlocoEmailsUsuario extends StatelessWidget {
                             texto: email,
                             style: theme.getTextStyle(
                               fontSize: 12,
-                              color: emailAtivo == email
+                              color: (emailAtivo?.trim().toLowerCase() ==
+                                      email.trim().toLowerCase())
                                   ? theme.textColor
                                   : theme.secondaryTextColor,
-                              fontWeight: emailAtivo == email
+                              fontWeight: (emailAtivo?.trim().toLowerCase() ==
+                                      email.trim().toLowerCase())
                                   ? FontWeight.bold
                                   : FontWeight.normal,
                             ),
@@ -107,7 +111,8 @@ class BlocoEmailsUsuario extends StatelessWidget {
                         ],
                       ),
                     ),
-                    if (emailAtivo == email) ...[
+                    if (emailAtivo?.trim().toLowerCase() ==
+                        email.trim().toLowerCase()) ...[
                       Text(
                         'Ativo',
                         style: theme.getTextStyle(

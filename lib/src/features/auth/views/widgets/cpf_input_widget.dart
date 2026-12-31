@@ -81,6 +81,7 @@ class _CpfInputWidgetState extends State<CpfInputWidget> {
 
     _focusNode = FocusNode();
     _focusNode.addListener(() {
+      if (!mounted) return;
       setState(() {
         _isFocused = _focusNode.hasFocus;
       });
@@ -110,6 +111,7 @@ class _CpfInputWidgetState extends State<CpfInputWidget> {
   }
 
   void _aoMudarTexto() {
+    if (!mounted) return;
     final temTextoAgora = _controller.text.trim().isNotEmpty;
     if (temTextoAgora != _temTexto) {
       setState(() {

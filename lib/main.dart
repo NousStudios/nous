@@ -51,10 +51,14 @@ Future<void> main() async {
   await ImagemService.inicializar();
   await ThemeController.init();
 
-  // Consolida e unifica imagens de pastas legadas em segundo plano
-  ImagemService.unificarDiretoriosImagens();
-  LojasService.autocuraImagensDeLojas().then((_) {
-    ImagemService.limparMidiasRemotasOrfas();
+  // Manutenção leve e snapshots pesados ficam adiados em alguns segundos
+  // para não disputar CPU e lock do SQLite durante o login / entrada inicial.
+  Future<void>.delayed(const Duration(seconds: 6), () {
+    ImagemService.unificarDiretoriosImagens();
+    LojasService.autocuraImagensDeLojas().then((_) {
+      ImagemService.limparMidiasRemotasOrfas();
+    });
+    BackupService.realizarBackupAutomaticoSeNecessario();
   });
 
   // Inicializa o serviço de notificações nativas no Android
@@ -73,8 +77,6 @@ Future<void> main() async {
     return false;
   });
 
-  // Dispara o snapshot de segurança diário em segundo plano sem travar a inicialização
-  BackupService.realizarBackupAutomaticoSeNecessario();
   runApp(const MyApp());
 }
 

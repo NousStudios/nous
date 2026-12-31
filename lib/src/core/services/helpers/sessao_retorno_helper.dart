@@ -123,10 +123,13 @@ class SessaoRetornoHelper {
       if (!encontrou || !context.mounted) return false;
 
       await notif.carregarParaCpf(ultimoCpf);
-      await pdv.entrarComCpf(ultimoCpf);
+      await pdv.entrarComCpf(ultimoCpf, autoConectarRede: false);
       if (!context.mounted) return false;
+      if (ModalRoute.of(context)?.isCurrent == false) return false;
 
       final prefSrv = await ServidorAutoStartService.lerPreferencias();
+      if (!context.mounted) return false;
+      if (ModalRoute.of(context)?.isCurrent == false) return false;
       if (prefSrv.servidorAtivo) {
         unawaited(
           ServidorAutoStartService.restaurarServidoresSeDesejado(
@@ -135,9 +138,11 @@ class SessaoRetornoHelper {
           ),
         );
       } else {
-        unawaited(
-          ClienteRedeLocal().tentarAutoConectarSeDisponivel(pdv, auth),
-        );
+        Future<void>.delayed(const Duration(milliseconds: 600), () {
+          unawaited(
+            ClienteRedeLocal().tentarAutoConectarSeDisponivel(pdv, auth),
+          );
+        });
       }
 
       final conta = auth.contaAtual;
@@ -149,6 +154,7 @@ class SessaoRetornoHelper {
         final telaInicial =
             await FloatingBottomNavBar.obterTelaInicialPorCpf(ultimoCpf);
         if (!context.mounted) return false;
+        if (ModalRoute.of(context)?.isCurrent == false) return false;
         Navigator.pushAndRemoveUntil(
           context,
           MaterialPageRoute(builder: (_) => telaInicial),
@@ -158,6 +164,7 @@ class SessaoRetornoHelper {
       }
 
       if (!context.mounted) return false;
+      if (ModalRoute.of(context)?.isCurrent == false) return false;
       Navigator.pushAndRemoveUntil(
         context,
         MaterialPageRoute(builder: (_) => const ContasUsuarioView()),

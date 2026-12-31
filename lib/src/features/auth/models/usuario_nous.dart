@@ -522,7 +522,9 @@ class UsuarioNous {
       nomeDeUsuario: json['nomeDeUsuario'] as String? ?? '',
       dataNascimento: json['dataNascimento'] as String? ?? '',
       emails: (json['emails'] as List<dynamic>? ?? const [])
-          .map((item) => item as String)
+          .where((item) => item != null)
+          .map((item) => item.toString())
+          .where((e) => e.trim().isNotEmpty)
           .toList(),
       emailsVerificados:
           (json['emailsVerificados'] as List<dynamic>? ?? const [])
@@ -558,17 +560,21 @@ class UsuarioNous {
       fotoPublica: json['fotoPublica'] as String? ?? '',
       dadosPrivados: (json['dadosPrivados'] as List<dynamic>? ??
               dadosPrivadosPadrao)
-          .map((item) => item as String)
+          .where((item) => item != null)
+          .map((item) => item.toString())
           .toList(),
       dadosAutorizadosPorCpf:
           (json['dadosAutorizadosPorCpf'] as List<dynamic>? ?? const [])
-              .map((item) => item as String)
+              .where((item) => item != null)
+              .map((item) => item.toString())
               .toList(),
       seguindo: (json['seguindo'] as List<dynamic>? ?? const [])
-          .map((item) => item as String)
+          .where((item) => item != null)
+          .map((item) => item.toString())
           .toList(),
       seguidores: (json['seguidores'] as List<dynamic>? ?? const [])
-          .map((item) => item as String)
+          .where((item) => item != null)
+          .map((item) => item.toString())
           .toList(),
       contasBloqueadas:
           (json['contasBloqueadas'] as List<dynamic>? ?? const [])

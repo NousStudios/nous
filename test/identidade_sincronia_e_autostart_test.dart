@@ -403,5 +403,33 @@ void main() {
       expect(aposDesligar.servidorAtivo, isFalse);
       expect(aposDesligar.cloudflareAtivo, isFalse);
     });
+
+    test('mesmoTelefone não confunde DDDs diferentes (11 vs 21) e normaliza DDI 55', () {
+      const a = UsuarioNous(
+        cpf: '12345678901',
+        nome: 'Teste',
+        dataNascimento: '',
+        telefone: '(11) 98888-7777',
+        telefonesAdicionais: ['(21) 98888-7777', '+55 11 98888-7777'],
+      );
+      expect(a.todosTelefones.length, 2);
+      expect(a.todosTelefones, contains('(11) 98888-7777'));
+      expect(a.todosTelefones, contains('(21) 98888-7777'));
+
+      final cli = Cliente(
+        id: 'c1',
+        nome: 'Teste',
+        telefone: '(11) 98888-7777',
+        telefonesAdicionais: const ['(21) 98888-7777', '+55 11 98888-7777'],
+        endereco: 'Rua A',
+        numero: '10',
+        enderecosAdicionais: const [
+          EnderecoCliente(id: 'e1', endereco: 'Rua A', numero: '10'),
+          EnderecoCliente(id: 'e2', endereco: 'Rua B', numero: '20'),
+        ],
+      );
+      expect(cli.todosTelefones.length, 2);
+      expect(cli.todosEnderecos.length, 2);
+    });
   });
 }

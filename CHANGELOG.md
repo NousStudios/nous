@@ -2,6 +2,21 @@
 
 Uma linha por mudança, da mais recente para a mais antiga. O agente deve acrescentar aqui o que fez em cada ciclo (versão do `pubspec.yaml` + o que mudou). Este arquivo guarda **histórico**; a descrição atual do app fica em `MAPA_DO_APP.md`.
 
+## v1.2.23 (build 225) — 30/12/2026
+
+- **Auditoria profunda e eliminação de travamentos/loops/lentidão (`auth`, `pdv`, `chat`, `busca`, `core`):**
+  - Eliminados loops de eco de rede com contador reentrante `ClienteRedeLocal.executarComAtualizacaoRemota` em `ClientePosConexaoOrquestrador` e `ClienteWsUsuariosConvitesHelper`.
+  - Adicionados contador de geração `_sequenciaConexao` em `ClienteRedeLocal.conectar`, backoff exponencial e bloqueio de reconexão automática após `HTTP 403`, limite de 4 ciclos na revarredura de `DescobertaRedeLocal`, teto de 8 reconexões em background + detecção de socket morto (`_ultimoPongEm`) em `GerenciadorWsClienteHelper`, e limite de 80 `idsEmAberto` na query `/api/loja` (previne `HTTP 414`).
+  - Adicionados timeout global de `25s` no `Future.wait` de `ClientePosConexaoOrquestrador` e timeouts em `RelogioRedeService`; blindado `TunelCloudflareService` (`_iniciando`, timeout + cancelamento no download, `kill()` antes de `cancel()`, `Utf8Decoder(allowMalformed: true)`) e `ServidorAutoStartService` (lock `_restaurando`, checagem de `baixando` e desconexão prévia de cliente).
+  - Eliminados gargalos no login pós-digital: `autoConectarRede: false` em `PdvProvider.entrarComCpf` para `BiometriaAuthService` e `SessaoRetornoHelper`, lock `_autenticandoEmCurso` contra `auth_in_progress`, validação de `ModalRoute.isCurrent` antes de navegar, query leve de logo em `AuthContaSincronizacaoHelper.sanitizarFotoLogoLoja`, economia de gravação desnecessária em `consolidarLojaColetivaNous`, adiamento de `unificarDiretoriosImagens`/autocura/backup em `6s` no `main.dart` e `PRAGMA integrity_check` restrito a manutenção forçada em `BancoDadosService`.
+  - Corrigidos bugs de dados e UI: `mesmoTelefone` (DDDs distintos + DDI `55`), deduplicação de `Cliente.todosEnderecos`, ID estável em `ConsolidadorLwwEMidias.mesclarDoisClientes`, comparação direta de clientes em `ReconciliadorLojaRede` (sem `jsonEncode` em loop), `O(I + M)` + snapshot de IDs em `PdvSincronizacaoDadosHelper`, proteção contra homônimo em `ChatAutoatendimentoService` e `DadosLocaisService`, remoção de `!identical` em `ClientesDialogController`, `fromJson` blindado em `UsuarioNous`/`Cliente`/`EnderecoCliente`, `onError` no stream de GPS de `BuscaMapaView`, `DropdownButton` seguro em `ServidorBalcaoWidget`, `pushAndRemoveUntil(..., (route) => false)` em `FloatingBottomNavBar`, `mounted` em `CpfInputWidget`/`FichaUsuarioDialog`, cancelamento de `_inscricaoPrefs` em `AuthProvider.dispose()` e bounds check em listas de edição.
+  - Adicionado teste de regressão para DDDs distintos (`11` vs `21`), DDI `55` e deduplicação em [identidade_sincronia_e_autostart_test.dart](file:///d:/Nous/nous/test/identidade_sincronia_e_autostart_test.dart).
+
+- **Correção de travamento pós-digital no celular (`auth`, `pdv`):**
+  - Adicionada trava de idempotência em `DescobertaRedeLocal.iniciarDescoberta({bool forcar = false})` (evita reiniciar socket UDP e varredura HTTP quando chamada por múltiplos pontos ao mesmo tempo) e trava `_autoConectando` em `ClienteRedeLocal.tentarAutoConectarSeDisponivel`.
+  - Reduzida a concorrência da varredura HTTP no Android (`25 → 10` sockets por lote com pausa de `60ms` entre lotes e atraso inicial de `800ms` para renderizar a tela primeiro).
+  - Em `BiometriaAuthService.tentarLoginAutomatico`, a sincronização em segundo plano agora dispara `500ms` **após** o `Navigator.pushAndRemoveUntil`, evitando disputar CPU, sockets e `Navigator` na transição.
+
 ## v1.2.22 (build 224) — 30/12/2026
 
 - **Identidade do Usuário com múltiplos e-mails, telefones e endereços + sincronia total com o PDV (`auth`, `pdv`, `chat`):**

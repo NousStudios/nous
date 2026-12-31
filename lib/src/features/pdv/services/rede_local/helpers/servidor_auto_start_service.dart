@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
+import 'package:nous/src/features/pdv/services/rede_local/cliente_rede_local.dart';
 import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.dart';
 import 'package:nous/src/features/pdv/services/rede_local/tunel_cloudflare_service.dart';
 
@@ -85,56 +86,64 @@ class ServidorAutoStartService {
     }
   }
 
+  static bool _restaurando = false;
+
   /// Religa automaticamente no Desktop o Servidor Local e o Túnel Cloudflare
   /// caso estivessem ligados quando o app foi fechado (e não desligados manualmente).
   static Future<bool> restaurarServidoresSeDesejado({
     required PdvProvider pdv,
     required AuthProvider auth,
   }) async {
-    if (!ehDesktop) return false;
-    final pref = await lerPreferencias();
-    if (!pref.servidorAtivo) return false;
+    if (!ehDesktop || _restaurando) return false;
+    _restaurando = true;
+    try {
+      final pref = await lerPreferencias();
+      if (!pref.servidorAtivo) return false;
 
-    final servidor = ServidorRedeLocal();
-    if (!servidor.ativo) {
-      Loja? lojaAlvo;
-      if (pref.lojaId.isNotEmpty && pref.lojaId != modoHostUsuario) {
-        lojaAlvo = pdv.buscarPorId(pref.lojaId);
-      }
-      try {
+      final servidor = ServidorRedeLocal();
+      if (!servidor.ativo) {
+        if (ClienteRedeLocal().conectado) {
+          await ClienteRedeLocal().desconectar(manual: false);
+        }
+        Loja? lojaAlvo;
+        if (pref.lojaId.isNotEmpty && pref.lojaId != modoHostUsuario) {
+          lojaAlvo = pdv.buscarPorId(pref.lojaId);
+        }
         final ok = await servidor.iniciar(
           loja: lojaAlvo,
           pdv: pdv,
           auth: auth,
         );
         if (!ok) return false;
-      } catch (e) {
-        debugPrint('[ServidorAutoStart] Falha ao religar servidor local: $e');
-        return false;
       }
-    }
 
-    if (pref.cloudflareAtivo &&
-        TunelCloudflareService.plataformaSuportada &&
-        TunelCloudflareService.instancia.estado.value !=
-            EstadoTunelCloudflare.ativo &&
-        TunelCloudflareService.instancia.estado.value !=
-            EstadoTunelCloudflare.conectando) {
-      try {
-        final lojaIdCfg = servidor.lojaAtiva?.id;
-        final cfg = await TunelCloudflareService.instancia
-            .carregarConfiguracao(lojaId: lojaIdCfg);
-        unawaited(
-          TunelCloudflareService.instancia.iniciar(
-            portaLocal: servidor.porta,
-            tokenFixo: cfg.token.isNotEmpty ? cfg.token : null,
-            dominioFixo: cfg.dominioFixo.isNotEmpty ? cfg.dominioFixo : null,
-          ),
-        );
-      } catch (e) {
-        debugPrint('[ServidorAutoStart] Falha ao religar túnel Cloudflare: $e');
+      final estadoTunel = TunelCloudflareService.instancia.estado.value;
+      if (pref.cloudflareAtivo &&
+          TunelCloudflareService.plataformaSuportada &&
+          estadoTunel != EstadoTunelCloudflare.ativo &&
+          estadoTunel != EstadoTunelCloudflare.conectando &&
+          estadoTunel != EstadoTunelCloudflare.baixando) {
+        try {
+          final lojaIdCfg = servidor.lojaAtiva?.id;
+          final cfg = await TunelCloudflareService.instancia
+              .carregarConfiguracao(lojaId: lojaIdCfg);
+          unawaited(
+            TunelCloudflareService.instancia.iniciar(
+              portaLocal: servidor.porta,
+              tokenFixo: cfg.token.isNotEmpty ? cfg.token : null,
+              dominioFixo: cfg.dominioFixo.isNotEmpty ? cfg.dominioFixo : null,
+            ),
+          );
+        } catch (e) {
+          debugPrint('[ServidorAutoStart] Falha ao religar túnel Cloudflare: $e');
+        }
       }
+      return true;
+    } catch (e) {
+      debugPrint('[ServidorAutoStart] Falha ao religar servidor local: $e');
+      return false;
+    } finally {
+      _restaurando = false;
     }
-    return true;
   }
 }

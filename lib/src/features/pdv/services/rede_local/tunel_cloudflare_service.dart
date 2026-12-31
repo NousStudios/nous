@@ -46,6 +46,7 @@ class TunelCloudflareService {
   String? _urlDetectada;
   bool _conexaoRegistrada = false;
   bool _encerrandoIntencionalmente = false;
+  bool _iniciando = false;
 
   /// Indica se a plataforma atual suporta hospedar o binário `cloudflared`.
   static bool get plataformaSuportada => Platform.isWindows;
@@ -171,33 +172,36 @@ class TunelCloudflareService {
       estado.value = EstadoTunelCloudflare.erro;
       return false;
     }
-
-    await parar();
-    _encerrandoIntencionalmente = false;
-    _urlDetectada = null;
-    _conexaoRegistrada = false;
-    erroMensagem.value = null;
-    urlPublica.value = null;
-    dnsPronto.value = false;
-
-    final token = extrairTokenCloudflare(tokenFixo ?? '');
-    final dominio = normalizarDominioFixo(dominioFixo ?? '');
-    final usarTokenFixo = token.isNotEmpty;
-
-    if (usarTokenFixo && !validarTokenCloudflare(token)) {
-      erroMensagem.value =
-          'Token Cloudflare inválido. Verifique se não há espaços extras.';
-      estado.value = EstadoTunelCloudflare.erro;
-      return false;
-    }
+    if (_iniciando) return false;
+    _iniciando = true;
 
     try {
+      await parar();
+      _encerrandoIntencionalmente = false;
+      _urlDetectada = null;
+      _conexaoRegistrada = false;
+      erroMensagem.value = null;
+      urlPublica.value = null;
+      dnsPronto.value = false;
+
+      final token = extrairTokenCloudflare(tokenFixo ?? '');
+      final dominio = normalizarDominioFixo(dominioFixo ?? '');
+      final usarTokenFixo = token.isNotEmpty;
+
+      if (usarTokenFixo && !validarTokenCloudflare(token)) {
+        erroMensagem.value =
+            'Token Cloudflare inválido. Verifique se não há espaços extras.';
+        estado.value = EstadoTunelCloudflare.erro;
+        return false;
+      }
+
       final binario = await _garantirBinarioInstalado();
-      if (binario == null) {
+      if (binario == null || _encerrandoIntencionalmente) {
         return false;
       }
 
       await _encerrarOrfaos(binario.path);
+      if (_encerrandoIntencionalmente) return false;
 
       estado.value = EstadoTunelCloudflare.conectando;
       final args = usarTokenFixo
@@ -261,22 +265,14 @@ class TunelCloudflareService {
       await parar(preservarErro: true);
       estado.value = EstadoTunelCloudflare.erro;
       return false;
+    } finally {
+      _iniciando = false;
     }
   }
 
   /// Encerra o processo `cloudflared.exe` com segurança.
   Future<void> parar({bool preservarErro = false}) async {
     _encerrandoIntencionalmente = true;
-    await _subStdout?.cancel();
-    await _subStderr?.cancel();
-    _subStdout = null;
-    _subStderr = null;
-
-    if (_aguardandoUrl != null && !_aguardandoUrl!.isCompleted) {
-      _aguardandoUrl!.complete(null);
-    }
-    _aguardandoUrl = null;
-
     final proc = _processo;
     _processo = null;
     if (proc != null) {
@@ -284,6 +280,22 @@ class TunelCloudflareService {
         proc.kill();
       } catch (_) {}
     }
+
+    final subOut = _subStdout;
+    final subErr = _subStderr;
+    _subStdout = null;
+    _subStderr = null;
+    if (subOut != null) {
+      unawaited(subOut.cancel().timeout(const Duration(seconds: 1)).catchError((_) {}));
+    }
+    if (subErr != null) {
+      unawaited(subErr.cancel().timeout(const Duration(seconds: 1)).catchError((_) {}));
+    }
+
+    if (_aguardandoUrl != null && !_aguardandoUrl!.isCompleted) {
+      _aguardandoUrl!.complete(null);
+    }
+    _aguardandoUrl = null;
 
     urlPublica.value = null;
     progressoDownload.value = null;
@@ -331,8 +343,11 @@ class TunelCloudflareService {
       ..connectionTimeout = const Duration(seconds: 20);
 
     try {
-      final request = await client.getUrl(Uri.parse(urlDownloadWindows));
-      final response = await request.close();
+      final request = await client
+          .getUrl(Uri.parse(urlDownloadWindows))
+          .timeout(const Duration(seconds: 15));
+      final response =
+          await request.close().timeout(const Duration(seconds: 20));
       if (response.statusCode != HttpStatus.ok) {
         erroMensagem.value =
             'Falha ao baixar Cloudflare (HTTP ${response.statusCode}).';
@@ -344,7 +359,11 @@ class TunelCloudflareService {
       var recebidos = 0;
       final sink = arquivoTemp.openWrite();
       try {
-        await for (final chunk in response) {
+        await for (final chunk
+            in response.timeout(const Duration(seconds: 20))) {
+          if (_encerrandoIntencionalmente) {
+            return null;
+          }
           sink.add(chunk);
           recebidos += chunk.length;
           if (totalBytes > 0) {
@@ -436,13 +455,13 @@ class TunelCloudflareService {
     }
 
     _subStdout = proc.stdout
-        .transform(utf8.decoder)
+        .transform(const Utf8Decoder(allowMalformed: true))
         .transform(const LineSplitter())
-        .listen(processarLinha);
+        .listen(processarLinha, onError: (_) {});
     _subStderr = proc.stderr
-        .transform(utf8.decoder)
+        .transform(const Utf8Decoder(allowMalformed: true))
         .transform(const LineSplitter())
-        .listen(processarLinha);
+        .listen(processarLinha, onError: (_) {});
 
     proc.exitCode.then((codigo) {
       if (_encerrandoIntencionalmente || _processo != proc) return;

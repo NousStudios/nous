@@ -79,6 +79,11 @@ class ClientesDialogController extends ChangeNotifier {
     );
   }
 
+  String _assinaturaClientes(List<Cliente> lista) => lista
+      .map((c) =>
+          '${c.id}:${c.excluido}:${c.nome}:${c.telefone}:${c.telefonesAdicionais.length}:${c.email}:${c.emailsAdicionais.length}:${c.endereco}:${c.numero}:${c.enderecosAdicionais.length}:${c.fretePadrao}:${c.isentoFrete}:${c.atualizadaEm?.toIso8601String() ?? ''}')
+      .join('|');
+
   String _assinaturaPedidos(List<PedidoLoja> lista) => lista
       .map((p) =>
           '${p.id}:${p.excluido}:${p.status.name}:${p.valor.toStringAsFixed(2)}:${p.quitado}:${p.valorPago.toStringAsFixed(2)}:${p.pagamentosFiado.length}')
@@ -88,19 +93,14 @@ class ClientesDialogController extends ChangeNotifier {
     required List<Cliente> novosClientes,
     required List<PedidoLoja> novosPedidos,
   }) {
-    var mudou = false;
-    if (!identical(clientes, novosClientes) ||
-        clientes.length != novosClientes.length) {
+    if (clientes.length != novosClientes.length ||
+        _assinaturaClientes(novosClientes) != _assinaturaClientes(clientes)) {
       clientes = List.of(novosClientes);
-      mudou = true;
     }
-    if (!identical(pedidos, novosPedidos) ||
-        pedidos.length != novosPedidos.length ||
+    if (pedidos.length != novosPedidos.length ||
         _assinaturaPedidos(novosPedidos) != _assinaturaPedidos(pedidos)) {
       pedidos = List.of(novosPedidos);
-      mudou = true;
     }
-    if (mudou) _notificar();
   }
 
   void _notificar() {
@@ -146,21 +146,31 @@ class ClientesDialogController extends ChangeNotifier {
     final atuais = cnpjController.text.replaceAll(RegExp(r'[^0-9]'), '');
     if (atuais != digitos) return;
 
-    if (dados.nome.isNotEmpty) nomeController.text = dados.nome;
-    if (dados.telefone.isNotEmpty) telefoneController.text = dados.telefone;
+    if (dados.nome.isNotEmpty && nomeController.text.trim().isEmpty) {
+      nomeController.text = dados.nome;
+    }
+    if (dados.telefone.isNotEmpty && telefoneController.text.trim().isEmpty) {
+      telefoneController.text = dados.telefone;
+    }
     if (dados.telefonesAdicionais.isNotEmpty && telefonesAdicionais.isEmpty) {
       _carregarListaControllers(
         telefonesAdicionais,
         dados.telefonesAdicionais,
       );
     }
-    if (dados.endereco.isNotEmpty) enderecoController.text = dados.endereco;
-    if (dados.numero.isNotEmpty) numeroController.text = dados.numero;
+    if (dados.endereco.isNotEmpty && enderecoController.text.trim().isEmpty) {
+      enderecoController.text = dados.endereco;
+    }
+    if (dados.numero.isNotEmpty && numeroController.text.trim().isEmpty) {
+      numeroController.text = dados.numero;
+    }
     if (dados.enderecosAdicionais.isNotEmpty &&
         enderecosAdicionais.isEmpty) {
       _carregarEnderecosAdicionais(dados.enderecosAdicionais);
     }
-    if (dados.email.isNotEmpty) emailController.text = dados.email;
+    if (dados.email.isNotEmpty && emailController.text.trim().isEmpty) {
+      emailController.text = dados.email;
+    }
     if (dados.emailsAdicionais.isNotEmpty && emailsAdicionais.isEmpty) {
       _carregarListaControllers(emailsAdicionais, dados.emailsAdicionais);
     }

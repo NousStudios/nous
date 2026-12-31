@@ -230,6 +230,7 @@ class ConsolidadorLwwEMidias {
     for (final end in outro.todosEnderecos) {
       if (end.vazio) continue;
       mesclado = mesclado.adicionarEnderecoSeNovo(
+        id: end.id.isNotEmpty && end.id != 'principal' ? end.id : null,
         endereco: end.endereco,
         numero: end.numero,
         complemento: end.complemento,

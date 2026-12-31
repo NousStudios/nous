@@ -52,17 +52,25 @@ class UsuarioNousMesclagemHelper {
     return usarOutro ? outro : local;
   }
 
-  static String normalizarTelefone(String tel) =>
-      tel.replaceAll(RegExp(r'\D'), '');
+  static String normalizarTelefone(String tel) {
+    var dig = tel.replaceAll(RegExp(r'\D'), '');
+    if (dig.length >= 12 && dig.startsWith('55')) {
+      dig = dig.substring(2);
+    }
+    return dig;
+  }
 
   static bool mesmoTelefone(String a, String b) {
     final dA = normalizarTelefone(a);
     final dB = normalizarTelefone(b);
     if (dA.isEmpty || dB.isEmpty) return false;
     if (dA == dB) return true;
-    final minLen = dA.length < dB.length ? dA.length : dB.length;
-    if (minLen >= 10) {
-      return dA.substring(dA.length - 10) == dB.substring(dB.length - 10);
+    // Se ambos têm DDD (>= 10 dígitos), exige igualdade completa para não confundir DDDs (ex.: 11 vs 21).
+    if (dA.length >= 10 && dB.length >= 10) {
+      return dA == dB;
+    }
+    if (dA.length >= 8 && dB.length >= 8) {
+      return dA.substring(dA.length - 8) == dB.substring(dB.length - 8);
     }
     return false;
   }

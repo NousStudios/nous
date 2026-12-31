@@ -169,6 +169,7 @@ class _FichaUsuarioConteudoState extends State<_FichaUsuarioConteudo> {
   Future<void> _salvarNome(String novoNome) async {
     final auth = context.read<AuthProvider>();
     await auth.atualizarNome(novoNome);
+    if (!mounted) return;
     setState(() {
       _usuario = _usuario.copyWith(nome: novoNome.trim());
     });
@@ -177,6 +178,7 @@ class _FichaUsuarioConteudoState extends State<_FichaUsuarioConteudo> {
   Future<void> _salvarApelido(String novoApelido) async {
     final auth = context.read<AuthProvider>();
     await auth.atualizarApelido(novoApelido);
+    if (!mounted) return;
     setState(() {
       _usuario = _usuario.copyWith(apelido: novoApelido.trim());
     });
@@ -212,9 +214,10 @@ class _FichaUsuarioConteudoState extends State<_FichaUsuarioConteudo> {
     if (digitos.length != 8 || digitos == item.ultimoCepConsultado) return;
     item.ultimoCepConsultado = digitos;
     final res = await CepService.buscar(digitos);
-    if (!mounted || res == null || index >= _enderecosAdicionaisItens.length) {
+    if (!mounted || res == null || !_enderecosAdicionaisItens.contains(item)) {
       return;
     }
+    if (CepService.normalizarDigitos(item.cep.text) != digitos) return;
     final partes = <String>[
       if (res.logradouro.isNotEmpty) res.logradouro,
       if (res.bairro.isNotEmpty) res.bairro,
@@ -525,9 +528,14 @@ class _FichaUsuarioConteudoState extends State<_FichaUsuarioConteudo> {
             onAdicionarTelefone: () => setState(
               () => _telefonesAdicionaisControllers.add(TextEditingController()),
             ),
-            onRemoverTelefone: (idx) => setState(() {
-              _telefonesAdicionaisControllers.removeAt(idx).dispose();
-            }),
+            onRemoverTelefone: (idx) {
+              if (idx < 0 || idx >= _telefonesAdicionaisControllers.length) {
+                return;
+              }
+              setState(() {
+                _telefonesAdicionaisControllers.removeAt(idx).dispose();
+              });
+            },
             onAdicionarEndereco: () => setState(
               () => _enderecosAdicionaisItens.add(
                 EnderecoUsuarioFormItem(
@@ -535,9 +543,12 @@ class _FichaUsuarioConteudoState extends State<_FichaUsuarioConteudo> {
                 ),
               ),
             ),
-            onRemoverEndereco: (idx) => setState(() {
-              _enderecosAdicionaisItens.removeAt(idx).dispose();
-            }),
+            onRemoverEndereco: (idx) {
+              if (idx < 0 || idx >= _enderecosAdicionaisItens.length) return;
+              setState(() {
+                _enderecosAdicionaisItens.removeAt(idx).dispose();
+              });
+            },
             onAlterarCepAdicional: _aoAlterarCepAdicional,
             buscandoCep: _buscandoCep,
             onAlterarCep: _aoAlterarCep,

@@ -328,7 +328,7 @@ class _FloatingBottomNavBarState extends State<FloatingBottomNavBar> {
         _memoriaSubIndices[1] = 0;
       });
     } else {
-      Navigator.of(context).pushAndRemoveUntil(rota, (route) => route.isFirst);
+      Navigator.of(context).pushAndRemoveUntil(rota, (route) => false);
     }
   }
 

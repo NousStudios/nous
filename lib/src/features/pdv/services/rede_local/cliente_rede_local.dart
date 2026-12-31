@@ -57,8 +57,9 @@ class ClienteRedeLocal {
       ValueNotifier<List<TerminalConectadoInfo>>([]);
 
   final Set<String> _servidoresNovosAlertados = <String>{};
-  final Map<String, DateTime> _ultimasFalhasConexaoAuto = <String, DateTime>{};
-  static const Duration _cooldownFalhaAuto = Duration(seconds: 6);
+  final Map<String, ({DateTime em, int tentativas, bool recusado})>
+      _ultimasFalhasConexaoAuto = {};
+  int _sequenciaConexao = 0;
 
   late final DescobertaRedeLocal _descoberta = DescobertaRedeLocal(
     lojasEncontradas: lojasEncontradas,
@@ -79,10 +80,14 @@ class ClienteRedeLocal {
     if (ServidorRedeLocal().ativo || conectado || _conectando) return;
     if (conhecido) {
       final chaveAddr = '${info.ip}:${info.porta}';
-      final ultimaFalha = _ultimasFalhasConexaoAuto[chaveAddr];
-      if (ultimaFalha != null &&
-          DateTime.now().difference(ultimaFalha) < _cooldownFalhaAuto) {
-        return;
+      final falha = _ultimasFalhasConexaoAuto[chaveAddr];
+      if (falha != null) {
+        if (falha.recusado) return;
+        const atrasos = <int>[10, 20, 40, 60];
+        final idx = (falha.tentativas - 1).clamp(0, atrasos.length - 1);
+        if (DateTime.now().difference(falha.em).inSeconds < atrasos[idx]) {
+          return;
+        }
       }
       if (_pdvProvider != null) {
         final ok = await conectar(
@@ -92,7 +97,14 @@ class ClienteRedeLocal {
           auth: _authProvider,
         );
         if (!ok) {
-          _ultimasFalhasConexaoAuto[chaveAddr] = DateTime.now();
+          final erro = (ultimoErro.value ?? '').toLowerCase();
+          final recusado = erro.contains('recusad') || erro.contains('403');
+          final tentativas = (falha?.tentativas ?? 0) + 1;
+          _ultimasFalhasConexaoAuto[chaveAddr] = (
+            em: DateTime.now(),
+            tentativas: tentativas,
+            recusado: recusado,
+          );
         } else {
           _ultimasFalhasConexaoAuto.remove(chaveAddr);
         }
@@ -108,25 +120,36 @@ class ClienteRedeLocal {
         SincronizacaoRedeDialog.dialogoAberto) {
       return;
     }
-    _servidoresNovosAlertados.add(chave);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (ServidorRedeLocal().ativo ||
           conectado ||
           _conectando ||
-          SincronizacaoRedeDialog.dialogoAberto) {
+          SincronizacaoRedeDialog.dialogoAberto ||
+          _servidoresNovosAlertados.contains(chave)) {
         return;
       }
       final ctx = NavigatorKeyService.currentContext;
-      if (ctx == null || !ctx.mounted) {
-        _servidoresNovosAlertados.remove(chave);
-        return;
-      }
+      if (ctx == null || !ctx.mounted) return;
+      _servidoresNovosAlertados.add(chave);
       unawaited(SincronizacaoRedeDialog.mostrar(ctx, modoLogin: true));
     });
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
-  bool _aplicandoAtualizacaoRemota = false;
-  bool get aplicandoAtualizacaoRemota => _aplicandoAtualizacaoRemota;
+  int _contadorAtualizacaoRemota = 0;
+  bool get aplicandoAtualizacaoRemota => _contadorAtualizacaoRemota > 0;
+
+  /// Executa [acao] mantendo [aplicandoAtualizacaoRemota] verdadeiro de forma reentrante,
+  /// evitando loop de eco HTTP (`POST /api/loja/atualizar`) quando fluxos remotos salvam lojas.
+  Future<T> executarComAtualizacaoRemota<T>(Future<T> Function() acao) async {
+    _contadorAtualizacaoRemota++;
+    try {
+      return await acao();
+    } finally {
+      _contadorAtualizacaoRemota--;
+      if (_contadorAtualizacaoRemota < 0) _contadorAtualizacaoRemota = 0;
+    }
+  }
   final TransferenciaArquivosRede _transferencia = TransferenciaArquivosRede();
   late final ReconciliadorLojaRede _reconciliador =
       ReconciliadorLojaRede(transferencia: _transferencia);
@@ -137,6 +160,7 @@ class ClienteRedeLocal {
   final DespachanteClienteRede _despachante = const DespachanteClienteRede();
 
   bool _conectando = false;
+  bool _autoConectando = false;
   bool get conectando => _conectando;
 
   bool get conectado => _wsHelper.estaConectadoAtivo(estaConectado);
@@ -209,11 +233,15 @@ class ClienteRedeLocal {
 
   /// Inicia escuta UDP para encontrar servidores de lojas transmitindo no Wi-Fi
   /// acompanhada de radar ativo HTTP pela sub-rede local.
-  Future<void> iniciarDescoberta({PdvProvider? pdv, AuthProvider? auth}) async {
+  Future<void> iniciarDescoberta({
+    PdvProvider? pdv,
+    AuthProvider? auth,
+    bool forcar = false,
+  }) async {
     SincronizadorPreferenciasRede.garantirRegistrado();
     if (pdv != null) _pdvProvider = pdv;
     if (auth != null) _authProvider = auth;
-    await _descoberta.iniciarDescoberta();
+    await _descoberta.iniciarDescoberta(forcar: forcar);
   }
 
   void pararDescoberta() {
@@ -222,17 +250,25 @@ class ClienteRedeLocal {
 
   /// Inicia escuta contínua e tenta reconectar automaticamente ao servidor balcão.
   Future<void> tentarAutoConectarSeDisponivel(PdvProvider pdv, [AuthProvider? auth]) async {
+    if (_autoConectando || conectado || _conectando || ServidorRedeLocal().ativo) {
+      return;
+    }
+    _autoConectando = true;
     _pdvProvider = pdv;
     if (auth != null) _authProvider = auth;
-    await _wsHelper.tentarAutoConectar(
-      pdv: pdv,
-      auth: auth,
-      conectado: () => conectado,
-      conectando: () => _conectando,
-      obterLojasEncontradas: () => lojasEncontradas.value,
-      iniciarDescoberta: iniciarDescoberta,
-      conectar: conectar,
-    );
+    try {
+      await _wsHelper.tentarAutoConectar(
+        pdv: pdv,
+        auth: auth,
+        conectado: () => conectado,
+        conectando: () => _conectando,
+        obterLojasEncontradas: () => lojasEncontradas.value,
+        iniciarDescoberta: iniciarDescoberta,
+        conectar: conectar,
+      );
+    } finally {
+      _autoConectando = false;
+    }
   }
 
   /// Conecta ao servidor no IP e porta especificados (manual ou descoberto).
@@ -261,10 +297,12 @@ class ClienteRedeLocal {
       return false;
     }
 
+    final seqAtual = ++_sequenciaConexao;
     _conectando = true;
     _wsHelper.marcarDesconexaoManual(false);
     _wsHelper.cancelarTimerReconexao();
     await desconectar(manual: false);
+    if (seqAtual != _sequenciaConexao) return false;
 
     _ipServidor = ipAlvo;
     _portaServidor = porta;
@@ -274,11 +312,13 @@ class ClienteRedeLocal {
     try {
       ultimoErro.value = null;
       await obterNomeDispositivo();
+      if (seqAtual != _sequenciaConexao) return false;
 
       final usuario = await _wsHelper.resolverDadosUsuarioLogado(
         pdvProvider: _pdvProvider,
         authProvider: _authProvider,
       );
+      if (seqAtual != _sequenciaConexao) return false;
 
       // 1. Baixa e consolida o snapshot atualizado da Loja via REST
       final resultadoSnapshot = await SnapshotLojaClienteHandler.obterEConsolidarSnapshot(
@@ -291,6 +331,7 @@ class ClienteRedeLocal {
         pdvProvider: _pdvProvider!,
         vincularLojaSeNecessario: _vincularLojaSeNecessario,
       );
+      if (seqAtual != _sequenciaConexao) return false;
 
       if (!resultadoSnapshot.sucesso) {
         ultimoErro.value = resultadoSnapshot.erro;
@@ -313,6 +354,7 @@ class ClienteRedeLocal {
 
       // 2. Pausa eventual escuta nativa e conecta ao WebSocket do Flutter
       await ConexaoSegundoPlanoAndroidService.pausarEscutaNativa();
+      if (seqAtual != _sequenciaConexao) return false;
       await _wsHelper.conectarWebSocket(
         ipServidor: _ipServidor!,
         portaServidor: _portaServidor!,
@@ -322,6 +364,10 @@ class ClienteRedeLocal {
         onMensagem: _processarMensagemWs,
         onDesconectar: _aoDesconectar,
       );
+      if (seqAtual != _sequenciaConexao) {
+        await desconectar(manual: false);
+        return false;
+      }
 
       unawaited(
         ConexaoSegundoPlanoAndroidService.iniciarPassivo(
@@ -363,13 +409,17 @@ class ClienteRedeLocal {
           st,
         ),
       );
-      estaConectado.value = false;
-      _ipServidor = null;
-      _portaServidor = null;
-      ultimoErro.value ??= _formatarErroConexao(e, ipAlvo, porta);
+      if (seqAtual == _sequenciaConexao) {
+        estaConectado.value = false;
+        _ipServidor = null;
+        _portaServidor = null;
+        ultimoErro.value ??= _formatarErroConexao(e, ipAlvo, porta);
+      }
       return false;
     } finally {
-      _conectando = false;
+      if (seqAtual == _sequenciaConexao) {
+        _conectando = false;
+      }
     }
   }
 
@@ -402,7 +452,14 @@ class ClienteRedeLocal {
       presencasAtivas: presencasAtivas,
       obterLojaSincronizada: () => _lojaSincronizada,
       definirLojaSincronizada: (l) => _lojaSincronizada = l,
-      definirAplicandoAtualizacaoRemota: (v) => _aplicandoAtualizacaoRemota = v,
+      definirAplicandoAtualizacaoRemota: (v) {
+        if (v) {
+          _contadorAtualizacaoRemota++;
+        } else {
+          _contadorAtualizacaoRemota--;
+          if (_contadorAtualizacaoRemota < 0) _contadorAtualizacaoRemota = 0;
+        }
+      },
       sincronizarImagensRemotas: _sincronizarImagensRemotas,
       vincularLojaSeNecessario: _vincularLojaSeNecessario,
       enviarLojaCuradaParaServidor: _enviarLojaCuradaParaServidor,
@@ -583,7 +640,7 @@ class ClienteRedeLocal {
         ipServidor: _ipServidor,
         portaServidor: _portaServidor,
         conectado: conectado,
-        aplicandoAtualizacaoRemota: _aplicandoAtualizacaoRemota,
+        aplicandoAtualizacaoRemota: aplicandoAtualizacaoRemota,
         pdvProvider: _pdvProvider,
         prepararLojaComUploads: _prepararLojaComUploadsParaServidor,
         imediato: imediato,

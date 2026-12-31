@@ -1,6 +1,6 @@
 # MAPA DO APP — o que cada tela faz
 
-Este documento descreve o Nous **por tela**: Tela → Container → Botão → o que acontece. Cada tela aparece **uma vez só**. Use-o para pedir mudanças ("na tela X, no container Y, o botão Z..."). *(Versão de referência: **`v1.2.22+224`** em `pubspec.yaml`.)*
+Este documento descreve o Nous **por tela**: Tela → Container → Botão → o que acontece. Cada tela aparece **uma vez só**. Use-o para pedir mudanças ("na tela X, no container Y, o botão Z..."). *(Versão de referência: **`v1.2.23+225`** em `pubspec.yaml`.)*
 
 **Como ler**
 - 📄 indica o arquivo no código. Caminhos abreviados: `auth/` = `lib/src/features/auth/`, `pdv/` = `lib/src/features/pdv/`, `core/` = `lib/src/core/`, `notif/` = `lib/src/features/notificacoes/`, `chat/` = `lib/src/features/chat/`, `timeline/` = `lib/src/features/timeline/`, `autogestao/` = `lib/src/features/autogestao/`, `delivery/` = `lib/src/features/delivery/`, `busca/` = `lib/src/features/busca/`, `compras/` = `lib/src/features/compras/`.

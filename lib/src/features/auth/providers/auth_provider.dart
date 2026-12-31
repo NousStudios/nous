@@ -135,6 +135,7 @@ class AuthProvider extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _inscricaoPrefs?.cancel();
     super.dispose();
   }
 

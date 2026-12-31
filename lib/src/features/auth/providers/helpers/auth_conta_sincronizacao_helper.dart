@@ -1,5 +1,7 @@
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:nous/src/core/services/banco_dados_service.dart';
 import 'package:nous/src/core/services/criptografia_service.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/features/auth/models/usuario_nous.dart';
@@ -56,15 +58,25 @@ class AuthContaSincronizacaoHelper {
   ) async {
     if (conta.foto.isEmpty) return conta;
     try {
-      final lojasDoUsuario = await LojasService.carregar(cpf);
-      final logos = lojasDoUsuario
-          .map((l) => l.logo.trim())
-          .where((logo) => logo.isNotEmpty)
-          .toSet();
-      if (logos.contains(conta.foto.trim())) {
-        final atualizada = conta.copyWith(foto: '');
-        await ContasNousService.salvar(atualizada);
-        return atualizada;
+      final db = await BancoDadosService.db;
+      final cpfLimpo = cpf.replaceAll(RegExp(r'\D'), '');
+      final rows = await db.query(
+        'lojas',
+        columns: ['dados_json'],
+        where: 'cpf_dono = ? OR cpf_dono = ?',
+        whereArgs: [cpf, cpfLimpo],
+      );
+      final fotoAlvo = conta.foto.trim();
+      for (final row in rows) {
+        final raw = row['dados_json'] as String?;
+        if (raw == null || raw.isEmpty || !raw.contains(fotoAlvo)) continue;
+        final mapa = jsonDecode(raw) as Map<String, dynamic>;
+        final logo = (mapa['logo'] as String?)?.trim() ?? '';
+        if (logo.isNotEmpty && logo == fotoAlvo) {
+          final atualizada = conta.copyWith(foto: '');
+          await ContasNousService.salvar(atualizada);
+          return atualizada;
+        }
       }
     } catch (_) {}
     return conta;

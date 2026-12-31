@@ -86,13 +86,17 @@ class BiometriaAuthService {
     return 'biometric';
   }
 
+  static bool _autenticandoEmCurso = false;
+
   /// Solicita a autenticação no aparelho (biometria ou senha/PIN direto na mesma janela).
   static Future<bool> autenticar({
     String motivo = 'Confirme sua biometria para acessar o Nous',
   }) async {
+    if (_autenticandoEmCurso) return false;
     if (!await suportaCredencialNativa()) {
       return false;
     }
+    _autenticandoEmCurso = true;
     try {
       return await _auth.authenticate(
         localizedReason: motivo,
@@ -119,6 +123,8 @@ class BiometriaAuthService {
       );
     } catch (_) {
       return false;
+    } finally {
+      _autenticandoEmCurso = false;
     }
   }
 
@@ -198,19 +204,10 @@ class BiometriaAuthService {
 
     await authProvider.salvarUltimoCpf(cpfVinculado);
     await notificacoesProvider.carregarParaCpf(cpfVinculado);
-    await pdvProvider.entrarComCpf(cpfVinculado);
+    await pdvProvider.entrarComCpf(cpfVinculado, autoConectarRede: false);
 
     if (!context.mounted) return false;
-
-    // Sincronização automática em segundo plano sem bloquear a navegação:
-    // - Se já conectado anteriormente ao servidor desta rede, sincroniza em silêncio.
-    // - Se descobrir um servidor aberto novo na rede Wi-Fi, abre a tela de sincronização.
-    unawaited(
-      ClienteRedeLocal().tentarAutoConectarSeDisponivel(
-        pdvProvider,
-        authProvider,
-      ),
-    );
+    if (ModalRoute.of(context)?.isCurrent == false) return false;
 
     // Atalho direto para usuários com apenas um e-mail já verificado:
     // pula a seleção de e-mail e abre diretamente a última tela utilizada.
@@ -219,18 +216,30 @@ class BiometriaAuthService {
         conta.emails.length == 1 &&
         conta.emailEstaVerificado(conta.emails.first)) {
       authProvider.definirEmailAtivo(conta.emails.first);
-      unawaited(ClienteRedeLocal().verificarAtualizacaoLocal());
       final telaInicial =
           await FloatingBottomNavBar.obterTelaInicialPorCpf(cpfVinculado);
       if (!context.mounted) return false;
+      if (ModalRoute.of(context)?.isCurrent == false) return false;
       Navigator.pushAndRemoveUntil(
         context,
         MaterialPageRoute(builder: (_) => telaInicial),
         (route) => false,
       );
+      // Dispara sincronização em segundo plano somente após iniciar a transição
+      // para não disputar CPU, sockets nem Navigator com a tela inicial.
+      Future<void>.delayed(const Duration(milliseconds: 600), () {
+        unawaited(
+          ClienteRedeLocal().tentarAutoConectarSeDisponivel(
+            pdvProvider,
+            authProvider,
+          ),
+        );
+        unawaited(ClienteRedeLocal().verificarAtualizacaoLocal());
+      });
       return true;
     }
 
+    if (ModalRoute.of(context)?.isCurrent == false) return false;
     Navigator.pushAndRemoveUntil(
       context,
       MaterialPageRoute(
@@ -238,6 +247,14 @@ class BiometriaAuthService {
       ),
       (route) => false,
     );
+    Future<void>.delayed(const Duration(milliseconds: 600), () {
+      unawaited(
+        ClienteRedeLocal().tentarAutoConectarSeDisponivel(
+          pdvProvider,
+          authProvider,
+        ),
+      );
+    });
     return true;
   }
 }

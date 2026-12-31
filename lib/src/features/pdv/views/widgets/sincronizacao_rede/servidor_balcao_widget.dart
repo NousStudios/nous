@@ -145,33 +145,46 @@ class ServidorBalcaoWidget extends StatelessWidget {
                             color: theme.borderColor.withValues(alpha: 0.5)),
                       ),
                       child: DropdownButtonHideUnderline(
-                        child: DropdownButton<String>(
-                          value: perfilHostSelecionado,
-                          isExpanded: true,
-                          dropdownColor: theme.cardBackgroundColor,
-                          style: theme.getTextStyle(
-                              fontSize: 13, color: theme.textColor),
-                          items: [
-                            DropdownMenuItem(
-                              value: 'host_usuario',
-                              child: Text('👤 Usuário Nous ($nomeUsuario)'),
-                            ),
-                            ...pdv.lojas
+                        child: Builder(
+                          builder: (_) {
+                            final lojasFiltradas = pdv.lojas
                                 .where((l) =>
                                     !LojasService.ehLojaHostFalsa(
                                         l.id, l.tags, l.nome) &&
                                     l.id != PdvProvider.idLojaColetivaNous)
-                                .map(
-                              (l) => DropdownMenuItem(
-                                value: l.id,
-                                child: Text('🏬 Loja: ${l.nome}'),
-                              ),
-                            ),
-                          ],
-                          onChanged: (val) {
-                            if (val != null) {
-                              onPerfilHostChanged(val);
-                            }
+                                .toList();
+                            final idsValidos = <String>{
+                              'host_usuario',
+                              ...lojasFiltradas.map((l) => l.id),
+                            };
+                            final valorSeguro =
+                                idsValidos.contains(perfilHostSelecionado)
+                                    ? perfilHostSelecionado
+                                    : 'host_usuario';
+                            return DropdownButton<String>(
+                              value: valorSeguro,
+                              isExpanded: true,
+                              dropdownColor: theme.cardBackgroundColor,
+                              style: theme.getTextStyle(
+                                  fontSize: 13, color: theme.textColor),
+                              items: [
+                                DropdownMenuItem(
+                                  value: 'host_usuario',
+                                  child: Text('👤 Usuário Nous ($nomeUsuario)'),
+                                ),
+                                ...lojasFiltradas.map(
+                                  (l) => DropdownMenuItem(
+                                    value: l.id,
+                                    child: Text('🏬 Loja: ${l.nome}'),
+                                  ),
+                                ),
+                              ],
+                              onChanged: (val) {
+                                if (val != null) {
+                                  onPerfilHostChanged(val);
+                                }
+                              },
+                            );
                           },
                         ),
                       ),

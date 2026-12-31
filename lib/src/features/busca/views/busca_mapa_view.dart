@@ -171,14 +171,21 @@ class _BuscaMapaViewState extends State<BuscaMapaView>
             accuracy: LocationAccuracy.high,
             distanceFilter: 8,
           ),
-        ).listen((pos) {
-          if (mounted) {
-            _controller.atualizarPosicaoTempoReal(
-              LatLng(pos.latitude, pos.longitude),
-              headingGraus: pos.heading >= 0 ? pos.heading : null,
-            );
-          }
-        });
+        ).listen(
+          (pos) {
+            if (mounted) {
+              _controller.atualizarPosicaoTempoReal(
+                LatLng(pos.latitude, pos.longitude),
+                headingGraus: pos.heading >= 0 ? pos.heading : null,
+              );
+            }
+          },
+          onError: (_) {
+            _subGps?.cancel();
+            _subGps = null;
+          },
+          cancelOnError: false,
+        );
       } catch (_) {}
     } else if (!_controller.navegandoAoVivo && _subGps != null) {
       _subGps?.cancel();

@@ -113,14 +113,17 @@ class RelogioRedeService extends ChangeNotifier {
             porta: porta,
             path: '/api/relogio',
           );
-          final req = await client.getUrl(uri);
-          final resp = await req.close();
+          final req =
+              await client.getUrl(uri).timeout(const Duration(seconds: 3));
+          final resp = await req.close().timeout(const Duration(seconds: 3));
 
           if (resp.statusCode == HttpStatus.ok) {
             final t1 = DateTime.now().millisecondsSinceEpoch;
             final rtt = t1 - t0;
 
-            final body = await utf8.decodeStream(resp);
+            final body = await utf8
+                .decodeStream(resp)
+                .timeout(const Duration(seconds: 3));
             final dados = jsonDecode(body) as Map<String, dynamic>;
             final servidorTimestampMs = dados['timestampMs'] as int?;
 

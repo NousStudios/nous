@@ -178,6 +178,8 @@ class PdvLojasCofreHelper {
       }
 
       var lojaColetiva = await LojasService.carregarLojaPorId(idLojaColetivaNous);
+      final bool ehNovaLojaColetiva = lojaColetiva == null;
+      bool precisaSalvar = ehNovaLojaColetiva;
       if (lojaColetiva == null) {
         lojaColetiva = Loja(
           id: idLojaColetivaNous,
@@ -210,6 +212,18 @@ class PdvLojasCofreHelper {
           final norm = novo.cpf.replaceAll(RegExp(r'\D'), '');
           mapaMembros.putIfAbsent(norm, () => novo);
         }
+        final novosMembros = mapaMembros.values.toList();
+        final assinaturaAntiga = lojaColetiva.membros
+            .map((m) => '${m.cpf}:${m.nome}:${m.papel.name}')
+            .join('|');
+        final assinaturaNova = novosMembros
+            .map((m) => '${m.cpf}:${m.nome}:${m.papel.name}')
+            .join('|');
+        precisaSalvar = lojaColetiva.nome != 'Nous' ||
+            lojaColetiva.email != 'nousstudios72@gmail.com' ||
+            lojaColetiva.redesSociais != '@nous.studios72' ||
+            lojaColetiva.logo != 'assets/images/logo.png' ||
+            assinaturaAntiga != assinaturaNova;
         lojaColetiva = lojaColetiva.copyWith(
           nome: 'Nous',
           email: 'nousstudios72@gmail.com',
@@ -217,11 +231,13 @@ class PdvLojasCofreHelper {
           categorias: 'Autogestão, Comunidade, Software Livre',
           tags: 'Software Universal de Autogestão Comercial e Social',
           logo: 'assets/images/logo.png',
-          membros: mapaMembros.values.toList(),
+          membros: novosMembros,
         );
       }
 
-      await LojasService.salvarLojaIndividual(lojaColetiva);
+      if (precisaSalvar) {
+        await LojasService.salvarLojaIndividual(lojaColetiva);
+      }
       await LojasService.adicionarReferencia(
         cpfUsuario,
         const ReferenciaLoja(

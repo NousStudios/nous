@@ -41,7 +41,10 @@ class GerenciadorWsClienteHelper {
   Timer? _timerReconexao;
   AppLifecycleListener? _lifecycleListener;
   bool _usuarioDesconectouManualmente = false;
+  bool _retomadaEmCurso = false;
   int _tentativasReconexao = 0;
+  DateTime _ultimoPongEm = DateTime.now();
+  static const int _maxTentativasReconexaoAuto = 8;
 
   WebSocket? get socket => _ws;
   bool get usuarioDesconectouManualmente => _usuarioDesconectouManualmente;
@@ -92,31 +95,47 @@ class GerenciadorWsClienteHelper {
     required Future<void> Function() desconectar,
   }) async {
     if (ServidorRedeLocal().ativo) return;
-    if (_usuarioDesconectouManualmente) return;
+    if (_usuarioDesconectouManualmente || _retomadaEmCurso) return;
     if (pdv == null) return;
     final temSessaoAtiva = (pdv.cpfAtual?.trim().isNotEmpty ?? false) ||
         (auth?.contaAtual != null) ||
         (auth?.cpf.trim().isNotEmpty ?? false);
     if (!temSessaoAtiva) return;
 
-    if (!conectado && !conectando) {
-      debugPrint(
-        '[ClienteRedeLocal] Retomada detectou terminal offline. Reconectando ao Balcão...',
-      );
-      await tentarAutoConectar(pdv, auth);
-      return;
-    }
-
-    if (conectado && _ws != null) {
-      try {
-        _ws!.add(jsonEncode({'tipo': 'ping'}));
-      } catch (e) {
+    _retomadaEmCurso = true;
+    try {
+      if (!conectado && !conectando) {
         debugPrint(
-          '[ClienteRedeLocal] Socket morto na retomada ($e). Reiniciando conexão...',
+          '[ClienteRedeLocal] Retomada detectou terminal offline. Reconectando ao Balcão...',
         );
-        await desconectar();
+        _tentativasReconexao = 0;
         await tentarAutoConectar(pdv, auth);
+        return;
       }
+
+      if (conectado && _ws != null) {
+        final semPongRecente =
+            DateTime.now().difference(_ultimoPongEm).inSeconds > 15;
+        if (semPongRecente) {
+          debugPrint(
+            '[ClienteRedeLocal] Sem resposta do servidor há >15s na retomada. Reiniciando conexão...',
+          );
+          await desconectar();
+          await tentarAutoConectar(pdv, auth);
+          return;
+        }
+        try {
+          _ws!.add(jsonEncode({'tipo': 'ping'}));
+        } catch (e) {
+          debugPrint(
+            '[ClienteRedeLocal] Socket morto na retomada ($e). Reiniciando conexão...',
+          );
+          await desconectar();
+          await tentarAutoConectar(pdv, auth);
+        }
+      }
+    } finally {
+      _retomadaEmCurso = false;
     }
   }
 
@@ -174,6 +193,7 @@ class GerenciadorWsClienteHelper {
     try {
       estaConectado.value = true;
       _tentativasReconexao = 0;
+      _ultimoPongEm = DateTime.now();
       debugPrint('[ClienteRedeLocal] Conectado ao servidor via WebSocket em $wsUrl');
 
       await GerenciadorDispositivoLocal.salvarUltimoBalcao(ipServidor, portaServidor);
@@ -210,7 +230,10 @@ class GerenciadorWsClienteHelper {
       });
 
       socket.listen(
-        onMensagem,
+        (msg) {
+          _ultimoPongEm = DateTime.now();
+          unawaited(onMensagem(msg));
+        },
         onDone: () {
           debugPrint('[ClienteRedeLocal] WebSocket onDone recebido.');
           if (_ws == socket) {
@@ -261,9 +284,9 @@ class GerenciadorWsClienteHelper {
     presencasAtivas.value = [];
     final wsAntigo = _ws;
     _ws = null;
-    try {
-      wsAntigo?.close().timeout(const Duration(seconds: 1));
-    } catch (_) {}
+    if (wsAntigo != null) {
+      unawaited(wsAntigo.close().timeout(const Duration(seconds: 1)).catchError((_) {}));
+    }
     _timerPing?.cancel();
     RelogioRedeService.instancia.desmarcarSincronizado();
 
@@ -281,9 +304,16 @@ class GerenciadorWsClienteHelper {
     required Future<bool> Function() onReconectar,
   }) {
     if (_usuarioDesconectouManualmente) return;
+    if (_tentativasReconexao >= _maxTentativasReconexaoAuto) {
+      debugPrint(
+        '[ClienteRedeLocal] Limite de reconexão em segundo plano atingido; aguardando retomada do app.',
+      );
+      return;
+    }
     _timerReconexao?.cancel();
-    _tentativasReconexao = (_tentativasReconexao + 1).clamp(1, 5);
-    final baseSegundos = (1 << _tentativasReconexao).clamp(2, 30);
+    _tentativasReconexao++;
+    final exp = _tentativasReconexao.clamp(1, 5);
+    final baseSegundos = (1 << exp).clamp(2, 30);
     final jitterMs = _rng.nextInt(1500);
     final espera = Duration(seconds: baseSegundos, milliseconds: jitterMs);
 
@@ -339,9 +369,19 @@ class GerenciadorWsClienteHelper {
     if (ServidorRedeLocal().ativo) return;
     if (conectado() || conectando()) return;
 
-    await iniciarDescoberta();
+    // 1. Tenta o último balcão salvo diretamente (evita zerar lojasEncontradas antes de testar)
+    final ultimo = await GerenciadorDispositivoLocal.obterUltimoBalcao();
+    if (ultimo.ip != null && ultimo.ip!.isNotEmpty) {
+      final ok = await conectar(
+        ip: ultimo.ip!,
+        porta: ultimo.porta ?? ServidorRedeLocal.portaPadraoHttp,
+        pdv: pdv,
+        auth: auth,
+      );
+      if (ok) return;
+    }
 
-    // 1. Prioridade máxima: servidores conhecidos descobertos no Wi-Fi local (menor latência)
+    // 2. Prioridade máxima: servidores conhecidos já descobertos no Wi-Fi local
     final lojas = obterLojasEncontradas();
     if (!conectado() && !conectando() && lojas.isNotEmpty) {
       for (final candidato in lojas) {
@@ -361,19 +401,12 @@ class GerenciadorWsClienteHelper {
       }
     }
 
-    // 2. Tenta o último balcão salvo (LAN ou nuvem)
-    final ultimo = await GerenciadorDispositivoLocal.obterUltimoBalcao();
-    if (ultimo.ip != null && ultimo.ip!.isNotEmpty) {
-      final ok = await conectar(
-        ip: ultimo.ip!,
-        porta: ultimo.porta ?? ServidorRedeLocal.portaPadraoHttp,
-        pdv: pdv,
-        auth: auth,
-      );
-      if (ok) return;
+    // 3. Inicia descoberta passiva/ativa (com limite de ciclos) se ainda offline
+    if (!conectado() && !conectando()) {
+      await iniciarDescoberta();
     }
 
-    // 3. Fallback remoto (HTTPS/WSS) para acesso fora do Wi-Fi local
+    // 4. Fallback remoto (HTTPS/WSS) para acesso fora do Wi-Fi local
     if (!conectado() && !conectando()) {
       final servidorRemoto = await GerenciadorDispositivoLocal.obterServidorExterno();
       if (servidorRemoto != null && servidorRemoto.isNotEmpty) {

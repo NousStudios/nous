@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:nous/src/core/services/preferencias_soberanas_service.dart';
 import 'package:nous/src/core/services/relogio_rede_service.dart';
@@ -13,6 +14,7 @@ import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/services/imagem_service.dart';
 import 'package:nous/src/features/pdv/services/loja/lojas_excluidas_service.dart';
 import 'package:nous/src/features/pdv/services/lojas_service.dart';
+import 'package:nous/src/features/pdv/services/rede_local/cliente_rede_local.dart';
 import 'package:nous/src/features/pdv/services/rede_local/handlers/cliente_ws_message_handler.dart';
 
 /// Processa eventos WebSocket de usuários, perfis e convites de loja no cliente.
@@ -162,11 +164,15 @@ class ClienteWsUsuariosConvitesHelper {
         }
         ctx.authProvider?.atualizarContaNoCache(usuarioRemoto);
         ctx.pdvProvider?.notificarMudanca();
-        ctx.pdvProvider?.sincronizarFotoUsuarioEmClientes(
-          usuarioRemoto.cpf,
-          usuarioRemoto.fotoExibicao,
+        unawaited(
+          ClienteRedeLocal().executarComAtualizacaoRemota(() async {
+            ctx.pdvProvider?.sincronizarFotoUsuarioEmClientes(
+              usuarioRemoto.cpf,
+              usuarioRemoto.fotoExibicao,
+            );
+            ctx.pdvProvider?.sincronizarDadosUsuarioEmLojas(usuarioRemoto);
+          }),
         );
-        ctx.pdvProvider?.sincronizarDadosUsuarioEmLojas(usuarioRemoto);
         ChatService.notificarAlteracao();
 
         final cpfAtivo = ctx.pdvProvider?.cpfAtual ??

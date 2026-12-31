@@ -28,7 +28,8 @@ class DescobertaRedeLocal {
 
   /// Inicia escuta UDP para encontrar servidores de lojas transmitindo no Wi-Fi
   /// acompanhada de radar ativo HTTP pela sub-rede local.
-  Future<void> iniciarDescoberta() async {
+  Future<void> iniciarDescoberta({bool forcar = false}) async {
+    if (_ativo && !forcar) return;
     pararDescoberta();
     _ativo = true;
     _tentativasSemHost = 0;
@@ -54,23 +55,39 @@ class DescobertaRedeLocal {
       debugPrint('[DescobertaRedeLocal] Erro ao iniciar escuta UDP: $e');
     }
 
-    // 2. Radar ativo HTTP pela sub-rede (imune a filtros UDP e sono do Wi-Fi)
-    unawaited(_iniciarVarreduraAtivaHttp());
+    // 2. Radar ativo HTTP pela sub-rede com atraso leve quando não forçado,
+    // liberando o frame inicial da UI e dando chance ao UDP responder primeiro.
+    if (forcar) {
+      unawaited(_iniciarVarreduraAtivaHttp());
+    } else {
+      Future<void>.delayed(const Duration(milliseconds: 800), () {
+        if (_ativo && !ServidorRedeLocal().ativo && !_varreduraAtiva) {
+          unawaited(_iniciarVarreduraAtivaHttp());
+        }
+      });
+    }
 
     // 3. Revarredura com backoff progressivo (12s -> 25s -> 45s -> 60s)
     // para não travar CPU/bateria quando o usuário está fora da rede do servidor.
     _agendarProximaRevarredura();
   }
 
+  static const int _maxRevarredurasSemHost = 4;
+
   void _agendarProximaRevarredura() {
     _timerRevarredura?.cancel();
     if (!_ativo || ServidorRedeLocal().ativo) return;
+    if (_tentativasSemHost >= _maxRevarredurasSemHost &&
+        lojasEncontradas.value.isEmpty) {
+      // Encerra a revarredura automática após tentativas suficientes para não drenar bateria/CPU.
+      return;
+    }
     const atrasos = <int>[12, 25, 45, 60];
     final idx = _tentativasSemHost.clamp(0, atrasos.length - 1);
     _timerRevarredura = Timer(Duration(seconds: atrasos[idx]), () {
       if (!_ativo || ServidorRedeLocal().ativo) return;
       if (lojasEncontradas.value.isEmpty && !_varreduraAtiva) {
-        _tentativasSemHost = (_tentativasSemHost + 1).clamp(0, atrasos.length - 1);
+        _tentativasSemHost++;
         unawaited(_iniciarVarreduraAtivaHttp());
       } else if (lojasEncontradas.value.isNotEmpty) {
         _tentativasSemHost = 0;
@@ -209,7 +226,7 @@ class DescobertaRedeLocal {
       for (final prefixo in prefixos) {
         if (!_varreduraAtiva || idAtual != _idVarredura) break;
 
-        const tamanhoLote = 25;
+        const tamanhoLote = 10;
         for (int i = 0; i < todosHosts.length; i += tamanhoLote) {
           if (!_varreduraAtiva || idAtual != _idVarredura) break;
           final fim = (i + tamanhoLote < todosHosts.length) ? i + tamanhoLote : todosHosts.length;
@@ -224,6 +241,8 @@ class DescobertaRedeLocal {
           if (resultados.any((r) => r == true)) {
             break;
           }
+          // Cede o event loop entre lotes para manter a UI do celular fluida.
+          await Future<void>.delayed(const Duration(milliseconds: 60));
         }
       }
     } finally {

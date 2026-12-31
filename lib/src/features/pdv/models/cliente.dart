@@ -111,13 +111,13 @@ class EnderecoCliente {
 
   factory EnderecoCliente.fromJson(Map<String, dynamic> json) {
     return EnderecoCliente(
-      id: json['id'] as String? ?? '',
-      endereco: json['endereco'] as String? ?? '',
-      numero: json['numero'] as String? ?? '',
-      complemento: json['complemento'] as String? ?? '',
-      cep: json['cep'] as String? ?? '',
-      rotulo: json['rotulo'] as String? ?? '',
-      principal: json['principal'] as bool? ?? false,
+      id: json['id']?.toString() ?? '',
+      endereco: json['endereco']?.toString() ?? '',
+      numero: json['numero']?.toString() ?? '',
+      complemento: json['complemento']?.toString() ?? '',
+      cep: json['cep']?.toString() ?? '',
+      rotulo: json['rotulo']?.toString() ?? '',
+      principal: json['principal'] == true || json['principal'] == 1,
       freteFixo: (json['freteFixo'] as num?)?.toDouble(),
     );
   }
@@ -175,7 +175,10 @@ class Cliente {
     void adicionar(String bruto) {
       final limpo = bruto.trim();
       if (limpo.isEmpty) return;
-      final dig = limpo.replaceAll(RegExp(r'\D'), '');
+      var dig = limpo.replaceAll(RegExp(r'\D'), '');
+      if (dig.length >= 12 && dig.startsWith('55')) {
+        dig = dig.substring(2);
+      }
       final chave = dig.length >= 8 ? dig : TextoUtils.normalizarParaBusca(limpo);
       if (vistos.add(chave)) resultado.add(limpo);
     }
@@ -235,27 +238,33 @@ class Cliente {
   }) {
     final limpo = novoTelefone.trim();
     if (limpo.isEmpty) return this;
-    final digNovo = limpo.replaceAll(RegExp(r'\D'), '');
+    var digNovo = limpo.replaceAll(RegExp(r'\D'), '');
+    if (digNovo.length >= 12 && digNovo.startsWith('55')) {
+      digNovo = digNovo.substring(2);
+    }
     if (digNovo.length < 8) return this;
 
-    if (telefone.trim().isEmpty) {
-      return copyWith(
-        telefone: limpo,
-        atualizadaEm: atualizadaEm ?? this.atualizadaEm,
-      );
-    }
-
     bool mesmoNumero(String existente) {
-      final dEx = existente.replaceAll(RegExp(r'\D'), '');
+      var dEx = existente.replaceAll(RegExp(r'\D'), '');
+      if (dEx.length >= 12 && dEx.startsWith('55')) {
+        dEx = dEx.substring(2);
+      }
       if (dEx.length < 8) return false;
       if (dEx == digNovo) return true;
-      final f1 = dEx.substring(dEx.length - 8);
-      final f2 = digNovo.substring(digNovo.length - 8);
-      if (f1 != f2) return false;
       if (dEx.length >= 10 && digNovo.length >= 10) {
-        return dEx.substring(0, 2) == digNovo.substring(0, 2);
+        return dEx == digNovo;
       }
-      return true;
+      return dEx.substring(dEx.length - 8) == digNovo.substring(digNovo.length - 8);
+    }
+
+    if (telefone.trim().isEmpty) {
+      final extrasFiltrados =
+          telefonesAdicionais.where((t) => !mesmoNumero(t)).toList();
+      return copyWith(
+        telefone: limpo,
+        telefonesAdicionais: extrasFiltrados,
+        atualizadaEm: atualizadaEm ?? this.atualizadaEm,
+      );
     }
 
     if (mesmoNumero(telefone) || telefonesAdicionais.any(mesmoNumero)) {
@@ -279,8 +288,12 @@ class Cliente {
     final norm = limpo.toLowerCase();
 
     if (email.trim().isEmpty) {
+      final extrasFiltrados = emailsAdicionais
+          .where((e) => e.trim().toLowerCase() != norm)
+          .toList();
       return copyWith(
         email: limpo,
+        emailsAdicionais: extrasFiltrados,
         atualizadaEm: atualizadaEm ?? this.atualizadaEm,
       );
     }
@@ -296,21 +309,25 @@ class Cliente {
     );
   }
 
-  /// Retorna o endereço principal (se preenchido) seguido de todos os endereços adicionais.
+  /// Retorna o endereço principal (se preenchido) seguido de todos os endereços adicionais deduplicados.
   List<EnderecoCliente> get todosEnderecos {
     final lista = <EnderecoCliente>[];
+    final chaves = <String>{};
     if (endereco.trim().isNotEmpty || numero.trim().isNotEmpty) {
-      lista.add(
-        EnderecoCliente(
-          id: 'principal',
-          endereco: endereco.trim(),
-          numero: numero.trim(),
-          principal: true,
-        ),
+      final principal = EnderecoCliente(
+        id: 'principal',
+        endereco: endereco.trim(),
+        numero: numero.trim(),
+        principal: true,
       );
+      chaves.add(principal.chaveNormalizada);
+      lista.add(principal);
     }
     for (final e in enderecosAdicionais) {
-      if (!e.vazio) lista.add(e);
+      if (e.vazio) continue;
+      if (chaves.add(e.chaveNormalizada)) {
+        lista.add(e);
+      }
     }
     return lista;
   }
@@ -476,38 +493,43 @@ class Cliente {
     final emailsExtrasBrutos = json['emailsAdicionais'] as List<dynamic>?;
     final camposComandaBrutos = json['camposClienteComanda'] as List<dynamic>?;
     return Cliente(
-      id: json['id'] as String,
-      nome: json['nome'] as String,
-      cnpj: json['cnpj'] as String? ?? '',
-      telefone: json['telefone'] as String? ?? '',
+      id: json['id']?.toString() ?? '',
+      nome: json['nome']?.toString() ?? '',
+      cnpj: json['cnpj']?.toString() ?? '',
+      telefone: json['telefone']?.toString() ?? '',
       telefonesAdicionais: telefonesExtrasBrutos
-              ?.map((e) => e.toString())
+              ?.where((e) => e != null)
+              .map((e) => e.toString())
               .where((e) => e.trim().isNotEmpty)
               .toList() ??
           const [],
-      endereco: json['endereco'] as String? ?? '',
-      numero: json['numero'] as String? ?? '',
+      endereco: json['endereco']?.toString() ?? '',
+      numero: json['numero']?.toString() ?? '',
       enderecosAdicionais: extrasBrutos
-              ?.map((e) => EnderecoCliente.fromJson(e as Map<String, dynamic>))
+              ?.whereType<Map>()
+              .map((e) => EnderecoCliente.fromJson(Map<String, dynamic>.from(e)))
               .toList() ??
           const [],
-      email: json['email'] as String? ?? '',
+      email: json['email']?.toString() ?? '',
       emailsAdicionais: emailsExtrasBrutos
-              ?.map((e) => e.toString())
+              ?.where((e) => e != null)
+              .map((e) => e.toString())
               .where((e) => e.trim().isNotEmpty)
               .toList() ??
           const [],
-      redesSociais: json['redesSociais'] as String? ?? '',
-      descricao: json['descricao'] as String? ?? '',
-      foto: json['foto'] as String? ?? '',
+      redesSociais: json['redesSociais']?.toString() ?? '',
+      descricao: json['descricao']?.toString() ?? '',
+      foto: json['foto']?.toString() ?? '',
       fretePadrao: (json['fretePadrao'] as num?)?.toDouble() ?? 0.0,
-      isentoFrete: json['isentoFrete'] as bool? ?? false,
-      camposClienteComanda:
-          camposComandaBrutos?.map((e) => e as String).toList(),
+      isentoFrete: json['isentoFrete'] == true || json['isentoFrete'] == 1,
+      camposClienteComanda: camposComandaBrutos
+          ?.where((e) => e != null)
+          .map((e) => e.toString())
+          .toList(),
       atualizadaEm: json['atualizadaEm'] != null
-          ? DateTime.tryParse(json['atualizadaEm'] as String)
+          ? DateTime.tryParse(json['atualizadaEm'].toString())
           : null,
-      excluido: json['excluido'] as bool? ?? false,
+      excluido: json['excluido'] == true || json['excluido'] == 1,
     );
   }
 

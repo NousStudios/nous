@@ -95,12 +95,15 @@ class ClientePosConexaoOrquestrador {
     try {
       unawaited(verificarAtualizacaoLocal());
 
-      // Executa sincronizações independentes em paralelo para reduzir latência de conexão
+      // Executa sincronizações independentes em paralelo com timeout global
+      // para evitar que uma requisição presa trave a drenagem de Outbox/Chat.
       await Future.wait([
-        RelogioRedeService.instancia.sincronizarComServidor(
-          ip: ipServidor,
-          porta: portaServidor,
-        ),
+        RelogioRedeService.instancia
+            .sincronizarComServidor(
+              ip: ipServidor,
+              porta: portaServidor,
+            )
+            .catchError((_) => false),
         if (lojaBrutaParaReconciliar != null)
           () async {
             try {
@@ -109,7 +112,10 @@ class ClientePosConexaoOrquestrador {
                 imagensAusentesParaReconciliar,
               );
               onLojaSincronizada(lojaReconciliada);
-              await pdvProvider?.adicionarOuAtualizarLoja(lojaReconciliada);
+              await ClienteRedeLocal().executarComAtualizacaoRemota(
+                () => pdvProvider?.adicionarOuAtualizarLoja(lojaReconciliada) ??
+                    Future<void>.value(),
+              );
               if (fotosUsuariosAusentesParaReconciliar.isNotEmpty) {
                 curarFotosUsuariosAusentesNoServidor(
                   fotosUsuariosAusentesParaReconciliar,
@@ -137,13 +143,22 @@ class ClientePosConexaoOrquestrador {
               lojaId: PdvProvider.idLojaColetivaNous,
             );
           }
-        }(),
-        sincronizarPerfisLojasComServidor(),
+        }()
+            .catchError((_) {}),
+        ClienteRedeLocal()
+            .executarComAtualizacaoRemota(sincronizarPerfisLojasComServidor)
+            .catchError((_) {}),
         TimelineService.sincronizarComServidorHttp(
           ip: ipServidor,
           porta: portaServidor,
-        ),
-      ]);
+        ).catchError((_) => false),
+      ]).timeout(
+        const Duration(seconds: 25),
+        onTimeout: () {
+          debugPrint('[ClientePosConexaoOrquestrador] Timeout no sync paralelo; seguindo drenagem offline.');
+          return const [];
+        },
+      );
       await ChatService.drenarFilaDeSaida();
       await ConvitesService.drenarPendenciasOffline();
       await NotificacoesProvider.instanciaAtiva?.drenarDispensasOffline();
