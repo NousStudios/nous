@@ -302,7 +302,7 @@ class ServidorRedeLocal {
     );
     request.response.headers.add(
       'Access-Control-Allow-Headers',
-      'Content-Type, Authorization',
+      'Content-Type, Authorization, x-cpf-remetente, x-assinatura-ed25519, x-assinado-em, x-nonce',
     );
 
     if (request.method == 'OPTIONS') {

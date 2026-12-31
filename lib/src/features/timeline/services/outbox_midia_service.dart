@@ -31,11 +31,20 @@ class OutboxMidiaService {
           eh_imagem INTEGER NOT NULL DEFAULT 1,
           tentativas INTEGER NOT NULL DEFAULT 0,
           criado_em TEXT NOT NULL,
-          ultimo_erro TEXT NOT NULL DEFAULT ''
+          ultimo_erro TEXT NOT NULL DEFAULT '',
+          autor_cpf TEXT NOT NULL DEFAULT ''
         );
       ''');
+      try {
+        await db.execute(
+          "ALTER TABLE outbox_midias ADD COLUMN autor_cpf TEXT NOT NULL DEFAULT '';",
+        );
+      } catch (_) {}
       await db.execute(
         'CREATE INDEX IF NOT EXISTS idx_outbox_midias_entidade ON outbox_midias (entidade_tipo, entidade_id);',
+      );
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_outbox_midias_autor_criado ON outbox_midias (autor_cpf, criado_em);',
       );
       _tabelaGarantida = true;
     }
@@ -59,9 +68,11 @@ class OutboxMidiaService {
     required String entidadeId,
     required String caminhoLocal,
     bool ehImagem = true,
+    String autorCpf = '',
   }) async {
     final limpo = caminhoLocal.trim();
     if (limpo.isEmpty || ImagemService.ehAsset(limpo)) return;
+    final cpfLimpo = autorCpf.replaceAll(RegExp(r'\D'), '');
 
     try {
       final db = await _obterDb();
@@ -83,6 +94,7 @@ class OutboxMidiaService {
         'tentativas': 0,
         'criado_em': DateTime.now().toIso8601String(),
         'ultimo_erro': '',
+        'autor_cpf': cpfLimpo,
       });
       await atualizarContagemPendencias();
     } catch (e) {
@@ -90,10 +102,12 @@ class OutboxMidiaService {
     }
   }
 
-  /// Drena a fila enviando as mídias pendentes para o servidor balcão conectado.
+  /// Drena a fila enviando apenas as mídias pertencentes ao [cpfLogado]
+  /// (quando informado), evitando que outra conta envie mídias offline alheias.
   static Future<int> drenarFila({
     required String ip,
     required int porta,
+    String? cpfLogado,
   }) async {
     if (_drenando || ip.trim().isEmpty || porta <= 0) return 0;
     _drenando = true;
@@ -101,11 +115,20 @@ class OutboxMidiaService {
 
     try {
       final db = await _obterDb();
-      final rows = await db.query(
-        'outbox_midias',
-        orderBy: 'criado_em ASC',
-        limit: 50,
-      );
+      final cpfLimpo = (cpfLogado ?? '').replaceAll(RegExp(r'\D'), '');
+      final rows = cpfLimpo.length == 11
+          ? await db.query(
+              'outbox_midias',
+              where: 'autor_cpf = ?',
+              whereArgs: [cpfLimpo],
+              orderBy: 'criado_em ASC',
+              limit: 50,
+            )
+          : await db.query(
+              'outbox_midias',
+              orderBy: 'criado_em ASC',
+              limit: 50,
+            );
       if (rows.isEmpty) {
         await atualizarContagemPendencias();
         return 0;

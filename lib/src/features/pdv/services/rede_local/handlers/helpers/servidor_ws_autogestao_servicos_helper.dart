@@ -225,6 +225,7 @@ class ServidorWsAutogestaoServicosHelper {
       final lista = raw
           .whereType<Map>()
           .map((e) => CursoAutogerido.fromJson(Map<String, dynamic>.from(e)))
+          .map((c) => c.sanitizarParaVisualizador(cpfSolicitante))
           .toList();
       if (lista.isNotEmpty) {
         await EducacaoService.mesclarRemotos(lista);
@@ -296,12 +297,28 @@ class ServidorWsAutogestaoServicosHelper {
             ),
           )
           .toList();
-      final consultas = consultasRaw
+      final consultasBrutas = consultasRaw
           .whereType<Map>()
           .map((e) => ConsultaSaude.fromJson(Map<String, dynamic>.from(e)))
           .toList();
+      // Fail-closed: aceita somente consultas nas quais o socket remetente é parte autorizada.
+      final todasExistentes = await SaudeService.listarTodasConsultasInterno(
+        incluirExcluidas: true,
+      );
+      final mapaExistentes = {for (final e in todasExistentes) e.id: e};
+      final consultas = consultasBrutas.where((c) {
+        if (cpfSolicitante == null || cpfSolicitante.isEmpty) return false;
+        if (!c.podeVerDadosClinicos(cpfSolicitante)) return false;
+        final existente = mapaExistentes[c.id];
+        if (existente != null && !existente.podeVerDadosClinicos(cpfSolicitante)) {
+          return false;
+        }
+        return true;
+      }).toList();
       await SaudeService.mesclarAgendasRemotas(agendas);
-      await SaudeService.mesclarConsultasRemotas(consultas);
+      if (consultas.isNotEmpty) {
+        await SaudeService.mesclarConsultasRemotas(consultas);
+      }
       if (agendasRaw.isNotEmpty) {
         ctx.retransmitirParaOutros(
           jsonEncode({'tipo': 'saude_sync_lote', 'agendas': agendasRaw}),

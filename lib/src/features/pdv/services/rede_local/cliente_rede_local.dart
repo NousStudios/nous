@@ -798,11 +798,13 @@ class ClienteRedeLocal {
 
   Future<Map<String, dynamic>?> sincronizarCorridasDelivery({
     DateTime? desde,
+    String? cpfRemetente,
   }) =>
       HistoricoRemotoClienteHelper.sincronizarCorridasDelivery(
         ipServidor: _ipServidor,
         portaServidor: _portaServidor,
         desde: desde,
+        cpfRemetente: cpfRemetente,
       );
 
   /// Baixa uma imagem remota individual do balcão e salva no armazenamento local.

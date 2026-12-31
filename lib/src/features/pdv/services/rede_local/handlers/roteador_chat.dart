@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:nous/src/core/services/assinatura_http_helper.dart';
 import 'package:nous/src/core/utils/json_isolate_utils.dart';
 import 'package:nous/src/features/chat/models/mensagem_chat.dart';
 import 'package:nous/src/features/chat/services/chat_service.dart';
@@ -20,6 +21,21 @@ class RoteadorChat {
     if (path == '/api/chat/mensagem' && request.method == 'POST') {
       try {
         final body = await utf8.decodeStream(request);
+        final viaTunel = AssinaturaHttpHelper.veioViaTunel(request);
+        final authHttp = await AssinaturaHttpHelper.verificarRequisicao(
+          request,
+          corpo: body,
+          exigirAssinatura: viaTunel,
+          exigirChavePublica: viaTunel,
+        );
+        if (!authHttp.autorizado) {
+          ServidorRedeLocal.responderJson(
+            request,
+            {'sucesso': false, 'erro': authHttp.motivo},
+            statusCode: authHttp.statusErro,
+          );
+          return true;
+        }
         final dados = await decodificarJsonMapaSeguro(body);
         final msgJson = dados['mensagem'] as Map<String, dynamic>? ?? dados;
         await ChatService.processarMensagemRecebidaDaRede(
@@ -42,12 +58,34 @@ class RoteadorChat {
     // 2. Sincronização de mensagens de chat pela rede Wi-Fi
     if (path == '/api/chat/mensagens' && request.method == 'GET') {
       try {
-        final cpf = request.uri.queryParameters['cpf'];
-        final lojaId = request.uri.queryParameters['lojaId'];
+        final cpf = (request.uri.queryParameters['cpf'] ?? '').trim();
+        final lojaId = (request.uri.queryParameters['lojaId'] ?? '').trim();
         final desde = request.uri.queryParameters['desde'];
+        final viaTunel = AssinaturaHttpHelper.veioViaTunel(request);
+        final authHttp = await AssinaturaHttpHelper.verificarRequisicao(
+          request,
+          exigirAssinatura: viaTunel,
+          exigirChavePublica: viaTunel,
+          cpfEsperado: cpf.isEmpty ? null : cpf,
+        );
+        if (!authHttp.autorizado) {
+          ServidorRedeLocal.responderJson(
+            request,
+            {'sucesso': false, 'erro': authHttp.motivo},
+            statusCode: authHttp.statusErro,
+          );
+          return true;
+        }
+        if (cpf.isEmpty && lojaId.isEmpty) {
+          ServidorRedeLocal.responderJson(
+            request,
+            {'sucesso': true, 'mensagens': const []},
+          );
+          return true;
+        }
         final mensagens = await ChatService.obterMensagensParaSincronizacao(
-          cpf: cpf,
-          lojaId: lojaId,
+          cpf: cpf.isEmpty ? null : cpf,
+          lojaId: lojaId.isEmpty ? null : lojaId,
         );
         final filtradas = _filtrarPorDesde(
           mensagens,
@@ -72,12 +110,35 @@ class RoteadorChat {
     // 3. Sincronização de conversas e grupos pela rede Wi-Fi (GET)
     if (path == '/api/chat/conversas' && request.method == 'GET') {
       try {
-        final cpf = request.uri.queryParameters['cpf'];
-        final lojaId = request.uri.queryParameters['lojaId'];
+        final cpf = (request.uri.queryParameters['cpf'] ?? '').trim();
+        final lojaId = (request.uri.queryParameters['lojaId'] ?? '').trim();
         final desde = request.uri.queryParameters['desde'];
+        final viaTunel = AssinaturaHttpHelper.veioViaTunel(request);
+        final authHttp = await AssinaturaHttpHelper.verificarRequisicao(
+          request,
+          exigirAssinatura: viaTunel,
+          exigirChavePublica: viaTunel,
+          cpfEsperado: cpf.isEmpty ? null : cpf,
+        );
+        if (!authHttp.autorizado) {
+          ServidorRedeLocal.responderJson(
+            request,
+            {'sucesso': false, 'erro': authHttp.motivo},
+            statusCode: authHttp.statusErro,
+          );
+          return true;
+        }
+        if (cpf.isEmpty && lojaId.isEmpty) {
+          ServidorRedeLocal.responderJson(request, {
+            'sucesso': true,
+            'conversas': const [],
+            'excluidas': const [],
+          });
+          return true;
+        }
         final conversas = await ChatService.obterConversasParaSincronizacao(
-          cpf: cpf,
-          lojaId: lojaId,
+          cpf: cpf.isEmpty ? null : cpf,
+          lojaId: lojaId.isEmpty ? null : lojaId,
         );
         final filtradas = _filtrarPorDesde(
           conversas,
@@ -90,7 +151,18 @@ class RoteadorChat {
             'criado_em',
           ],
         );
-        final excluidas = await ChatService.obterIdsConversasExcluidas();
+        final idsConversasEscopo = filtradas
+            .map((c) => c['id']?.toString() ?? '')
+            .where((id) => id.isNotEmpty)
+            .toSet();
+        final todasExcluidas = await ChatService.obterIdsConversasExcluidas();
+        final cpfLimpo = cpf.replaceAll(RegExp(r'\D'), '');
+        final excluidas = todasExcluidas.where((id) {
+          if (idsConversasEscopo.contains(id)) return true;
+          if (cpfLimpo.length == 11 && id.contains(cpfLimpo)) return true;
+          if (lojaId.isNotEmpty && id.contains(lojaId)) return true;
+          return false;
+        }).toList();
         ServidorRedeLocal.responderJson(request, {
           'sucesso': true,
           'conversas': filtradas,
@@ -111,6 +183,21 @@ class RoteadorChat {
     if (path == '/api/chat/conversas/sync' && request.method == 'POST') {
       try {
         final body = await utf8.decodeStream(request);
+        final viaTunel = AssinaturaHttpHelper.veioViaTunel(request);
+        final authHttp = await AssinaturaHttpHelper.verificarRequisicao(
+          request,
+          corpo: body,
+          exigirAssinatura: viaTunel,
+          exigirChavePublica: viaTunel,
+        );
+        if (!authHttp.autorizado) {
+          ServidorRedeLocal.responderJson(
+            request,
+            {'sucesso': false, 'erro': authHttp.motivo},
+            statusCode: authHttp.statusErro,
+          );
+          return true;
+        }
         final dados = await decodificarJsonMapaSeguro(body);
 
         // Processa exclusões vindas do terminal móvel somente se não houver histórico ativo no servidor

@@ -510,6 +510,12 @@ class ChatProcessadorRedeService {
         }
       }
 
+      // Se este dispositivo cliente não é remetente nem destinatário real da
+      // mensagem (apenas um retransmissor passivo), não polui o SQLite local.
+      if (souApenasRetransmissor && !ServidorRedeLocal().ativo) {
+        return;
+      }
+
       await salvarMensagemCallback(
         mensagem,
         originadaDaRede: true,

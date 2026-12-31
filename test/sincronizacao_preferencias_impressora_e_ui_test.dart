@@ -54,12 +54,16 @@ void main() {
       };
 
       await PreferenciasSoberanasService.salvarTexto(
-        'mapa_compartilhar_localizacao',
+        'mapa_compartilhar_localizacao_12345678900',
         'true',
       );
       await PreferenciasSoberanasService.salvarLista(
-        'nous_conversas_silenciadas',
+        'nous_conversas_silenciadas_12345678900',
         ['conv_1'],
+      );
+      await PreferenciasSoberanasService.salvarTexto(
+        'mapa_compartilhar_localizacao',
+        'true',
       );
       await PreferenciasSoberanasService.salvarTexto(
         'biometria_cpf_vinculado',
@@ -74,8 +78,8 @@ void main() {
         '2026-12-02T10:00:00Z',
       );
 
-      expect(disparadas, contains('mapa_compartilhar_localizacao'));
-      expect(disparadas, contains('nous_conversas_silenciadas'));
+      expect(disparadas, contains('mapa_compartilhar_localizacao_12345678900'));
+      expect(disparadas, contains('nous_conversas_silenciadas_12345678900'));
       expect(disparadas, isNot(contains('biometria_cpf_vinculado')));
       expect(disparadas, isNot(contains('nous_servidor_externo_nuvem')));
       expect(disparadas, isNot(contains('chat_ultima_sync_loja_1')));
@@ -84,8 +88,9 @@ void main() {
         '123.456.789-00',
       );
       final chavesExportadas = exportadas.map((e) => e['chave']).toSet();
-      expect(chavesExportadas, contains('mapa_compartilhar_localizacao'));
-      expect(chavesExportadas, contains('nous_conversas_silenciadas'));
+      expect(chavesExportadas, contains('mapa_compartilhar_localizacao_12345678900'));
+      expect(chavesExportadas, contains('nous_conversas_silenciadas_12345678900'));
+      expect(chavesExportadas, isNot(contains('mapa_compartilhar_localizacao')));
       expect(chavesExportadas, isNot(contains('biometria_cpf_vinculado')));
     });
 

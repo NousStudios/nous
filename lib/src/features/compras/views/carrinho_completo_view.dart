@@ -51,9 +51,15 @@ class _CarrinhoCompletoViewState extends State<CarrinhoCompletoView> {
     final pdv = context.read<PdvProvider>();
     final cpf = auth.contaAtual?.cpf ?? auth.cpf;
 
-    final carrinhos =
-        await ComprasUsuarioService.carregarCarrinhosPendentes(pdv);
-    await CarrinhoComprasService.sincronizarContagemTotal(pdv);
+    final cpfCarrinho = auth.modoVisitante ? null : cpf;
+    final carrinhos = await ComprasUsuarioService.carregarCarrinhosPendentes(
+      pdv,
+      cpfUsuario: cpfCarrinho,
+    );
+    await CarrinhoComprasService.sincronizarContagemTotal(
+      pdv,
+      cpfUsuario: cpfCarrinho,
+    );
     final saldo = auth.modoVisitante
         ? 0
         : await CarteiraLedgerService.obterSaldoCentavos(cpf);
@@ -154,6 +160,8 @@ class _CarrinhoCompletoViewState extends State<CarrinhoCompletoView> {
     ItemVendido item,
     int novaQuantidade,
   ) async {
+    final auth = context.read<AuthProvider>();
+    final cpfCarrinho = auth.modoVisitante ? null : (auth.contaAtual?.cpf ?? auth.cpf);
     final pdv = context.read<PdvProvider>();
     await CarrinhoComprasService.atualizarQuantidadeItem(
       pdv: pdv,
@@ -161,6 +169,7 @@ class _CarrinhoCompletoViewState extends State<CarrinhoCompletoView> {
       itemId: item.itemId,
       varianteNome: item.varianteNome,
       novaQuantidade: novaQuantidade,
+      cpfUsuario: cpfCarrinho,
     );
     await _carregarDados();
   }
@@ -214,10 +223,13 @@ class _CarrinhoCompletoViewState extends State<CarrinhoCompletoView> {
       ),
     );
     if (confirmar != true || !mounted) return;
+    final auth = context.read<AuthProvider>();
+    final cpfCarrinho = auth.modoVisitante ? null : (auth.contaAtual?.cpf ?? auth.cpf);
     final pdv = context.read<PdvProvider>();
     await CarrinhoComprasService.limparCarrinhoLoja(
       pdv: pdv,
       lojaId: carrinho.lojaId,
+      cpfUsuario: cpfCarrinho,
     );
     await _carregarDados();
   }

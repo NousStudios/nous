@@ -120,7 +120,6 @@ class _CardPublicacaoCompletoWidgetState
       usuarioFoto: u.fotoExibicao,
       tipo: tipo,
     );
-    await _carregarInteracoes();
   }
 
   void _abrirDetalhes() {

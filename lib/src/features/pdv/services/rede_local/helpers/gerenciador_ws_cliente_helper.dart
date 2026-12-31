@@ -4,7 +4,6 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/widgets.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:nous/src/core/services/assinatura_rede_service.dart';
 import 'package:nous/src/core/services/atualizacao_service.dart';
 import 'package:nous/src/core/services/criptografia_service.dart';
@@ -140,17 +139,15 @@ class GerenciadorWsClienteHelper {
   }
 
   /// Resolve CPF, nome e apelido do usuário ativo para envio na identificação ao balcão.
+  /// Nunca cai em fallback de `ultimo_cpf_login` para impedir impersonação após logout/visitante.
   Future<DadosUsuarioConexao> resolverDadosUsuarioLogado({
     required PdvProvider? pdvProvider,
     required AuthProvider? authProvider,
   }) async {
     String cpfLogado =
         pdvProvider?.cpfAtual ?? authProvider?.contaAtual?.cpf ?? authProvider?.cpf ?? '';
-    if (cpfLogado.isEmpty) {
-      try {
-        final prefs = await SharedPreferences.getInstance();
-        cpfLogado = prefs.getString('ultimo_cpf_login') ?? '';
-      } catch (_) {}
+    if (authProvider?.modoVisitante == true) {
+      cpfLogado = '';
     }
     cpfLogado = ChatService.normalizarCpf(cpfLogado);
 

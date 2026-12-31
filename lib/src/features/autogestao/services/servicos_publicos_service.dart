@@ -54,6 +54,15 @@ class ServicosPublicosService {
           atualizada_em TEXT NOT NULL
         )
       ''');
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_prestadores_servico_id ON prestadores_servico_publico (servico_id, atualizada_em DESC);',
+      );
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_problemas_servico_id ON problemas_servico_publico (servico_id, atualizada_em DESC);',
+      );
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_demandas_servico_id ON demandas_servico_publico (servico_id, atualizada_em DESC);',
+      );
       _tabelasGarantidas = true;
     }
     return db;

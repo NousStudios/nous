@@ -97,12 +97,15 @@ class ServidorWsIdentificacaoUsuariosHelper {
     if (tipo == 'preferencias_cpf_sync') {
       final cpfPacote =
           (dados['cpf']?.toString() ?? '').replaceAll(RegExp(r'\D'), '');
-      if (cpfPacote.isEmpty) return true;
+      final cpfTerminal =
+          (ctx.terminaisWs[ws]?.cpf ?? '').replaceAll(RegExp(r'\D'), '');
+      // Fail-closed: um socket só pode sincronizar preferências do próprio CPF autenticado.
+      if (cpfPacote.length != 11 || cpfTerminal != cpfPacote) return true;
       final itensFiltrados =
           (dados['itens'] as List<dynamic>? ?? const []).where((item) {
         if (item is! Map) return false;
         final chave = item['chave']?.toString() ?? '';
-        return PreferenciasSoberanasService.ehChaveDoCpfOuGlobal(
+        return PreferenciasSoberanasService.ehChaveDoCpfEstrita(
           chave,
           cpfPacote,
         );
@@ -463,8 +466,6 @@ class ServidorWsIdentificacaoUsuariosHelper {
       await ContasNousService.salvar(usuario);
       ctx.pdvProvider?.sincronizarDadosUsuarioEmLojas(usuario);
       ctx.authProvider?.atualizarContaNoCache(usuario);
-      await ctx.authProvider?.carregarCacheContas();
-      ctx.pdvProvider?.notificarMudanca();
 
       final payload = jsonEncode({
         'tipo': 'usuario_atualizado',

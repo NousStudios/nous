@@ -389,7 +389,11 @@ class CheckoutUnificadoService {
 
     // 6. Remove apenas os itens comprados do carrinho (preserva itens não marcados!)
     if (pdvParaLimparCarrinho != null) {
-      await _removerItensCompradosDoCarrinho(pdvParaLimparCarrinho, gruposValidos);
+      await _removerItensCompradosDoCarrinho(
+        pdvParaLimparCarrinho,
+        gruposValidos,
+        cpfLimpo,
+      );
     }
 
     return ResultadoCheckoutUnificado(
@@ -480,9 +484,13 @@ class CheckoutUnificadoService {
   static Future<void> _removerItensCompradosDoCarrinho(
     PdvProvider pdv,
     List<GrupoLojaCheckoutInput> grupos,
+    String cpfComprador,
   ) async {
     final carrinhosAtuais =
-        await ComprasUsuarioService.carregarCarrinhosPendentes(pdv);
+        await ComprasUsuarioService.carregarCarrinhosPendentes(
+      pdv,
+      cpfUsuario: cpfComprador,
+    );
     for (final grupo in grupos) {
       final carrinho =
           carrinhosAtuais.where((c) => c.lojaId == grupo.lojaId).firstOrNull;
@@ -501,8 +509,12 @@ class CheckoutUnificadoService {
       await ComprasUsuarioService.salvarCarrinhoPendente(
         grupo.lojaId,
         restantes,
+        cpfUsuario: cpfComprador,
       );
     }
-    await CarrinhoComprasService.sincronizarContagemTotal(pdv);
+    await CarrinhoComprasService.sincronizarContagemTotal(
+      pdv,
+      cpfUsuario: cpfComprador,
+    );
   }
 }

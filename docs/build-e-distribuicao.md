@@ -2,16 +2,16 @@
 
 ## 1. Versão
 
-- Fonte da verdade: `pubspec.yaml` (`version:`). Hoje **v1.2.24+226**.
+- Fonte da verdade: `pubspec.yaml` (`version:`). Hoje **v1.2.25+227**.
 - **Regra de incremento de versão (limite 99 por casa):** cada casa semântica (`MAJOR.MINOR.PATCH`) vai de `0` até `99`. Quando o `PATCH` chega em `99`, o próximo ciclo avança o `MINOR` e reinicia o `PATCH` em `0` (ex.: `1.0.99` → `1.1.0`, `1.1.1`, `1.1.2`... até `1.1.99` → `1.2.0`), mantendo o `+build` sempre crescente.
 - O nome dos arquivos em `dist/` utiliza o padrão versionado `Nous_Instalador_v${versao}_Versao_Teste.exe` e `Nous_Android_v${versao}_Versao_Teste.apk`.
 - Ao subir a versão, o `gerar_instalador.ps1` sincroniza `AtualizacaoService.dart` antes de compilar.
 
 ## 2. Pasta `dist/`
 
-- Windows (Instalador): `dist/Nous_Instalador_v${versao}_Versao_Teste.exe` (ex.: `Nous_Instalador_v1.2.24_Versao_Teste.exe` — Inno Setup 6, com ícone, dependências C++ e SQLite, para primeira instalação).
-- Windows (Atualização Transparente In-App): `dist/Nous_Windows_v${versao}.zip` (ex.: `Nous_Windows_v1.2.24.zip` — pacote compactado da pasta Release para auto-update sem instalador, estilo Discord/VS Code).
-- Android: `dist/Nous_Android_v${versao}_Versao_Teste.apk` (ex.: `Nous_Android_v1.2.24_Versao_Teste.apk` — modo Release).
+- Windows (Instalador): `dist/Nous_Instalador_v${versao}_Versao_Teste.exe` (ex.: `Nous_Instalador_v1.2.25_Versao_Teste.exe` — Inno Setup 6, com ícone, dependências C++ e SQLite, para primeira instalação).
+- Windows (Atualização Transparente In-App): `dist/Nous_Windows_v${versao}.zip` (ex.: `Nous_Windows_v1.2.25.zip` — pacote compactado da pasta Release para auto-update sem instalador, estilo Discord/VS Code).
+- Android: `dist/Nous_Android_v${versao}_Versao_Teste.apk` (ex.: `Nous_Android_v1.2.25_Versao_Teste.apk` — modo Release).
 - O pipeline apaga versões antigas e mantém só a mais recente.
 
 ## 3. Scripts (`scripts/`)

@@ -7,7 +7,25 @@ import 'package:nous/src/features/chat/services/chat_repositorio_sqlite.dart';
 class ChatIdentidadeHelper {
   ChatIdentidadeHelper._();
 
+  static String _cpfAtivoSessao = '';
+  static bool _sessaoExplicitaDefinida = false;
+
+  /// Define o CPF efetivo da sessão ativa (ou vazio após logout/visitante).
+  static void definirCpfAtivoSessao(String? cpf) {
+    _sessaoExplicitaDefinida = true;
+    _cpfAtivoSessao = ChatRepositorioSqlite.normalizarCpf(cpf ?? '');
+  }
+
+  /// Limpa a trava de sessão explícita (usado apenas em testes).
+  static void resetarSessaoParaTestes() {
+    _sessaoExplicitaDefinida = false;
+    _cpfAtivoSessao = '';
+  }
+
   static Future<String> obterCpfLogadoLocal() async {
+    if (_sessaoExplicitaDefinida) {
+      return _cpfAtivoSessao;
+    }
     try {
       final prefs = await SharedPreferences.getInstance();
       final cpf = prefs.getString('ultimo_cpf_login') ?? '';

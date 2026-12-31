@@ -151,6 +151,7 @@ class ClientePosConexaoOrquestrador {
         TimelineService.sincronizarComServidorHttp(
           ip: ipServidor,
           porta: portaServidor,
+          cpfLogado: cpfLogado,
         ).catchError((_) => false),
       ]).timeout(
         const Duration(seconds: 25),
@@ -160,11 +161,12 @@ class ClientePosConexaoOrquestrador {
         },
       );
       await ChatService.drenarFilaDeSaida();
-      await ConvitesService.drenarPendenciasOffline();
+      await ConvitesService.drenarPendenciasOffline(cpfLogado: cpfLogado);
       await NotificacoesProvider.instanciaAtiva?.drenarDispensasOffline();
       await OutboxPdvService.reativarEsgotados();
       unawaited(
         OutboxPdvService.drenarPendentes(
+          cpfOrigem: cpfLogado,
           despachante: (evento) => DespachanteClienteRede.despacharEventoOutbox(
             ipServidor: ipServidor,
             portaServidor: portaServidor,
@@ -230,12 +232,15 @@ class ClientePosConexaoOrquestrador {
       if (cursosLocais.isNotEmpty) {
         ClienteRedeLocal().enviarEventoWs({
           'tipo': 'cursos_sync_enviar',
-          'cursos': cursosLocais.map((e) => e.toJson()).toList(),
+          'cursos': cursosLocais
+              .map((e) => e.sanitizarParaVisualizador(cpfLogado).toJson())
+              .toList(),
         });
       }
       ClienteRedeLocal().enviarEventoWs({'tipo': 'solicitar_saude_sync'});
       final agendasLocais = await SaudeService.listarAgendas();
-      final consultasLocais = await SaudeService.listarConsultasDoUsuario(
+      // Preserva ciphertext E2EE intacto ao sincronizar (nunca envia prontuário decifrado).
+      final consultasLocais = await SaudeService.listarConsultasBrutasDoUsuario(
         cpfLogado,
       );
       if (agendasLocais.isNotEmpty || consultasLocais.isNotEmpty) {

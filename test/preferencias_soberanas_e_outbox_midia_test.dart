@@ -142,19 +142,27 @@ void main() {
       expect(chaves, containsAll(['lista_merge', 'lista_nova']));
     });
 
-    test('exportarDoCpf filtra chaves do CPF normalizado e globais de compra',
+    test('exportarDoCpf filtra estritamente chaves do CPF e bloqueia chaves sem dono',
         () async {
       await PreferenciasSoberanasService.salvarLista(
         'perfil_12345678900_tags',
         ['tag1'],
       );
       await PreferenciasSoberanasService.salvarTexto(
-        'vitrine_carrinho_pendente_loja1',
+        'vitrine_carrinho_pendente_12345678900_loja1',
         '{"itens":1}',
+      );
+      await PreferenciasSoberanasService.salvarTexto(
+        'vitrine_carrinho_pendente_loja_legada',
+        '{"itens":9}',
       );
       await PreferenciasSoberanasService.salvarTexto(
         'mapa_ultima_regiao',
         'SP',
+      );
+      await PreferenciasSoberanasService.salvarTexto(
+        'nota_pessoal_prof_99988877766_curso1_12345678900',
+        'anotacao privada do professor',
       );
       await PreferenciasSoberanasService.salvarLista(
         'perfil_99988877766_tags',
@@ -170,8 +178,7 @@ void main() {
         chaves,
         unorderedEquals([
           'perfil_12345678900_tags',
-          'vitrine_carrinho_pendente_loja1',
-          'mapa_ultima_regiao',
+          'vitrine_carrinho_pendente_12345678900_loja1',
         ]),
       );
     });

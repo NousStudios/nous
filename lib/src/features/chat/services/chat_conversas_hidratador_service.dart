@@ -52,20 +52,14 @@ class ChatConversasHidratadorService {
         rows = await db.query(
           'conversas_chat',
           where:
-              '${incluirArquivadas ? "" : "(arquivada IS NULL OR arquivada = 0) AND "}(participantes_json LIKE ? OR identificador = ? OR id LIKE ? OR eh_grupo = 1)',
+              '${incluirArquivadas ? "" : "(arquivada IS NULL OR arquivada = 0) AND "}(participantes_json LIKE ? OR identificador = ? OR id LIKE ?)',
           whereArgs: ['%$cpfNorm%', cpfNorm, '%$cpfNorm%'],
           orderBy:
               'fixada DESC, COALESCE(data_hora_ultima_mensagem, atualizado_em, criado_em) DESC',
         );
       } else {
-        rows = await db.query(
-          'conversas_chat',
-          where: incluirArquivadas
-              ? null
-              : '(arquivada IS NULL OR arquivada = 0)',
-          orderBy:
-              'fixada DESC, COALESCE(data_hora_ultima_mensagem, atualizado_em, criado_em) DESC',
-        );
+        // Sem usuário autenticado e sem loja: não expõe conversas pessoais locais.
+        return [];
       }
     }
 

@@ -6,7 +6,6 @@ import 'package:nous/src/features/timeline/models/publicacao_social.dart';
 import 'package:nous/src/features/timeline/models/salvos_denuncia_social.dart';
 import 'package:nous/src/features/timeline/models/story_social.dart';
 import 'package:nous/src/features/timeline/services/timeline_repositorio_sqlite.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 /// Repositório especializado em exportação incremental (Delta Sync) e mesclagem
 /// LWW (Last-Write-Wins) do estado social para sincronização na rede local.
@@ -14,17 +13,7 @@ class TimelineSyncRepositorio {
   TimelineSyncRepositorio._();
 
   static Future<String> obterCpfLogadoEfetivo([String? cpfExplicito]) async {
-    final normExplicito =
-        TimelineRepositorioSqlite.normalizarCpf(cpfExplicito ?? '');
-    if (normExplicito.isNotEmpty) return normExplicito;
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      return TimelineRepositorioSqlite.normalizarCpf(
-        prefs.getString('ultimo_cpf_login') ?? '',
-      );
-    } catch (_) {
-      return '';
-    }
+    return TimelineRepositorioSqlite.normalizarCpf(cpfExplicito ?? '');
   }
 
   static bool _ehMaisRecenteQue(String? isoData, DateTime? corte) {
@@ -36,15 +25,27 @@ class TimelineSyncRepositorio {
 
   /// Exporta o estado social local (incluindo registros excluídos para propagar
   /// tombstones). Quando [desde] é informado, retorna apenas o delta alterado.
+  /// Quando [filtrarPrivacidadeParaDestinatario] for `true`, filtra listas
+  /// privadas, itens salvos privados, denúncias, notificações e publicações
+  /// `somenteSeguidores` de acordo com [cpfDestinatario] e [seguindoCpfs].
   static Future<Map<String, dynamic>> exportarSnapshotSocial({
     DateTime? desde,
     int offset = 0,
     int limit = 400,
     String? cpfRemetente,
+    String? cpfDestinatario,
+    Iterable<String> seguindoCpfs = const [],
+    bool filtrarPrivacidadeParaDestinatario = false,
   }) async {
     final db = await TimelineRepositorioSqlite.obterDb();
     final corte = desde?.subtract(const Duration(seconds: 2));
     final remetente = await obterCpfLogadoEfetivo(cpfRemetente);
+    final destNorm =
+        TimelineRepositorioSqlite.normalizarCpf(cpfDestinatario ?? '');
+    final seguindoNorm = seguindoCpfs
+        .map(TimelineRepositorioSqlite.normalizarCpf)
+        .where((c) => c.length == 11)
+        .toSet();
 
     List<Map<String, dynamic>> decodificar(
       List<Map<String, Object?>> rows,
@@ -167,6 +168,75 @@ class TimelineSyncRepositorio {
     final idsComentariosExcluidos =
         await coletarExcluidos('comentarios_sociais');
 
+    final pubsExportadas = decodificar(
+      pubs,
+      (d) => (d['atualizadaEm'] ?? d['criadaEm'])?.toString(),
+    ).where((d) {
+      if (!filtrarPrivacidadeParaDestinatario) return true;
+      final p = PublicacaoSocial.fromJson(d);
+      return p.visivelPara(destNorm, seguindoCpfs: seguindoNorm);
+    }).toList();
+
+    final listasDecodificadas = decodificar(
+      listas,
+      (d) => (d['atualizadaEm'] ?? d['criadaEm'])?.toString(),
+    );
+    final listasVisiveisIds = <String>{};
+    final listasExportadas = listasDecodificadas.where((d) {
+      final l = ListaSalvosSocial.fromJson(d);
+      if (!filtrarPrivacidadeParaDestinatario) {
+        listasVisiveisIds.add(l.id);
+        return true;
+      }
+      final donoNorm = TimelineRepositorioSqlite.normalizarCpf(l.donoCpf);
+      final ehDono = destNorm.isNotEmpty && donoNorm == destNorm;
+      final ehColab = destNorm.isNotEmpty &&
+          l.colaboradoresCpfs.any(
+            (c) => TimelineRepositorioSqlite.normalizarCpf(c) == destNorm,
+          );
+      final visivel = l.visibilidade == VisibilidadeListaSalvos.publicaFeed ||
+          ehDono ||
+          (l.visibilidade == VisibilidadeListaSalvos.colaboradores && ehColab);
+      if (visivel) listasVisiveisIds.add(l.id);
+      return visivel;
+    }).toList();
+
+    final itensExportados = decodificar(
+      itens,
+      (d) => (d['atualizadaEm'] ?? d['salvoEm'])?.toString(),
+    ).where((d) {
+      if (!filtrarPrivacidadeParaDestinatario) return true;
+      final it = ItemSalvoSocial.fromJson(d);
+      final usuarioNorm =
+          TimelineRepositorioSqlite.normalizarCpf(it.usuarioCpf);
+      return (destNorm.isNotEmpty && usuarioNorm == destNorm) ||
+          listasVisiveisIds.contains(it.listaId);
+    }).toList();
+
+    final denunciasExportadas = decodificar(
+      denuncias,
+      (d) => d['criadaEm']?.toString(),
+    ).where((d) {
+      if (!filtrarPrivacidadeParaDestinatario) return true;
+      if (destNorm.isEmpty) return false;
+      final den = DenunciaSocial.fromJson(d);
+      final denNorm = TimelineRepositorioSqlite.normalizarCpf(den.denuncianteCpf);
+      final alvoNorm = TimelineRepositorioSqlite.normalizarCpf(den.alvoCpf);
+      return destNorm == denNorm || destNorm == alvoNorm;
+    }).toList();
+
+    final notifsExportadas = decodificar(
+      notifs,
+      (d) => d['criadaEm']?.toString(),
+    ).where((d) {
+      if (!filtrarPrivacidadeParaDestinatario) return true;
+      if (destNorm.isEmpty) return false;
+      final n = NotificacaoSocial.fromJson(d);
+      final destNotif =
+          TimelineRepositorioSqlite.normalizarCpf(n.destinatarioCpf);
+      return destNorm == destNotif;
+    }).toList();
+
     return {
       'geradoEm': DateTime.now().toIso8601String(),
       'incremental': desde != null,
@@ -178,10 +248,7 @@ class TimelineSyncRepositorio {
       'idsPublicacoesAtivas': idsPublicacoesAtivas,
       'idsStoriesExcluidos': idsStoriesExcluidos,
       'idsComentariosExcluidos': idsComentariosExcluidos,
-      'publicacoes': decodificar(
-        pubs,
-        (d) => (d['atualizadaEm'] ?? d['criadaEm'])?.toString(),
-      ),
+      'publicacoes': pubsExportadas,
       'stories': decodificar(
         stories,
         (d) => (d['atualizadoEm'] ?? d['criadoEm'])?.toString(),
@@ -194,16 +261,10 @@ class TimelineSyncRepositorio {
         comentarios,
         (d) => (d['atualizadaEm'] ?? d['criadaEm'])?.toString(),
       ),
-      'listasSalvos': decodificar(
-        listas,
-        (d) => (d['atualizadaEm'] ?? d['criadaEm'])?.toString(),
-      ),
-      'itensSalvos': decodificar(
-        itens,
-        (d) => (d['atualizadaEm'] ?? d['salvoEm'])?.toString(),
-      ),
-      'denuncias': decodificar(denuncias, (d) => d['criadaEm']?.toString()),
-      'notificacoes': decodificar(notifs, (d) => d['criadaEm']?.toString()),
+      'listasSalvos': listasExportadas,
+      'itensSalvos': itensExportados,
+      'denuncias': denunciasExportadas,
+      'notificacoes': notifsExportadas,
     };
   }
 
@@ -529,11 +590,28 @@ class TimelineSyncRepositorio {
       );
     }
 
+    final cpfLogadoNorm =
+        TimelineRepositorioSqlite.normalizarCpf(cpfLogado ?? '');
+    final filtrarPrivadosCliente = cpfLogadoNorm.length == 11;
+
     final listasBrutas = snapshot['listasSalvos'] as List<dynamic>? ?? const [];
+    final listasVisiveisMescladas = <String>{};
     for (final item in listasBrutas) {
       if (item is! Map) continue;
       final l = ListaSalvosSocial.fromJson(Map<String, dynamic>.from(item));
       if (l.id.isEmpty) continue;
+      if (filtrarPrivadosCliente) {
+        final donoNorm = TimelineRepositorioSqlite.normalizarCpf(l.donoCpf);
+        final ehDono = donoNorm == cpfLogadoNorm;
+        final ehColab = l.colaboradoresCpfs.any(
+          (c) => TimelineRepositorioSqlite.normalizarCpf(c) == cpfLogadoNorm,
+        );
+        final visivel = l.visibilidade == VisibilidadeListaSalvos.publicaFeed ||
+            ehDono ||
+            (l.visibilidade == VisibilidadeListaSalvos.colaboradores && ehColab);
+        if (!visivel) continue;
+      }
+      listasVisiveisMescladas.add(l.id);
       final rows = await db.query(
         'listas_salvos_sociais',
         where: 'id = ?',
@@ -561,6 +639,14 @@ class TimelineSyncRepositorio {
       if (item is! Map) continue;
       final it = ItemSalvoSocial.fromJson(Map<String, dynamic>.from(item));
       if (it.id.isEmpty) continue;
+      if (filtrarPrivadosCliente) {
+        final usuarioNorm =
+            TimelineRepositorioSqlite.normalizarCpf(it.usuarioCpf);
+        if (usuarioNorm != cpfLogadoNorm &&
+            !listasVisiveisMescladas.contains(it.listaId)) {
+          continue;
+        }
+      }
       final rows = await db.query(
         'itens_salvos_sociais',
         where: 'id = ?',
@@ -587,9 +673,13 @@ class TimelineSyncRepositorio {
     for (final item in denBrutas) {
       if (item is! Map) continue;
       final d = DenunciaSocial.fromJson(Map<String, dynamic>.from(item));
-      if (d.id.isNotEmpty) {
-        await TimelineRepositorioSqlite.salvarDenuncia(d);
+      if (d.id.isEmpty) continue;
+      if (filtrarPrivadosCliente) {
+        final denNorm = TimelineRepositorioSqlite.normalizarCpf(d.denuncianteCpf);
+        final alvoNorm = TimelineRepositorioSqlite.normalizarCpf(d.alvoCpf);
+        if (cpfLogadoNorm != denNorm && cpfLogadoNorm != alvoNorm) continue;
       }
+      await TimelineRepositorioSqlite.salvarDenuncia(d);
     }
 
     final notifsBrutas = snapshot['notificacoes'] as List<dynamic>? ?? const [];
@@ -597,6 +687,11 @@ class TimelineSyncRepositorio {
       if (item is! Map) continue;
       final n = NotificacaoSocial.fromJson(Map<String, dynamic>.from(item));
       if (n.id.isEmpty) continue;
+      if (filtrarPrivadosCliente) {
+        final destNorm =
+            TimelineRepositorioSqlite.normalizarCpf(n.destinatarioCpf);
+        if (destNorm != cpfLogadoNorm) continue;
+      }
       final rows = await db.query(
         'notificacoes_sociais',
         columns: ['lida'],

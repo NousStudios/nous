@@ -1,5 +1,4 @@
 import 'dart:async';
-
 import 'package:flutter/foundation.dart';
 import 'package:nous/src/features/timeline/models/interacao_social.dart';
 import 'package:nous/src/features/timeline/models/notificacao_social.dart';
@@ -24,8 +23,22 @@ class TimelineService {
 
   static final ValueNotifier<int> alteracoesTimelineNotifier =
       ValueNotifier<int>(0);
+  static Timer? _timerDebounceNotificacao;
 
+  /// Notifica alteração na timeline com debounce de 60 ms para evitar
+  /// tempestades de recargas/rebuilds durante lotes de sincronização.
   static void notificarAlteracao() {
+    _timerDebounceNotificacao?.cancel();
+    _timerDebounceNotificacao = Timer(const Duration(milliseconds: 60), () {
+      _timerDebounceNotificacao = null;
+      alteracoesTimelineNotifier.value++;
+    });
+  }
+
+  /// Notifica imediatamente sem debounce (ex.: testes ou ação pontual crítica).
+  static void notificarAlteracaoImediata() {
+    _timerDebounceNotificacao?.cancel();
+    _timerDebounceNotificacao = null;
     alteracoesTimelineNotifier.value++;
   }
 
@@ -178,8 +191,15 @@ class TimelineService {
     required TipoFeedSocial tipo,
     int limit = 60,
     int offset = 0,
+    String? visualizadorCpf,
+    Iterable<String> seguindoCpfs = const [],
   }) => TimelinePublicacoesService.listarFeedDoUsuario(
-        cpf: cpf, tipo: tipo, limit: limit, offset: offset,
+        cpf: cpf,
+        tipo: tipo,
+        limit: limit,
+        offset: offset,
+        visualizadorCpf: visualizadorCpf,
+        seguindoCpfs: seguindoCpfs,
       );
 
   static Future<PublicacaoSocial> alternarFixarPublicacao(PublicacaoSocial pub) =>
@@ -485,14 +505,24 @@ class TimelineService {
   static Future<List<PublicacaoSocial>> listarPublicacoesSalvas({
     required String donoPerfilCpf,
     required String visualizadorCpf,
+    Iterable<String> seguindoCpfs = const [],
   }) => TimelineSalvosDenunciasService.listarPublicacoesSalvas(
-        donoPerfilCpf: donoPerfilCpf, visualizadorCpf: visualizadorCpf,
+        donoPerfilCpf: donoPerfilCpf,
+        visualizadorCpf: visualizadorCpf,
+        seguindoCpfs: seguindoCpfs,
       );
 
   static Future<List<PublicacaoSocial>> listarPublicacoesPorReacao({
     required String cpf,
     required TipoReacaoSocial tipo,
-  }) => TimelineSalvosDenunciasService.listarPublicacoesPorReacao(cpf: cpf, tipo: tipo);
+    String? visualizadorCpf,
+    Iterable<String> seguindoCpfs = const [],
+  }) => TimelineSalvosDenunciasService.listarPublicacoesPorReacao(
+        cpf: cpf,
+        tipo: tipo,
+        visualizadorCpf: visualizadorCpf,
+        seguindoCpfs: seguindoCpfs,
+      );
 
   static Future<DenunciaSocial> registrarDenuncia({
     required String denuncianteCpf,
@@ -537,18 +567,43 @@ class TimelineService {
   static Future<Map<String, dynamic>> exportarSnapshotSocial({
     DateTime? desde,
     int offset = 0,
-  }) => TimelineSyncService.exportarSnapshotSocial(desde: desde, offset: offset);
+    String? cpfDestinatario,
+    Iterable<String> seguindoCpfs = const [],
+    bool filtrarPrivacidadeParaDestinatario = false,
+  }) => TimelineSyncService.exportarSnapshotSocial(
+        desde: desde,
+        offset: offset,
+        cpfDestinatario: cpfDestinatario,
+        seguindoCpfs: seguindoCpfs,
+        filtrarPrivacidadeParaDestinatario: filtrarPrivacidadeParaDestinatario,
+      );
 
-  static Future<void> mesclarSnapshotSocial(Map<String, dynamic> snapshot) =>
-      TimelineSyncService.mesclarSnapshotSocial(snapshot, aoConcluir: notificarAlteracao);
+  static Future<void> mesclarSnapshotSocial(
+    Map<String, dynamic> snapshot, {
+    String? cpfLogado,
+  }) => TimelineSyncService.mesclarSnapshotSocial(
+        snapshot,
+        cpfLogado: cpfLogado,
+        aoConcluir: notificarAlteracao,
+      );
 
   static Future<bool> sincronizarComServidorHttp({
     required String ip,
     required int porta,
+    String? cpfLogado,
   }) => TimelineSyncService.sincronizarComServidorHttp(
-        ip: ip, porta: porta, aoConcluir: notificarAlteracao,
+        ip: ip,
+        porta: porta,
+        cpfLogado: cpfLogado,
+        aoConcluir: notificarAlteracao,
       );
 
-  static Future<void> processarEventoRemoto(Map<String, dynamic> dados) =>
-      TimelineSyncService.processarEventoRemoto(dados, aoConcluir: notificarAlteracao);
+  static Future<void> processarEventoRemoto(
+    Map<String, dynamic> dados, {
+    String? cpfLogado,
+  }) => TimelineSyncService.processarEventoRemoto(
+        dados,
+        cpfLogado: cpfLogado,
+        aoConcluir: notificarAlteracao,
+      );
 }

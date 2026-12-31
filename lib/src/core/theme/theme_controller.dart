@@ -504,6 +504,53 @@ class ThemeController {
 
   static Future<void> desvincularUsuario() async {
     _cpfAtivo = null;
+    recentBackgroundColors = [
+      const ColorOption(color: Color(0xFF1A1A2E)),
+      const ColorOption(color: Color(0xFF0F172A)),
+      const ColorOption(color: Colors.white),
+    ];
+    recentCardColors = [
+      const ColorOption(color: Color(0xFF1E1E1E)),
+      const ColorOption(color: Color(0xFF16213E)),
+      const ColorOption(color: Color(0xFF1E293B)),
+      const ColorOption(color: Color(0xFFF1F5F9)),
+    ];
+    recentTextColors = [
+      const ColorOption(color: Colors.white),
+      const ColorOption(color: Colors.black),
+      const ColorOption(color: Color(0xFFE2E8F0)),
+      const ColorOption(color: Color(0xFF94A3B8)),
+    ];
+    recentSecondaryTextColors = [
+      const ColorOption(color: Colors.white70),
+      const ColorOption(color: Color(0xFF6C757D)),
+      const ColorOption(color: Color(0xFF94A3B8)),
+      const ColorOption(color: Color(0xFFB0B0B0)),
+    ];
+    recentButtonColors = [
+      const ColorOption(color: Colors.blue),
+      const ColorOption(color: Colors.deepPurple),
+      const ColorOption(color: Colors.teal),
+      const ColorOption(color: Colors.orange),
+    ];
+    recentButtonTextColors = [
+      const ColorOption(color: Colors.white),
+      const ColorOption(color: Colors.black),
+      const ColorOption(color: Color(0xFFE2E8F0)),
+      const ColorOption(color: Color(0xFF1A1A1A)),
+    ];
+    recentBorderColors = [
+      const ColorOption(color: Color(0xFF333333)),
+      const ColorOption(color: Color(0xFF475569)),
+      const ColorOption(color: Colors.grey),
+      const ColorOption(color: Colors.transparent),
+    ];
+    recentDangerColors = [
+      const ColorOption(color: Color(0xFFFF5252)),
+      const ColorOption(color: Color(0xFFE53935)),
+      const ColorOption(color: Color(0xFFF97316)),
+      const ColorOption(color: Color(0xFFE11D48)),
+    ];
     final prefs = await SharedPreferences.getInstance();
     final rawThemeJson = prefs.getString(_currentThemePrefsKey);
     if (rawThemeJson != null && rawThemeJson.isNotEmpty) {

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:nous/src/core/services/assinatura_http_helper.dart';
 import 'package:nous/src/core/services/assinatura_rede_service.dart';
 import 'package:nous/src/core/services/gerador_id.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
@@ -184,8 +185,10 @@ class HistoricoRemotoClienteHelper {
     required String? ipServidor,
     required int? portaServidor,
     DateTime? desde,
+    String? cpfRemetente,
   }) async {
     if (ipServidor == null || portaServidor == null) return null;
+    final cpfLimpo = (cpfRemetente ?? '').replaceAll(RegExp(r'\D'), '');
     HttpClient? client;
     try {
       client = HttpClient()..connectionTimeout = const Duration(seconds: 4);
@@ -194,11 +197,20 @@ class HistoricoRemotoClienteHelper {
         porta: portaServidor,
         path: '/api/delivery/sincronizar',
       );
+      final bodyStr = jsonEncode({
+        'desde': desde?.toUtc().toIso8601String(),
+        if (cpfLimpo.length == 11) 'cpf': cpfLimpo,
+      });
       final req = await client.postUrl(uri).timeout(const Duration(seconds: 4));
       req.headers.contentType = ContentType.json;
-      req.write(jsonEncode({
-        'desde': desde?.toUtc().toIso8601String(),
-      }));
+      if (cpfLimpo.length == 11) {
+        await AssinaturaHttpHelper.assinarRequisicao(
+          req,
+          cpf: cpfLimpo,
+          corpo: bodyStr,
+        );
+      }
+      req.write(bodyStr);
       final resp = await req.close().timeout(const Duration(seconds: 6));
       if (resp.statusCode == HttpStatus.ok) {
         final body = await utf8

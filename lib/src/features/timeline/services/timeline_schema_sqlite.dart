@@ -119,6 +119,9 @@ class TimelineSchemaSqlite {
     await db.execute(
       'CREATE INDEX IF NOT EXISTS idx_itens_salvos_usuario ON itens_salvos_sociais (usuario_cpf, salvo_em DESC);',
     );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_itens_salvos_lista ON itens_salvos_sociais (lista_id);',
+    );
 
     await db.execute('''
       CREATE TABLE IF NOT EXISTS denuncias_sociais (

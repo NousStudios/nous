@@ -1,13 +1,13 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:nous/src/core/services/preferencias_soberanas_service.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
 import 'package:nous/src/features/auth/views/login_view.dart';
+import 'package:nous/src/features/notificacoes/providers/notificacoes_provider.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
+import 'package:nous/src/features/pdv/services/compras_usuario_service.dart';
 
 /// Diálogos de fluxo de visitante e conta aguardando aprovação na vitrine.
 class VitrineDialogsVisitanteHelper {
@@ -55,9 +55,10 @@ class VitrineDialogsVisitanteHelper {
           TextButton(
             onPressed: () async {
               try {
-                await PreferenciasSoberanasService.salvarTexto(
-                  'vitrine_carrinho_pendente_${loja.id}',
-                  jsonEncode(carrinho.map((e) => e.toJson()).toList()),
+                await ComprasUsuarioService.salvarCarrinhoPendente(
+                  loja.id,
+                  carrinho,
+                  cpfUsuario: null,
                 );
               } catch (_) {}
               if (!ctx.mounted) return;
@@ -65,6 +66,7 @@ class VitrineDialogsVisitanteHelper {
               if (!context.mounted) return;
               context.read<AuthProvider>().sair();
               context.read<PdvProvider>().limparSessao();
+              context.read<NotificacoesProvider>().limpar();
               Navigator.of(context).pushAndRemoveUntil(
                 MaterialPageRoute(builder: (_) => const LoginView()),
                 (route) => false,

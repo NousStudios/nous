@@ -89,6 +89,7 @@ class TimelineStoriesService {
               entidadeId: story.id,
               caminhoLocal: caminhoFinal,
               ehImagem: tipoMidia == 'imagem',
+              autorCpf: story.autorCpf,
             );
           }
         }

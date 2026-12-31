@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
+import 'package:nous/src/features/auth/providers/auth_provider.dart';
 import 'package:nous/src/features/busca/controllers/helpers/busca_mapa_modelos.dart';
 import 'package:nous/src/features/compras/services/carrinho_compras_service.dart';
 import 'package:nous/src/features/compras/services/helpers/efeito_pacote_carrinho_helper.dart';
@@ -122,10 +124,14 @@ class _DialogAdicionarCarrinhoVariantesState
       preco: _precoBaseUnitario.toStringAsFixed(2),
     );
 
+    final auth = context.read<AuthProvider>();
+    final cpfCarrinho =
+        auth.modoVisitante ? null : (auth.contaAtual?.cpf ?? auth.cpf);
     final ok = await CarrinhoComprasService.adicionarProduto(
       pdv: widget.pdv,
       loja: widget.produto.loja,
       item: itemComposto,
+      cpfUsuario: cpfCarrinho,
       variante: varianteComposta,
       acompanhamentos: _montarListaAcompanhamentos(),
       quantidade: _quantidade,

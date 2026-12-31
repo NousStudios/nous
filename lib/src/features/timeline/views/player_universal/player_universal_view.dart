@@ -69,7 +69,8 @@ class _PlayerUniversalViewState extends State<PlayerUniversalView> {
     }
     try {
       final usuario = context.read<AuthProvider>().contaAtual;
-      final todas = await TimelineRepositorioSqlite.listarPublicacoesDescoberta(
+      final todasBrutas =
+          await TimelineRepositorioSqlite.listarPublicacoesDescoberta(
         limit: 160,
       );
 
@@ -79,6 +80,16 @@ class _PlayerUniversalViewState extends State<PlayerUniversalView> {
               .map(TimelineRepositorioSqlite.normalizarCpf)
               .where((c) => c.isNotEmpty)
               .toSet();
+      final bloqueadosOuSilenciados = <String>{
+        ...(usuario?.contasBloqueadas ?? const []),
+        ...(usuario?.contasSilenciadas ?? const []),
+      }.map(TimelineRepositorioSqlite.normalizarCpf).toSet();
+
+      final todas = todasBrutas.where((p) {
+        final autorNorm = TimelineRepositorioSqlite.normalizarCpf(p.autorCpf);
+        if (bloqueadosOuSilenciados.contains(autorNorm)) return false;
+        return p.visivelPara(usuario?.cpf, seguindoCpfs: seguindoCpfs);
+      }).toList();
 
       final musicas = todas
           .where(PlayerUniversalController.possuiAudio)

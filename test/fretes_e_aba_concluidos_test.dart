@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nous/src/core/services/banco_dados_service.dart';
+import 'package:nous/src/features/chat/services/helpers/chat_identidade_helper.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/features/delivery/models/corrida_frete.dart';
 import 'package:nous/src/features/delivery/services/corridas_repositorio.dart';
@@ -67,6 +68,8 @@ void main() {
           atualizadaEm: agora,
         );
 
+        ChatIdentidadeHelper.definirCpfAtivoSessao('11122233344');
+        addTearDown(ChatIdentidadeHelper.resetarSessaoParaTestes);
         await CorridasRepositorio.salvar(corrida);
 
         var notificacoes = 0;

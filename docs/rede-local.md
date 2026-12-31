@@ -183,3 +183,30 @@ Para evitar pontos cegos entre dispositivos, todo dado persistido no Nous perten
    - **Domínio Fixo:** `https://<subdominio>.nousstudios.com.br` (sem `/catalogo` no final)
    - **Token:** cole o token copiado e clique em **Salvar**.
 6. Ligue **Servidor Balcão** + **Link Público (Cloudflare)** e clique em **Catálogo Web** para copiar `https://<subdominio>.nousstudios.com.br/catalogo`.
+
+## 12. Isolamento Estrito por CPF e Fail-Closed na Rede Local
+
+Cada conta Nous acessa apenas os dados vinculados ao seu CPF (ou explicitamente públicos):
+
+- **Preferências e Carrinho (`PreferenciasSoberanasService` / `ComprasUsuarioService`):**
+  - `ehChaveDoCpfEstrita(chave, cpf)` (e `ehChaveDoCpfOuGlobal`) rejeitam chaves sem CPF de 11 dígitos em `preferencias_cpf_sync`. Chaves compostas `nota_pessoal_prof_<prof>_<curso>_<aluno>` pertencem exclusivamente ao professor.
+  - O servidor exige `cpfTerminal == cpfPacote` ao receber `preferencias_cpf_sync` e só retransmite o pacote para sockets autenticados do mesmo CPF.
+  - Carrinhos usam chave `vitrine_carrinho_pendente_<cpfOuVisitante>_<lojaId>`; chaves legadas sem CPF são ignoradas.
+- **Timeline (`TimelineSyncRepositorio` / `RoteadorUsuarios` / WS `timeline_*`):**
+  - `POST /api/timeline/sincronizar` filtra a saída por `cpfDestinatario` e `seguindoCpfs` (`somenteSeguidores`, listas privadas/colaboradores, itens salvos, denúncias e notificações).
+  - `ServidorWsMessageHandler.retransmitirParaOutros` restringe eventos privados da timeline ao destinatário autorizado e só envia `somenteSeguidores` a autor, coautor ou seguidor.
+  - `ClienteWsChatSocialHelper` verifica assinatura Ed25519 e filtra gravação pelo `cpfLocal`.
+  - Cursor `timeline_ultima_sync_${ip}_${porta}_$cpf` e `outbox_midias.autor_cpf` isolam sincronização e fila de mídia offline por CPF.
+- **Chat, Delivery, Notificações, Saúde e Educação:**
+  - `ChatConversasHidratadorService` e `temMensagensNaoLidasNoUsuario` exigem participação real do CPF (sem `OR eh_grupo = 1` nem `LIKE 'grupo_%'` irrestrito). Tabelas extras (`filtros_chat_personalizados`, `listas_transmissao_chat`, `historico_chamadas_chat`) e `outbox_eventos_chat` isolam por CPF.
+  - `ChatProcessadorRedeService` não grava mensagens de terceiros em clientes retransmissores; `ChatMensagemSegurancaHelper` bloqueia assinatura Ed25519 inválida.
+  - `RoteadorChat` (`/api/chat/mensagens` e `/api/chat/conversas`) exige `cpf` ou `lojaId` e filtra `excluidas` pelo escopo solicitado.
+  - `RoteadorDeliveryRede` (`/api/delivery/sincronizar`) exporta apenas corridas do solicitante/motorista/loja ou abertas sem motorista designado.
+  - `ClientePosConexaoOrquestrador` envia `cursos_sync_enviar` sanitizado e `saude_sync_enviar` via `SaudeService.listarConsultasBrutasDoUsuario` (preservando ciphertext E2EE intacto); `ServidorWsAutogestaoServicosHelper` valida autoria/participação em ambos.
+  - `OutboxPdvService` (`outbox_eventos.cpf_origem`), `ConvitesService` e `NotificacoesProvider` isolam filas offline por CPF.
+- **Autenticação HTTP Ed25519, `dados_iniciais` e Sigilo Fail-Closed (`AssinaturaHttpHelper` / `SigiloE2eeService`):**
+  - `AssinaturaHttpHelper` assina e valida requisições HTTP locais com `Sha256` (`package:cryptography`), cabeçalhos `x-cpf-remetente`, `x-assinatura-ed25519`, `x-assinado-em` e `x-nonce`, e proteção anti-replay (30 min / +5 min).
+  - Leituras públicas ou de terceiros em `RoteadorUsuarios` retornam `UsuarioNous.toJsonPublico()`, omitindo PII civil, documentos, telefones, e-mails, endereços, veículos e listas de bloqueio.
+  - `ServidorWsUpgradeHandler` envia apenas `toVisaoPublica()` da loja e listas vazias de presenças, fotos ausentes, dispensas e contas excluídas em `dados_iniciais` antes da identificação do socket.
+  - `GET /api/imagem?cpf=` expõe apenas `fotoPublica` quando não autenticado (preservando logos e produtos públicos do Catálogo Web), enquanto uploads (`/api/upload_imagem`, `/api/upload_anexo`) exigem autenticação via túnel.
+  - `SigiloE2eeService` opera em modo estritamente fail-closed: busca chave pública X25519 remotamente se ausente localmente, lança `SigiloE2eeException` em `cifrarTextoParaEstrito` quando não há chave (sem gravar texto puro) e nunca retorna ciphertext bruto na interface.

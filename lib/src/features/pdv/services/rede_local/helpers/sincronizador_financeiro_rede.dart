@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:nous/src/core/services/banco_dados_service.dart';
+import 'package:nous/src/core/services/assinatura_http_helper.dart';
 import 'package:nous/src/core/utils/json_isolate_utils.dart';
 import 'package:nous/src/features/pdv/models/gasto_diario.dart';
 import 'package:nous/src/features/pdv/models/movimento_estoque.dart';
@@ -73,7 +74,7 @@ class SincronizadorFinanceiroRede {
       final req = await httpClient.getUrl(uri).timeout(timeout);
       final cpfLimpo = cpfRemetente.replaceAll(RegExp(r'\D'), '');
       if (cpfLimpo.isNotEmpty) {
-        req.headers.set('x-cpf-remetente', cpfLimpo);
+        await AssinaturaHttpHelper.assinarRequisicao(req, cpf: cpfLimpo);
       }
       final resp = await req.close().timeout(timeout);
       if (resp.statusCode != HttpStatus.ok) return null;

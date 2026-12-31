@@ -14,6 +14,7 @@ import 'package:nous/src/features/autogestao/educacao/services/educacao_service.
 import 'package:nous/src/features/autogestao/saude/models/consulta_saude.dart';
 import 'package:nous/src/features/autogestao/saude/services/saude_service.dart';
 import 'package:nous/src/features/autogestao/services/atuacao_cargos_service.dart';
+import 'package:nous/src/features/autogestao/services/sigilo_e2ee_service.dart';
 import 'package:nous/src/features/pdv/models/terminal_conectado_info.dart';
 import 'package:nous/src/features/pdv/services/rede_local/handlers/helpers/servidor_ws_identificacao_usuarios_helper.dart';
 import 'package:nous/src/features/pdv/services/rede_local/handlers/servidor_ws_message_handler.dart';
@@ -324,6 +325,72 @@ void main() {
       expect(
         visaoProf!.notasPrivadas.first.parecerProfessor,
         'Ótima resolução de grafos.',
+      );
+    });
+
+    test('fail-closed: recusa gravar prontuário ou parecer em claro sem chaveTrocaPublica', () async {
+      const cpfMedSemChave = '66611122233';
+      const cpfPacSemChave = '77722233344';
+      await ContasNousService.salvar(
+        const UsuarioNous(
+          cpf: cpfMedSemChave,
+          nome: 'Médico Sem Chave',
+          dataNascimento: '1985-01-01',
+        ),
+      );
+      await ContasNousService.salvar(
+        const UsuarioNous(
+          cpf: cpfPacSemChave,
+          nome: 'Paciente Sem Chave',
+          dataNascimento: '1995-01-01',
+        ),
+      );
+      final agenda = AgendaDisponibilidadeSaude(
+        id: 'ag_sem_chave',
+        medicoCpf: cpfMedSemChave,
+        medicoNome: 'Médico Sem Chave',
+        especialidade: 'Geral',
+        crmRegistro: 'CRM/SP 99999',
+        diasHorariosResumo: 'Seg 10h',
+        criadaEm: DateTime.now(),
+        atualizadaEm: DateTime.now(),
+      );
+      await SaudeService.salvarAgenda(agenda);
+
+      expect(
+        () => SaudeService.agendarConsulta(
+          agenda: agenda,
+          pacienteCpf: cpfPacSemChave,
+          pacienteNome: 'Paciente Sem Chave',
+          dataHoraAgendada: DateTime.now().add(const Duration(days: 1)),
+          modalidade: ModalidadeAtendimentoSaude.teleconsulta,
+          motivoQueixa: 'Sintoma que jamais pode ir em texto claro',
+        ),
+        throwsA(isA<SigiloE2eeException>()),
+      );
+
+      final curso = await EducacaoService.criarCurso(
+        titulo: 'Curso Fail-Closed',
+        tema: 'Segurança',
+        descricao: 'Teste',
+        professorCpf: cpfMedSemChave,
+        professorNome: 'Prof Sem Chave',
+      );
+      await EducacaoService.matricularAluno(
+        cursoId: curso.id,
+        alunoCpf: cpfPacSemChave,
+        alunoNome: 'Aluno Sem Chave',
+      );
+      expect(
+        () => EducacaoService.lancarNotaAluno(
+          cursoId: curso.id,
+          alunoCpf: cpfPacSemChave,
+          alunoNome: 'Aluno Sem Chave',
+          tituloAtividade: 'Prova 1',
+          nota: 8.0,
+          parecerProfessor: 'Parecer que não pode ir em texto claro',
+        ),
+        throwsA(isA<SigiloE2eeException>()),
       );
     });
   });

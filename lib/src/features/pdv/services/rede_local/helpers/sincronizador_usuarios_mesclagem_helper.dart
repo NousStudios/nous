@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:nous/src/core/services/assinatura_http_helper.dart';
 import 'package:nous/src/features/auth/models/usuario_nous.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
 import 'package:nous/src/features/auth/services/contas_excluidas_service.dart';
@@ -66,6 +67,7 @@ class SincronizadorUsuariosMesclagemHelper {
   static Future<void> sincronizarExcluidosComServidor({
     required Uri uriUsuarios,
     required Map<String, dynamic> dadosUsuarios,
+    AuthProvider? authProvider,
   }) async {
     final listaExcluidos =
         (dadosUsuarios['excluidos'] as List<dynamic>?) ?? [];
@@ -94,17 +96,25 @@ class SincronizadorUsuariosMesclagemHelper {
       try {
         final clientPostEx =
             HttpClient()..connectionTimeout = const Duration(seconds: 4);
-        final reqPostEx = await clientPostEx.postUrl(uriUsuarios);
-        reqPostEx.headers.contentType = ContentType.json;
-        reqPostEx.add(
-          utf8.encode(
-            jsonEncode({
-              'excluidos':
-                  faltantesNoServidor.map((e) => e.toJson()).toList(),
-            }),
-          ),
-        );
-        await reqPostEx.close();
+        try {
+          final bodyStr = jsonEncode({
+            'excluidos': faltantesNoServidor.map((e) => e.toJson()).toList(),
+          });
+          final reqPostEx = await clientPostEx.postUrl(uriUsuarios);
+          reqPostEx.headers.contentType = ContentType.json;
+          final cpfAssinante =
+              authProvider?.contaAtual?.cpf ?? authProvider?.cpf;
+          await AssinaturaHttpHelper.assinarRequisicao(
+            reqPostEx,
+            cpf: cpfAssinante,
+            corpo: bodyStr,
+          );
+          reqPostEx.add(utf8.encode(bodyStr));
+          final respPostEx = await reqPostEx.close();
+          await respPostEx.drain<void>();
+        } finally {
+          clientPostEx.close(force: true);
+        }
       } catch (_) {}
     }
   }

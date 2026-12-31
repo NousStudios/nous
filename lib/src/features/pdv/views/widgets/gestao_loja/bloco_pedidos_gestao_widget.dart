@@ -200,7 +200,7 @@ class _BlocoPedidosGestaoWidgetState extends State<BlocoPedidosGestaoWidget> {
                 onPressed: () => agir(dialogContext, widget.aoRecusar),
                 child: Text(
                   'Recusar',
-                  style: theme.getTextStyle(color: Colors.redAccent),
+                  style: theme.getTextStyle(color: theme.dangerColor),
                 ),
               ),
               TextButton(
@@ -218,7 +218,7 @@ class _BlocoPedidosGestaoWidgetState extends State<BlocoPedidosGestaoWidget> {
                       agir(dialogContext, widget.aoCancelarPedido!),
                   child: Text(
                     'Cancelar',
-                    style: theme.getTextStyle(color: Colors.redAccent),
+                    style: theme.getTextStyle(color: theme.dangerColor),
                   ),
                 ),
               TextButton(

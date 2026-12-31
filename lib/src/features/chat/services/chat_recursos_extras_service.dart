@@ -56,21 +56,59 @@ class ChatRecursosExtrasService {
     return novoValor;
   }
 
+  static bool _colunasDonoGarantidas = false;
+
+  static Future<Database> _obterDbComDono() async {
+    final db = await ChatRepositorioSqlite.obterDb();
+    if (!_colunasDonoGarantidas) {
+      for (final tabela in const [
+        'filtros_chat_personalizados',
+        'listas_transmissao_chat',
+        'historico_chamadas_chat',
+      ]) {
+        try {
+          await db.execute(
+            "ALTER TABLE $tabela ADD COLUMN dono_cpf TEXT NOT NULL DEFAULT '';",
+          );
+        } catch (_) {}
+      }
+      _colunasDonoGarantidas = true;
+    }
+    return db;
+  }
+
+  static String _normCpf(String? cpf) =>
+      (cpf ?? '').replaceAll(RegExp(r'\D'), '');
+
   // ===========================================================================
   // FILTROS PERSONALIZADOS DE CHATS
   // ===========================================================================
 
-  static Future<List<FiltroChatPersonalizado>> listarFiltros() async {
-    final db = await ChatRepositorioSqlite.obterDb();
-    final rows = await db.query(
-      'filtros_chat_personalizados',
-      orderBy: 'ordem ASC, criado_em ASC',
-    );
+  static Future<List<FiltroChatPersonalizado>> listarFiltros({
+    String? donoCpf,
+  }) async {
+    final db = await _obterDbComDono();
+    final cpfNorm = _normCpf(donoCpf);
+    final rows = cpfNorm.length == 11
+        ? await db.query(
+            'filtros_chat_personalizados',
+            where: 'dono_cpf = ?',
+            whereArgs: [cpfNorm],
+            orderBy: 'ordem ASC, criado_em ASC',
+          )
+        : await db.query(
+            'filtros_chat_personalizados',
+            orderBy: 'ordem ASC, criado_em ASC',
+          );
     return rows.map((r) => FiltroChatPersonalizado.fromJson(r)).toList();
   }
 
-  static Future<void> salvarFiltro(FiltroChatPersonalizado filtro) async {
-    final db = await ChatRepositorioSqlite.obterDb();
+  static Future<void> salvarFiltro(
+    FiltroChatPersonalizado filtro, {
+    String? donoCpf,
+  }) async {
+    final db = await _obterDbComDono();
+    final cpfNorm = _normCpf(donoCpf);
     await db.insert(
       'filtros_chat_personalizados',
       {
@@ -79,13 +117,14 @@ class ChatRecursosExtrasService {
         'conversas_json': jsonEncode(filtro.conversasIds),
         'ordem': filtro.ordem,
         'criado_em': filtro.criadoEm.toIso8601String(),
+        'dono_cpf': cpfNorm,
       },
       conflictAlgorithm: ConflictAlgorithm.replace,
     );
   }
 
   static Future<void> excluirFiltro(String filtroId) async {
-    final db = await ChatRepositorioSqlite.obterDb();
+    final db = await _obterDbComDono();
     await db.delete(
       'filtros_chat_personalizados',
       where: 'id = ?',
@@ -96,8 +135,9 @@ class ChatRecursosExtrasService {
   static Future<FiltroChatPersonalizado?> alternarConversaNoFiltro({
     required String filtroId,
     required String conversaId,
+    String? donoCpf,
   }) async {
-    final filtros = await listarFiltros();
+    final filtros = await listarFiltros(donoCpf: donoCpf);
     final idx = filtros.indexWhere((f) => f.id == filtroId);
     if (idx == -1) return null;
     final atual = filtros[idx];
@@ -108,7 +148,7 @@ class ChatRecursosExtrasService {
       ids.add(conversaId);
     }
     final atualizado = atual.copyWith(conversasIds: ids);
-    await salvarFiltro(atualizado);
+    await salvarFiltro(atualizado, donoCpf: donoCpf);
     return atualizado;
   }
 
@@ -116,17 +156,31 @@ class ChatRecursosExtrasService {
   // LISTAS DE TRANSMISSÃO
   // ===========================================================================
 
-  static Future<List<ListaTransmissao>> listarListasTransmissao() async {
-    final db = await ChatRepositorioSqlite.obterDb();
-    final rows = await db.query(
-      'listas_transmissao_chat',
-      orderBy: 'atualizado_em DESC, criado_em DESC',
-    );
+  static Future<List<ListaTransmissao>> listarListasTransmissao({
+    String? donoCpf,
+  }) async {
+    final db = await _obterDbComDono();
+    final cpfNorm = _normCpf(donoCpf);
+    final rows = cpfNorm.length == 11
+        ? await db.query(
+            'listas_transmissao_chat',
+            where: 'dono_cpf = ?',
+            whereArgs: [cpfNorm],
+            orderBy: 'atualizado_em DESC, criado_em DESC',
+          )
+        : await db.query(
+            'listas_transmissao_chat',
+            orderBy: 'atualizado_em DESC, criado_em DESC',
+          );
     return rows.map((r) => ListaTransmissao.fromJson(r)).toList();
   }
 
-  static Future<void> salvarListaTransmissao(ListaTransmissao lista) async {
-    final db = await ChatRepositorioSqlite.obterDb();
+  static Future<void> salvarListaTransmissao(
+    ListaTransmissao lista, {
+    String? donoCpf,
+  }) async {
+    final db = await _obterDbComDono();
+    final cpfNorm = _normCpf(donoCpf);
     await db.insert(
       'listas_transmissao_chat',
       {
@@ -135,13 +189,14 @@ class ChatRecursosExtrasService {
         'destinatarios_json': jsonEncode(lista.destinatariosCpfs),
         'criado_em': lista.criadoEm.toIso8601String(),
         'atualizado_em': (lista.atualizadoEm ?? DateTime.now()).toIso8601String(),
+        'dono_cpf': cpfNorm,
       },
       conflictAlgorithm: ConflictAlgorithm.replace,
     );
   }
 
   static Future<void> excluirListaTransmissao(String listaId) async {
-    final db = await ChatRepositorioSqlite.obterDb();
+    final db = await _obterDbComDono();
     await db.delete(
       'listas_transmissao_chat',
       where: 'id = ?',
@@ -155,18 +210,32 @@ class ChatRecursosExtrasService {
 
   static Future<List<RegistroChamada>> listarHistoricoChamadas({
     int limite = 100,
+    String? donoCpf,
   }) async {
-    final db = await ChatRepositorioSqlite.obterDb();
-    final rows = await db.query(
-      'historico_chamadas_chat',
-      orderBy: 'data_hora DESC',
-      limit: limite,
-    );
+    final db = await _obterDbComDono();
+    final cpfNorm = _normCpf(donoCpf);
+    final rows = cpfNorm.length == 11
+        ? await db.query(
+            'historico_chamadas_chat',
+            where: 'dono_cpf = ? OR participantes_json LIKE ?',
+            whereArgs: [cpfNorm, '%$cpfNorm%'],
+            orderBy: 'data_hora DESC',
+            limit: limite,
+          )
+        : await db.query(
+            'historico_chamadas_chat',
+            orderBy: 'data_hora DESC',
+            limit: limite,
+          );
     return rows.map((r) => RegistroChamada.fromJson(r)).toList();
   }
 
-  static Future<void> registrarChamada(RegistroChamada registro) async {
-    final db = await ChatRepositorioSqlite.obterDb();
+  static Future<void> registrarChamada(
+    RegistroChamada registro, {
+    String? donoCpf,
+  }) async {
+    final db = await _obterDbComDono();
+    final cpfNorm = _normCpf(donoCpf);
     await db.insert(
       'historico_chamadas_chat',
       {
@@ -182,13 +251,14 @@ class ChatRecursosExtrasService {
         'data_hora': registro.dataHora.toIso8601String(),
         'eh_grupo': registro.ehGrupo ? 1 : 0,
         'eh_agora': registro.ehAgora ? 1 : 0,
+        'dono_cpf': cpfNorm,
       },
       conflictAlgorithm: ConflictAlgorithm.replace,
     );
   }
 
   static Future<void> excluirRegistroChamada(String id) async {
-    final db = await ChatRepositorioSqlite.obterDb();
+    final db = await _obterDbComDono();
     await db.delete(
       'historico_chamadas_chat',
       where: 'id = ?',
@@ -200,12 +270,22 @@ class ChatRecursosExtrasService {
   // COMUNIDADES DO USUÁRIO (MENSAGERIA PESSOAL)
   // ===========================================================================
 
-  static Future<List<ComunidadeUsuario>> listarComunidadesUsuario() async {
+  static Future<List<ComunidadeUsuario>> listarComunidadesUsuario({
+    String? cpfUsuario,
+  }) async {
     final db = await ChatRepositorioSqlite.obterDb();
-    final rows = await db.query(
-      'comunidades_usuario_chat',
-      orderBy: 'criado_em ASC',
-    );
+    final cpfNorm = _normCpf(cpfUsuario);
+    final rows = cpfNorm.length == 11
+        ? await db.query(
+            'comunidades_usuario_chat',
+            where: 'criador_cpf = ? OR membros_json LIKE ?',
+            whereArgs: [cpfNorm, '%$cpfNorm%'],
+            orderBy: 'criado_em ASC',
+          )
+        : await db.query(
+            'comunidades_usuario_chat',
+            orderBy: 'criado_em ASC',
+          );
     return rows.map((r) => ComunidadeUsuario.fromJson(r)).toList();
   }
 

@@ -249,6 +249,20 @@ class PlayerUniversalController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Limpa fila, faixa atual e para reprodução ao sair ou trocar de conta.
+  Future<void> limparAoSair() async {
+    _fila = [];
+    _indiceAtual = -1;
+    _modoVideo = false;
+    _visivel = false;
+    _aleatorio = false;
+    _repetir = false;
+    try {
+      await _audioService.parar();
+    } catch (_) {}
+    notifyListeners();
+  }
+
   @override
   void dispose() {
     _subComplete?.cancel();

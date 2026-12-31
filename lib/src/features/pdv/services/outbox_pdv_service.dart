@@ -38,12 +38,22 @@ class OutboxPdvService {
         payload_json TEXT NOT NULL,
         criado_em TEXT NOT NULL,
         tentativas INTEGER NOT NULL DEFAULT 0,
-        ultimo_erro TEXT
+        ultimo_erro TEXT,
+        cpf_origem TEXT NOT NULL DEFAULT ''
       );
     ''');
+    try {
+      await executor.execute(
+        "ALTER TABLE outbox_eventos ADD COLUMN cpf_origem TEXT NOT NULL DEFAULT '';",
+      );
+    } catch (_) {}
     await executor.execute(
       'CREATE INDEX IF NOT EXISTS idx_outbox_eventos_loja_criado '
       'ON outbox_eventos (loja_id, criado_em);',
+    );
+    await executor.execute(
+      'CREATE INDEX IF NOT EXISTS idx_outbox_eventos_cpf_criado '
+      'ON outbox_eventos (cpf_origem, criado_em);',
     );
     _tabelaCriada = true;
   }
@@ -62,6 +72,7 @@ class OutboxPdvService {
     required String lojaId,
     required String tipoEvento,
     required Map<String, dynamic> payload,
+    String cpfOrigem = '',
     DatabaseExecutor? executor,
   }) async {
     if (id.isEmpty || entidadeTipo.isEmpty || tipoEvento.isEmpty) return;
@@ -70,6 +81,7 @@ class OutboxPdvService {
       if (executor != null) {
         await _garantirTabela(executor);
       }
+      final cpfLimpo = cpfOrigem.replaceAll(RegExp(r'\D'), '');
       await db.insert(
         'outbox_eventos',
         {
@@ -82,6 +94,7 @@ class OutboxPdvService {
           'criado_em': DateTime.now().toIso8601String(),
           'tentativas': 0,
           'ultimo_erro': null,
+          'cpf_origem': cpfLimpo.length == 11 ? cpfLimpo : '',
         },
         conflictAlgorithm: ConflictAlgorithm.replace,
       );
@@ -93,18 +106,28 @@ class OutboxPdvService {
   /// Lista eventos pendentes ordenados do mais antigo para o mais recente.
   static Future<List<Map<String, dynamic>>> listarPendentes({
     String? lojaId,
+    String? cpfOrigem,
     int limite = 100,
     int maxTentativas = 100,
   }) async {
     try {
       final db = await _obterDb();
       final temLoja = lojaId != null && lojaId.trim().isNotEmpty;
+      final cpfLimpo = (cpfOrigem ?? '').replaceAll(RegExp(r'\D'), '');
+      final clausulas = <String>['tentativas < ?'];
+      final args = <Object?>[maxTentativas];
+      if (temLoja) {
+        clausulas.add('loja_id = ?');
+        args.add(lojaId.trim());
+      }
+      if (cpfLimpo.length == 11) {
+        clausulas.add("(cpf_origem = ? OR cpf_origem = '')");
+        args.add(cpfLimpo);
+      }
       final rows = await db.query(
         'outbox_eventos',
-        where: temLoja
-            ? 'loja_id = ? AND tentativas < ?'
-            : 'tentativas < ?',
-        whereArgs: temLoja ? [lojaId.trim(), maxTentativas] : [maxTentativas],
+        where: clausulas.join(' AND '),
+        whereArgs: args,
         orderBy: 'criado_em ASC',
         limit: limite,
       );
@@ -196,6 +219,7 @@ class OutboxPdvService {
   static Future<({int entregues, int falhas})> drenarPendentes({
     required Future<bool> Function(Map<String, dynamic> evento) despachante,
     String? lojaId,
+    String? cpfOrigem,
     int maxTentativas = 100,
   }) async {
     if (_drenando) return (entregues: 0, falhas: 0);
@@ -206,6 +230,7 @@ class OutboxPdvService {
       for (int rodada = 0; rodada < 20; rodada++) {
         final pendentes = await listarPendentes(
           lojaId: lojaId,
+          cpfOrigem: cpfOrigem,
           maxTentativas: maxTentativas,
         );
         if (pendentes.isEmpty) break;

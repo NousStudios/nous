@@ -90,9 +90,14 @@ class CorridasRepositorio {
   }
 
   /// Lista corridas (incluindo exclusões lógicas para tombstone) para sincronização na rede local.
+  /// Quando [filtrarParaDestinatario] for `true`, retorna apenas corridas do próprio
+  /// usuário/loja e corridas abertas disponíveis sem motorista designado.
   static Future<List<CorridaFrete>> listarParaSync({
     DateTime? desde,
     int limit = 150,
+    String? cpfDestinatario,
+    String? lojaId,
+    bool filtrarParaDestinatario = false,
   }) async {
     final db = await BancoDadosService.db;
     final rows = await db.query(
@@ -102,7 +107,22 @@ class CorridasRepositorio {
       orderBy: 'atualizada_em DESC',
       limit: limit,
     );
-    return rows.map(_decodificarRow).whereType<CorridaFrete>().toList();
+    final todas = rows.map(_decodificarRow).whereType<CorridaFrete>().toList();
+    if (!filtrarParaDestinatario) return todas;
+    final cpfNorm = (cpfDestinatario ?? '').replaceAll(RegExp(r'\D'), '');
+    final lojaNorm = (lojaId ?? '').trim();
+    return todas.where((c) {
+      final solNorm = c.solicitanteCpf.replaceAll(RegExp(r'\D'), '');
+      final motNorm = c.motoristaCpf.replaceAll(RegExp(r'\D'), '');
+      final ehSolicitante = cpfNorm.length == 11 && solNorm == cpfNorm;
+      final ehMotorista = cpfNorm.length == 11 && motNorm == cpfNorm;
+      final ehLoja = lojaNorm.isNotEmpty &&
+          (c.lojaSolicitanteId == lojaNorm || c.motoristaLojaId == lojaNorm);
+      final abertaPublica = (c.status == StatusCorridaFrete.aguardando ||
+              c.status == StatusCorridaFrete.negociando) &&
+          motNorm.isEmpty;
+      return ehSolicitante || ehMotorista || ehLoja || abertaPublica;
+    }).toList();
   }
 
   static Future<List<CorridaFrete>> listarAbertas({

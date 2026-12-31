@@ -165,6 +165,17 @@ class SaudeService {
     return res;
   }
 
+  /// Lista consultas brutas onde [cpfUsuario] é paciente ou médico,
+  /// preservando o ciphertext E2EE intacto (uso exclusivo para sync de rede).
+  static Future<List<ConsultaSaude>> listarConsultasBrutasDoUsuario(
+    String cpfUsuario,
+  ) async {
+    final cpfNorm = ValidadoresDocumentosBr.normalizarCpf(cpfUsuario);
+    if (cpfNorm.length != 11) return const [];
+    final todas = await listarTodasConsultasInterno(incluirExcluidas: true);
+    return todas.where((c) => c.podeVerDadosClinicos(cpfNorm)).toList();
+  }
+
   /// Lista consultas onde [cpfUsuario] é o paciente OU o médico responsável,
   /// decifrando automaticamente os dados clínicos E2EE quando aplicável.
   static Future<List<ConsultaSaude>> listarConsultasDoUsuario(

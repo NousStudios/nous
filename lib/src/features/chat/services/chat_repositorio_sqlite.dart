@@ -258,7 +258,7 @@ class ChatRepositorioSqlite {
     final args = [
       cpfNorm,
       '%$cpfNorm%',
-      'grupo_%',
+      '%$cpfNorm%',
       cpf,
       cpfNorm,
       'user_$cpfNorm',
@@ -268,7 +268,7 @@ class ChatRepositorioSqlite {
       'mensagens_chat',
       columns: ['id'],
       where:
-          '(destinatario_id = ? OR conversa_id LIKE ? OR conversa_id LIKE ?) AND remetente_id NOT IN (?, ?, ?) AND remetente_id != \'\' AND tipo NOT IN (\'mensagem_entregue\', \'mensagens_lidas\') AND lida = 0 AND (excluido = 0 OR excluido IS NULL)$condicaoAtiva',
+          '(destinatario_id = ? OR conversa_id LIKE ? OR conversa_id IN (SELECT id FROM conversas_chat WHERE participantes_json LIKE ?)) AND remetente_id NOT IN (?, ?, ?) AND remetente_id != \'\' AND tipo NOT IN (\'mensagem_entregue\', \'mensagens_lidas\') AND lida = 0 AND (excluido = 0 OR excluido IS NULL)$condicaoAtiva',
       whereArgs: args,
       limit: 1,
     );

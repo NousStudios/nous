@@ -7,8 +7,18 @@ import 'package:nous/src/features/chat/services/chat_sincronizacao_service.dart'
 class ChatNotificacoesHelper {
   ChatNotificacoesHelper._();
 
-  static const String _chaveConversasSilenciadas =
+  static const String _chaveConversasSilenciadasBase =
       'nous_conversas_silenciadas';
+  static String _cpfAtivo = '';
+
+  static void definirCpfAtivo(String? cpf) {
+    _cpfAtivo = (cpf ?? '').replaceAll(RegExp(r'\D'), '');
+  }
+
+  static String get _chaveConversasSilenciadas {
+    final escopo = _cpfAtivo.length == 11 ? _cpfAtivo : 'visitante';
+    return '${_chaveConversasSilenciadasBase}_$escopo';
+  }
 
   static Future<bool> alternarSilenciarConversa(
     String conversaId, {

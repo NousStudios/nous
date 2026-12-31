@@ -376,6 +376,7 @@ void main() {
         'id': 'conv_antiga',
         'titulo': 'Antiga',
         'identificador': '111',
+        'participantes_json': '["11122233344"]',
         'criado_em': '2026-11-29T10:00:00.000Z',
         'atualizado_em': '2026-11-29T10:00:00.000Z',
         'data_hora_ultima_mensagem': '2026-11-29T10:00:00.000Z',
@@ -384,12 +385,13 @@ void main() {
         'id': 'conv_nova',
         'titulo': 'Nova',
         'identificador': '222',
+        'participantes_json': '["11122233344"]',
         'criado_em': '2026-11-30T15:00:00.000Z',
         'atualizado_em': '2026-11-30T15:00:00.000Z',
         'data_hora_ultima_mensagem': '2026-11-30T15:00:00.000Z',
       });
-      await _inserirMsg(db, id: 'msg_antiga', conversaId: 'conv_antiga', remetenteId: '111', texto: 'Ontem', dataHora: '2026-11-29T10:00:00.000Z', atualizadaEm: '2026-11-29T10:00:00.000Z');
-      await _inserirMsg(db, id: 'msg_nova', conversaId: 'conv_nova', remetenteId: '222', texto: 'Hoje', dataHora: '2026-11-30T15:00:00.000Z', atualizadaEm: '2026-11-30T15:00:00.000Z');
+      await _inserirMsg(db, id: 'msg_antiga', conversaId: 'conv_antiga', remetenteId: '11122233344', texto: 'Ontem', dataHora: '2026-11-29T10:00:00.000Z', atualizadaEm: '2026-11-29T10:00:00.000Z');
+      await _inserirMsg(db, id: 'msg_nova', conversaId: 'conv_nova', remetenteId: '11122233344', texto: 'Hoje', dataHora: '2026-11-30T15:00:00.000Z', atualizadaEm: '2026-11-30T15:00:00.000Z');
 
       final anteriorOverrides = HttpOverrides.current;
       HttpOverrides.global = null;
@@ -405,13 +407,19 @@ void main() {
       final client = HttpClient();
       try {
         const desde = '2026-11-30T00:00:00.000Z';
-        final reqConv = await client.getUrl(Uri.parse('http://127.0.0.1:${server.port}/api/chat/conversas?desde=$desde'));
+        // Sem cpf/lojaId o servidor deve responder vazio (fail-closed)
+        final reqSemEscopo = await client.getUrl(Uri.parse('http://127.0.0.1:${server.port}/api/chat/conversas?desde=$desde'));
+        final respSemEscopo = await reqSemEscopo.close();
+        expect(respSemEscopo.statusCode, HttpStatus.ok);
+        expect((jsonDecode(await utf8.decodeStream(respSemEscopo)) as Map)['conversas'], isEmpty);
+
+        final reqConv = await client.getUrl(Uri.parse('http://127.0.0.1:${server.port}/api/chat/conversas?cpf=11122233344&desde=$desde'));
         final respConv = await reqConv.close();
         expect(respConv.statusCode, HttpStatus.ok);
         final convs = (jsonDecode(await utf8.decodeStream(respConv)) as Map)['conversas'] as List;
         expect(convs.map((e) => (e as Map)['id']).toList(), ['conv_nova']);
 
-        final reqMsg = await client.getUrl(Uri.parse('http://127.0.0.1:${server.port}/api/chat/mensagens?desde=$desde'));
+        final reqMsg = await client.getUrl(Uri.parse('http://127.0.0.1:${server.port}/api/chat/mensagens?cpf=11122233344&desde=$desde'));
         final respMsg = await reqMsg.close();
         expect(respMsg.statusCode, HttpStatus.ok);
         final msgs = (jsonDecode(await utf8.decodeStream(respMsg)) as Map)['mensagens'] as List;
@@ -420,6 +428,7 @@ void main() {
         await SincronizadorChatBalcao.sincronizarMensagensComBalcao(
           ipServidor: '127.0.0.1',
           portaServidor: server.port,
+          cpfUsuario: '11122233344',
           desde: DateTime.utc(2026, 11, 30),
         );
       } finally {

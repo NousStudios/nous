@@ -93,6 +93,7 @@ class TimelineSalvosDenunciasService {
   static Future<List<PublicacaoSocial>> listarPublicacoesSalvas({
     required String donoPerfilCpf,
     required String visualizadorCpf,
+    Iterable<String> seguindoCpfs = const [],
   }) async {
     final donoNorm = TimelineRepositorioSqlite.normalizarCpf(donoPerfilCpf);
     final visNorm = TimelineRepositorioSqlite.normalizarCpf(visualizadorCpf);
@@ -102,24 +103,40 @@ class TimelineSalvosDenunciasService {
     final idsVistos = <String>{};
 
     for (final lista in listas) {
-      final ehDono =
-          TimelineRepositorioSqlite.normalizarCpf(lista.donoCpf) == visNorm;
-      final ehColab = lista.colaboradoresCpfs
-          .any((c) => TimelineRepositorioSqlite.normalizarCpf(c) == visNorm);
+      final listaDonoNorm =
+          TimelineRepositorioSqlite.normalizarCpf(lista.donoCpf);
+      final ehDonoLista = visNorm.isNotEmpty && listaDonoNorm == visNorm;
+      final ehColab = visNorm.isNotEmpty &&
+          lista.colaboradoresCpfs
+              .any((c) => TimelineRepositorioSqlite.normalizarCpf(c) == visNorm);
+      // Ao visitar o perfil de outra pessoa, não expõe listas de terceiros onde
+      // ela é apenas colaboradora privada.
+      if (donoNorm != visNorm && listaDonoNorm != donoNorm) {
+        continue;
+      }
       final podeVer = lista.visibilidade == VisibilidadeListaSalvos.publicaFeed ||
-          ehDono ||
+          ehDonoLista ||
           (lista.visibilidade == VisibilidadeListaSalvos.colaboradores &&
               ehColab);
       if (!podeVer) continue;
 
       final itens =
           await TimelineRepositorioSqlite.listarItensSalvosPorLista(lista.id);
+      final idsParaBuscar = itens
+          .map((i) => i.publicacaoId)
+          .where((id) => id.isNotEmpty && !idsVistos.contains(id))
+          .toSet()
+          .toList();
+      if (idsParaBuscar.isEmpty) continue;
+      final mapaPubs =
+          await TimelineRepositorioSqlite.buscarPublicacoesPorIds(idsParaBuscar);
       for (final item in itens) {
         if (idsVistos.contains(item.publicacaoId)) continue;
-        final pub = await TimelineRepositorioSqlite.buscarPublicacaoPorId(
-          item.publicacaoId,
-        );
-        if (pub != null && !pub.excluida) {
+        final pub = mapaPubs[item.publicacaoId];
+        if (pub != null &&
+            !pub.excluida &&
+            !pub.arquivada &&
+            pub.visivelPara(visNorm, seguindoCpfs: seguindoCpfs)) {
           idsVistos.add(pub.id);
           publicacoes.add(pub);
         }
@@ -131,16 +148,29 @@ class TimelineSalvosDenunciasService {
   static Future<List<PublicacaoSocial>> listarPublicacoesPorReacao({
     required String cpf,
     required TipoReacaoSocial tipo,
+    String? visualizadorCpf,
+    Iterable<String> seguindoCpfs = const [],
   }) async {
     final reacoes = await TimelineRepositorioSqlite.listarReacoesDoUsuario(cpf);
-    final filtradas = reacoes.where((r) => r.tipo == tipo);
+    final filtradas = reacoes.where((r) => r.tipo == tipo).toList();
+    final idsParaBuscar = filtradas
+        .map((r) => r.publicacaoId)
+        .where((id) => id.isNotEmpty)
+        .toSet()
+        .toList();
+    if (idsParaBuscar.isEmpty) return const [];
+    final mapaPubs =
+        await TimelineRepositorioSqlite.buscarPublicacoesPorIds(idsParaBuscar);
     final pubs = <PublicacaoSocial>[];
     final vistos = <String>{};
     for (final r in filtradas) {
       if (vistos.contains(r.publicacaoId)) continue;
-      final pub =
-          await TimelineRepositorioSqlite.buscarPublicacaoPorId(r.publicacaoId);
-      if (pub != null && !pub.excluida) {
+      final pub = mapaPubs[r.publicacaoId];
+      if (pub != null &&
+          !pub.excluida &&
+          !pub.arquivada &&
+          (visualizadorCpf == null ||
+              pub.visivelPara(visualizadorCpf, seguindoCpfs: seguindoCpfs))) {
         vistos.add(pub.id);
         pubs.add(pub);
       }

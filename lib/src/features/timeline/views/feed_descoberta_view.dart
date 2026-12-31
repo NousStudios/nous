@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
@@ -52,6 +53,7 @@ class _FeedDescobertaViewState extends State<FeedDescobertaView> {
   late bool _modoApenasAmigos;
   static const int _tamanhoPagina = 30;
   int _offsetBrutoBanco = 0;
+  Timer? _debounceAtualizacao;
 
   @override
   void initState() {
@@ -67,6 +69,7 @@ class _FeedDescobertaViewState extends State<FeedDescobertaView> {
 
   @override
   void dispose() {
+    _debounceAtualizacao?.cancel();
     TimelineService.alteracoesTimelineNotifier.removeListener(_aoAtualizar);
     _scrollCtrl.removeListener(_onScroll);
     _scrollCtrl.dispose();
@@ -84,7 +87,10 @@ class _FeedDescobertaViewState extends State<FeedDescobertaView> {
   }
 
   void _aoAtualizar() {
-    if (mounted) _carregar(silencioso: true);
+    _debounceAtualizacao?.cancel();
+    _debounceAtualizacao = Timer(const Duration(milliseconds: 120), () {
+      if (mounted) _carregar(silencioso: true);
+    });
   }
 
   Future<void> _aoPuxarParaAtualizar() async {
@@ -155,6 +161,10 @@ class _FeedDescobertaViewState extends State<FeedDescobertaView> {
     pubs = pubs.where((p) {
       final cpfAutor = p.autorCpf.replaceAll(RegExp(r'\D'), '');
       if (bloqueadosOuSilenciados.contains(cpfAutor)) return false;
+      if (p.coautoresCpfs.any((c) =>
+          bloqueadosOuSilenciados.contains(c.replaceAll(RegExp(r'\D'), '')))) {
+        return false;
+      }
       return p.visivelPara(contaAtual?.cpf, seguindoCpfs: seguindoCpfs);
     }).toList();
 
@@ -226,6 +236,7 @@ class _FeedDescobertaViewState extends State<FeedDescobertaView> {
     for (final s in todosStories) {
       final cpfAutor = s.autorCpf.replaceAll(RegExp(r'\D'), '');
       if (cpfAutor.isEmpty) continue;
+      if (bloqueadosOuSilenciados.contains(cpfAutor)) continue;
       if (_modoApenasAmigos &&
           cpfAutor != meuCpf.replaceAll(RegExp(r'\D'), '') &&
           !(autoresFiltro ?? const [])
@@ -291,9 +302,15 @@ class _FeedDescobertaViewState extends State<FeedDescobertaView> {
       ...(contaAtual?.contasSilenciadas ?? const []),
     }.map((c) => c.replaceAll(RegExp(r'\D'), '')).toSet();
 
+    final seguindoCpfs = contaAtual?.seguindo ?? const <String>[];
     novas = novas.where((p) {
       final cpfAutor = p.autorCpf.replaceAll(RegExp(r'\D'), '');
-      return !bloqueadosOuSilenciados.contains(cpfAutor);
+      if (bloqueadosOuSilenciados.contains(cpfAutor)) return false;
+      if (p.coautoresCpfs.any((c) =>
+          bloqueadosOuSilenciados.contains(c.replaceAll(RegExp(r'\D'), '')))) {
+        return false;
+      }
+      return p.visivelPara(contaAtual?.cpf, seguindoCpfs: seguindoCpfs);
     }).toList();
 
     final termo = _buscaTagCtrl.text.trim().toLowerCase().replaceAll('#', '');

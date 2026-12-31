@@ -333,32 +333,52 @@ class CarteiraLedgerService {
     _notificarMudanca();
   }
 
-  /// Busca uma transação pelo ID.
-  static Future<TransacaoPagamento?> buscarTransacaoPorId(String id) async {
+  /// Busca uma transação pelo ID (com filtro opcional por [cpfPagador]).
+  static Future<TransacaoPagamento?> buscarTransacaoPorId(
+    String id, {
+    String? cpfPagador,
+  }) async {
     final db = await BancoDadosService.db;
     await garantirTabelas(db);
-    final rows = await db.query(
-      tabelaTransacoes,
-      where: 'id = ? AND excluido = 0',
-      whereArgs: [id],
-      limit: 1,
-    );
+    final cpfLimpo = (cpfPagador ?? '').replaceAll(RegExp(r'\D'), '');
+    final rows = cpfLimpo.length == 11
+        ? await db.query(
+            tabelaTransacoes,
+            where: 'id = ? AND cpf_pagador = ? AND excluido = 0',
+            whereArgs: [id, cpfLimpo],
+            limit: 1,
+          )
+        : await db.query(
+            tabelaTransacoes,
+            where: 'id = ? AND excluido = 0',
+            whereArgs: [id],
+            limit: 1,
+          );
     if (rows.isEmpty) return null;
     return _mapRowParaTransacao(rows.first);
   }
 
-  /// Busca uma transação pela chave de idempotência.
+  /// Busca uma transação pela chave de idempotência (com filtro opcional por [cpfPagador]).
   static Future<TransacaoPagamento?> buscarTransacaoPorIdempotencia(
-    String chaveIdempotencia,
-  ) async {
+    String chaveIdempotencia, {
+    String? cpfPagador,
+  }) async {
     final db = await BancoDadosService.db;
     await garantirTabelas(db);
-    final rows = await db.query(
-      tabelaTransacoes,
-      where: 'chave_idempotencia = ? AND excluido = 0',
-      whereArgs: [chaveIdempotencia.trim()],
-      limit: 1,
-    );
+    final cpfLimpo = (cpfPagador ?? '').replaceAll(RegExp(r'\D'), '');
+    final rows = cpfLimpo.length == 11
+        ? await db.query(
+            tabelaTransacoes,
+            where: 'chave_idempotencia = ? AND cpf_pagador = ? AND excluido = 0',
+            whereArgs: [chaveIdempotencia.trim(), cpfLimpo],
+            limit: 1,
+          )
+        : await db.query(
+            tabelaTransacoes,
+            where: 'chave_idempotencia = ? AND excluido = 0',
+            whereArgs: [chaveIdempotencia.trim()],
+            limit: 1,
+          );
     if (rows.isEmpty) return null;
     return _mapRowParaTransacao(rows.first);
   }

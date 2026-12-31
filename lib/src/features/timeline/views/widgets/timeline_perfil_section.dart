@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -53,6 +54,7 @@ class _TimelinePerfilSectionState extends State<TimelinePerfilSection> {
   bool _modoGaleria3Colunas = false;
   final Map<TipoFeedSocial, bool> _modoGaleriaPorTimeline = {};
   bool _carregando = false;
+  Timer? _debounceRede;
 
   bool _suportaGaleria(TipoFeedSocial tipo) =>
       tipo != TipoFeedSocial.escritos &&
@@ -109,6 +111,7 @@ class _TimelinePerfilSectionState extends State<TimelinePerfilSection> {
 
   @override
   void dispose() {
+    _debounceRede?.cancel();
     _progressoArrasteTimeline.dispose();
     widget.scrollController?.removeListener(_aoRolarPerfil);
     TimelineService.alteracoesTimelineNotifier.removeListener(_aoAtualizarRede);
@@ -140,11 +143,15 @@ class _TimelinePerfilSectionState extends State<TimelinePerfilSection> {
     }
     setState(() => _carregandoMais = true);
     try {
+      final visCpf = widget.usuarioLogado?.cpf ?? '';
+      final visSeguindo = widget.usuarioLogado?.seguindo ?? const <String>[];
       final lote = await TimelineService.listarFeedDoUsuario(
         cpf: widget.contaPerfil.cpf,
         tipo: _tipoSelecionado!,
         limit: _tamanhoPagina,
         offset: _publicacoes.length,
+        visualizadorCpf: visCpf,
+        seguindoCpfs: visSeguindo,
       );
       if (!mounted) return;
       final existentes = _publicacoes.map((p) => p.id).toSet();
@@ -160,7 +167,10 @@ class _TimelinePerfilSectionState extends State<TimelinePerfilSection> {
   }
 
   void _aoAtualizarRede() {
-    if (mounted) _carregarTudo(notificarInicio: false);
+    _debounceRede?.cancel();
+    _debounceRede = Timer(const Duration(milliseconds: 120), () {
+      if (mounted) _carregarTudo(notificarInicio: false);
+    });
   }
 
   Future<void> _carregarTudo({bool notificarInicio = true}) async {
@@ -252,33 +262,68 @@ class _TimelinePerfilSectionState extends State<TimelinePerfilSection> {
     List<RegistroInteracaoUsuario> interacoes = [];
     List<DenunciaSocial> denuncias = [];
 
+    final visCpf = widget.usuarioLogado?.cpf ?? '';
+    final visNorm = visCpf.replaceAll(RegExp(r'\D'), '');
+    final cpfNorm = cpf.replaceAll(RegExp(r'\D'), '');
+    final visSeguindo = widget.usuarioLogado?.seguindo ?? const <String>[];
+    final bloqueados = (widget.usuarioLogado?.contasBloqueadas ?? const [])
+        .map((c) => c.replaceAll(RegExp(r'\D'), ''))
+        .toSet();
+    final ehProprioPerfil = visNorm.isNotEmpty && visNorm == cpfNorm;
+    if (!ehProprioPerfil && bloqueados.contains(cpfNorm)) {
+      return const _DadosCacheAbaTimeline();
+    }
+
     switch (tipo) {
       case TipoFeedSocial.interacoes:
         interacoes = await TimelineService.listarInteracoesDoUsuario(cpf);
-        denuncias = await TimelineService.listarDenunciasDoUsuario(cpf);
+        if (ehProprioPerfil) {
+          denuncias = await TimelineService.listarDenunciasDoUsuario(cpf);
+        } else if (visNorm.isNotEmpty) {
+          final todasDen = await TimelineService.listarDenunciasDoUsuario(cpf);
+          denuncias = todasDen.where((d) {
+            final denNorm = d.denuncianteCpf.replaceAll(RegExp(r'\D'), '');
+            final alvoNorm = d.alvoCpf.replaceAll(RegExp(r'\D'), '');
+            return visNorm == denNorm || visNorm == alvoNorm;
+          }).toList();
+        }
         break;
       case TipoFeedSocial.cargos:
         break;
       case TipoFeedSocial.salvos:
         pubs = await TimelineService.listarPublicacoesSalvas(
           donoPerfilCpf: cpf,
-          visualizadorCpf: widget.usuarioLogado?.cpf ?? '',
+          visualizadorCpf: visCpf,
+          seguindoCpfs: visSeguindo,
         );
         break;
       case TipoFeedSocial.likes:
         pubs = await TimelineService.listarPublicacoesPorReacao(
           cpf: cpf,
           tipo: TipoReacaoSocial.like,
+          visualizadorCpf: visCpf,
+          seguindoCpfs: visSeguindo,
         );
         break;
       case TipoFeedSocial.deslikes:
         pubs = await TimelineService.listarPublicacoesPorReacao(
           cpf: cpf,
           tipo: TipoReacaoSocial.deslike,
+          visualizadorCpf: visCpf,
+          seguindoCpfs: visSeguindo,
         );
         break;
       case TipoFeedSocial.denuncias:
-        denuncias = await TimelineService.listarDenunciasDoUsuario(cpf);
+        if (ehProprioPerfil) {
+          denuncias = await TimelineService.listarDenunciasDoUsuario(cpf);
+        } else if (visNorm.isNotEmpty) {
+          final todasDen = await TimelineService.listarDenunciasDoUsuario(cpf);
+          denuncias = todasDen.where((d) {
+            final denNorm = d.denuncianteCpf.replaceAll(RegExp(r'\D'), '');
+            final alvoNorm = d.alvoCpf.replaceAll(RegExp(r'\D'), '');
+            return visNorm == denNorm || visNorm == alvoNorm;
+          }).toList();
+        }
         break;
       case TipoFeedSocial.fotos:
       case TipoFeedSocial.videos:
@@ -292,6 +337,8 @@ class _TimelinePerfilSectionState extends State<TimelinePerfilSection> {
           tipo: tipo,
           limit: _tamanhoPagina,
           offset: 0,
+          visualizadorCpf: visCpf,
+          seguindoCpfs: visSeguindo,
         );
         break;
     }
@@ -341,8 +388,9 @@ class _TimelinePerfilSectionState extends State<TimelinePerfilSection> {
     if (acao == 'alternar_modo') {
       if (tipo == TipoFeedSocial.fotos) {
         final novoModoGaleria = !_modoGaleria3Colunas;
+        final cpfLimpo = widget.contaPerfil.cpf.replaceAll(RegExp(r'\D'), '');
         await PreferenciasSoberanasService.salvarTexto(
-          'timeline_modo_exibicao_${widget.contaPerfil.cpf}_fotos',
+          'timeline_modo_exibicao_${cpfLimpo}_fotos',
           novoModoGaleria ? 'galeria3' : 'feed',
         );
         if (mounted && widget.ehProprioUsuario) {

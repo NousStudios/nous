@@ -24,6 +24,7 @@ class TimelinePublicacaoMidiaHelper {
         if (!ClienteRedeLocal().conectado && !ServidorRedeLocal().ativo) {
           await _enfileirarMidiasOffline(
             publicacaoId: publicacao.id,
+            autorCpf: publicacao.autorCpf,
             midias: midias,
             capaCaminho: capaCaminho,
           );
@@ -75,6 +76,7 @@ class TimelinePublicacaoMidiaHelper {
 
   static Future<void> _enfileirarMidiasOffline({
     required String publicacaoId,
+    required String autorCpf,
     required List<MidiaPublicacao> midias,
     required String capaCaminho,
   }) async {
@@ -90,6 +92,7 @@ class TimelinePublicacaoMidiaHelper {
         entidadeId: publicacaoId,
         caminhoLocal: m.caminhoRelativo,
         ehImagem: ehImg,
+        autorCpf: autorCpf,
       );
     }
     if (capaCaminho.isNotEmpty) {
@@ -97,6 +100,7 @@ class TimelinePublicacaoMidiaHelper {
         entidadeTipo: 'publicacao',
         entidadeId: publicacaoId,
         caminhoLocal: capaCaminho,
+        autorCpf: autorCpf,
       );
     }
   }

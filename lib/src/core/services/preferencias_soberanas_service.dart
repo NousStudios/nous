@@ -242,28 +242,76 @@ class PreferenciasSoberanasService {
 
   static final RegExp _regexCpfNaChave = RegExp(r'\d{11}');
 
-  /// Verifica se a [chave] pertence ao [cpf] informado ou é uma preferência global sincronizável.
-  static bool ehChaveDoCpfOuGlobal(String chave, String cpf) {
+  /// Verifica estritamente se a [chave] pertence ao [cpf] informado.
+  /// Chaves sem CPF (como `mapa_ultima_regiao` ou chaves legadas sem dono)
+  /// NÃO são mais exportadas nem aceitas como globais em `preferencias_cpf_sync`.
+  /// Para chaves compostas `nota_pessoal_prof_<prof>_...`, somente o CPF do
+  /// professor (primeiro bloco após o prefixo) é considerado proprietário.
+  static bool ehChaveDoCpfEstrita(String chave, String cpf) {
     if (!ehChaveSincronizavel(chave)) return false;
     final cpfLimpo = cpf.replaceAll(RegExp(r'\D'), '');
-    if (cpfLimpo.isEmpty) return false;
-    if (chave.contains(cpfLimpo)) return true;
-    final cpfsNaChave = _regexCpfNaChave.allMatches(chave).map((m) => m.group(0)!);
-    return !cpfsNaChave.any((c) => c != cpfLimpo);
+    if (cpfLimpo.length != 11) return false;
+    if (chave.startsWith('nota_pessoal_prof_')) {
+      final resto = chave.substring('nota_pessoal_prof_'.length);
+      return resto.startsWith('${cpfLimpo}_');
+    }
+    final cpfsNaChave =
+        _regexCpfNaChave.allMatches(chave).map((m) => m.group(0)!).toList();
+    if (cpfsNaChave.isEmpty) return false;
+    return cpfsNaChave.contains(cpfLimpo);
   }
 
-  /// Exporta preferências pessoais associadas ao [cpf] (e carrinhos/histórico/silenciamentos) para sync na rede.
+  /// Mantido por compatibilidade com callers existentes; agora delega para a
+  /// verificação estrita por CPF para impedir vazamento de chaves sem dono.
+  static bool ehChaveDoCpfOuGlobal(String chave, String cpf) =>
+      ehChaveDoCpfEstrita(chave, cpf);
+
+  /// Exporta preferências pessoais pertencentes exclusivamente ao [cpf].
   static Future<List<Map<String, dynamic>>> exportarDoCpf(String cpf) async {
     final cpfLimpo = cpf.replaceAll(RegExp(r'\D'), '');
-    if (cpfLimpo.isEmpty) return const [];
+    if (cpfLimpo.length != 11) return const [];
     try {
       final todas = await exportarTodas();
       return todas
-          .where((item) => ehChaveDoCpfOuGlobal(item['chave']?.toString() ?? '', cpfLimpo))
+          .where((item) =>
+              ehChaveDoCpfEstrita(item['chave']?.toString() ?? '', cpfLimpo))
           .map((e) => Map<String, dynamic>.from(e))
           .toList();
     } catch (_) {
       return const [];
+    }
+  }
+
+  /// Remove do SQLite e do SharedPreferences todas as chaves que começam com [prefixo].
+  static Future<void> removerPorPrefixo(String prefixo) async {
+    if (prefixo.isEmpty) return;
+    try {
+      final db = await _obterDb();
+      final rows = await db.query(
+        'preferencias_usuario',
+        columns: ['chave'],
+        where: 'chave LIKE ?',
+        whereArgs: ['$prefixo%'],
+      );
+      await db.delete(
+        'preferencias_usuario',
+        where: 'chave LIKE ?',
+        whereArgs: ['$prefixo%'],
+      );
+      final prefs = await SharedPreferences.getInstance();
+      for (final row in rows) {
+        final chave = row['chave']?.toString() ?? '';
+        if (chave.isNotEmpty) {
+          await prefs.remove(chave);
+        }
+      }
+      for (final chave in prefs.getKeys().toList()) {
+        if (chave.startsWith(prefixo)) {
+          await prefs.remove(chave);
+        }
+      }
+    } catch (e) {
+      debugPrint('[PreferenciasSoberanasService] Erro ao remover prefixo: $e');
     }
   }
 

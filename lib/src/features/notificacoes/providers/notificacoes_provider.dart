@@ -110,26 +110,30 @@ class NotificacoesProvider extends ChangeNotifier {
       } else if (ClienteRedeLocal().conectado) {
         ClienteRedeLocal().enviarEventoWs(payload);
       } else {
-        final pend = await PreferenciasSoberanasService.obterLista(
-          'nous_dispensas_pendentes_envio',
-        );
+        final cpfLimpo = (_cpfAtual ?? '').replaceAll(RegExp(r'\D'), '');
+        final chavePend = cpfLimpo.length == 11
+            ? 'nous_dispensas_pendentes_envio_$cpfLimpo'
+            : 'nous_dispensas_pendentes_envio';
+        final pend = await PreferenciasSoberanasService.obterLista(chavePend);
         if (!pend.contains(lojaId)) {
           await PreferenciasSoberanasService.salvarLista(
-            'nous_dispensas_pendentes_envio',
+            chavePend,
             [...pend, lojaId],
+            notificarRede: false,
           );
         }
       }
     }
   }
 
-  /// Drena dispensas de notificações de loja feitas offline ao reconectar no balcão.
+  /// Drena dispensas de notificações de loja feitas offline pelo CPF ativo ao reconectar no balcão.
   Future<void> drenarDispensasOffline() async {
     if (!ClienteRedeLocal().conectado) return;
+    final cpfLimpo = (_cpfAtual ?? '').replaceAll(RegExp(r'\D'), '');
+    if (cpfLimpo.length != 11) return;
     try {
-      final pendentes = await PreferenciasSoberanasService.obterLista(
-        'nous_dispensas_pendentes_envio',
-      );
+      final chavePend = 'nous_dispensas_pendentes_envio_$cpfLimpo';
+      final pendentes = await PreferenciasSoberanasService.obterLista(chavePend);
       if (pendentes.isEmpty) return;
       for (final lojaId in pendentes) {
         await carregarDispensadasLoja(lojaId);
@@ -143,8 +147,9 @@ class NotificacoesProvider extends ChangeNotifier {
         }
       }
       await PreferenciasSoberanasService.salvarLista(
-        'nous_dispensas_pendentes_envio',
+        chavePend,
         const [],
+        notificarRede: false,
       );
     } catch (_) {}
   }
@@ -188,10 +193,11 @@ class NotificacoesProvider extends ChangeNotifier {
 
   Future<void> carregarParaCpf(String cpf) async {
     final seqAtual = ++_sequenciaCarga;
-    final trocouCpf = _cpfAtual != null && _cpfAtual != cpf;
+    final cpfLimpo = cpf.replaceAll(RegExp(r'\D'), '');
+    final cpfAtualLimpo = (_cpfAtual ?? '').replaceAll(RegExp(r'\D'), '');
+    final trocouCpf = _cpfAtual != null && cpfAtualLimpo != cpfLimpo;
     _cpfAtual = cpf;
     final novasDispensasUsuario = <String>{};
-    final cpfLimpo = cpf.replaceAll(RegExp(r'\D'), '');
     if (cpfLimpo.isNotEmpty) {
       try {
         final salvas = await PreferenciasSoberanasService.obterLista(
@@ -247,6 +253,7 @@ class NotificacoesProvider extends ChangeNotifier {
   }
 
   Future<void> limpar() async {
+    _sequenciaCarga++;
     _cpfAtual = null;
     _convites = [];
     _notificacoesDispensadasSessao.clear();

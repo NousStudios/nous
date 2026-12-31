@@ -514,6 +514,45 @@ class UsuarioNous {
     };
   }
 
+  /// Projeção pública segura para terceiros na rede (omite dados civis privados,
+  /// documentos, endereços, telefones, e-mails, bloqueios e veículos).
+  /// Mantém chaves públicas Ed25519/X25519 para criptografia E2EE e verificação.
+  Map<String, dynamic> toJsonPublico() {
+    return {
+      'cpf': cpf,
+      'nome': nomePublico.trim().isNotEmpty
+          ? nomePublico.trim()
+          : (apelidoPublico.trim().isNotEmpty
+              ? apelidoPublico.trim()
+              : (apelido.trim().isNotEmpty ? apelido.trim() : nomeDeUsuario)),
+      'apelido': apelidoPublico.trim().isNotEmpty ? apelidoPublico.trim() : apelido,
+      'nomeDeUsuario': nomeDeUsuario,
+      'dataNascimento': '',
+      'foto': fotoPublica.trim().isNotEmpty ? fotoPublica.trim() : foto,
+      'biografia': biografia,
+      'nomePublico': nomePublico,
+      'apelidoPublico': apelidoPublico,
+      'fotoPublica': fotoPublica,
+      'dadosPrivados': dadosPrivados,
+      'seguindo': seguindo,
+      'seguidores': seguidores,
+      'chavePublica': chavePublica,
+      'chaveTrocaPublica': chaveTrocaPublica,
+      'quemPodeEnviarMensagens': quemPodeEnviarMensagens,
+      'criadoEm': criadoEm,
+      'atualizadoEm': atualizadoEm,
+      'verificado': verificado,
+      'links': links,
+      'perfisProfissionaisOcultos': perfisProfissionaisOcultos,
+      'coresPerfil': coresPerfil,
+      'timelinesVisiveis': timelinesVisiveis,
+      'modoFotosGaleria': modoFotosGaleria,
+      'notaPensamento': notaPensamento,
+      'notaPensamentoCriadaEm': notaPensamentoCriadaEm,
+      'notaPensamentoMusica': notaPensamentoMusica,
+    };
+  }
+
   factory UsuarioNous.fromJson(Map<String, dynamic> json) {
     return UsuarioNous(
       cpf: json['cpf'] as String? ?? '',

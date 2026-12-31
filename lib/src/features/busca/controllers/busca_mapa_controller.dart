@@ -155,7 +155,8 @@ class BuscaMapaController extends ChangeNotifier {
         PreferenciasSoberanasService.aoAtualizarRemotas.listen((chaves) async {
       if (_disposed) return;
       final cpfNorm = cpfAtivo.replaceAll(RegExp(r'\D'), '');
-      if (chaves.any((c) => c.startsWith('mapa_') && (cpfNorm.isEmpty || c.contains(cpfNorm)))) {
+      if (cpfNorm.length == 11 &&
+          chaves.any((c) => c.startsWith('mapa_') && c.contains(cpfNorm))) {
         compartilharLocalizacaoTempoReal =
             await BuscaMapaHistoricoHelper.carregarCompartilharLocalizacao(
           cpf: cpfAtivo,

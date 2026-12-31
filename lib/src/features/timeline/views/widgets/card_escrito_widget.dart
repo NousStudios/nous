@@ -69,7 +69,13 @@ class _CardEscritoWidgetState extends State<CardEscritoWidget> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.publicacao.id != widget.publicacao.id ||
         oldWidget.publicacao.texto != widget.publicacao.texto ||
-        oldWidget.publicacao.fixada != widget.publicacao.fixada) {
+        oldWidget.publicacao.fixada != widget.publicacao.fixada ||
+        oldWidget.publicacao.atualizadaEm != widget.publicacao.atualizadaEm ||
+        oldWidget.publicacao.visualizacoes != widget.publicacao.visualizacoes ||
+        oldWidget.publicacao.midias.length != widget.publicacao.midias.length ||
+        oldWidget.publicacao.tags.length != widget.publicacao.tags.length ||
+        oldWidget.publicacao.coautoresCpfs.length !=
+            widget.publicacao.coautoresCpfs.length) {
       _pub = widget.publicacao;
       _carregarDados();
     }
@@ -104,8 +110,7 @@ class _CardEscritoWidgetState extends State<CardEscritoWidget> {
   Future<void> _carregarDados() async {
     final reacoes = await TimelineService.listarReacoes(_pub.id);
     final comentarios = await TimelineService.listarComentarios(_pub.id);
-    final todasPubs = await TimelineService.listarPublicacoesDescoberta();
-    final totalReps = todasPubs
+    final totalReps = (widget.listaPublicacoes ?? const [])
         .where((p) => !p.excluida && p.publicacaoOriginalId == _pub.id)
         .length;
 
@@ -116,12 +121,11 @@ class _CardEscritoWidgetState extends State<CardEscritoWidget> {
 
     final coautores = <UsuarioNous>[];
     if (_pub.coautoresCpfs.isNotEmpty) {
-      final todas = await ContasNousService.carregarTodas();
       for (final cpf in _pub.coautoresCpfs) {
         final limpo = cpf.replaceAll(RegExp(r'\D'), '');
-        final u = todas
-            .where((c) => c.cpf.replaceAll(RegExp(r'\D'), '') == limpo)
-            .firstOrNull;
+        final u = limpo.isNotEmpty
+            ? await ContasNousService.buscarPorCpf(limpo)
+            : null;
         coautores.add(
           u ??
               UsuarioNous(

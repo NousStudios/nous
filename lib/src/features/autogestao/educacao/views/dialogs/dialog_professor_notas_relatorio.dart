@@ -23,7 +23,7 @@ class DialogProfessorNotasRelatorio {
     final parecerCtrl = TextEditingController();
     String? erro;
 
-    final ok = await showDialog<bool>(
+    await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setStateDialog) => DialogPadraoNous(
@@ -104,7 +104,7 @@ class DialogProfessorNotasRelatorio {
                       backgroundColor: theme.buttonColor,
                       foregroundColor: theme.buttonTextColor,
                     ),
-                    onPressed: () {
+                    onPressed: () async {
                       final parsed = double.tryParse(
                         notaCtrl.text.trim().replaceAll(',', '.'),
                       );
@@ -117,7 +117,19 @@ class DialogProfessorNotasRelatorio {
                         );
                         return;
                       }
-                      Navigator.of(ctx).pop(true);
+                      try {
+                        await EducacaoService.lancarNotaAluno(
+                          cursoId: curso.id,
+                          alunoCpf: alunoCpf,
+                          alunoNome: alunoNome,
+                          tituloAtividade: ativCtrl.text.trim(),
+                          nota: parsed.clamp(0.0, 10.0),
+                          parecerProfessor: parecerCtrl.text.trim(),
+                        );
+                        if (ctx.mounted) Navigator.of(ctx).pop(true);
+                      } catch (e) {
+                        setStateDialog(() => erro = e.toString());
+                      }
                     },
                     child: Text(
                       'Salvar Nota',
@@ -132,18 +144,6 @@ class DialogProfessorNotasRelatorio {
       ),
     );
 
-    if (ok == true) {
-      final nota =
-          double.tryParse(notaCtrl.text.trim().replaceAll(',', '.')) ?? 0.0;
-      await EducacaoService.lancarNotaAluno(
-        cursoId: curso.id,
-        alunoCpf: alunoCpf,
-        alunoNome: alunoNome,
-        tituloAtividade: ativCtrl.text.trim(),
-        nota: nota.clamp(0.0, 10.0),
-        parecerProfessor: parecerCtrl.text.trim(),
-      );
-    }
     ativCtrl.dispose();
     notaCtrl.dispose();
     parecerCtrl.dispose();

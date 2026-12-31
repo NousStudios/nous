@@ -5,6 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:nous/src/core/services/banco_dados_service.dart';
+import 'package:nous/src/core/services/criptografia_service.dart';
+import 'package:nous/src/features/auth/models/usuario_nous.dart';
+import 'package:nous/src/features/auth/services/contas_nous_service.dart';
 import 'package:nous/src/features/autogestao/educacao/models/curso_autogerido.dart';
 import 'package:nous/src/features/autogestao/educacao/services/educacao_service.dart';
 import 'package:nous/src/features/autogestao/models/atuacao_cargo_publico.dart';
@@ -44,6 +47,24 @@ void main() {
     EducacaoService.resetarEstadoParaTestes();
     SaudeService.resetarEstadoParaTestes();
     await BancoDadosService.inicializar();
+    for (final p in const [
+      ('11122233344', 'Professora Clara'),
+      ('22233344455', 'João Aluno'),
+      ('33344455566', 'Pedro Aluno'),
+      ('44455566677', 'Dra. Ana'),
+      ('55566677788', 'Marcos Souza'),
+      ('99988877766', 'Terceiro'),
+    ]) {
+      final chaveTroca = await CriptografiaService.obterOuGerarChaveTroca(p.$1);
+      await ContasNousService.salvar(
+        UsuarioNous(
+          cpf: p.$1,
+          nome: p.$2,
+          dataNascimento: '1990-01-01',
+          chaveTrocaPublica: chaveTroca,
+        ),
+      );
+    }
   });
 
   tearDownAll(() async {

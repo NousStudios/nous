@@ -59,8 +59,9 @@ class ChatMensagemSegurancaHelper {
           );
           if (!valida) {
             debugPrint(
-              '[ChatMensagensService] AVISO AUDITORIA: Assinatura digital não verificada para mensagem ${mensagem.id}',
+              '[ChatMensagensService] BLOQUEADA: Assinatura Ed25519 inválida para mensagem ${mensagem.id}',
             );
+            return false;
           }
         }
       }

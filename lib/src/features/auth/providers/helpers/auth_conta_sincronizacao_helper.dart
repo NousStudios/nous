@@ -8,10 +8,17 @@ import 'package:nous/src/features/auth/models/usuario_nous.dart';
 import 'package:nous/src/features/auth/providers/helpers/auth_emails_helper.dart';
 import 'package:nous/src/features/auth/services/contas_excluidas_service.dart';
 import 'package:nous/src/features/auth/services/contas_nous_service.dart';
+import 'package:nous/src/features/banco/services/banco_moedas_service.dart';
+import 'package:nous/src/features/chat/controllers/helpers/mensageria_solicitacoes_helper.dart';
+import 'package:nous/src/features/chat/services/chat_rascunhos_service.dart';
+import 'package:nous/src/features/chat/services/helpers/chat_identidade_helper.dart';
+import 'package:nous/src/features/chat/services/helpers/chat_notificacoes_helper.dart';
+import 'package:nous/src/features/pdv/services/compras_usuario_service.dart';
 import 'package:nous/src/features/pdv/services/dados_locais_service.dart';
 import 'package:nous/src/features/pdv/services/lojas_service.dart';
 import 'package:nous/src/features/pdv/services/rede_local/cliente_rede_local.dart';
 import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.dart';
+import 'package:nous/src/features/timeline/services/leitor_pdf_rsvp_service.dart';
 
 /// Helper responsável por consolidação local, chaves criptográficas,
 /// sincronização com o balcão na rede local e exclusão de conta.
@@ -140,6 +147,9 @@ class AuthContaSincronizacaoHelper {
       if (remoto != null && atual != null && atual.cpf == cpf) {
         final contaAtualizada = atual.mesclarCom(remoto, priorizarOutro: true);
         await ContasNousService.salvar(contaAtualizada);
+        // Evita ressuscitar identidade após logout ou troca de CPF durante o await.
+        final aindaAtiva = obterContaAtual();
+        if (aindaAtiva == null || aindaAtiva.cpf != cpf) return;
         ClienteRedeLocal().atualizarIdentidadeUsuario(
           cpf: contaAtualizada.cpf,
           nome: contaAtualizada.nome,
@@ -152,6 +162,12 @@ class AuthContaSincronizacaoHelper {
   }
 
   static Future<void> ativarSessaoLocal(UsuarioNous conta) async {
+    ChatIdentidadeHelper.definirCpfAtivoSessao(conta.cpf);
+    ChatRascunhosService.definirCpfAtivo(conta.cpf);
+    ChatNotificacoesHelper.definirCpfAtivo(conta.cpf);
+    MensageriaSolicitacoesHelper.limpar();
+    BancoMoedasService.definirCpfAtivo(conta.cpf);
+    LeitorPdfRsvpService.definirCpfAtivo(conta.cpf);
     await ThemeController.carregarTemaDoUsuario(conta.cpf);
     ClienteRedeLocal().atualizarIdentidadeUsuario(
       cpf: conta.cpf,
@@ -257,6 +273,7 @@ class AuthContaSincronizacaoHelper {
         await ContasExcluidasService.registrarExclusao(contaParaRegistro);
 
     await ContasNousService.excluir(cpfLimpo);
+    await ComprasUsuarioService.limparCarrinhosDoUsuario(cpfLimpo);
 
     try {
       final coletiva =

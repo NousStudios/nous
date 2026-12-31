@@ -60,6 +60,16 @@ class LeitorPdfRsvpService {
   LeitorPdfRsvpService._();
 
   static const String _prefixoPref = 'nous_rsvp_pdf_';
+  static String _cpfAtivo = '';
+
+  static void definirCpfAtivo(String? cpf) {
+    _cpfAtivo = (cpf ?? '').replaceAll(RegExp(r'\D'), '');
+  }
+
+  static String _chaveComEscopo(String sufixo, String chaveDoc) {
+    final escopo = _cpfAtivo.length == 11 ? _cpfAtivo : 'visitante';
+    return '$_prefixoPref${sufixo}_${escopo}_$chaveDoc';
+  }
 
   /// Extrai todas as palavras de um arquivo PDF local em Isolate (sem travar a UI).
   static Future<DocumentoPdfRsvp> extrairDoArquivo(String caminhoArquivo) async {
@@ -260,8 +270,8 @@ class LeitorPdfRsvpService {
 
   static Future<ProgressoLeituraPdf> carregarProgresso(String chaveDoc) async {
     final prefs = await SharedPreferences.getInstance();
-    final idx = prefs.getInt('${_prefixoPref}idx_$chaveDoc') ?? 0;
-    final pps = prefs.getDouble('${_prefixoPref}pps_$chaveDoc') ?? 3.0;
+    final idx = prefs.getInt(_chaveComEscopo('idx', chaveDoc)) ?? 0;
+    final pps = prefs.getDouble(_chaveComEscopo('pps', chaveDoc)) ?? 3.0;
     return ProgressoLeituraPdf(
       indicePalavra: idx < 0 ? 0 : idx,
       pps: pps.clamp(0.5, 15.0),
@@ -274,7 +284,10 @@ class LeitorPdfRsvpService {
     required double pps,
   }) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt('${_prefixoPref}idx_$chaveDoc', indicePalavra);
-    await prefs.setDouble('${_prefixoPref}pps_$chaveDoc', pps.clamp(0.5, 15.0));
+    await prefs.setInt(_chaveComEscopo('idx', chaveDoc), indicePalavra);
+    await prefs.setDouble(
+      _chaveComEscopo('pps', chaveDoc),
+      pps.clamp(0.5, 15.0),
+    );
   }
 }

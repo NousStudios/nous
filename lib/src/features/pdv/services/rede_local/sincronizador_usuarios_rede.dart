@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:nous/src/core/services/assinatura_http_helper.dart';
 import 'package:nous/src/features/auth/models/usuario_nous.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
 import 'package:nous/src/features/auth/services/contas_nous_service.dart';
@@ -78,20 +79,31 @@ class SincronizadorUsuariosRede {
 
       final client =
           HttpClient()..connectionTimeout = const Duration(seconds: 4);
-      final uri = ResolvedorUrlRede.montarUriHttp(
-        hostOuIp: ipServidor,
-        porta: portaServidor,
-        caminho: '/api/usuario',
-      );
-      final req = await client.postUrl(uri);
-      req.headers.contentType = ContentType.json;
-      req.write(jsonEncode(usuarioParaEnvio.toJson()));
-      final resp = await req.close();
-      final sucesso = resp.statusCode == HttpStatus.ok;
-      debugPrint(
-        '[SincronizadorUsuariosRede] Envio de usuário ${usuario.cpf} (${usuario.nome}) para o servidor balcão: ${sucesso ? 'SUCESSO' : 'FALHA (status ${resp.statusCode})'}',
-      );
-      return sucesso;
+      try {
+        final uri = ResolvedorUrlRede.montarUriHttp(
+          hostOuIp: ipServidor,
+          porta: portaServidor,
+          caminho: '/api/usuario',
+        );
+        final bodyStr = jsonEncode(usuarioParaEnvio.toJson());
+        final req = await client.postUrl(uri);
+        req.headers.contentType = ContentType.json;
+        await AssinaturaHttpHelper.assinarRequisicao(
+          req,
+          cpf: usuarioParaEnvio.cpf,
+          corpo: bodyStr,
+        );
+        req.write(bodyStr);
+        final resp = await req.close();
+        final sucesso = resp.statusCode == HttpStatus.ok;
+        await resp.drain<void>();
+        debugPrint(
+          '[SincronizadorUsuariosRede] Envio de usuário ${usuario.cpf} (${usuario.nome}) para o servidor balcão: ${sucesso ? 'SUCESSO' : 'FALHA (status ${resp.statusCode})'}',
+        );
+        return sucesso;
+      } finally {
+        client.close(force: true);
+      }
     } catch (e) {
       debugPrint(
         '[SincronizadorUsuariosRede] Erro ao enviar usuário ao servidor: $e',
@@ -115,45 +127,54 @@ class SincronizadorUsuariosRede {
     try {
       final client =
           HttpClient()..connectionTimeout = const Duration(seconds: 4);
-      final uri = ResolvedorUrlRede.montarUriHttp(
-        hostOuIp: ipServidor,
-        porta: portaServidor,
-        caminho: '/api/usuario',
-        parametros: {'cpf': cpfLimpo},
-      );
-      final req = await client.getUrl(uri);
-      final resp = await req.close();
+      try {
+        final uri = ResolvedorUrlRede.montarUriHttp(
+          hostOuIp: ipServidor,
+          porta: portaServidor,
+          caminho: '/api/usuario',
+          parametros: {'cpf': cpfLimpo},
+        );
+        final req = await client.getUrl(uri);
+        final cpfAssinante =
+            authProvider?.contaAtual?.cpf ?? authProvider?.cpf ?? pdvProvider?.cpfAtual;
+        await AssinaturaHttpHelper.assinarRequisicao(req, cpf: cpfAssinante);
+        final resp = await req.close();
 
-      if (resp.statusCode == HttpStatus.ok) {
-        final body = await utf8.decodeStream(resp);
-        final dados = jsonDecode(body) as Map<String, dynamic>;
-        if ((dados['sucesso'] == true || dados['encontrado'] == true) &&
-            dados['usuario'] != null) {
-          final usuarioRemoto =
-              UsuarioNous.fromJson(dados['usuario'] as Map<String, dynamic>);
+        if (resp.statusCode == HttpStatus.ok) {
+          final body = await utf8.decodeStream(resp);
+          final dados = jsonDecode(body) as Map<String, dynamic>;
+          if ((dados['sucesso'] == true || dados['encontrado'] == true) &&
+              dados['usuario'] != null) {
+            final usuarioRemoto =
+                UsuarioNous.fromJson(dados['usuario'] as Map<String, dynamic>);
 
-          final local = await ContasNousService.buscarPorCpf(cpfLimpo);
-          var contaFinal = local != null
-              ? mesclarUsuarios(local, usuarioRemoto)
-              : usuarioRemoto;
+            final local = await ContasNousService.buscarPorCpf(cpfLimpo);
+            var contaFinal = local != null
+                ? mesclarUsuarios(local, usuarioRemoto)
+                : usuarioRemoto;
 
-          contaFinal = await _fotosHelper.baixarFotosRemotasSeNecessario(
-            ipServidor: ipServidor,
-            portaServidor: portaServidor,
-            usuarioRemoto: usuarioRemoto,
-            contaFinal: contaFinal,
-            contaLocal: local,
-            cpfParaRegistro: contaFinal.cpf,
-          );
+            contaFinal = await _fotosHelper.baixarFotosRemotasSeNecessario(
+              ipServidor: ipServidor,
+              portaServidor: portaServidor,
+              usuarioRemoto: usuarioRemoto,
+              contaFinal: contaFinal,
+              contaLocal: local,
+              cpfParaRegistro: contaFinal.cpf,
+            );
 
-          await SincronizadorUsuariosMesclagemHelper
-              .persistirENotificarContaMesclada(
-            conta: contaFinal,
-            authProvider: authProvider,
-            pdvProvider: pdvProvider,
-          );
-          return contaFinal;
+            await SincronizadorUsuariosMesclagemHelper
+                .persistirENotificarContaMesclada(
+              conta: contaFinal,
+              authProvider: authProvider,
+              pdvProvider: pdvProvider,
+            );
+            return contaFinal;
+          }
+        } else {
+          await resp.drain<void>();
         }
+      } finally {
+        client.close(force: true);
       }
     } catch (e) {
       debugPrint(
@@ -178,48 +199,55 @@ class SincronizadorUsuariosRede {
     try {
       final client =
           HttpClient()..connectionTimeout = const Duration(seconds: 4);
-      final uri = ResolvedorUrlRede.montarUriHttp(
-        hostOuIp: ipServidor,
-        porta: portaServidor,
-        caminho: '/api/usuario',
-        parametros: {'cpf': cpf},
-      );
-      final req = await client.getUrl(uri);
-      final resp = await req.close();
+      try {
+        final uri = ResolvedorUrlRede.montarUriHttp(
+          hostOuIp: ipServidor,
+          porta: portaServidor,
+          caminho: '/api/usuario',
+          parametros: {'cpf': cpf},
+        );
+        final req = await client.getUrl(uri);
+        await AssinaturaHttpHelper.assinarRequisicao(req, cpf: cpf);
+        final resp = await req.close();
 
-      if (resp.statusCode == HttpStatus.ok) {
-        final body = await utf8.decodeStream(resp);
-        final dados = jsonDecode(body) as Map<String, dynamic>;
-        if ((dados['sucesso'] == true || dados['encontrado'] == true) &&
-            dados['usuario'] != null) {
-          final usuarioRemoto =
-              UsuarioNous.fromJson(dados['usuario'] as Map<String, dynamic>);
-          final contaLocal = await ContasNousService.buscarPorCpf(cpf);
+        if (resp.statusCode == HttpStatus.ok) {
+          final body = await utf8.decodeStream(resp);
+          final dados = jsonDecode(body) as Map<String, dynamic>;
+          if ((dados['sucesso'] == true || dados['encontrado'] == true) &&
+              dados['usuario'] != null) {
+            final usuarioRemoto =
+                UsuarioNous.fromJson(dados['usuario'] as Map<String, dynamic>);
+            final contaLocal = await ContasNousService.buscarPorCpf(cpf);
 
-          var contaFinal = contaLocal != null
-              ? mesclarUsuarios(contaLocal, usuarioRemoto)
-              : usuarioRemoto;
+            var contaFinal = contaLocal != null
+                ? mesclarUsuarios(contaLocal, usuarioRemoto)
+                : usuarioRemoto;
 
-          contaFinal = await _fotosHelper.baixarFotosRemotasSeNecessario(
-            ipServidor: ipServidor,
-            portaServidor: portaServidor,
-            usuarioRemoto: usuarioRemoto,
-            contaFinal: contaFinal,
-            contaLocal: contaLocal,
-            cpfParaRegistro: cpf,
-          );
+            contaFinal = await _fotosHelper.baixarFotosRemotasSeNecessario(
+              ipServidor: ipServidor,
+              portaServidor: portaServidor,
+              usuarioRemoto: usuarioRemoto,
+              contaFinal: contaFinal,
+              contaLocal: contaLocal,
+              cpfParaRegistro: cpf,
+            );
 
-          await SincronizadorUsuariosMesclagemHelper
-              .persistirENotificarContaMesclada(
-            conta: contaFinal,
-            authProvider: auth,
-            pdvProvider: pdvProvider,
-            forcarRecarregarConta: true,
-          );
-          debugPrint(
-            '[SincronizadorUsuariosRede] Identidade sincronizada do balcão com sucesso: CPF $cpf (${contaFinal.nome})',
-          );
+            await SincronizadorUsuariosMesclagemHelper
+                .persistirENotificarContaMesclada(
+              conta: contaFinal,
+              authProvider: auth,
+              pdvProvider: pdvProvider,
+              forcarRecarregarConta: true,
+            );
+            debugPrint(
+              '[SincronizadorUsuariosRede] Identidade sincronizada do balcão com sucesso: CPF $cpf (${contaFinal.nome})',
+            );
+          }
+        } else {
+          await resp.drain<void>();
         }
+      } finally {
+        client.close(force: true);
       }
     } catch (e) {
       debugPrint(
@@ -249,6 +277,12 @@ class SincronizadorUsuariosRede {
           caminho: '/api/usuarios',
         );
         final reqUsuarios = await clientUsuarios.getUrl(uriUsuarios);
+        final cpfAssinante =
+            authProvider?.contaAtual?.cpf ?? authProvider?.cpf ?? pdvProvider?.cpfAtual;
+        await AssinaturaHttpHelper.assinarRequisicao(
+          reqUsuarios,
+          cpf: cpfAssinante,
+        );
         final respUsuarios = await reqUsuarios.close();
         if (respUsuarios.statusCode == HttpStatus.ok) {
           final bodyUsuarios = await utf8.decodeStream(respUsuarios);
@@ -259,6 +293,7 @@ class SincronizadorUsuariosRede {
               .sincronizarExcluidosComServidor(
             uriUsuarios: uriUsuarios,
             dadosUsuarios: dadosUsuarios,
+            authProvider: authProvider,
           );
 
           await ContasNousService.varrerECorrigirBanco();
@@ -420,8 +455,13 @@ class SincronizadorUsuariosRede {
         'lojasExcluidas':
             lojasExcluidasLocais.map((e) => e.toJson()).toList(),
       };
-
-      req.write(jsonEncode(payload));
+      final payloadStr = jsonEncode(payload);
+      await AssinaturaHttpHelper.assinarRequisicao(
+        req,
+        cpf: cpf,
+        corpo: payloadStr,
+      );
+      req.write(payloadStr);
       final resp = await req.close().timeout(const Duration(seconds: 20));
 
       if (resp.statusCode == HttpStatus.ok) {

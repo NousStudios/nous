@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:nous/src/core/services/assinatura_http_helper.dart';
 import 'package:nous/src/core/utils/json_isolate_utils.dart';
 import 'package:nous/src/features/auth/models/usuario_nous.dart';
 import 'package:nous/src/features/auth/services/contas_excluidas_service.dart';
@@ -83,6 +84,22 @@ class RoteadorUsuarios {
         return true;
       }
 
+      final viaTunel = AssinaturaHttpHelper.veioViaTunel(request);
+      final ehLocal = AssinaturaHttpHelper.ehLoopbackDireto(request);
+      final authHttp = await AssinaturaHttpHelper.verificarRequisicao(
+        request,
+        exigirAssinatura: viaTunel,
+        exigirChavePublica: viaTunel,
+      );
+      if (!authHttp.autorizado) {
+        ServidorRedeLocal.responderJson(
+          request,
+          {'sucesso': false, 'mensagem': authHttp.motivo},
+          statusCode: authHttp.statusErro,
+        );
+        return true;
+      }
+
       if (conta.foto.isNotEmpty) {
         final resolvida = ImagemService.resolverCaminhoExistente(conta.foto);
         if (resolvida != null && resolvida != conta.foto) {
@@ -91,9 +108,13 @@ class RoteadorUsuarios {
         }
       }
 
+      final cpfAlvoLimpo = conta.cpf.replaceAll(RegExp(r'\D'), '');
+      final podeVerPrivado = ehLocal ||
+          (authHttp.autenticadoComChave && authHttp.cpfRemetente == cpfAlvoLimpo);
+
       ServidorRedeLocal.responderJson(request, {
         'sucesso': true,
-        'usuario': conta.toJson(),
+        'usuario': podeVerPrivado ? conta.toJson() : conta.toJsonPublico(),
       });
       return true;
     }
@@ -105,6 +126,29 @@ class RoteadorUsuarios {
         final body = await utf8.decodeStream(request);
         final dados = await decodificarJsonMapaSeguro(body);
         var usuario = UsuarioNous.fromJson(dados);
+        final contaExistente =
+            await ContasNousService.buscarPorCpf(usuario.cpf);
+        final viaTunel = AssinaturaHttpHelper.veioViaTunel(request);
+        final ehLocal = AssinaturaHttpHelper.ehLoopbackDireto(request);
+        final exigeSig = viaTunel ||
+            (!ehLocal &&
+                contaExistente != null &&
+                contaExistente.chavePublica.trim().isNotEmpty);
+        final authHttp = await AssinaturaHttpHelper.verificarRequisicao(
+          request,
+          corpo: body,
+          exigirAssinatura: exigeSig,
+          exigirChavePublica: viaTunel,
+          cpfEsperado: usuario.cpf,
+        );
+        if (!authHttp.autorizado) {
+          ServidorRedeLocal.responderJson(
+            request,
+            {'sucesso': false, 'erro': authHttp.motivo},
+            statusCode: authHttp.statusErro,
+          );
+          return true;
+        }
 
         if (usuario.foto.isNotEmpty) {
           final fotoResolvida =
@@ -121,8 +165,6 @@ class RoteadorUsuarios {
           }
         }
 
-        final contaExistente =
-            await ContasNousService.buscarPorCpf(usuario.cpf);
         if (contaExistente != null) {
           final fotoLocalValida = contaExistente.foto.isNotEmpty &&
               ImagemService.existe(contaExistente.foto);
@@ -179,6 +221,21 @@ class RoteadorUsuarios {
 
     // 3. Sincronização em massa de contas de usuários (GET)
     if (path == '/api/usuarios' && request.method == 'GET') {
+      final viaTunel = AssinaturaHttpHelper.veioViaTunel(request);
+      final ehLocal = AssinaturaHttpHelper.ehLoopbackDireto(request);
+      final authHttp = await AssinaturaHttpHelper.verificarRequisicao(
+        request,
+        exigirAssinatura: viaTunel,
+        exigirChavePublica: viaTunel,
+      );
+      if (!authHttp.autorizado) {
+        ServidorRedeLocal.responderJson(
+          request,
+          {'sucesso': false, 'erro': authHttp.motivo},
+          statusCode: authHttp.statusErro,
+        );
+        return true;
+      }
       await ContasNousService.varrerECorrigirBanco();
       final excluidos = await ContasExcluidasService.carregarTodas();
       final contas = await ContasNousService.carregarTodas();
@@ -187,10 +244,19 @@ class RoteadorUsuarios {
         return cpfLimpo.length == 11 && c.nome.toLowerCase() != 'blackview';
       }).toList();
 
+      // Nunca expõe dados civis privados de outras contas em /api/usuarios.
       ServidorRedeLocal.responderJson(request, {
         'sucesso': true,
-        'usuarios': contasValidas.map((c) => c.toJson()).toList(),
-        'excluidos': excluidos.map((e) => e.toJson()).toList(),
+        'usuarios': contasValidas.map((c) {
+          final cpfLimpo = c.cpf.replaceAll(RegExp(r'\D'), '');
+          final ehPropria = ehLocal ||
+              (authHttp.autenticadoComChave &&
+                  authHttp.cpfRemetente == cpfLimpo);
+          return ehPropria ? c.toJson() : c.toJsonPublico();
+        }).toList(),
+        'excluidos': ehLocal || authHttp.autenticadoComChave
+            ? excluidos.map((e) => e.toJson()).toList()
+            : const [],
       });
       return true;
     }
@@ -199,6 +265,21 @@ class RoteadorUsuarios {
     if (path == '/api/usuarios' && request.method == 'POST') {
       try {
         final body = await utf8.decodeStream(request);
+        final viaTunel = AssinaturaHttpHelper.veioViaTunel(request);
+        final authHttp = await AssinaturaHttpHelper.verificarRequisicao(
+          request,
+          corpo: body,
+          exigirAssinatura: viaTunel,
+          exigirChavePublica: viaTunel,
+        );
+        if (!authHttp.autorizado) {
+          ServidorRedeLocal.responderJson(
+            request,
+            {'sucesso': false, 'erro': authHttp.motivo},
+            statusCode: authHttp.statusErro,
+          );
+          return true;
+        }
         final dados = await decodificarJsonMapaSeguro(body);
         final excluidosRecebidos = (dados['excluidos'] as List<dynamic>?) ?? [];
         var houveExclusao = false;
@@ -260,7 +341,30 @@ class RoteadorUsuarios {
         final dados = await decodificarJsonMapaSeguro(body);
         final cpf =
             (dados['cpf'] as String? ?? '').replaceAll(RegExp(r'\D'), '');
-
+        final viaTunel = AssinaturaHttpHelper.veioViaTunel(request);
+        final ehLocal = AssinaturaHttpHelper.ehLoopbackDireto(request);
+        final contaAlvo =
+            cpf.length == 11 ? await ContasNousService.buscarPorCpf(cpf) : null;
+        final exigeSig = viaTunel ||
+            (!ehLocal &&
+                cpf.length == 11 &&
+                contaAlvo != null &&
+                contaAlvo.chavePublica.trim().isNotEmpty);
+        final authHttp = await AssinaturaHttpHelper.verificarRequisicao(
+          request,
+          corpo: body,
+          exigirAssinatura: exigeSig,
+          exigirChavePublica: viaTunel,
+          cpfEsperado: cpf,
+        );
+        if (!authHttp.autorizado) {
+          ServidorRedeLocal.responderJson(
+            request,
+            {'sucesso': false, 'erro': authHttp.motivo},
+            statusCode: authHttp.statusErro,
+          );
+          return true;
+        }
         if (cpf.isNotEmpty) {
           final lojasExcluidasRecebidas =
               dados['lojasExcluidas'] as List<dynamic>? ?? [];
@@ -470,42 +574,83 @@ class RoteadorUsuarios {
 
     if (path == '/api/timeline/sincronizar' && request.method == 'POST') {
       try {
+        final viaTunel = AssinaturaHttpHelper.veioViaTunel(request);
+        final ehLocal = AssinaturaHttpHelper.ehLoopbackDireto(request);
         final corpo = await utf8.decoder.bind(request).join();
+        final authHttp = await AssinaturaHttpHelper.verificarRequisicao(
+          request,
+          corpo: corpo,
+          exigirAssinatura: viaTunel,
+          exigirChavePublica: viaTunel,
+        );
+        if (!authHttp.autorizado) {
+          ServidorRedeLocal.responderJson(
+            request,
+            {'sucesso': false, 'erro': authHttp.motivo},
+            statusCode: authHttp.statusErro,
+          );
+          return true;
+        }
         DateTime? desde;
         int offset = 0;
+        String cpfSolicitante = authHttp.autenticadoComChave
+            ? authHttp.cpfRemetente
+            : (ehLocal ? authHttp.cpfRemetente : '');
         if (corpo.trim().isNotEmpty) {
           final snapshotCliente = await decodificarJsonMapaSeguro(corpo);
+          if (cpfSolicitante.isEmpty && ehLocal) {
+            cpfSolicitante =
+                (snapshotCliente['remetenteCpf']?.toString() ?? '')
+                    .replaceAll(RegExp(r'\D'), '');
+          }
           final rawDesde = snapshotCliente['desde'] as String?;
           if (rawDesde != null && rawDesde.isNotEmpty) {
             desde = DateTime.tryParse(rawDesde);
           }
           offset = (snapshotCliente['offset'] as num?)?.toInt() ?? 0;
           await TimelineService.mesclarSnapshotSocial(snapshotCliente);
-          final temNovidades =
-              (snapshotCliente['publicacoes'] as List?)?.isNotEmpty == true ||
-                  (snapshotCliente['stories'] as List?)?.isNotEmpty == true ||
-                  (snapshotCliente['reacoes'] as List?)?.isNotEmpty == true ||
-                  (snapshotCliente['comentarios'] as List?)?.isNotEmpty ==
-                      true ||
-                  (snapshotCliente['idsPublicacoesExcluidas'] as List?)
-                          ?.isNotEmpty ==
-                      true ||
-                  (snapshotCliente['idsStoriesExcluidos'] as List?)
-                          ?.isNotEmpty ==
-                      true ||
-                  (snapshotCliente['idsComentariosExcluidos'] as List?)
-                          ?.isNotEmpty ==
-                      true;
-          if (temNovidades) {
+          final pubsPublicas = (snapshotCliente['publicacoes'] as List? ?? const [])
+              .whereType<Map>()
+              .where((p) => p['somenteSeguidores'] != true)
+              .toList();
+          final snapBroadcast = <String, dynamic>{
+            if (pubsPublicas.isNotEmpty) 'publicacoes': pubsPublicas,
+            if ((snapshotCliente['stories'] as List?)?.isNotEmpty == true)
+              'stories': snapshotCliente['stories'],
+            if ((snapshotCliente['reacoes'] as List?)?.isNotEmpty == true)
+              'reacoes': snapshotCliente['reacoes'],
+            if ((snapshotCliente['comentarios'] as List?)?.isNotEmpty == true)
+              'comentarios': snapshotCliente['comentarios'],
+            if ((snapshotCliente['idsPublicacoesExcluidas'] as List?)
+                    ?.isNotEmpty ==
+                true)
+              'idsPublicacoesExcluidas':
+                  snapshotCliente['idsPublicacoesExcluidas'],
+            if ((snapshotCliente['idsStoriesExcluidos'] as List?)?.isNotEmpty ==
+                true)
+              'idsStoriesExcluidos': snapshotCliente['idsStoriesExcluidos'],
+            if ((snapshotCliente['idsComentariosExcluidos'] as List?)
+                    ?.isNotEmpty ==
+                true)
+              'idsComentariosExcluidos':
+                  snapshotCliente['idsComentariosExcluidos'],
+          };
+          if (snapBroadcast.isNotEmpty) {
             servidor.notificarTodos({
               'tipo': 'timeline_snapshot_atualizado',
-              'snapshot': snapshotCliente,
+              'snapshot': snapBroadcast,
             });
           }
         }
+        final contaSolicitante = cpfSolicitante.length == 11
+            ? await ContasNousService.buscarPorCpf(cpfSolicitante)
+            : null;
         final snapshotServidor = await TimelineService.exportarSnapshotSocial(
           desde: desde,
           offset: offset,
+          cpfDestinatario: cpfSolicitante,
+          seguindoCpfs: contaSolicitante?.seguindo ?? const [],
+          filtrarPrivacidadeParaDestinatario: true,
         );
         ServidorRedeLocal.responderJson(request, {
           'sucesso': true,

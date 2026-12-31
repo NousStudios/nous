@@ -23,6 +23,8 @@ class TimelinePublicacaoFeedHelper {
     required TipoFeedSocial tipo,
     int limit = 60,
     int offset = 0,
+    String? visualizadorCpf,
+    Iterable<String> seguindoCpfs = const [],
   }) async {
     var lista = await TimelineRepositorioSqlite.listarPublicacoesDoUsuario(
       cpf: cpf,
@@ -33,6 +35,11 @@ class TimelinePublicacaoFeedHelper {
     lista = lista
         .where((p) => TimelinePublicacaoMidiaHelper.publicacaoPertenceAoFeed(p, tipo))
         .toList();
+    if (visualizadorCpf != null) {
+      lista = lista
+          .where((p) => p.visivelPara(visualizadorCpf, seguindoCpfs: seguindoCpfs))
+          .toList();
+    }
     if (tipo == TipoFeedSocial.republicacoes && lista.isNotEmpty) {
       final originaisIds = lista
           .map((p) => p.publicacaoOriginalId)

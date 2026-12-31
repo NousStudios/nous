@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:nous/src/core/services/assinatura_http_helper.dart';
 import 'package:nous/src/core/services/assinatura_rede_service.dart';
 import 'package:nous/src/core/services/atualizacao_service.dart';
 import 'package:nous/src/core/services/changelog_service.dart';
@@ -139,17 +140,33 @@ class ManipuladorMidiaServidor {
       }
     }
 
-    // Fallback 3: Buscar por CPF de cliente/conta
+    // Fallback 3: Buscar por CPF de cliente/conta (privacidade fail-closed)
     if (caminhoResolvido == null && cpf != null && cpf.trim().isNotEmpty) {
       final cpfLimpo = cpf.replaceAll(RegExp(r'\D'), '');
+      final ehLocal = AssinaturaHttpHelper.ehLoopbackDireto(request);
+      final viaTunel = AssinaturaHttpHelper.veioViaTunel(request);
+      final authHttp = await AssinaturaHttpHelper.verificarRequisicao(
+        request,
+        exigirAssinatura: false,
+        exigirChavePublica: viaTunel,
+      );
+      final autorizadoPrivado = ehLocal ||
+          (authHttp.autorizado &&
+              authHttp.autenticadoComChave &&
+              authHttp.cpfRemetente == cpfLimpo);
       try {
         final conta = await ContasNousService.buscarPorCpf(cpfLimpo);
-        if (conta != null && conta.fotoExibicao.isNotEmpty) {
-          caminhoResolvido =
-              ImagemService.resolverCaminhoExistente(conta.fotoExibicao);
+        if (conta != null) {
+          final fotoAlvo =
+              autorizadoPrivado ? conta.fotoExibicao : conta.fotoPublica;
+          if (fotoAlvo.isNotEmpty) {
+            caminhoResolvido = ImagemService.resolverCaminhoExistente(fotoAlvo);
+          }
         }
       } catch (_) {}
-      if (caminhoResolvido == null && pdvProvider != null) {
+      if (caminhoResolvido == null &&
+          autorizadoPrivado &&
+          pdvProvider != null) {
         final fotoCli = pdvProvider.buscarFotoClientePorCpf(cpfLimpo);
         if (fotoCli != null && fotoCli.isNotEmpty) {
           caminhoResolvido = ImagemService.resolverCaminhoExistente(fotoCli);
@@ -233,6 +250,17 @@ class ManipuladorMidiaServidor {
 
   static Future<void> _atenderUploadImagem(HttpRequest request) async {
     try {
+      final viaTunel = AssinaturaHttpHelper.veioViaTunel(request);
+      final authHttp = await AssinaturaHttpHelper.verificarRequisicao(
+        request,
+        exigirAssinatura: viaTunel,
+        exigirChavePublica: viaTunel,
+      );
+      if (!authHttp.autorizado) {
+        request.response.statusCode = authHttp.statusErro;
+        await request.response.close();
+        return;
+      }
       final nomeBruto = request.uri.queryParameters['nome'];
       final nomeOriginal = SegurancaServidorRelay.sanitizarNomeArquivo(nomeBruto);
       final bytes = await SegurancaServidorRelay.lerBytesComLimite(
@@ -310,6 +338,17 @@ class ManipuladorMidiaServidor {
 
   static Future<void> _atenderUploadAnexo(HttpRequest request) async {
     try {
+      final viaTunel = AssinaturaHttpHelper.veioViaTunel(request);
+      final authHttp = await AssinaturaHttpHelper.verificarRequisicao(
+        request,
+        exigirAssinatura: viaTunel,
+        exigirChavePublica: viaTunel,
+      );
+      if (!authHttp.autorizado) {
+        request.response.statusCode = authHttp.statusErro;
+        await request.response.close();
+        return;
+      }
       final nomeBruto = request.uri.queryParameters['nome'];
       final pastaBruta = request.uri.queryParameters['pasta'] ?? 'musicas';
       final nomeOriginal = SegurancaServidorRelay.sanitizarNomeArquivo(nomeBruto);

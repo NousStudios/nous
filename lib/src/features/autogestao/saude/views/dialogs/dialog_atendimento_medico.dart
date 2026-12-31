@@ -4,6 +4,7 @@ import 'package:nous/src/core/widgets/dialog_padrao_nous.dart';
 import 'package:nous/src/core/widgets/themed_text_field.dart';
 import 'package:nous/src/features/autogestao/saude/models/consulta_saude.dart';
 import 'package:nous/src/features/autogestao/saude/services/saude_service.dart';
+import 'package:nous/src/features/autogestao/services/sigilo_e2ee_service.dart';
 
 /// Modal de atendimento clínico para o Médico registrar anamnese, diagnóstico,
 /// prescrição/receita e encaminhamento sob sigilo estrito e concluir a consulta.
@@ -40,14 +41,25 @@ class _DialogAtendimentoMedicoState extends State<DialogAtendimentoMedico> {
   final _encaminhamentoCtrl = TextEditingController();
   bool _salvando = false;
 
+  String? _erro;
+  bool _temCampoProtegido = false;
+
+  String _valorEditavel(String raw) {
+    if (SigiloE2eeService.ehValorProtegidoNaoDecifrado(raw)) {
+      _temCampoProtegido = true;
+      return '';
+    }
+    return raw;
+  }
+
   @override
   void initState() {
     super.initState();
     final d = widget.consulta.dadosClinicos;
-    _anamneseCtrl.text = d.anamnese;
-    _diagnosticoCtrl.text = d.diagnostico;
-    _receitaCtrl.text = d.prescricaoReceita;
-    _encaminhamentoCtrl.text = d.encaminhamento;
+    _anamneseCtrl.text = _valorEditavel(d.anamnese);
+    _diagnosticoCtrl.text = _valorEditavel(d.diagnostico);
+    _receitaCtrl.text = _valorEditavel(d.prescricaoReceita);
+    _encaminhamentoCtrl.text = _valorEditavel(d.encaminhamento);
   }
 
   @override
@@ -60,15 +72,34 @@ class _DialogAtendimentoMedicoState extends State<DialogAtendimentoMedico> {
   }
 
   Future<void> _concluir() async {
-    setState(() => _salvando = true);
-    final res = await SaudeService.concluirAtendimentoComProntuario(
-      consultaId: widget.consulta.id,
-      anamnese: _anamneseCtrl.text.trim(),
-      diagnostico: _diagnosticoCtrl.text.trim(),
-      prescricaoReceita: _receitaCtrl.text.trim(),
-      encaminhamento: _encaminhamentoCtrl.text.trim(),
-    );
-    if (mounted) Navigator.of(context).pop(res);
+    if (_temCampoProtegido) {
+      setState(() {
+        _erro =
+            'Chave de sigilo indisponível para abrir o prontuário existente. Sincronize o dispositivo antes de editar para evitar sobrescrever dados.';
+      });
+      return;
+    }
+    setState(() {
+      _salvando = true;
+      _erro = null;
+    });
+    try {
+      final res = await SaudeService.concluirAtendimentoComProntuario(
+        consultaId: widget.consulta.id,
+        anamnese: _anamneseCtrl.text.trim(),
+        diagnostico: _diagnosticoCtrl.text.trim(),
+        prescricaoReceita: _receitaCtrl.text.trim(),
+        encaminhamento: _encaminhamentoCtrl.text.trim(),
+      );
+      if (mounted) Navigator.of(context).pop(res);
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _salvando = false;
+          _erro = e.toString();
+        });
+      }
+    }
   }
 
   @override
@@ -128,6 +159,13 @@ class _DialogAtendimentoMedicoState extends State<DialogAtendimentoMedico> {
             label: 'Encaminhamento ou exames solicitados (opcional)',
             linhas: 2,
           ),
+          if (_erro != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              _erro!,
+              style: theme.getTextStyle(fontSize: 12, color: theme.dangerColor),
+            ),
+          ],
           const SizedBox(height: 10),
           Text(
             'Ao concluir, sua Timeline de Cargos registrará o atendimento realizado sem expor nenhum dado clínico ou nome do paciente.',

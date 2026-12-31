@@ -177,7 +177,7 @@ class _AbaGestaoNousWidgetState extends State<AbaGestaoNousWidget> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: TextoRolante(
-                        texto: 'Perfil Coletivo & Autogestão Soberana',
+                        texto: 'Perfil Coletivo e Autogestão Soberana',
                         style: theme.getTextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.bold,

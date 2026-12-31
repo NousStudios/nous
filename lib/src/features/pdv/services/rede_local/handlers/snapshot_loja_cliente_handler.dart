@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/widgets.dart';
+import 'package:nous/src/core/services/assinatura_http_helper.dart';
 import 'package:nous/src/core/services/log_diagnostico_service.dart';
 import 'package:nous/src/core/utils/json_isolate_utils.dart';
 import 'package:nous/src/features/notificacoes/providers/notificacoes_provider.dart';
@@ -75,6 +76,12 @@ class SnapshotLojaClienteHandler {
       );
 
       final request = await client.getUrl(uriLoja).timeout(timeout);
+      if (cpfLogado.isNotEmpty) {
+        await AssinaturaHttpHelper.assinarRequisicao(
+          request,
+          cpf: cpfLogado,
+        );
+      }
       final response = await request.close().timeout(timeout);
 
       if (response.statusCode == HttpStatus.forbidden) {

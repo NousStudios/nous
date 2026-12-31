@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:nous/src/core/services/assinatura_http_helper.dart';
 import 'package:nous/src/core/services/preferencias_soberanas_service.dart';
 import 'package:nous/src/core/services/relogio_rede_service.dart';
 import 'package:nous/src/features/auth/services/contas_nous_service.dart';
@@ -58,6 +59,9 @@ class SincronizadorChatBalcao {
           .toIso8601String();
       bool mensagensSincronizadasOk = false;
 
+      final cpfAssinante = (cpfUsuario != null && cpfUsuario.isNotEmpty)
+          ? ChatService.normalizarCpf(cpfUsuario)
+          : await ChatService.obterCpfLogadoLocal();
       // 1. Baixar conversas e grupos registrados no balcão
       try {
         final uriConversas = ResolvedorUrlRede.montarUriHttp(
@@ -67,6 +71,7 @@ class SincronizadorChatBalcao {
           queryParameters: queryParams,
         );
         final reqConv = await client.getUrl(uriConversas);
+        await AssinaturaHttpHelper.assinarRequisicao(reqConv, cpf: cpfAssinante);
         final respConv = await reqConv.close();
         if (respConv.statusCode == HttpStatus.ok) {
           final bodyConv = await utf8.decodeStream(respConv);
@@ -131,6 +136,7 @@ class SincronizadorChatBalcao {
         queryParameters: queryParams,
       );
       final req = await client.getUrl(uri);
+      await AssinaturaHttpHelper.assinarRequisicao(req, cpf: cpfAssinante);
       final resp = await req.close();
 
       if (resp.statusCode == HttpStatus.ok) {
@@ -242,13 +248,17 @@ class SincronizadorChatBalcao {
           );
           final reqSync = await client.postUrl(uriSync);
           reqSync.headers.contentType = ContentType.json;
-          reqSync.write(
-            jsonEncode({
-              'conversas': conversasLocais,
-              'mensagens': mensagensLocais,
-              'excluidas': excluidasLocais,
-            }),
+          final bodySync = jsonEncode({
+            'conversas': conversasLocais,
+            'mensagens': mensagensLocais,
+            'excluidas': excluidasLocais,
+          });
+          await AssinaturaHttpHelper.assinarRequisicao(
+            reqSync,
+            cpf: cpfAssinante,
+            corpo: bodySync,
           );
+          reqSync.write(bodySync);
           await reqSync.close();
         }
       } catch (_) {}
@@ -261,8 +271,6 @@ class SincronizadorChatBalcao {
           );
         } catch (_) {}
       }
-
-      ChatService.notificarAlteracao();
     } catch (e) {
       debugPrint(
         '[SincronizadorChatBalcao] Erro ao sincronizar mensagens com balcão: $e',

@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:nous/src/core/services/assinatura_http_helper.dart';
 import 'package:nous/src/features/auth/services/contas_nous_service.dart';
 import 'package:nous/src/features/chat/services/chat_service.dart';
 import 'package:nous/src/features/notificacoes/providers/notificacoes_provider.dart';
@@ -27,14 +28,27 @@ class RoteadorLojaSnapshotHttpHelper {
     final apelidoParam = request.uri.queryParameters['apelido'];
     final dispositivoParam = request.uri.queryParameters['dispositivo'];
 
-    final ehLoopback = request.connectionInfo?.remoteAddress.isLoopback ?? false;
-    final veioViaTunel = ehLoopback &&
-        ((request.headers.value('cf-connecting-ip')?.trim().isNotEmpty ?? false) ||
-            (request.headers.value('x-forwarded-for')?.trim().isNotEmpty ?? false) ||
-            request.headers.value('cf-ray') != null);
-    final ehLocal = ehLoopback && !veioViaTunel;
+    final ehLocal = AssinaturaHttpHelper.ehLoopbackDireto(request);
+    final viaTunel = AssinaturaHttpHelper.veioViaTunel(request);
+    final authHttp = await AssinaturaHttpHelper.verificarRequisicao(
+      request,
+      exigirAssinatura: false,
+      exigirChavePublica: viaTunel,
+    );
+    if (!authHttp.autorizado) {
+      ServidorRedeLocal.responderJson(
+        request,
+        {'sucesso': false, 'erro': authHttp.motivo},
+        statusCode: authHttp.statusErro,
+      );
+      return true;
+    }
+
     final cpfParamLimpo =
         (cpfParam != null) ? ChatService.normalizarCpf(cpfParam) : '';
+    final cpfAutenticado = authHttp.autenticadoComChave &&
+        authHttp.cpfRemetente.length == 11 &&
+        authHttp.cpfRemetente == cpfParamLimpo;
     final ehDono = servidor.lojaAtiva != null &&
         cpfParamLimpo.isNotEmpty &&
         ChatService.normalizarCpf(servidor.lojaAtiva!.cpfDonoOriginal) ==
@@ -58,13 +72,17 @@ class RoteadorLojaSnapshotHttpHelper {
         : '${ipRemoto}_${dispositivoParam?.trim() ?? ''}';
 
     final ehUsuarioNous = cpfParamLimpo.length == 11;
-    final decisao = (ehLocal || ehMesmaConta || ehDono || jaEhMembro)
+    // Fail-closed: snapshot privado exige loopback local OU assinatura Ed25519 válida
+    // do próprio CPF membro/dono (evita acesso via ?cpf= forjado).
+    final podeVerPrivado = ehLocal ||
+        (cpfAutenticado && (ehMesmaConta || ehDono || jaEhMembro));
+    final decisao = podeVerPrivado
         ? ResultadoAutorizacaoConexao.autorizadoMembro
         : ResultadoAutorizacaoConexao.autorizadoCliente;
     servidor.decisoesTerminais[chaveTerminal] = decisao;
     servidor.terminaisAutorizados.add(chaveTerminal);
     debugPrint(
-      '[ServidorRedeLocal] Terminal auto-autorizado instantaneamente (MesmaConta: $ehMesmaConta, Dono: $ehDono, Membro: $jaEhMembro, UsuarioNous: $ehUsuarioNous, Local: $ehLocal): $chaveTerminal',
+      '[ServidorRedeLocal] Terminal auto-autorizado (Autenticado: $cpfAutenticado, MesmaConta: $ehMesmaConta, Dono: $ehDono, Membro: $jaEhMembro, UsuarioNous: $ehUsuarioNous, Local: $ehLocal): $chaveTerminal',
     );
 
     final ehCliente = decisao == ResultadoAutorizacaoConexao.autorizadoCliente;
@@ -118,11 +136,14 @@ class RoteadorLojaSnapshotHttpHelper {
           'loja': null,
           'tipoHost': 'usuario',
           'hostNome': nomeHost,
-          if (lojaNous != null) 'lojaNousColetiva': lojaNous.toJson(),
+          if (lojaNous != null)
+            'lojaNousColetiva':
+                ehCliente ? lojaNous.toVisaoPublica().toJson() : lojaNous.toJson(),
           'mensagem':
               'Servidor ativo em Modo Usuário Nous (sem loja vinculada)',
-          'presencas':
-              servidor.obterTodasPresencas().map((p) => p.toJson()).toList(),
+          'presencas': ehCliente
+              ? <Map<String, dynamic>>[]
+              : servidor.obterTodasPresencas().map((p) => p.toJson()).toList(),
           'imagensAusentes': <String>[],
           'fotosUsuariosAusentes': <String>[],
         },

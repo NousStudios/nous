@@ -300,7 +300,7 @@ class _PedidoAceitoConteudo extends StatelessWidget {
                       Expanded(
                         child: OutlinedButton(
                           style: OutlinedButton.styleFrom(
-                            side: const BorderSide(color: Colors.redAccent),
+                            side: BorderSide(color: theme.dangerColor),
                             padding: const EdgeInsets.symmetric(vertical: 14),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(10),
@@ -311,7 +311,7 @@ class _PedidoAceitoConteudo extends StatelessWidget {
                             'Cancelar Pedido',
                             style: theme.getTextStyle(
                               fontSize: 14,
-                              color: Colors.redAccent,
+                              color: theme.dangerColor,
                             ),
                           ),
                         ),

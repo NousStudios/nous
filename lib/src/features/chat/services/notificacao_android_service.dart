@@ -62,6 +62,17 @@ class NotificacaoAndroidService {
   static final Map<String, List<Message>> _mensagensPorConversa = {};
   static final Set<String> _mensagensNotificadas = <String>{};
 
+  /// Limpa o histórico em memória e cancela notificações visíveis ao sair/trocar de conta.
+  static Future<void> limparEstadoSessao() async {
+    _mensagensPorConversa.clear();
+    _mensagensNotificadas.clear();
+    if (!kIsWeb && Platform.isAndroid) {
+      try {
+        await _notificationsPlugin.cancelAll();
+      } catch (_) {}
+    }
+  }
+
   /// Inicializa o plugin no Android
   static Future<void> inicializar() async {
     if (_inicializado) return;

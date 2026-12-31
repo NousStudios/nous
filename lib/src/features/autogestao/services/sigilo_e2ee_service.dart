@@ -3,35 +3,71 @@ import 'package:nous/src/core/utils/validadores_documentos_br.dart';
 import 'package:nous/src/features/auth/services/contas_nous_service.dart';
 import 'package:nous/src/features/autogestao/educacao/models/curso_autogerido.dart';
 import 'package:nous/src/features/autogestao/saude/models/consulta_saude.dart';
+import 'package:nous/src/features/pdv/services/rede_local/cliente_rede_local.dart';
+
+/// Exceção explícita lançada quando a criptografia ponta a ponta (fail-closed)
+/// não pode ser concluída para proteger prontuários médicos ou notas individuais.
+class SigiloE2eeException implements Exception {
+  final String mensagem;
+  const SigiloE2eeException(this.mensagem);
+
+  @override
+  String toString() => mensagem;
+}
 
 /// Serviço de criptografia ponta a ponta (E2EE X25519 + AES-GCM 256-bit)
-/// para prontuários médicos e pareceres individuais de notas.
-///
-/// Mantém retrocompatibilidade transparente quando uma das partes ainda não
-/// sincronizou `chaveTrocaPublica`.
+/// estritamente fail-closed para prontuários médicos e pareceres individuais de notas.
 class SigiloE2eeService {
   SigiloE2eeService._();
+
+  static const String textoChaveIndisponivel =
+      '[Dados protegidos — chave de sigilo indisponível neste dispositivo]';
+
+  /// Indica se um texto retornado pela camada de decifragem ainda está cifrado
+  /// ou substituído pelo marcador de chave indisponível.
+  static bool ehValorProtegidoNaoDecifrado(String texto) {
+    return CriptografiaService.ehTextoCifrado(texto) ||
+        texto == textoChaveIndisponivel ||
+        texto == '[Mensagem Cifrada Protegida]';
+  }
 
   static Future<String> _obterChaveTrocaOutro(String outroCpf) async {
     final limpo = ValidadoresDocumentosBr.normalizarCpf(outroCpf);
     if (limpo.length != 11) return '';
-    final conta = await ContasNousService.buscarPorCpf(limpo);
-    return conta?.chaveTrocaPublica.trim() ?? '';
+    var conta = await ContasNousService.buscarPorCpf(limpo);
+    var chave = conta?.chaveTrocaPublica.trim() ?? '';
+    if (chave.isEmpty && ClienteRedeLocal().conectado) {
+      try {
+        final remota = await ClienteRedeLocal().buscarUsuarioRemoto(limpo);
+        if (remota != null && remota.chaveTrocaPublica.trim().isNotEmpty) {
+          await ContasNousService.salvar(remota);
+          chave = remota.chaveTrocaPublica.trim();
+        }
+      } catch (_) {}
+    }
+    return chave;
   }
 
-  static Future<String> _cifrarCampo(
+  static Future<String> _cifrarCampoEstrito(
     String texto,
     String meuCpf,
     String chaveOutro,
+    String rotulo,
   ) async {
     if (texto.isEmpty || CriptografiaService.ehTextoCifrado(texto)) {
       return texto;
     }
-    return CriptografiaService.cifrarTextoPara(
+    final cifrado = await CriptografiaService.cifrarTextoParaEstrito(
       texto: texto,
       meuCpf: meuCpf,
       chavePublicaDestinatarioHex: chaveOutro,
     );
+    if (cifrado == null || cifrado.isEmpty) {
+      throw SigiloE2eeException(
+        'Não foi possível cifrar "$rotulo" com sigilo ponta a ponta.',
+      );
+    }
+    return cifrado;
   }
 
   static Future<String> _decifrarCampo(
@@ -40,14 +76,23 @@ class SigiloE2eeService {
     String chaveOutro,
   ) async {
     if (!CriptografiaService.ehTextoCifrado(texto)) return texto;
-    return CriptografiaService.decifrarTextoDe(
+    if (meuCpf.length != 11 || chaveOutro.isEmpty) {
+      return textoChaveIndisponivel;
+    }
+    final dec = await CriptografiaService.decifrarTextoDe(
       textoCifrado: texto,
       meuCpf: meuCpf,
       chavePublicaRemetenteHex: chaveOutro,
     );
+    if (CriptografiaService.ehTextoCifrado(dec) ||
+        dec == '[Mensagem Cifrada Protegida]') {
+      return textoChaveIndisponivel;
+    }
+    return dec;
   }
 
-  /// Cifra os campos clínicos de uma consulta entre médico e paciente.
+  /// Cifra (fail-closed) os campos clínicos de uma consulta entre médico e paciente.
+  /// Nunca devolve texto claro quando falta CPF válido ou chave pública da outra parte.
   static Future<DadosClinicosSigilosos> cifrarDadosClinicos(
     DadosClinicosSigilosos dados, {
     required String meuCpf,
@@ -55,25 +100,61 @@ class SigiloE2eeService {
   }) async {
     if (dados.estaVazio) return dados;
     final meuLimpo = ValidadoresDocumentosBr.normalizarCpf(meuCpf);
-    if (meuLimpo.length != 11) return dados;
+    if (meuLimpo.length != 11) {
+      throw const SigiloE2eeException(
+        'CPF inválido para proteger o prontuário com sigilo ponta a ponta.',
+      );
+    }
     final chaveOutro = await _obterChaveTrocaOutro(outroCpf);
-    if (chaveOutro.isEmpty) return dados;
+    if (chaveOutro.isEmpty) {
+      throw const SigiloE2eeException(
+        'A chave de sigilo do outro participante ainda não foi sincronizada neste dispositivo. Conecte-se à rede local ou peça para o usuário abrir o app.',
+      );
+    }
 
     await CriptografiaService.obterOuGerarChaveTroca(meuLimpo);
     return DadosClinicosSigilosos(
-      motivoQueixa: await _cifrarCampo(dados.motivoQueixa, meuLimpo, chaveOutro),
-      anamnese: await _cifrarCampo(dados.anamnese, meuLimpo, chaveOutro),
-      diagnostico: await _cifrarCampo(dados.diagnostico, meuLimpo, chaveOutro),
-      prescricaoReceita:
-          await _cifrarCampo(dados.prescricaoReceita, meuLimpo, chaveOutro),
-      encaminhamento:
-          await _cifrarCampo(dados.encaminhamento, meuLimpo, chaveOutro),
-      observacoesClinicas:
-          await _cifrarCampo(dados.observacoesClinicas, meuLimpo, chaveOutro),
+      motivoQueixa: await _cifrarCampoEstrito(
+        dados.motivoQueixa,
+        meuLimpo,
+        chaveOutro,
+        'motivo da consulta',
+      ),
+      anamnese: await _cifrarCampoEstrito(
+        dados.anamnese,
+        meuLimpo,
+        chaveOutro,
+        'anamnese',
+      ),
+      diagnostico: await _cifrarCampoEstrito(
+        dados.diagnostico,
+        meuLimpo,
+        chaveOutro,
+        'diagnóstico',
+      ),
+      prescricaoReceita: await _cifrarCampoEstrito(
+        dados.prescricaoReceita,
+        meuLimpo,
+        chaveOutro,
+        'prescrição',
+      ),
+      encaminhamento: await _cifrarCampoEstrito(
+        dados.encaminhamento,
+        meuLimpo,
+        chaveOutro,
+        'encaminhamento',
+      ),
+      observacoesClinicas: await _cifrarCampoEstrito(
+        dados.observacoesClinicas,
+        meuLimpo,
+        chaveOutro,
+        'observações clínicas',
+      ),
     );
   }
 
   /// Decifra os campos clínicos de uma consulta para o médico ou paciente.
+  /// Nunca devolve ciphertext bruto (`e2ee:v1:...`) para a interface.
   static Future<DadosClinicosSigilosos> decifrarDadosClinicos(
     DadosClinicosSigilosos dados, {
     required String meuCpf,
@@ -88,9 +169,8 @@ class SigiloE2eeService {
     if (!temCifrado) return dados;
 
     final meuLimpo = ValidadoresDocumentosBr.normalizarCpf(meuCpf);
-    if (meuLimpo.length != 11) return dados;
-    final chaveOutro = await _obterChaveTrocaOutro(outroCpf);
-    if (chaveOutro.isEmpty) return dados;
+    final chaveOutro =
+        meuLimpo.length == 11 ? await _obterChaveTrocaOutro(outroCpf) : '';
 
     return DadosClinicosSigilosos(
       motivoQueixa: await _decifrarCampo(dados.motivoQueixa, meuLimpo, chaveOutro),
@@ -105,7 +185,7 @@ class SigiloE2eeService {
     );
   }
 
-  /// Cifra o parecer privado de uma nota individual entre professor e aluno.
+  /// Cifra (fail-closed) o parecer privado de uma nota individual entre professor e aluno.
   static Future<String> cifrarParecerNota(
     String parecer, {
     required String meuCpf,
@@ -115,19 +195,28 @@ class SigiloE2eeService {
       return parecer;
     }
     final meuLimpo = ValidadoresDocumentosBr.normalizarCpf(meuCpf);
-    if (meuLimpo.length != 11) return parecer;
+    if (meuLimpo.length != 11) {
+      throw const SigiloE2eeException(
+        'CPF inválido para proteger o parecer com sigilo ponta a ponta.',
+      );
+    }
     final chaveOutro = await _obterChaveTrocaOutro(outroCpf);
-    if (chaveOutro.isEmpty) return parecer;
+    if (chaveOutro.isEmpty) {
+      throw const SigiloE2eeException(
+        'A chave de sigilo do aluno ainda não foi sincronizada neste dispositivo. Conecte-se à rede local ou peça para o aluno abrir o app.',
+      );
+    }
 
     await CriptografiaService.obterOuGerarChaveTroca(meuLimpo);
-    return CriptografiaService.cifrarTextoPara(
-      texto: parecer,
-      meuCpf: meuLimpo,
-      chavePublicaDestinatarioHex: chaveOutro,
+    return _cifrarCampoEstrito(
+      parecer,
+      meuLimpo,
+      chaveOutro,
+      'parecer da nota',
     );
   }
 
-  /// Decifra o parecer privado de uma nota individual.
+  /// Decifra o parecer privado de uma nota individual sem expor ciphertext bruto.
   static Future<String> decifrarParecerNota(
     String parecer, {
     required String meuCpf,
@@ -135,15 +224,9 @@ class SigiloE2eeService {
   }) async {
     if (!CriptografiaService.ehTextoCifrado(parecer)) return parecer;
     final meuLimpo = ValidadoresDocumentosBr.normalizarCpf(meuCpf);
-    if (meuLimpo.length != 11) return parecer;
-    final chaveOutro = await _obterChaveTrocaOutro(outroCpf);
-    if (chaveOutro.isEmpty) return parecer;
-
-    return CriptografiaService.decifrarTextoDe(
-      textoCifrado: parecer,
-      meuCpf: meuLimpo,
-      chavePublicaRemetenteHex: chaveOutro,
-    );
+    final chaveOutro =
+        meuLimpo.length == 11 ? await _obterChaveTrocaOutro(outroCpf) : '';
+    return _decifrarCampo(parecer, meuLimpo, chaveOutro);
   }
 
   /// Decifra uma lista de notas visíveis ao [visualizadorCpf] (professor ou aluno).
@@ -154,7 +237,8 @@ class SigiloE2eeService {
   }) async {
     final visLimpo = ValidadoresDocumentosBr.normalizarCpf(visualizadorCpf);
     final profLimpo = ValidadoresDocumentosBr.normalizarCpf(professorCpf);
-    if (notas.isEmpty || visLimpo.length != 11) return notas;
+    if (notas.isEmpty) return notas;
+    if (visLimpo.length != 11) return const [];
 
     final resultado = <NotaAvaliacaoAluno>[];
     for (final n in notas) {

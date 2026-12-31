@@ -90,13 +90,17 @@ class BuscaMapaCameraEEspelhamentoHelper {
     final lojaOnline = pdvProvider?.lojaFretesOnlineAtiva;
     if (lojaOnline == null) return;
     final auth = context.read<AuthProvider>();
+    final meuCpf = auth.cpf.replaceAll(RegExp(r'\D'), '');
+    final solCpf = oferta.solicitanteCpf.replaceAll(RegExp(r'\D'), '');
+    if (meuCpf.isNotEmpty && solCpf == meuCpf) {
+      return;
+    }
     if (oferta.motoristaLojaId.isNotEmpty &&
         oferta.motoristaLojaId != lojaOnline.id) {
       return;
     }
     if (oferta.motoristaCpf.isNotEmpty) {
       final ofertaCpf = oferta.motoristaCpf.replaceAll(RegExp(r'\D'), '');
-      final meuCpf = auth.cpf.replaceAll(RegExp(r'\D'), '');
       if (ofertaCpf.isNotEmpty && meuCpf.isNotEmpty && ofertaCpf != meuCpf) {
         return;
       }

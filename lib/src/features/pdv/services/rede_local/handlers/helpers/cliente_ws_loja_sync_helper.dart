@@ -339,7 +339,6 @@ class ClienteWsLojaSyncHelper {
             remota = remota.copyWith(fotoPublica: novaFotoPub);
           }
           await ContasNousService.salvar(remota);
-          ctx.authProvider?.atualizarContaNoCache(remota);
           houveMudanca = true;
           continue;
         }
@@ -384,7 +383,6 @@ class ClienteWsLojaSyncHelper {
             );
 
         await ContasNousService.salvar(mesclada);
-        ctx.authProvider?.atualizarContaNoCache(mesclada);
         houveMudanca = true;
       } catch (e) {
         debugPrint('[ClienteRedeLocal] Erro ao mesclar conta sincronizada: $e');

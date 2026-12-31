@@ -376,12 +376,16 @@ class TimelinePublicacoesService {
     required TipoFeedSocial tipo,
     int limit = 60,
     int offset = 0,
+    String? visualizadorCpf,
+    Iterable<String> seguindoCpfs = const [],
   }) =>
       TimelinePublicacaoFeedHelper.listarFeedDoUsuario(
         cpf: cpf,
         tipo: tipo,
         limit: limit,
         offset: offset,
+        visualizadorCpf: visualizadorCpf,
+        seguindoCpfs: seguindoCpfs,
       );
 
   static Future<PublicacaoSocial> alternarFixarPublicacao(

@@ -77,15 +77,24 @@ class _DialogAgendarConsultaSaudeState
       _salvando = true;
       _erro = null;
     });
-    final criada = await SaudeService.agendarConsulta(
-      agenda: widget.agenda,
-      pacienteCpf: widget.pacienteCpf,
-      pacienteNome: widget.pacienteNome,
-      dataHoraAgendada: _dataHora,
-      modalidade: _modalidade,
-      motivoQueixa: _queixaCtrl.text.trim(),
-    );
-    if (mounted) Navigator.of(context).pop(criada);
+    try {
+      final criada = await SaudeService.agendarConsulta(
+        agenda: widget.agenda,
+        pacienteCpf: widget.pacienteCpf,
+        pacienteNome: widget.pacienteNome,
+        dataHoraAgendada: _dataHora,
+        modalidade: _modalidade,
+        motivoQueixa: _queixaCtrl.text.trim(),
+      );
+      if (mounted) Navigator.of(context).pop(criada);
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _salvando = false;
+          _erro = e.toString();
+        });
+      }
+    }
   }
 
   @override

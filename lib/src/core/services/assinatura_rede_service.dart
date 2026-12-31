@@ -95,6 +95,18 @@ class AssinaturaRedeService {
     if (payload['reacao'] is Map) {
       return norm((payload['reacao'] as Map)['usuarioCpf']);
     }
+    if (payload['lista'] is Map) {
+      return norm((payload['lista'] as Map)['donoCpf']);
+    }
+    if (payload['item'] is Map) {
+      return norm((payload['item'] as Map)['usuarioCpf']);
+    }
+    if (payload['denuncia'] is Map) {
+      return norm((payload['denuncia'] as Map)['denuncianteCpf']);
+    }
+    if (payload['feed'] is Map) {
+      return norm((payload['feed'] as Map)['donoCpf']);
+    }
     if (payload['usuario'] is Map) {
       return norm((payload['usuario'] as Map)['cpf']);
     }

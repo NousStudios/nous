@@ -85,9 +85,10 @@ class EducacaoService {
       if (cpfVisualizador != null &&
           cpfVisualizador.trim().isNotEmpty &&
           curso.notasPrivadas.isNotEmpty) {
+        final visiveis = curso.notasVisiveisPara(cpfVisualizador);
         final decifradas =
             await SigiloE2eeService.decifrarNotasParaVisualizador(
-          curso.notasPrivadas,
+          visiveis,
           professorCpf: curso.professorCpf,
           visualizadorCpf: cpfVisualizador,
         );

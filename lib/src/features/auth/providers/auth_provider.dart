@@ -17,8 +17,18 @@ import 'package:nous/src/features/auth/providers/helpers/auth_perfil_operacoes_h
 import 'package:nous/src/features/auth/providers/helpers/auth_social_operacoes_helper.dart';
 import 'package:nous/src/features/auth/services/contas_nous_service.dart';
 import 'package:nous/src/features/auth/services/cpf_validator.dart';
+import 'package:nous/src/features/banco/services/banco_moedas_service.dart';
+import 'package:nous/src/features/chat/controllers/helpers/mensageria_solicitacoes_helper.dart';
+import 'package:nous/src/features/chat/services/chat_rascunhos_service.dart';
+import 'package:nous/src/features/chat/services/helpers/chat_identidade_helper.dart';
+import 'package:nous/src/features/chat/services/helpers/chat_notificacoes_helper.dart';
+import 'package:nous/src/features/chat/services/notificacao_android_service.dart';
+import 'package:nous/src/features/compras/services/carrinho_compras_service.dart';
+import 'package:nous/src/features/notificacoes/providers/notificacoes_provider.dart';
 import 'package:nous/src/features/pdv/services/rede_local/cliente_rede_local.dart';
 import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.dart';
+import 'package:nous/src/features/timeline/controllers/player_universal_controller.dart';
+import 'package:nous/src/features/timeline/services/leitor_pdf_rsvp_service.dart';
 
 class AuthProvider extends ChangeNotifier {
   static const String _chaveUltimoCpf = 'ultimo_cpf_login';
@@ -49,6 +59,7 @@ class AuthProvider extends ChangeNotifier {
   Map<String, UsuarioNous> _contasPorCpf = {};
   Set<String> _dadosReveladosDono = {};
   bool _modoVisitante = false;
+  int _geracaoSessao = 0;
   bool _disposed = false;
   StreamSubscription<Set<String>>? _inscricaoPrefs;
 
@@ -177,27 +188,33 @@ class AuthProvider extends ChangeNotifier {
   Future<bool> buscarConta() async {
     if (!isValid) return false;
 
+    final cpfAlvo = _cpf;
+    final geracao = ++_geracaoSessao;
     _modoVisitante = false;
     _carregando = true;
     notifyListeners();
 
     final contaSegura =
-        await AuthContaSincronizacaoHelper.prepararContaLocal(_cpf);
+        await AuthContaSincronizacaoHelper.prepararContaLocal(cpfAlvo);
+    if (geracao != _geracaoSessao) return false;
 
     if (contaSegura != null) {
       _contaAtual = contaSegura;
       _emailAtivo =
           contaSegura.emails.isNotEmpty ? contaSegura.emails.first : null;
       await AuthContaSincronizacaoHelper.ativarSessaoLocal(contaSegura);
+      if (geracao != _geracaoSessao) return false;
       await carregarDadosReveladosDono(contaSegura.cpf);
+      if (geracao != _geracaoSessao) return false;
       _carregando = false;
       notifyListeners();
 
       unawaited(
         AuthContaSincronizacaoHelper.mesclarComRemotoEmBackground(
-          cpf: _cpf,
-          obterContaAtual: () => _contaAtual,
+          cpf: cpfAlvo,
+          obterContaAtual: () => geracao == _geracaoSessao ? _contaAtual : null,
           aoAtualizar: (contaAtualizada) {
+            if (geracao != _geracaoSessao) return;
             _contaAtual = contaAtualizada;
             atualizarContaNoCache(contaAtualizada);
           },
@@ -207,7 +224,8 @@ class AuthProvider extends ChangeNotifier {
     }
 
     final conta =
-        await AuthContaSincronizacaoHelper.buscarUsuarioRemotoESalvar(_cpf);
+        await AuthContaSincronizacaoHelper.buscarUsuarioRemotoESalvar(cpfAlvo);
+    if (geracao != _geracaoSessao) return false;
     _contaAtual = conta;
     _emailAtivo = (conta != null && conta.emails.isNotEmpty)
         ? conta.emails.first
@@ -215,7 +233,9 @@ class AuthProvider extends ChangeNotifier {
 
     if (conta != null) {
       await AuthContaSincronizacaoHelper.ativarSessaoLocal(conta);
+      if (geracao != _geracaoSessao) return false;
       await carregarDadosReveladosDono(conta.cpf);
+      if (geracao != _geracaoSessao) return false;
     }
 
     _carregando = false;
@@ -669,8 +689,24 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  void _limparEstadoLocalDeConta() {
+    ChatIdentidadeHelper.definirCpfAtivoSessao('');
+    ChatRascunhosService.definirCpfAtivo('');
+    ChatNotificacoesHelper.definirCpfAtivo('');
+    MensageriaSolicitacoesHelper.limpar();
+    BancoMoedasService.definirCpfAtivo('');
+    LeitorPdfRsvpService.definirCpfAtivo('');
+    CarrinhoComprasService.resetarEstadoEmMemoria();
+    unawaited(PlayerUniversalController.instancia.limparAoSair());
+    unawaited(NotificacaoAndroidService.limparEstadoSessao());
+    DeliveryService.cpfsMotoristasOfflineRecentes.clear();
+    NotificacoesProvider.instanciaAtiva?.limpar();
+  }
+
   void entrarComoVisitante() {
+    _geracaoSessao++;
     limparSessao();
+    _limparEstadoLocalDeConta();
     _cpf = '';
     _errorMessage = null;
     _contaAtual = null;
@@ -682,8 +718,16 @@ class AuthProvider extends ChangeNotifier {
   }
 
   void sair() {
+    _geracaoSessao++;
     final cpfAnterior = _cpf;
     limparSessao();
+    unawaited(() async {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.remove(_chaveUltimoCpf);
+      } catch (_) {}
+    }());
+    _limparEstadoLocalDeConta();
     MapaPresencaAoVivoService.instancia.limparLocalAoSair(cpfAnterior);
     _cpf = '';
     _errorMessage = null;

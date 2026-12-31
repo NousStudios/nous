@@ -77,12 +77,16 @@ class _GestaoFretesViewState extends State<GestaoFretesView> {
   }
 
   bool _ofertaEhParaEstaLoja(CorridaFrete oferta, Loja loja, String meuCpf) {
+    final atualCpf = meuCpf.replaceAll(RegExp(r'\D'), '');
+    final solCpf = oferta.solicitanteCpf.replaceAll(RegExp(r'\D'), '');
+    if (atualCpf.isNotEmpty && solCpf == atualCpf) {
+      return false;
+    }
     if (oferta.motoristaLojaId.isNotEmpty && oferta.motoristaLojaId != loja.id) {
       return false;
     }
     if (oferta.motoristaCpf.isNotEmpty) {
       final ofertaCpf = oferta.motoristaCpf.replaceAll(RegExp(r'\D'), '');
-      final atualCpf = meuCpf.replaceAll(RegExp(r'\D'), '');
       if (ofertaCpf.isNotEmpty && atualCpf.isNotEmpty && ofertaCpf != atualCpf) {
         return false;
       }

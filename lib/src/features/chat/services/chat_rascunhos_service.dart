@@ -10,8 +10,28 @@ class ChatRascunhosService {
 
   static final Map<String, String> _cacheChat = {};
   static final Map<String, Timer> _timersDebounce = {};
+  static String _cpfAtivo = '';
 
-  static String _chaveChat(String conversaId) => 'rascunho_chat_$conversaId';
+  static void definirCpfAtivo(String? cpf) {
+    final norm = (cpf ?? '').replaceAll(RegExp(r'\D'), '');
+    if (_cpfAtivo != norm) {
+      limparCache();
+      _cpfAtivo = norm;
+    }
+  }
+
+  static void limparCache() {
+    for (final t in _timersDebounce.values) {
+      t.cancel();
+    }
+    _timersDebounce.clear();
+    _cacheChat.clear();
+  }
+
+  static String _chaveChat(String conversaId) {
+    final escopo = _cpfAtivo.length == 11 ? _cpfAtivo : 'visitante';
+    return 'rascunho_chat_${escopo}_$conversaId';
+  }
 
   static String obterChatSync(String conversaId) {
     if (conversaId.trim().isEmpty) return '';

@@ -141,6 +141,7 @@ class AuthPerfilOperacoesHelper {
           entidadeTipo: 'usuario',
           entidadeId: conta.cpf,
           caminhoLocal: caminho,
+          autorCpf: conta.cpf,
         ),
       );
     }

@@ -73,6 +73,9 @@ class _VitrineLojaViewState extends State<VitrineLojaView> {
 
   Future<void> _carregarCatalogo() async {
     final pdv = context.read<PdvProvider>();
+    final auth = context.read<AuthProvider>();
+    final cpfCarrinho =
+        auth.modoVisitante ? null : (auth.contaAtual?.cpf ?? auth.cpf);
     final loja = await ChatAutoatendimentoService.obterLojaCatalogo(
       lojaIdBruto: widget.lojaId,
       pdv: pdv,
@@ -80,7 +83,10 @@ class _VitrineLojaViewState extends State<VitrineLojaView> {
     List<ItemVendido> carrinhoRestaurado = [];
     try {
       final raw = await PreferenciasSoberanasService.obterTexto(
-        'vitrine_carrinho_pendente_${widget.lojaId}',
+        ComprasUsuarioService.chaveCarrinho(
+          lojaId: widget.lojaId,
+          cpfUsuario: cpfCarrinho,
+        ),
       );
       if (raw != null && raw.trim().isNotEmpty) {
         final decoded = jsonDecode(raw);
@@ -156,7 +162,15 @@ class _VitrineLojaViewState extends State<VitrineLojaView> {
         );
       }
     });
-    unawaited(ComprasUsuarioService.salvarCarrinhoPendente(widget.lojaId, _carrinho));
+    final auth = context.read<AuthProvider>();
+    final cpfCarrinho = auth.modoVisitante ? null : (auth.contaAtual?.cpf ?? auth.cpf);
+    unawaited(
+      ComprasUsuarioService.salvarCarrinhoPendente(
+        widget.lojaId,
+        _carrinho,
+        cpfUsuario: cpfCarrinho,
+      ),
+    );
   }
 
   void _interagirComItem(ItemLoja item, Loja loja, CategoriaLoja? cat) {
@@ -183,8 +197,15 @@ class _VitrineLojaViewState extends State<VitrineLojaView> {
       todosItens: loja.itensLoja,
       onConfirmar: (itemPersonalizado) {
         setState(() => _carrinho.add(itemPersonalizado));
+        final auth = context.read<AuthProvider>();
+        final cpfCarrinho =
+            auth.modoVisitante ? null : (auth.contaAtual?.cpf ?? auth.cpf);
         unawaited(
-          ComprasUsuarioService.salvarCarrinhoPendente(widget.lojaId, _carrinho),
+          ComprasUsuarioService.salvarCarrinhoPendente(
+            widget.lojaId,
+            _carrinho,
+            cpfUsuario: cpfCarrinho,
+          ),
         );
       },
     );
@@ -241,9 +262,10 @@ class _VitrineLojaViewState extends State<VitrineLojaView> {
         _observacaoController.clear();
         _trocoController.clear();
       });
-      await PreferenciasSoberanasService.salvarTexto(
-        'vitrine_carrinho_pendente_${loja.id}',
-        '',
+      await ComprasUsuarioService.salvarCarrinhoPendente(
+        loja.id,
+        const [],
+        cpfUsuario: cpfNorm,
       );
       if (!mounted) return;
 
@@ -469,11 +491,16 @@ class _VitrineLojaViewState extends State<VitrineLojaView> {
                                       _carrinho.removeAt(i);
                                     }
                                   });
+                                  final auth = context.read<AuthProvider>();
+                                  final cpfCarrinho = auth.modoVisitante
+                                      ? null
+                                      : (auth.contaAtual?.cpf ?? auth.cpf);
                                   unawaited(
                                     ComprasUsuarioService
                                         .salvarCarrinhoPendente(
                                       widget.lojaId,
                                       _carrinho,
+                                      cpfUsuario: cpfCarrinho,
                                     ),
                                   );
                                 },
@@ -483,11 +510,16 @@ class _VitrineLojaViewState extends State<VitrineLojaView> {
                                       quantidade: _carrinho[i].quantidade + 1,
                                     );
                                   });
+                                  final auth = context.read<AuthProvider>();
+                                  final cpfCarrinho = auth.modoVisitante
+                                      ? null
+                                      : (auth.contaAtual?.cpf ?? auth.cpf);
                                   unawaited(
                                     ComprasUsuarioService
                                         .salvarCarrinhoPendente(
                                       widget.lojaId,
                                       _carrinho,
+                                      cpfUsuario: cpfCarrinho,
                                     ),
                                   );
                                 },
@@ -623,11 +655,19 @@ class _VitrineLojaViewState extends State<VitrineLojaView> {
                                                   }
                                                 }
                                               });
+                                              final auth =
+                                                  context.read<AuthProvider>();
+                                              final cpfCarrinho =
+                                                  auth.modoVisitante
+                                                      ? null
+                                                      : (auth.contaAtual?.cpf ??
+                                                          auth.cpf);
                                               unawaited(
                                                 ComprasUsuarioService
                                                     .salvarCarrinhoPendente(
                                                   widget.lojaId,
                                                   _carrinho,
+                                                  cpfUsuario: cpfCarrinho,
                                                 ),
                                               );
                                             },

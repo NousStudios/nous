@@ -169,8 +169,11 @@ class DeliveryService {
     _sincronizandoRest = true;
     try {
       await drenarOutboxCorridas();
-      final resposta =
-          await ClienteRedeLocal().sincronizarCorridasDelivery(desde: desde);
+      final cpfLogado = await ChatService.obterCpfLogadoLocal();
+      final resposta = await ClienteRedeLocal().sincronizarCorridasDelivery(
+        desde: desde,
+        cpfRemetente: cpfLogado,
+      );
       if (resposta == null) return;
       final corridas = resposta['corridas'] as List<dynamic>? ?? const [];
       for (final c in corridas) {
@@ -570,6 +573,21 @@ class DeliveryService {
           return;
         }
       }
+      final meuCpf = await ChatService.obterCpfLogadoLocal();
+      final solNorm = recebida.solicitanteCpf.replaceAll(RegExp(r'\D'), '');
+      final motNorm = recebida.motoristaCpf.replaceAll(RegExp(r'\D'), '');
+      final ehAbertaSemMotorista =
+          (recebida.status == StatusCorridaFrete.aguardando ||
+                  recebida.status == StatusCorridaFrete.negociando) &&
+              motNorm.isEmpty;
+      final envolveUsuarioLocal = meuCpf.length == 11 &&
+          (solNorm == meuCpf || motNorm == meuCpf);
+      if (!ServidorRedeLocal().ativo &&
+          !ehAbertaSemMotorista &&
+          !envolveUsuarioLocal) {
+        return;
+      }
+
       await CorridasRepositorio.salvar(recebida);
       if (corridaAtivaNotifier.value?.id == recebida.id) {
         corridaAtivaNotifier.value =
@@ -583,7 +601,9 @@ class DeliveryService {
           ativaParaSolicitante ? recebida : null,
         );
       }
+      final ehPropriaSolicitacao = meuCpf.length == 11 && solNorm == meuCpf;
       if (local == null &&
+          !ehPropriaSolicitacao &&
           recebida.status == StatusCorridaFrete.aguardando) {
         novaOfertaNotifier.value = recebida;
       }

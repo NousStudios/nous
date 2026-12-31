@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:nous/src/core/services/assinatura_http_helper.dart';
 import 'package:nous/src/core/utils/json_isolate_utils.dart';
 import 'package:nous/src/features/delivery/services/corridas_repositorio.dart';
 import 'package:nous/src/features/delivery/services/delivery_service.dart';
@@ -24,6 +25,22 @@ class RoteadorDeliveryRede {
 
     try {
       final body = await utf8.decodeStream(request);
+      final viaTunel = AssinaturaHttpHelper.veioViaTunel(request);
+      final ehLocal = AssinaturaHttpHelper.ehLoopbackDireto(request);
+      final authHttp = await AssinaturaHttpHelper.verificarRequisicao(
+        request,
+        corpo: body,
+        exigirAssinatura: viaTunel,
+        exigirChavePublica: viaTunel,
+      );
+      if (!authHttp.autorizado) {
+        ServidorRedeLocal.responderJson(
+          request,
+          {'sucesso': false, 'erro': authHttp.motivo},
+          statusCode: authHttp.statusErro,
+        );
+        return true;
+      }
       final dados = body.trim().isNotEmpty
           ? await decodificarJsonMapaSeguro(body)
           : <String, dynamic>{};
@@ -42,24 +59,42 @@ class RoteadorDeliveryRede {
       final desdeStr = dados['desde'] as String?;
       final desde =
           desdeStr != null && desdeStr.isNotEmpty ? DateTime.tryParse(desdeStr) : null;
-      final corridas = await CorridasRepositorio.listarParaSync(desde: desde);
-      final motoristasOnline = DeliveryService
-          .motoristasOnlineGpsNotifier.value.entries
-          .where((e) => e.value.coord != null)
-          .map((e) => {
-                'cpf': e.key,
-                'latitude': e.value.coord!.latitude,
-                'longitude': e.value.coord!.longitude,
-                'tipoVeiculo': e.value.tipoVeiculo.name,
-                'nome': e.value.nome,
-                'lojaId': e.value.lojaId,
-                'veiculoResumo': e.value.veiculoResumo,
-                'valorPorKm': e.value.valorPorKm,
-                'valorMinimoCorrida': e.value.valorMinimoCorrida,
-                'temBag': e.value.temBag,
-                'temCapaceteExtra': e.value.temCapaceteExtra,
-              })
-          .toList();
+      final cpfSolicitante = authHttp.autenticadoComChave
+          ? authHttp.cpfRemetente
+          : (ehLocal
+              ? (authHttp.cpfRemetente.isNotEmpty
+                  ? authHttp.cpfRemetente
+                  : (dados['cpf']?.toString() ?? '').replaceAll(RegExp(r'\D'), ''))
+              : '');
+      final lojaId = (authHttp.autenticadoComChave || ehLocal)
+          ? (dados['lojaId']?.toString() ?? '').trim()
+          : '';
+      final corridas = await CorridasRepositorio.listarParaSync(
+        desde: desde,
+        cpfDestinatario: cpfSolicitante,
+        lojaId: lojaId,
+        filtrarParaDestinatario: true,
+      );
+      final podeVerMotoristas =
+          !viaTunel || authHttp.autenticadoComChave || ehLocal;
+      final motoristasOnline = podeVerMotoristas
+          ? DeliveryService.motoristasOnlineGpsNotifier.value.entries
+              .where((e) => e.value.coord != null)
+              .map((e) => {
+                    'cpf': e.key,
+                    'latitude': e.value.coord!.latitude,
+                    'longitude': e.value.coord!.longitude,
+                    'tipoVeiculo': e.value.tipoVeiculo.name,
+                    'nome': e.value.nome,
+                    'lojaId': e.value.lojaId,
+                    'veiculoResumo': e.value.veiculoResumo,
+                    'valorPorKm': e.value.valorPorKm,
+                    'valorMinimoCorrida': e.value.valorMinimoCorrida,
+                    'temBag': e.value.temBag,
+                    'temCapaceteExtra': e.value.temCapaceteExtra,
+                  })
+              .toList()
+          : const <Map<String, dynamic>>[];
 
       ServidorRedeLocal.responderJson(request, {
         'sucesso': true,

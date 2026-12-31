@@ -21,7 +21,7 @@ class BuscaMapaHistoricoHelper {
 
   static String _chave(String base, String cpf) {
     final norm = cpf.replaceAll(RegExp(r'\D'), '');
-    return norm.isEmpty ? base : '${base}_$norm';
+    return norm.length == 11 ? '${base}_$norm' : '${base}_visitante';
   }
 
   static Future<List<ItemHistoricoBuscaMapa>> carregarHistorico({

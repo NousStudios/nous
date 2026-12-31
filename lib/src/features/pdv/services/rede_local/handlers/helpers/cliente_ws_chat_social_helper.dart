@@ -1,3 +1,4 @@
+import 'package:nous/src/core/services/assinatura_rede_service.dart';
 import 'package:nous/src/core/services/criptografia_service.dart';
 import 'package:nous/src/features/chat/controllers/helpers/mensageria_solicitacoes_helper.dart';
 import 'package:nous/src/features/chat/services/chat_service.dart';
@@ -27,11 +28,17 @@ class ClienteWsChatSocialHelper {
   ) async {
     if (tipo == 'solicitacao_aceita') {
       final conversaId = dados['conversaId'] as String? ?? '';
-      final cpf = dados['cpf'] as String? ?? '';
-      await MensageriaSolicitacoesHelper.processarAceiteRemoto(
-        conversaId: conversaId,
-        meuCpf: cpf,
-      );
+      final cpf = (dados['cpf'] as String? ?? '').replaceAll(RegExp(r'\D'), '');
+      final cpfLocal = (ctx.authProvider?.contaAtual?.cpf ??
+              ctx.authProvider?.cpf ??
+              '')
+          .replaceAll(RegExp(r'\D'), '');
+      if (cpfLocal.length == 11 && cpf == cpfLocal) {
+        await MensageriaSolicitacoesHelper.processarAceiteRemoto(
+          conversaId: conversaId,
+          meuCpf: cpf,
+        );
+      }
       return true;
     }
 
@@ -142,7 +149,20 @@ class ClienteWsChatSocialHelper {
     }
 
     if (tipo != null && tipo.startsWith('timeline_')) {
-      await TimelineService.processarEventoRemoto(dados);
+      final assinaturaValida = await AssinaturaRedeService.verificarPayload(
+        dados,
+      );
+      if (!assinaturaValida) {
+        return true;
+      }
+      final cpfLocal = (ctx.authProvider?.contaAtual?.cpf ??
+              ctx.authProvider?.cpf ??
+              '')
+          .replaceAll(RegExp(r'\D'), '');
+      await TimelineService.processarEventoRemoto(
+        dados,
+        cpfLogado: cpfLocal,
+      );
       return true;
     }
 

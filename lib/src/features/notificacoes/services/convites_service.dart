@@ -283,23 +283,38 @@ class ConvitesService {
     }
   }
 
-  /// Drena convites e remoções de convites realizados offline assim que o terminal conecta.
-  static Future<void> drenarPendenciasOffline() async {
+  /// Drena convites e remoções de convites realizados offline pertencentes ao [cpfLogado].
+  static Future<void> drenarPendenciasOffline({String? cpfLogado}) async {
     if (!ClienteRedeLocal().conectado) return;
+    final cpfNorm = (cpfLogado ?? '').replaceAll(RegExp(r'\D'), '');
     try {
       final envios = await PreferenciasSoberanasService.obterLista(
         'convites_pendentes_envio',
       );
       if (envios.isNotEmpty) {
+        final restantes = <String>[];
         for (final raw in envios) {
           try {
             final payload = jsonDecode(raw) as Map<String, dynamic>;
+            final autorNorm = (payload['assinanteCpf']?.toString() ?? '')
+                .replaceAll(RegExp(r'\D'), '');
+            final convMap = payload['convite'] as Map?;
+            final convRemNorm = (convMap?['cpfRemetente']?.toString() ?? '')
+                .replaceAll(RegExp(r'\D'), '');
+            final donoNorm = autorNorm.isNotEmpty ? autorNorm : convRemNorm;
+            if (cpfNorm.length == 11 &&
+                donoNorm.length == 11 &&
+                donoNorm != cpfNorm) {
+              restantes.add(raw);
+              continue;
+            }
             ClienteRedeLocal().enviarMensagemRaw(payload);
           } catch (_) {}
         }
         await PreferenciasSoberanasService.salvarLista(
           'convites_pendentes_envio',
-          const [],
+          restantes,
+          notificarRede: false,
         );
       }
 
@@ -307,9 +322,17 @@ class ConvitesService {
         'convites_pendentes_remocao',
       );
       if (remocoes.isNotEmpty) {
+        final restantesRem = <String>[];
         for (final item in remocoes) {
           final partes = item.split('|');
           if (partes.length == 2) {
+            final itemCpfNorm = partes[0].replaceAll(RegExp(r'\D'), '');
+            if (cpfNorm.length == 11 &&
+                itemCpfNorm.length == 11 &&
+                itemCpfNorm != cpfNorm) {
+              restantesRem.add(item);
+              continue;
+            }
             ClienteRedeLocal().enviarMensagemRaw({
               'tipo': 'convite_loja_removido',
               'cpf': partes[0],
@@ -319,7 +342,8 @@ class ConvitesService {
         }
         await PreferenciasSoberanasService.salvarLista(
           'convites_pendentes_remocao',
-          const [],
+          restantesRem,
+          notificarRede: false,
         );
       }
     } catch (_) {}

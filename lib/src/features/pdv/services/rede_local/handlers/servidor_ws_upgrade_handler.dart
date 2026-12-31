@@ -2,13 +2,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:nous/src/features/auth/services/contas_excluidas_service.dart';
-import 'package:nous/src/features/auth/services/contas_nous_service.dart';
-import 'package:nous/src/features/notificacoes/providers/notificacoes_provider.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/terminal_conectado_info.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
-import 'package:nous/src/features/pdv/services/imagem_service.dart';
 import 'package:nous/src/features/pdv/services/rede_local/seguranca_servidor_relay.dart';
 
 /// Gerencia o upgrade HTTP -> WebSocket e a recepção inicial do terminal na rede local
@@ -92,94 +88,26 @@ class ServidorWsUpgradeHandler {
       );
 
       // Envia dados iniciais da loja e lista de presenças ativas
+      // Fail-closed no upgrade pré-identificação: antes do handshake Ed25519,
+      // envia apenas visão pública da loja/coletiva (sem CPFs, presenças,
+      // dispensas internas, fotos ausentes nem contas excluídas).
       final lojaParaEnvio = obterLojaAtiva();
-      if (lojaParaEnvio != null) {
-        final fotosUsuariosAusentes = <String>[];
-        for (final m in lojaParaEnvio.membros) {
-          final cpfLimpo = m.cpf.replaceAll(RegExp(r'\D'), '');
-          if (cpfLimpo.isNotEmpty) {
-            final contaMembro =
-                await ContasNousService.buscarPorCpf(cpfLimpo);
-            final temFotoFisica = contaMembro != null &&
-                contaMembro.foto.trim().isNotEmpty &&
-                ImagemService.resolverCaminhoExistente(contaMembro.foto) !=
-                    null;
-            if (!temFotoFisica) {
-              fotosUsuariosAusentes.add(cpfLimpo);
-            }
-          }
-        }
-
-        final lojaNous =
-            pdvProvider?.buscarPorId(PdvProvider.idLojaColetivaNous);
-        final dispensadasLoja = NotificacoesProvider.instanciaAtiva
-                ?.obterDispensadasPorLoja(lojaParaEnvio.id)
-                .toList() ??
-            <String>[];
-
-        final contasExcluidas = await ContasExcluidasService.carregarTodas();
-        final excluidasPayload =
-            contasExcluidas.map((e) => e.toJson()).toList();
-        final cpfsExcluidos = contasExcluidas
-            .map((e) => e.cpf.replaceAll(RegExp(r'\D'), ''))
-            .where((c) => c.isNotEmpty)
-            .toSet();
-        final lojaNousFiltrada = lojaNous?.copyWith(
-          membros: lojaNous.membros
-              .where(
-                (m) => !cpfsExcluidos
-                    .contains(m.cpf.replaceAll(RegExp(r'\D'), '')),
-              )
-              .toList(),
-        );
-
-        ws.add(
-          jsonEncode({
-            'tipo': 'dados_iniciais',
-            'protocoloVersao': 2,
-            if (!omitirLojaInicial)
-              'loja': lojaParaEnvio.toVisaoPublica().toJson(),
-            if (lojaNousFiltrada != null && !omitirLojaInicial)
-              'lojaNousColetiva': lojaNousFiltrada.toJson(),
-            'presencas':
-                obterTodasPresencas().map((p) => p.toJson()).toList(),
-            'fotosUsuariosAusentes': fotosUsuariosAusentes,
-            'notificacoesDispensadasLoja': dispensadasLoja,
-            'contasExcluidas': excluidasPayload,
-          }),
-        );
-      } else {
-        final lojaNous =
-            pdvProvider?.buscarPorId(PdvProvider.idLojaColetivaNous);
-        final contasExcluidas = await ContasExcluidasService.carregarTodas();
-        final excluidasPayload =
-            contasExcluidas.map((e) => e.toJson()).toList();
-        final cpfsExcluidos = contasExcluidas
-            .map((e) => e.cpf.replaceAll(RegExp(r'\D'), ''))
-            .where((c) => c.isNotEmpty)
-            .toSet();
-        final lojaNousFiltrada = lojaNous?.copyWith(
-          membros: lojaNous.membros
-              .where(
-                (m) => !cpfsExcluidos
-                    .contains(m.cpf.replaceAll(RegExp(r'\D'), '')),
-              )
-              .toList(),
-        );
-        ws.add(
-          jsonEncode({
-            'tipo': 'dados_iniciais',
-            'protocoloVersao': 2,
-            'loja': null,
-            if (lojaNousFiltrada != null)
-              'lojaNousColetiva': lojaNousFiltrada.toJson(),
-            'presencas':
-                obterTodasPresencas().map((p) => p.toJson()).toList(),
-            'fotosUsuariosAusentes': <String>[],
-            'contasExcluidas': excluidasPayload,
-          }),
-        );
-      }
+      final lojaNous =
+          pdvProvider?.buscarPorId(PdvProvider.idLojaColetivaNous);
+      ws.add(
+        jsonEncode({
+          'tipo': 'dados_iniciais',
+          'protocoloVersao': 2,
+          if (!omitirLojaInicial)
+            'loja': lojaParaEnvio?.toVisaoPublica().toJson(),
+          if (lojaNous != null && !omitirLojaInicial)
+            'lojaNousColetiva': lojaNous.toVisaoPublica().toJson(),
+          'presencas': <Map<String, dynamic>>[],
+          'fotosUsuariosAusentes': <String>[],
+          'notificacoesDispensadasLoja': <String>[],
+          'contasExcluidas': <Map<String, dynamic>>[],
+        }),
+      );
 
       ws.listen(
         (msg) => onMensagem(ws, msg),

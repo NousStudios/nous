@@ -134,7 +134,7 @@ class GeradorBobinaComanda {
       valor: total,
       formaPagamento: pagamento,
       itens: itensPedido,
-      nomeVendedor: 'NOUS COMÉRCIO & SERVIÇOS',
+      nomeVendedor: 'NOUS COMÉRCIO E SERVIÇOS',
       cnpjVendedor: '12.345.678/0001-90',
     );
 

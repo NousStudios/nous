@@ -48,6 +48,7 @@ class PdvProvider extends ChangeNotifier
   final List<Loja> _lojas = [];
   String? _cpfAtual;
   bool _modoVisitante = false;
+  int _geracaoSessao = 0;
   bool _layoutDesktopGlobal = false;
   String _tipoLayoutDesktopGlobal = 'balcao_operacional';
   Timer? _timerAgendamentos;
@@ -219,15 +220,18 @@ class PdvProvider extends ChangeNotifier
       PdvPermissoesHelper.podeExcluirLoja(buscarPorId(lojaId), _cpfAtual);
 
   Future<void> entrarComCpf(String cpf, {bool autoConectarRede = true}) async {
+    final geracao = ++_geracaoSessao;
     _modoVisitante = false;
     _cpfAtual = cpf;
     _saldosEstoquePorLoja.clear();
     _saldosCarregando.clear();
     final lojasCompletas = await PdvLojasCofreHelper.carregarLojasCompletas(cpf);
+    if (geracao != _geracaoSessao || _cpfAtual != cpf || _modoVisitante) return;
     _lojas
       ..clear()
       ..addAll(lojasCompletas);
     await _herdarCalibracaoImpressoraEntreLojasLocais();
+    if (geracao != _geracaoSessao || _cpfAtual != cpf || _modoVisitante) return;
     notifyListeners();
     if (autoConectarRede) {
       PdvSessaoRedeHelper.tentarAutoConectarRedeLocal(this);
@@ -252,6 +256,7 @@ class PdvProvider extends ChangeNotifier
   }
 
   Future<void> entrarComoVisitante() async {
+    final geracao = ++_geracaoSessao;
     _modoVisitante = true;
     _cpfAtual = null;
     _lojas.clear();
@@ -260,7 +265,9 @@ class PdvProvider extends ChangeNotifier
     notifyListeners();
 
     final lojasPublicas = await PdvSessaoRedeHelper.carregarLojasVisitante();
-    if (_modoVisitante && lojasPublicas.isNotEmpty) {
+    if (geracao == _geracaoSessao &&
+        _modoVisitante &&
+        lojasPublicas.isNotEmpty) {
       _lojas
         ..clear()
         ..addAll(lojasPublicas);
@@ -269,8 +276,12 @@ class PdvProvider extends ChangeNotifier
   }
 
   void limparSessao() {
+    _geracaoSessao++;
     _saldosEstoquePorLoja.clear();
     _saldosCarregando.clear();
+    _filasMutacaoPorLoja.clear();
+    _layoutDesktopGlobal = false;
+    _tipoLayoutDesktopGlobal = 'balcao_operacional';
     _modoVisitante = false;
     _cpfAtual = null;
     _lojas.clear();

@@ -56,7 +56,7 @@ class MoedaCarteiraConfig {
 class BancoMoedasService {
   BancoMoedasService._();
 
-  static const String _chavePrefs = 'nous_banco_moedas_config_v1';
+  static const String _chavePrefsBase = 'nous_banco_moedas_config_v1';
 
   static const List<MoedaCarteiraConfig> _padrao = [
     MoedaCarteiraConfig(
@@ -83,6 +83,25 @@ class BancoMoedasService {
       ValueNotifier<List<MoedaCarteiraConfig>>(List.of(_padrao));
 
   static bool _carregado = false;
+  static String _cpfAtivo = '';
+
+  static String get _chavePrefs {
+    final escopo = _cpfAtivo.length == 11 ? _cpfAtivo : 'visitante';
+    return '${_chavePrefsBase}_$escopo';
+  }
+
+  static void definirCpfAtivo(String? cpf) {
+    final norm = (cpf ?? '').replaceAll(RegExp(r'\D'), '');
+    if (_cpfAtivo != norm) {
+      _cpfAtivo = norm;
+      invalidarCache();
+    }
+  }
+
+  static void invalidarCache() {
+    _carregado = false;
+    moedasNotifier.value = List.of(_padrao);
+  }
 
   static Future<void> garantirCarregado() async {
     if (_carregado) return;

@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:nous/src/core/services/assinatura_http_helper.dart';
 import 'package:nous/src/features/pdv/models/cargo_loja.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/services/loja/pedidos_repositorio_loja.dart';
@@ -35,7 +36,27 @@ class FinanceiroPeriodoServidorHelper {
       return true;
     }
 
-    if (!AutorizadorLojaBalcao.remetenteHttpAutorizado(request, lojaAtual)) {
+    final ehLocal = AssinaturaHttpHelper.ehLoopbackDireto(request);
+    final viaTunel = AssinaturaHttpHelper.veioViaTunel(request);
+    final authHttp = await AssinaturaHttpHelper.verificarRequisicao(
+      request,
+      exigirAssinatura: !ehLocal,
+      exigirChavePublica: viaTunel,
+    );
+    if (!authHttp.autorizado) {
+      ServidorRedeLocal.responderJson(
+        request,
+        {'sucesso': false, 'erro': authHttp.motivo},
+        statusCode: authHttp.statusErro,
+      );
+      return true;
+    }
+
+    if (!AutorizadorLojaBalcao.remetenteHttpAutorizado(
+      request,
+      lojaAtual,
+      exigirIdentificacao: !ehLocal,
+    )) {
       ServidorRedeLocal.responderJson(
         request,
         {
@@ -51,6 +72,7 @@ class FinanceiroPeriodoServidorHelper {
       request,
       lojaAtual,
       PermissaoLojaConst.usarFinanceiro,
+      exigirIdentificacao: !ehLocal,
     )) {
       ServidorRedeLocal.responderJson(
         request,

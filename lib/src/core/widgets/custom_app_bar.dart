@@ -159,7 +159,7 @@ class CustomAppBar extends StatelessWidget implements PreferredSizeWidget {
     } catch (_) {}
 
     context.read<AuthProvider>().sair();
-    context.read<PdvProvider>().entrarComoVisitante();
+    context.read<PdvProvider>().limparSessao();
     context.read<NotificacoesProvider>().limpar();
 
     Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(

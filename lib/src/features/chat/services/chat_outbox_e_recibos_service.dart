@@ -23,9 +23,18 @@ class ChatOutboxERecibosService {
           id TEXT PRIMARY KEY,
           tipo TEXT NOT NULL,
           payload_json TEXT NOT NULL,
-          criado_em TEXT NOT NULL
+          criado_em TEXT NOT NULL,
+          cpf_origem TEXT NOT NULL DEFAULT ''
         );
       ''');
+      try {
+        await db.execute(
+          "ALTER TABLE outbox_eventos_chat ADD COLUMN cpf_origem TEXT NOT NULL DEFAULT '';",
+        );
+      } catch (_) {}
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_outbox_chat_cpf_criado ON outbox_eventos_chat (cpf_origem, criado_em);',
+      );
       await db.execute('''
         CREATE TABLE IF NOT EXISTS recibos_leitura_chat (
           mensagem_id TEXT NOT NULL,
@@ -41,10 +50,21 @@ class ChatOutboxERecibosService {
   }
 
   /// Enfileira um evento de chat para envio posterior quando a rede estiver disponível.
-  static Future<void> enfileirarEvento(Map<String, dynamic> evento) async {
+  static Future<void> enfileirarEvento(
+    Map<String, dynamic> evento, {
+    String? cpfOrigem,
+  }) async {
     try {
       final tipo = evento['tipo']?.toString() ?? '';
       if (tipo.isEmpty) return;
+      final cpfNorm = (cpfOrigem ??
+              evento['idLeitor']?.toString() ??
+              evento['cpf']?.toString() ??
+              (evento['mensagem'] is Map
+                  ? (evento['mensagem'] as Map)['remetenteId']?.toString()
+                  : '') ??
+              '')
+          .replaceAll(RegExp(r'\D'), '');
       final db = await _obterDb();
       await db.insert(
         'outbox_eventos_chat',
@@ -53,6 +73,7 @@ class ChatOutboxERecibosService {
           'tipo': tipo,
           'payload_json': jsonEncode(evento),
           'criado_em': DateTime.now().toIso8601String(),
+          'cpf_origem': cpfNorm.length == 11 ? cpfNorm : '',
         },
         conflictAlgorithm: ConflictAlgorithm.replace,
       );
@@ -63,8 +84,8 @@ class ChatOutboxERecibosService {
 
   static bool _drenandoEventos = false;
 
-  /// Drena eventos pendentes no Outbox assim que houver conexão ativa.
-  static Future<int> drenarEventosPendentes() async {
+  /// Drena eventos pendentes no Outbox pertencentes ao usuário ativo.
+  static Future<int> drenarEventosPendentes({String? cpfLogado}) async {
     if (_drenandoEventos) return 0;
     final servidor = ServidorRedeLocal();
     final cliente = ClienteRedeLocal();
@@ -74,11 +95,20 @@ class ChatOutboxERecibosService {
     int enviados = 0;
     try {
       final db = await _obterDb();
-      final rows = await db.query(
-        'outbox_eventos_chat',
-        orderBy: 'criado_em ASC',
-        limit: 100,
-      );
+      final cpfNorm = (cpfLogado ?? '').replaceAll(RegExp(r'\D'), '');
+      final rows = cpfNorm.length == 11
+          ? await db.query(
+              'outbox_eventos_chat',
+              where: "cpf_origem = ? OR cpf_origem = ''",
+              whereArgs: [cpfNorm],
+              orderBy: 'criado_em ASC',
+              limit: 100,
+            )
+          : await db.query(
+              'outbox_eventos_chat',
+              orderBy: 'criado_em ASC',
+              limit: 100,
+            );
       for (final row in rows) {
         final id = row['id']?.toString() ?? '';
         final raw = row['payload_json']?.toString() ?? '';

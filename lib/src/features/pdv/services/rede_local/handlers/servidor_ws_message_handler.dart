@@ -66,6 +66,18 @@ class ServidorWsContext {
 
       final terminal = terminaisWs[cliente];
 
+      if (tipo == 'preferencias_cpf_sync' && dados != null) {
+        final cpfPacote =
+            (dados['cpf']?.toString() ?? '').replaceAll(RegExp(r'\D'), '');
+        final cpfTerminal = (terminal?.cpf ?? '').replaceAll(RegExp(r'\D'), '');
+        if (terminal == null ||
+            cpfPacote.isEmpty ||
+            cpfTerminal != cpfPacote ||
+            terminal.tipoConexao == 'desconhecido') {
+          continue;
+        }
+      }
+
       if (tipo != null && tipo.startsWith('timeline_')) {
         // Não envia eventos sociais para sockets não autenticados/desconhecidos
         final cpfTerminal = (terminal?.cpf ?? '').replaceAll(RegExp(r'\D'), '');
@@ -73,6 +85,52 @@ class ServidorWsContext {
             cpfTerminal.isEmpty ||
             terminal.tipoConexao == 'desconhecido') {
           continue;
+        }
+        String normCpf(dynamic v) =>
+            (v?.toString() ?? '').replaceAll(RegExp(r'\D'), '');
+        if (dados != null) {
+          if (tipo == 'timeline_notificacao') {
+            final notif = dados['notificacao'] as Map?;
+            if (normCpf(notif?['destinatarioCpf']) != cpfTerminal) continue;
+          } else if (tipo == 'timeline_config' ||
+              tipo == 'timeline_descoberta_tags') {
+            if (normCpf(dados['cpf']) != cpfTerminal) continue;
+          } else if (tipo == 'timeline_feed_personalizado') {
+            final feed = dados['feed'] as Map?;
+            if (normCpf(feed?['donoCpf']) != cpfTerminal) continue;
+          } else if (tipo == 'timeline_denuncia') {
+            final den = dados['denuncia'] as Map?;
+            if (cpfTerminal != normCpf(den?['denuncianteCpf']) &&
+                cpfTerminal != normCpf(den?['alvoCpf'])) {
+              continue;
+            }
+          } else if (tipo == 'timeline_lista_salvos') {
+            final lista = dados['lista'] as Map?;
+            final vis = lista?['visibilidade']?.toString() ?? '';
+            final ehDono = normCpf(lista?['donoCpf']) == cpfTerminal;
+            final ehColab = (lista?['colaboradoresCpfs'] as List? ?? const [])
+                .any((c) => normCpf(c) == cpfTerminal);
+            final podeVer = vis == 'publicaFeed' ||
+                ehDono ||
+                (vis == 'colaboradores' && ehColab);
+            if (!podeVer) continue;
+          } else if (tipo == 'timeline_item_salvo') {
+            final item = dados['item'] as Map?;
+            if (normCpf(item?['usuarioCpf']) != cpfTerminal) continue;
+          } else if (tipo == 'timeline_publicacao') {
+            final pub = dados['publicacao'] as Map?;
+            if (pub?['somenteSeguidores'] == true) {
+              final autorNorm = normCpf(pub?['autorCpf']);
+              final ehAutor = autorNorm == cpfTerminal;
+              final ehCoautor = (pub?['coautoresCpfs'] as List? ?? const [])
+                  .any((c) => normCpf(c) == cpfTerminal);
+              final contaDest = authProvider?.buscarContaPorCpf(cpfTerminal);
+              final segueAutor = contaDest?.seguindo
+                      .any((c) => normCpf(c) == autorNorm) ??
+                  false;
+              if (!ehAutor && !ehCoautor && !segueAutor) continue;
+            }
+          }
         }
       }
 

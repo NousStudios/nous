@@ -115,7 +115,7 @@ class _StatusLojaViewState extends State<StatusLojaView> {
               },
               child: Text(
                 'Sair',
-                style: theme.getTextStyle(color: Colors.redAccent),
+                style: theme.getTextStyle(color: theme.dangerColor),
               ),
             ),
           ],

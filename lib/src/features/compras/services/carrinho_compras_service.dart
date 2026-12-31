@@ -12,6 +12,12 @@ class CarrinhoComprasService {
   static final ValueNotifier<ItemVendido?> ultimoItemAdicionado =
       ValueNotifier<ItemVendido?>(null);
 
+  /// Limpa os indicadores em memória ao encerrar ou trocar de sessão.
+  static void resetarEstadoEmMemoria() {
+    totalItensNoCarrinho.value = 0;
+    ultimoItemAdicionado.value = null;
+  }
+
   /// Converte string de preço (ex: '12,50' ou 'R$ 12,50') para double com segurança
   static double parsePreco(String raw) {
     final limpo = raw
@@ -28,11 +34,16 @@ class CarrinhoComprasService {
     return double.tryParse(limpo) ?? 0.0;
   }
 
-  /// Inicializa a contagem de itens em todos os carrinhos de lojas do aparelho
-  static Future<void> sincronizarContagemTotal(PdvProvider pdv) async {
+  /// Inicializa a contagem de itens apenas nos carrinhos da conta ativa (ou visitante).
+  static Future<void> sincronizarContagemTotal(
+    PdvProvider pdv, {
+    String? cpfUsuario,
+  }) async {
     try {
-      final carrinhos =
-          await ComprasUsuarioService.carregarCarrinhosPendentes(pdv);
+      final carrinhos = await ComprasUsuarioService.carregarCarrinhosPendentes(
+        pdv,
+        cpfUsuario: cpfUsuario ?? pdv.cpfAtual,
+      );
       int soma = 0;
       for (final c in carrinhos) {
         soma += c.quantidadeTotal;
@@ -46,12 +57,14 @@ class CarrinhoComprasService {
     required PdvProvider pdv,
     required Loja loja,
     required ItemLoja item,
+    String? cpfUsuario,
     VarianteItem? variante,
     List<AcompanhamentoEscolhido> acompanhamentos = const [],
     int quantidade = 1,
     String observacao = '',
   }) async {
     try {
+      final cpfEfetivo = cpfUsuario ?? pdv.cpfAtual;
       final precoVariante =
           variante != null ? parsePreco(variante.preco) : 0.0;
       final precoReal =
@@ -77,7 +90,10 @@ class CarrinhoComprasService {
       );
 
       final carrinhosAtuais =
-          await ComprasUsuarioService.carregarCarrinhosPendentes(pdv);
+          await ComprasUsuarioService.carregarCarrinhosPendentes(
+        pdv,
+        cpfUsuario: cpfEfetivo,
+      );
       final carrinhoLoja =
           carrinhosAtuais.where((c) => c.lojaId == loja.id).firstOrNull;
 
@@ -114,8 +130,12 @@ class CarrinhoComprasService {
         itens.add(itemVendido);
       }
 
-      await ComprasUsuarioService.salvarCarrinhoPendente(loja.id, itens);
-      await sincronizarContagemTotal(pdv);
+      await ComprasUsuarioService.salvarCarrinhoPendente(
+        loja.id,
+        itens,
+        cpfUsuario: cpfEfetivo,
+      );
+      await sincronizarContagemTotal(pdv, cpfUsuario: cpfEfetivo);
       ultimoItemAdicionado.value = itemVendido;
 
       return true;
@@ -133,9 +153,13 @@ class CarrinhoComprasService {
     required String itemId,
     required String varianteNome,
     required int novaQuantidade,
+    String? cpfUsuario,
   }) async {
-    final carrinhos =
-        await ComprasUsuarioService.carregarCarrinhosPendentes(pdv);
+    final cpfEfetivo = cpfUsuario ?? pdv.cpfAtual;
+    final carrinhos = await ComprasUsuarioService.carregarCarrinhosPendentes(
+      pdv,
+      cpfUsuario: cpfEfetivo,
+    );
     final carrinho = carrinhos.where((c) => c.lojaId == lojaId).firstOrNull;
     if (carrinho == null) return;
 
@@ -150,8 +174,12 @@ class CarrinhoComprasService {
       } else {
         itens[idx] = itens[idx].copyWith(quantidade: novaQuantidade);
       }
-      await ComprasUsuarioService.salvarCarrinhoPendente(lojaId, itens);
-      await sincronizarContagemTotal(pdv);
+      await ComprasUsuarioService.salvarCarrinhoPendente(
+        lojaId,
+        itens,
+        cpfUsuario: cpfEfetivo,
+      );
+      await sincronizarContagemTotal(pdv, cpfUsuario: cpfEfetivo);
     }
   }
 
@@ -159,8 +187,14 @@ class CarrinhoComprasService {
   static Future<void> limparCarrinhoLoja({
     required PdvProvider pdv,
     required String lojaId,
+    String? cpfUsuario,
   }) async {
-    await ComprasUsuarioService.salvarCarrinhoPendente(lojaId, []);
-    await sincronizarContagemTotal(pdv);
+    final cpfEfetivo = cpfUsuario ?? pdv.cpfAtual;
+    await ComprasUsuarioService.salvarCarrinhoPendente(
+      lojaId,
+      [],
+      cpfUsuario: cpfEfetivo,
+    );
+    await sincronizarContagemTotal(pdv, cpfUsuario: cpfEfetivo);
   }
 }

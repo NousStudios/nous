@@ -39,11 +39,26 @@ class ComprasUsuarioService {
 
   static const String prefixoCarrinho = 'vitrine_carrinho_pendente_';
 
+  /// Retorna o identificador isolado do dono do carrinho (CPF normalizado ou 'visitante').
+  static String escopoCarrinho(String? cpfUsuario) {
+    final limpo = (cpfUsuario ?? '').replaceAll(RegExp(r'\D'), '');
+    return limpo.length == 11 ? limpo : 'visitante';
+  }
+
+  /// Monta a chave soberana do carrinho isolada por conta/visitante e loja.
+  static String chaveCarrinho({
+    required String lojaId,
+    String? cpfUsuario,
+  }) {
+    return '$prefixoCarrinho${escopoCarrinho(cpfUsuario)}_$lojaId';
+  }
+
   static Future<void> salvarCarrinhoPendente(
     String lojaId,
-    List<ItemVendido> itens,
-  ) async {
-    final chave = '$prefixoCarrinho$lojaId';
+    List<ItemVendido> itens, {
+    String? cpfUsuario,
+  }) async {
+    final chave = chaveCarrinho(lojaId: lojaId, cpfUsuario: cpfUsuario);
     if (itens.isEmpty) {
       await PreferenciasSoberanasService.salvarTexto(chave, '');
       return;
@@ -54,23 +69,34 @@ class ComprasUsuarioService {
     );
   }
 
+  /// Remove todos os carrinhos pendentes pertencentes ao [cpfUsuario] (ou 'visitante').
+  static Future<void> limparCarrinhosDoUsuario(String? cpfUsuario) async {
+    final prefixoEscopo = '$prefixoCarrinho${escopoCarrinho(cpfUsuario)}_';
+    await PreferenciasSoberanasService.removerPorPrefixo(prefixoEscopo);
+  }
+
   static Future<List<CarrinhoPendenteLoja>> carregarCarrinhosPendentes(
-    PdvProvider pdv,
-  ) async {
+    PdvProvider pdv, {
+    String? cpfUsuario,
+  }) async {
     final resultado = <CarrinhoPendenteLoja>[];
+    final cpfEfetivo = cpfUsuario ?? pdv.cpfAtual;
+    final prefixoEscopo = '$prefixoCarrinho${escopoCarrinho(cpfEfetivo)}_';
     try {
       final db = await BancoDadosService.db;
+      final cacheLojas = <String, Loja?>{};
       final rows = await db.query(
         'preferencias_usuario',
         columns: ['chave', 'valor'],
         where: 'chave LIKE ?',
-        whereArgs: ['$prefixoCarrinho%'],
+        whereArgs: ['$prefixoEscopo%'],
       );
       for (final row in rows) {
         final chave = row['chave']?.toString() ?? '';
         final raw = row['valor']?.toString() ?? '';
-        if (!chave.startsWith(prefixoCarrinho) || raw.trim().isEmpty) continue;
-        final lojaId = chave.substring(prefixoCarrinho.length);
+        if (!chave.startsWith(prefixoEscopo) || raw.trim().isEmpty) continue;
+        final lojaId = chave.substring(prefixoEscopo.length);
+        if (lojaId.isEmpty) continue;
         final decoded = jsonDecode(raw);
         if (decoded is! List || decoded.isEmpty) continue;
         final itens = decoded
@@ -80,7 +106,10 @@ class ComprasUsuarioService {
         if (itens.isEmpty) continue;
 
         final loja = pdv.buscarPorId(lojaId) ??
-            await LojasService.carregarLojaPorId(lojaId);
+            (cacheLojas.containsKey(lojaId)
+                ? cacheLojas[lojaId]
+                : (cacheLojas[lojaId] =
+                    await LojasService.carregarLojaPorId(lojaId)));
         resultado.add(
           CarrinhoPendenteLoja(
             lojaId: lojaId,
@@ -125,6 +154,7 @@ class ComprasUsuarioService {
     // 2. Comandas enviadas pelo usuário nos chats com lojas
     try {
       final db = await ChatRepositorioSqlite.obterDb();
+      final cacheLojas = <String, Loja?>{};
       final rows = await db.query(
         'mensagens_chat',
         where: "tipo = 'comanda' AND dados_pedido_json IS NOT NULL AND dados_pedido_json != ''",
@@ -146,7 +176,11 @@ class ComprasUsuarioService {
         final pedidoChat = PedidoLoja.fromJson(map);
         final lid = pedidoChat.lojaId;
         final loja = lid.isNotEmpty
-            ? (pdv.buscarPorId(lid) ?? await LojasService.carregarLojaPorId(lid))
+            ? (pdv.buscarPorId(lid) ??
+                (cacheLojas.containsKey(lid)
+                    ? cacheLojas[lid]
+                    : (cacheLojas[lid] =
+                        await LojasService.carregarLojaPorId(lid))))
             : null;
 
         mapaPorPedidoId.putIfAbsent(

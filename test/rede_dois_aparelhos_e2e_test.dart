@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nous/src/core/services/assinatura_rede_service.dart';
 import 'package:nous/src/core/services/banco_dados_service.dart';
 import 'package:nous/src/core/services/preferencias_soberanas_service.dart';
 import 'package:nous/src/features/pdv/models/categoria_loja.dart';
@@ -116,14 +117,18 @@ void main() {
         }
       });
 
-      // Identifica o 2º aparelho como membro da loja
-      ws.add(jsonEncode({
-        'tipo': 'identificar',
-        'cpf': cpfSocio,
-        'nomeUsuario': 'Sócio Celular',
-        'nomeDispositivo': 'Celular Secundário',
-        'lojaId': lojaId,
-      }));
+      // Identifica o 2º aparelho com assinatura Ed25519 válida do CPF dono
+      final payloadIdent = await AssinaturaRedeService.assinarPayload(
+        {
+          'tipo': 'identificacao',
+          'cpf': cpfDono,
+          'nomeUsuario': 'Dono Celular',
+          'nomeDispositivo': 'Celular Secundário',
+          'lojaId': lojaId,
+        },
+        cpfDono,
+      );
+      ws.add(jsonEncode(payloadIdent));
       await Future<void>.delayed(const Duration(milliseconds: 120));
 
       // 1) Aparelho Secundário estava offline e enfileirou uma venda no Outbox
@@ -198,8 +203,9 @@ void main() {
       );
 
       // 3) Sincronização de preferências em tempo real via WebSocket (preferencias_cpf_sync)
+      final chaveTemaDono = 'pref_tema_e2e_$cpfDono';
       await PreferenciasSoberanasService.salvarTexto(
-        'pref_tema_e2e',
+        chaveTemaDono,
         'escuro',
       );
       ws.add(jsonEncode({
@@ -207,7 +213,7 @@ void main() {
         'cpf': cpfDono,
         'itens': [
           {
-            'chave': 'pref_tema_e2e',
+            'chave': chaveTemaDono,
             'valor': 'claro',
             'atualizado_em': DateTime.now()
                 .add(const Duration(minutes: 2))
@@ -218,7 +224,7 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 150));
 
       expect(
-        await PreferenciasSoberanasService.obterTexto('pref_tema_e2e'),
+        await PreferenciasSoberanasService.obterTexto(chaveTemaDono),
         'claro',
       );
 
