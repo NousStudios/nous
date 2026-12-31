@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:nous/src/core/controllers/navegacao_universal_controller.dart';
 import 'package:nous/src/core/services/sessao_retorno_service.dart';
+import 'package:nous/src/core/views/casca_navegacao_universal_view.dart';
 import 'package:nous/src/core/widgets/floating_bottom_nav_bar.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
 import 'package:nous/src/features/auth/views/contas_usuario_view.dart';
@@ -10,7 +12,6 @@ import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:nous/src/features/pdv/services/rede_local/cliente_rede_local.dart';
 import 'package:nous/src/features/pdv/services/rede_local/helpers/servidor_auto_start_service.dart';
 import 'package:nous/src/features/pdv/views/dados_perfil_view.dart';
-import 'package:nous/src/features/pdv/views/perfis_pdv_view.dart';
 
 class SessaoRetornoHelper {
   SessaoRetornoHelper._();
@@ -37,10 +38,11 @@ class SessaoRetornoHelper {
         notif.limpar();
 
         if (!context.mounted) return true;
-        Navigator.pushAndRemoveUntil(
-          context,
-          MaterialPageRoute(builder: (_) => const PerfisPdvView()),
-          (route) => false,
+        NavegacaoUniversalController.instancia.resetarParaPadrao();
+        CascaNavegacaoUniversalView.abrir(
+          context: context,
+          slot: 0,
+          subIndice: 1,
         );
         return true;
       }
@@ -68,9 +70,11 @@ class SessaoRetornoHelper {
       // (PerfisPdvView) e abre a loja por cima para o botão Voltar nunca esvaziar a pilha.
       if (sessao.lojaId != null && sessao.lojaId!.isNotEmpty) {
         final navigator = Navigator.of(context);
-        navigator.pushAndRemoveUntil(
-          MaterialPageRoute(builder: (_) => const PerfisPdvView()),
-          (route) => false,
+        NavegacaoUniversalController.instancia.resetarParaPadrao();
+        CascaNavegacaoUniversalView.abrir(
+          context: context,
+          slot: 0,
+          subIndice: 1,
         );
         navigator.push(
           MaterialPageRoute(
@@ -82,10 +86,11 @@ class SessaoRetornoHelper {
         );
       } else {
         // Caso contrário, abre a central de perfis/lojas
-        Navigator.pushAndRemoveUntil(
-          context,
-          MaterialPageRoute(builder: (_) => const PerfisPdvView()),
-          (route) => false,
+        NavegacaoUniversalController.instancia.resetarParaPadrao();
+        CascaNavegacaoUniversalView.abrir(
+          context: context,
+          slot: 0,
+          subIndice: 1,
         );
       }
 
@@ -151,14 +156,15 @@ class SessaoRetornoHelper {
           conta.emailEstaVerificado(conta.emails.first)) {
         auth.definirEmailAtivo(conta.emails.first);
         unawaited(ClienteRedeLocal().verificarAtualizacaoLocal());
-        final telaInicial =
-            await FloatingBottomNavBar.obterTelaInicialPorCpf(ultimoCpf);
+        final coord =
+            await FloatingBottomNavBar.obterCoordenadasIniciaisPorCpf(ultimoCpf);
         if (!context.mounted) return false;
         if (ModalRoute.of(context)?.isCurrent == false) return false;
-        Navigator.pushAndRemoveUntil(
-          context,
-          MaterialPageRoute(builder: (_) => telaInicial),
-          (route) => false,
+        NavegacaoUniversalController.instancia.resetarParaPadrao();
+        CascaNavegacaoUniversalView.abrir(
+          context: context,
+          slot: coord.slot,
+          subIndice: coord.subIndice,
         );
         return true;
       }

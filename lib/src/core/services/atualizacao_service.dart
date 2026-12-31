@@ -33,8 +33,8 @@ class InfoAtualizacao {
 }
 
 class AtualizacaoService {
-  static String versaoAtual = '1.2.23';
-  static int buildAtual = 225;
+  static String versaoAtual = '1.2.24';
+  static int buildAtual = 226;
 
   /// Inicializa a identificação da versão do aplicativo.
   /// No Android, consulta dinamicamente a versão real instalada no sistema operacional via MethodChannel.
@@ -155,20 +155,24 @@ class AtualizacaoService {
     verificando.value = true;
     mensagemStatus.value = 'Verificando atualizações...';
 
+    HttpClient? client;
     try {
-      final client = HttpClient()
+      client = HttpClient()
         ..connectionTimeout = const Duration(seconds: 10);
 
       final uri = Uri.parse(
         'https://api.github.com/repos/NousStudios/nous/releases/latest',
       );
-      final request = await client.getUrl(uri);
+      final request = await client.getUrl(uri).timeout(const Duration(seconds: 10));
       request.headers.set('User-Agent', 'Nous-App');
       request.headers.set('Accept', 'application/vnd.github.v3+json');
 
-      final response = await request.close();
+      final response = await request.close().timeout(const Duration(seconds: 10));
       if (response.statusCode == 200) {
-        final corpo = await response.transform(utf8.decoder).join();
+        final corpo = await response
+            .transform(utf8.decoder)
+            .join()
+            .timeout(const Duration(seconds: 10));
         final json = jsonDecode(corpo) as Map<String, dynamic>;
 
         final tagName =
@@ -208,14 +212,18 @@ class AtualizacaoService {
       }
     } catch (_) {
       // Tenta fallback web antes de concluir que está offline
+      HttpClient? clientFallback;
       try {
-        final clientFallback = HttpClient()
+        clientFallback = HttpClient()
           ..connectionTimeout = const Duration(seconds: 10);
         final fallback = await _verificarViaWebRedirect(clientFallback);
         if (fallback != null) {
           return fallback;
         }
-      } catch (_) {}
+      } catch (_) {
+      } finally {
+        clientFallback?.close(force: true);
+      }
 
       if (!_temAtualizacaoLocal && !silencioso) {
         mensagemStatus.value =
@@ -223,6 +231,8 @@ class AtualizacaoService {
       }
       verificando.value = false;
       return false;
+    } finally {
+      client?.close(force: true);
     }
   }
 

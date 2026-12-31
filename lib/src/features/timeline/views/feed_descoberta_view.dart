@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
+import 'package:nous/src/core/controllers/navegacao_universal_controller.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/core/widgets/custom_app_bar.dart';
 import 'package:nous/src/core/widgets/floating_bottom_nav_bar.dart';
@@ -171,8 +173,16 @@ class _FeedDescobertaViewState extends State<FeedDescobertaView> {
 
     List<ProdutoMapaItem> produtosComercio = const [];
     if (ehAbaComercio) {
-      _posicaoUsuario ??= await MapaGeoService.obterPosicaoAtual()
-          .timeout(const Duration(seconds: 2), onTimeout: () => null);
+      if (_posicaoUsuario == null) {
+        try {
+          final perm = await Geolocator.checkPermission();
+          if (perm == LocationPermission.whileInUse ||
+              perm == LocationPermission.always) {
+            _posicaoUsuario = await MapaGeoService.obterPosicaoAtual()
+                .timeout(const Duration(seconds: 2), onTimeout: () => null);
+          }
+        } catch (_) {}
+      }
       if (mounted) {
         final lojas = BuscaMapaCoordenadasHelper.coletarLojasDisponiveis(
           context.read<PdvProvider>(),
@@ -343,7 +353,7 @@ class _FeedDescobertaViewState extends State<FeedDescobertaView> {
     return ValueListenableBuilder<AppTheme>(
       valueListenable: ThemeController.currentTheme,
       builder: (context, theme, _) {
-        return Scaffold(
+        final scaffold = Scaffold(
           backgroundColor: theme.backgroundColor,
           appBar: CustomAppBar(
             title: _modoApenasAmigos ? 'Seguindo' : 'Descoberta',
@@ -428,11 +438,26 @@ class _FeedDescobertaViewState extends State<FeedDescobertaView> {
               ),
             ),
           ),
-          bottomNavigationBar: FloatingBottomNavBar(
-            maxWidth: 620,
-            slotSelecionado: 3,
-            subIndiceSelecionado: widget.apenasAmigos ? 1 : 0,
-          ),
+        );
+
+        if (DentroDaCascaUniversalScope.de(context)) {
+          return scaffold;
+        }
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            scaffold,
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: FloatingBottomNavBar(
+                maxWidth: FloatingBottomNavBar.larguraPadrao,
+                slotSelecionado: 3,
+                subIndiceSelecionado: widget.apenasAmigos ? 1 : 0,
+              ),
+            ),
+          ],
         );
       },
     );

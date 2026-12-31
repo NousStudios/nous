@@ -5,8 +5,11 @@ import 'package:nous/src/features/pdv/models/membro_loja.dart';
 import 'package:nous/src/features/pdv/services/rede_local/cliente_rede_local.dart';
 import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.dart';
 import 'package:nous/src/features/auth/views/widgets/validacao_identidades_dialog.dart';
+import 'package:nous/src/features/pdv/models/mapa_arquitetural.dart';
+import 'package:nous/src/features/pdv/services/mapa_arquitetural_service.dart';
 import 'package:nous/src/features/pdv/views/agora_digital_view.dart';
 import 'package:nous/src/features/pdv/views/gestao_financeira_nous_view.dart';
+import 'package:nous/src/features/pdv/views/mapa_arquitetural_view.dart';
 import 'package:nous/src/features/pdv/views/widgets/gestao_nous/cards_atalhos_gestao_widget.dart';
 
 /// Aba principal de Gestão do Perfil Profissional Nous.
@@ -105,6 +108,22 @@ class _AbaGestaoNousWidgetState extends State<AbaGestaoNousWidget> {
     ValidacaoIdentidadesDialog.mostrar(context: context, theme: theme);
   }
 
+  void _abrirMapaArquitetural() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => MapaArquiteturalView(theme: widget.theme),
+      ),
+    );
+  }
+
+  String _formatarSubtituloMapa(MapaArquiteturalMeta? meta) {
+    if (meta == null) {
+      return 'Explore módulos, arquivos e conexões reais do SuperApp';
+    }
+    final fmt = MapaArquiteturalService.formatarNumeroMilhar;
+    return 'v${meta.versao} • ${fmt(meta.totalModulos)} módulos • ${fmt(meta.totalArquivos)} arquivos';
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = widget.theme;
@@ -116,13 +135,22 @@ class _AbaGestaoNousWidgetState extends State<AbaGestaoNousWidget> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          CardsAtalhosGestaoWidget(
-            theme: theme,
-            textoOnline: textoOnline,
-            onAbrirStatusLoja: widget.onAbrirStatusLoja,
-            onAbrirGestao: _abrirGestaoFinanceira,
-            onAbrirAgoraDigital: _abrirAgoraDigital,
-            onAbrirFilaValidacao: () => _dialogFilaValidacaoIdentidades(theme),
+          FutureBuilder<MapaArquiteturalDados>(
+            future: MapaArquiteturalService.carregar(),
+            builder: (context, snapshot) {
+              return CardsAtalhosGestaoWidget(
+                theme: theme,
+                textoOnline: textoOnline,
+                subtituloMapaArquitetural:
+                    _formatarSubtituloMapa(snapshot.data?.meta),
+                onAbrirStatusLoja: widget.onAbrirStatusLoja,
+                onAbrirGestao: _abrirGestaoFinanceira,
+                onAbrirAgoraDigital: _abrirAgoraDigital,
+                onAbrirFilaValidacao: () =>
+                    _dialogFilaValidacaoIdentidades(theme),
+                onAbrirMapaArquitetural: _abrirMapaArquitetural,
+              );
+            },
           ),
 
           const SizedBox(height: 24),

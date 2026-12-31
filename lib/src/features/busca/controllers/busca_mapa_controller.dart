@@ -187,12 +187,17 @@ class BuscaMapaController extends ChangeNotifier {
     }
   }
 
+  bool _recargaPendente = false;
+
   Future<void> recarregarDados(
     PdvProvider pdv, {
     bool tentarCentralizar = false,
     Loja? lojaDestinoInicial,
   }) async {
-    if (_carregandoEmVoo) return;
+    if (_carregandoEmVoo) {
+      _recargaPendente = true;
+      return;
+    }
     _carregandoEmVoo = true;
     try {
       await BuscaMapaSessaoHelper.recarregarDados(
@@ -207,6 +212,10 @@ class BuscaMapaController extends ChangeNotifier {
       );
     } finally {
       _carregandoEmVoo = false;
+      if (_recargaPendente && !_disposed) {
+        _recargaPendente = false;
+        unawaited(recarregarDados(pdv));
+      }
     }
   }
 

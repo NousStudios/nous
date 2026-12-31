@@ -63,7 +63,9 @@ class _TextoRolanteState extends State<TextoRolante> {
     final cicloAtual = ++_cicloId;
 
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      while (mounted && cicloAtual == _cicloId) {
+      // Faz uma passada suave de ida e volta para leitura sem manter loop infinito em listas/cabeçalhos.
+      for (var passo = 0; passo < 1; passo++) {
+        if (!mounted || cicloAtual != _cicloId) break;
         await Future.delayed(widget.pausaBordas);
         if (!mounted || cicloAtual != _cicloId || !_scrollController.hasClients) break;
 

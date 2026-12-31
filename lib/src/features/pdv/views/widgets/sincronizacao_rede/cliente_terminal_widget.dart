@@ -13,6 +13,23 @@ import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.da
 import 'package:nous/src/features/pdv/views/widgets/sincronizacao_rede/usuarios_conectados_rede_widget.dart';
 
 class ClienteTerminalWidget extends StatelessWidget {
+  static Future<bool>? _cacheOtimizacaoBateria;
+  static DateTime? _cacheOtimizacaoEm;
+
+  static Future<bool> _obterOtimizacaoBateriaCacheado() {
+    final atual = _cacheOtimizacaoBateria;
+    final em = _cacheOtimizacaoEm;
+    if (atual != null &&
+        em != null &&
+        DateTime.now().difference(em).inSeconds < 15) {
+      return atual;
+    }
+    _cacheOtimizacaoEm = DateTime.now();
+    final novo = BateriaAndroidService.estaIgnorandoOtimizacao();
+    _cacheOtimizacaoBateria = novo;
+    return novo;
+  }
+
   final AppTheme theme;
   final ClienteRedeLocal cliente;
   final ServidorRedeLocal servidor;
@@ -183,7 +200,7 @@ class ClienteTerminalWidget extends StatelessWidget {
           ),
               if (habilitado)
                 FutureBuilder<bool>(
-                  future: BateriaAndroidService.estaIgnorandoOtimizacao(),
+                  future: _obterOtimizacaoBateriaCacheado(),
                   builder: (context, snap) {
                     if (snap.data != false) return const SizedBox.shrink();
                     return Padding(
@@ -192,6 +209,7 @@ class ClienteTerminalWidget extends StatelessWidget {
                         alignment: Alignment.centerLeft,
                         child: OutlinedButton.icon(
                           onPressed: () async {
+                            _cacheOtimizacaoBateria = null;
                             await BateriaAndroidService
                                 .solicitarIgnorarOtimizacao();
                           },

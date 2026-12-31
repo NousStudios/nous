@@ -2,6 +2,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
+import 'package:nous/src/core/controllers/navegacao_universal_controller.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/core/widgets/custom_app_bar.dart';
 import 'package:nous/src/core/widgets/floating_bottom_nav_bar.dart';
@@ -220,15 +221,21 @@ class _PlayerUniversalViewState extends State<PlayerUniversalView> {
     return ValueListenableBuilder<AppTheme>(
       valueListenable: ThemeController.currentTheme,
       builder: (context, theme, _) {
-        return LayoutBuilder(
-          builder: (context, constraints) {
-            return Scaffold(
-              backgroundColor: theme.backgroundColor,
-              appBar: const CustomAppBar(
-                title: 'Player Universal',
-                showBackButton: false,
-              ),
-              body: Column(
+        final emCasca = DentroDaCascaUniversalScope.de(context);
+        final bottomInset = MediaQuery.paddingOf(context).bottom;
+        final reservaBarra =
+            FloatingBottomNavBar.espacoReservadoInferior + bottomInset - 4;
+
+        final scaffold = Scaffold(
+          backgroundColor: theme.backgroundColor,
+          appBar: const CustomAppBar(
+            title: 'Player Universal',
+            showBackButton: false,
+          ),
+          body: Stack(
+            fit: StackFit.expand,
+            children: [
+              Column(
                 children: [
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
@@ -251,16 +258,34 @@ class _PlayerUniversalViewState extends State<PlayerUniversalView> {
                             child: _buildConteudoAba(theme),
                           ),
                   ),
-                  MiniPlayerUniversalWidget(theme: theme),
-                  FloatingBottomNavBar(
-                    slotSelecionado: 2,
-                    subIndiceSelecionado: 1,
-                    maxWidth: constraints.maxWidth,
-                  ),
                 ],
               ),
-            );
-          },
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: reservaBarra,
+                child: MiniPlayerUniversalWidget(theme: theme),
+              ),
+            ],
+          ),
+        );
+
+        if (emCasca) return scaffold;
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            scaffold,
+            const Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: FloatingBottomNavBar(
+                slotSelecionado: 2,
+                subIndiceSelecionado: 1,
+                maxWidth: FloatingBottomNavBar.larguraPadrao,
+              ),
+            ),
+          ],
         );
       },
     );
@@ -511,7 +536,7 @@ class _PlayerUniversalViewState extends State<PlayerUniversalView> {
 
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.only(bottom: 18),
+      padding: const EdgeInsets.only(bottom: 108),
       children: [
         _buildCabecalhoSecao(
           theme,
@@ -550,7 +575,7 @@ class _PlayerUniversalViewState extends State<PlayerUniversalView> {
 
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.only(bottom: 18),
+      padding: const EdgeInsets.only(bottom: 108),
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),

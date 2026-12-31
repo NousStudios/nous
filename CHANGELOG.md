@@ -2,6 +2,36 @@
 
 Uma linha por mudança, da mais recente para a mais antiga. O agente deve acrescentar aqui o que fez em cada ciclo (versão do `pubspec.yaml` + o que mudou). Este arquivo guarda **histórico**; a descrição atual do app fica em `MAPA_DO_APP.md`.
 
+## v1.2.24 (build 226) — 31/12/2026
+
+- **Barra de Navegação Universal Estática, Sobreposta e com Tambor 3D Fluido (`core`, `pdv`, `auth`, `chat`, `busca`, `timeline`, `autogestao`):**
+  - Criados `NavegacaoUniversalController`, `CascaNavegacaoUniversalView` (`DentroDaCascaUniversalScope`) e `SlotDuploGiratorioWidget` para manter uma única instância estática da `FloatingBottomNavBar` (`maxWidth: 600` padronizado, sempre sobreposta) acima dos 10 módulos dos 5 botões duplos — ao girar ou tocar um ícone, apenas o palco de trás transita (com `RepaintBoundary`, parallax vertical sincronizado ao giro e deslize horizontal ao trocar de slot).
+  - Nova animação de tambor/cilindro 3D real nos 5 ícones com acompanhamento 1:1 do arraste vertical, conclusão/retorno contínuo via `Tween(begin: deProgresso)` (zero salto ao soltar), trava de `300 ms` na rodinha do mouse para 1 giro limpo por rolagem, pílula ativa deslizante, pulso tátil e micro-indicadores superior/inferior animados.
+  - Padronizada a largura (`600 px`), sobreposição em `Stack` e reserva de padding inferior em todas as telas raiz e secundárias (`PerfisPdvView`, `PerfilSocialView`, `MensageriaView`, `BuscaMapaView`, `PlayerUniversalView`, `FeedDescobertaView`, `AutogestaoSocialView`, `GovernancaGestaoView`, `PastaSocialDetalheView`, `ServicosPublicosView`, `EmConstrucaoView`, `DetalhesProdutoMercadoView` e `LayoutPrincipalLojaWidget`), corrigindo `slotSelecionado: 0, subIndiceSelecionado: 1` dentro da loja e atualizando os pontos de entrada pós-login/retorno de sessão para abrir a casca.
+  - Adicionados testes de controlador, cilindro 3D (arraste curto, arraste longo e trava da rodinha do mouse) e permanência de `State` da barra em `test/rede_e_navegacao_test.dart`.
+
+- **Mapa Arquitetural embutido no Perfil Profissional Nous (`pdv`, `assets`, `nous-mapa-visual`):**
+  - Adicionado o 5º card **Mapa Arquitetural** na aba **Gestão** do perfil coletivo Nous (`AbaGestaoNousWidget` / `CardsAtalhosGestaoWidget`), abrindo a tela nativa e responsiva `MapaArquiteturalView` (`assets/mapa/mapa_arquitetural.json`, 100% offline e leve, sem embutir os 12 MB de `codigos/*.js`).
+  - Navegação em 3 níveis (Ecossistema → Módulo com filtro por camada e indicador de saúde → Ficha do arquivo com resumo simples, detalhes técnicos recolhíveis, chips clicáveis **Usa** / **É usado por** e link para ver o código no GitHub) + busca universal instantânea.
+  - Script `D:\Nous\nous-mapa-visual\atualizar_mapa.ps1` atualizado para exportar automaticamente `assets/mapa/mapa_arquitetural.json` junto com o site a cada ciclo de versão.
+  - Adicionado esquema visual interativo nativo (`MapaGrafoVisualWidget` fiel ao `mapa.js` do site: `pdv` central, elipses orbitais tracejadas, clusters *Phyllotaxis* por camada, zoom/arraste livre sem cortes e hover), palco amplo no desktop ao lado do inspetor fixo (`370 px`) e ícone ardósia escuro (`0xFF546E7A`) no card da aba Gestão.
+
+- **Botão Voltar do Android dentro do Mapa (`busca`):**
+  - Adicionado `PopScope` em [busca_mapa_view.dart](file:///d:/Nous/nous/lib/src/features/busca/views/busca_mapa_view.dart) para voltar um estágio por vez ao pressionar Voltar: fecha painel de busca → encerra navegação ao vivo → fecha modo rota → limpa seleção de loja/perfil/projeto/ponto → só então sai/minimiza se o mapa já estiver limpo.
+
+- **Otimizações de fluidez, velocidade e consistência (`core`, `pdv`, `busca`, `timeline`, `notificacoes`, `scripts`):**
+  - `ImagemCaminhosHelper`: cache de 60s apenas dos diretórios físicos existentes no disco, evitando varrer pastas inexistentes a cada imagem ausente.
+  - `ServidorWsUpgradeHandler` / `GerenciadorWsClienteHelper` / `ClienteRedeLocal`: suporte a `?omitirLojaInicial=1` no WebSocket quando `GET /api/loja` acabou de consolidar a loja, eliminando consolidação duplicada na conexão.
+  - `PdvProvider`: todas as 9 chamadas diretas de gravação passaram a usar `_enfileirarSalvamentoCofre` (fila serializada `_filasMutacaoPorLoja`), evitando gravações fora de ordem no SQLite.
+  - `BuscaMapaController`: adicionada flag `_recargaPendente` para não descartar atualizações de rede recebidas durante carregamento inicial.
+  - `FeedDescobertaView`: na aba Comércio, consulta `Geolocator.checkPermission()` antes de buscar posição, sem disparar pedido de permissão de GPS automaticamente fora do mapa.
+  - `TextoRolante`: limitado a 1 passada suave de ida e volta por texto/alteração, encerrando o loop infinito em cabeçalhos e cards de lista.
+  - `AtualizacaoService`: adicionados timeouts e fechamento de `HttpClient` (`client` e `clientFallback`) em `finally`.
+  - `ClienteTerminalWidget`: cache de 15s para `BateriaAndroidService.estaIgnorandoOtimizacao()` (invalidação ao tocar no botão).
+  - `RoteadorLojaMutacaoHttpHelper`: `_listaContemAlteracao` agora evita `jsonEncode` redundante para itens idênticos e só serializa sob demanda.
+  - `NotificacoesProvider`: contador monotônico `_sequenciaCarga` em `carregarParaCpf` com leituras paralelas (`Future.wait`) e sem `clear()` antes dos `await`s.
+  - `scripts/deploy_wifi.ps1`: atualizado para localizar automaticamente o APK mais recente em `dist/Nous_Android_v*_Versao_Teste.apk`.
+
 ## v1.2.23 (build 225) — 30/12/2026
 
 - **Auditoria profunda e eliminação de travamentos/loops/lentidão (`auth`, `pdv`, `chat`, `busca`, `core`):**

@@ -25,13 +25,16 @@ class EmConstrucaoView extends StatelessWidget {
     return ValueListenableBuilder<AppTheme>(
       valueListenable: ThemeController.currentTheme,
       builder: (context, theme, child) {
-        return Scaffold(
-          backgroundColor: theme.backgroundColor,
-          appBar: CustomAppBar(
-            title: titulo,
-            showBackButton: false,
-          ),
-          body: SafeArea(
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            Scaffold(
+              backgroundColor: theme.backgroundColor,
+              appBar: CustomAppBar(
+                title: titulo,
+                showBackButton: false,
+              ),
+              body: SafeArea(
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 500),
@@ -113,11 +116,18 @@ class EmConstrucaoView extends StatelessWidget {
               ),
             ),
           ),
-          bottomNavigationBar: FloatingBottomNavBar(
-            maxWidth: 600,
-            slotSelecionado: slotSelecionado,
-            subIndiceSelecionado: subIndiceSelecionado,
-          ),
+        ),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: FloatingBottomNavBar(
+                maxWidth: FloatingBottomNavBar.larguraPadrao,
+                slotSelecionado: slotSelecionado,
+                subIndiceSelecionado: subIndiceSelecionado,
+              ),
+            ),
+          ],
         );
       },
     );

@@ -217,42 +217,61 @@ class LayoutPrincipalLojaWidget extends StatelessWidget {
                 onLogout: onLogout,
               ),
               body: SafeArea(
-                child: TransicaoAbaDeslizante<AbaLoja>(
-                  abas: abasDisponiveis,
-                  abaAtual: abaEfetiva,
-                  onTrocarAba: onTrocarAba,
-                  itemBuilder: (context, aba) => Center(
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(maxWidth: larguraDinamica),
-                      child: SingleChildScrollView(
-                        padding: const EdgeInsets.all(16),
-                        child: construtorConteudoPorAba != null
-                            ? construtorConteudoPorAba!(theme, aba)
-                            : construtorConteudoAba(theme),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    TransicaoAbaDeslizante<AbaLoja>(
+                      abas: abasDisponiveis,
+                      abaAtual: abaEfetiva,
+                      onTrocarAba: onTrocarAba,
+                      itemBuilder: (context, aba) => Center(
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(maxWidth: larguraDinamica),
+                          child: SingleChildScrollView(
+                            padding: const EdgeInsets.fromLTRB(16, 16, 16, 164),
+                            child: construtorConteudoPorAba != null
+                                ? construtorConteudoPorAba!(theme, aba)
+                                : construtorConteudoAba(theme),
+                          ),
+                        ),
                       ),
                     ),
-                  ),
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: FloatingBottomNavBar.espacoReservadoInferior - 6,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (abaSelecionada == AbaLoja.loja &&
+                              !(lojaAtual?.ehEducacao ?? false))
+                            construtorBarraAcoes(theme, larguraDinamica),
+                          BarraDeAbasDaLojaWidget(
+                            theme: theme,
+                            abaSelecionada: abaEfetiva,
+                            aoTrocarAba: onTrocarAba,
+                            maxWidth: larguraDinamica,
+                            ehLojaColetivaNous:
+                                lojaId == PdvProvider.idLojaColetivaNous,
+                            apenasDadosEGestao:
+                                lojaAtual?.ehFretesEViagens ?? false,
+                            ehEducacao: lojaAtual?.ehEducacao ?? false,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      child: FloatingBottomNavBar(
+                        maxWidth: FloatingBottomNavBar.larguraPadrao,
+                        slotSelecionado: 0,
+                        subIndiceSelecionado: 1,
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-              bottomNavigationBar: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (abaSelecionada == AbaLoja.loja &&
-                      !(lojaAtual?.ehEducacao ?? false))
-                    construtorBarraAcoes(theme, larguraDinamica),
-                  BarraDeAbasDaLojaWidget(
-                    theme: theme,
-                    abaSelecionada: abaEfetiva,
-                    aoTrocarAba: onTrocarAba,
-                    maxWidth: larguraDinamica,
-                    ehLojaColetivaNous:
-                        lojaId == PdvProvider.idLojaColetivaNous,
-                    apenasDadosEGestao:
-                        lojaAtual?.ehFretesEViagens ?? false,
-                    ehEducacao: lojaAtual?.ehEducacao ?? false,
-                  ),
-                  FloatingBottomNavBar(maxWidth: larguraDinamica),
-                ],
               ),
             );
           },

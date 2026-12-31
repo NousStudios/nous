@@ -2,24 +2,30 @@ import 'package:flutter/material.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/core/widgets/texto_rolante.dart';
 
-/// Cards de atalho ("Status da Loja", "Gestão", "Ágora Digital", "Validação de Identidades")
+/// Cards de atalho ("Usuários Nous", "Gestão", "Ágora Digital",
+/// "Validação de Identidades" e "Mapa Arquitetural")
 /// exibidos na aba Gestão Nous.
 class CardsAtalhosGestaoWidget extends StatelessWidget {
   final AppTheme theme;
   final String textoOnline;
+  final String subtituloMapaArquitetural;
   final VoidCallback onAbrirStatusLoja;
   final VoidCallback onAbrirGestao;
   final VoidCallback onAbrirAgoraDigital;
   final VoidCallback onAbrirFilaValidacao;
+  final VoidCallback onAbrirMapaArquitetural;
 
   const CardsAtalhosGestaoWidget({
     super.key,
     required this.theme,
     required this.textoOnline,
+    this.subtituloMapaArquitetural =
+        'Explore módulos, arquivos e conexões reais do SuperApp',
     required this.onAbrirStatusLoja,
     required this.onAbrirGestao,
     required this.onAbrirAgoraDigital,
     required this.onAbrirFilaValidacao,
+    required this.onAbrirMapaArquitetural,
   });
 
   @override
@@ -87,6 +93,17 @@ class CardsAtalhosGestaoWidget extends StatelessWidget {
           corIcone: const Color(0xFF2196F3),
           titulo: 'Validação de Identidades',
           subtituloTexto: 'Atestar novos cidadãos e fortalecer a rede de confiança',
+        ),
+
+        const SizedBox(height: 12),
+
+        // 5. Barra Mapa Arquitetural
+        _buildCardBarra(
+          onTap: onAbrirMapaArquitetural,
+          icone: Icons.account_tree_outlined,
+          corIcone: const Color(0xFF546E7A),
+          titulo: 'Mapa Arquitetural',
+          subtituloTexto: subtituloMapaArquitetural,
         ),
       ],
     );

@@ -1,10 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
+import 'package:nous/src/core/controllers/navegacao_universal_controller.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/core/widgets/custom_app_bar.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
@@ -163,6 +165,12 @@ class _BuscaMapaViewState extends State<BuscaMapaView>
     _transmitirGpsSeMotoristaOnline();
     if (_navegandoAoVivoNotifier.value != _controller.navegandoAoVivo) {
       _navegandoAoVivoNotifier.value = _controller.navegandoAoVivo;
+      if (DentroDaCascaUniversalScope.de(context)) {
+        NavegacaoUniversalController.instancia.definirOcultoPorMotivo(
+          'navegacao_ao_vivo',
+          _controller.navegandoAoVivo,
+        );
+      }
     }
     if (_controller.navegandoAoVivo && _subGps == null) {
       try {
@@ -224,6 +232,10 @@ class _BuscaMapaViewState extends State<BuscaMapaView>
   @override
   void dispose() {
     BuscaMapaView.telaAberta = false;
+    NavegacaoUniversalController.instancia.definirOcultoPorMotivo(
+      'navegacao_ao_vivo',
+      false,
+    );
     _debounceRede?.cancel();
     _subGps?.cancel();
     _cameraAnimController?.dispose();
@@ -281,6 +293,36 @@ class _BuscaMapaViewState extends State<BuscaMapaView>
         theme: theme,
         estaMontado: () => mounted,
       );
+
+  void _aoVoltarSistema() {
+    if (_controller.painelBuscaExpandido) {
+      _controller.definirPainelBusca(false);
+      FocusManager.instance.primaryFocus?.unfocus();
+      return;
+    }
+    if (_controller.navegandoAoVivo) {
+      _controller.alternarNavegacaoAoVivo();
+      return;
+    }
+    if (_controller.modoRota || _controller.rotaAtual != null) {
+      _controller.fecharModoRota();
+      return;
+    }
+    if (_controller.lojaSelecionada != null ||
+        _controller.perfilSelecionado != null ||
+        _controller.projetoSelecionado != null ||
+        _controller.pontoMapaSelecionado != null ||
+        _controller.enderecoPontoSelecionado.isNotEmpty) {
+      _controller.limparSelecaoEntidade();
+      return;
+    }
+    final nav = Navigator.of(context);
+    if (nav.canPop()) {
+      nav.pop();
+    } else {
+      SystemNavigator.pop();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -409,13 +451,18 @@ class _BuscaMapaViewState extends State<BuscaMapaView>
           ),
         );
 
-        return Scaffold(
-          backgroundColor: theme.backgroundColor,
-          resizeToAvoidBottomInset: false,
-          appBar: const CustomAppBar(
-            title: 'Busca e Mapa',
-            showBackButton: false,
-          ),
+        return PopScope(
+          canPop: false,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) _aoVoltarSistema();
+          },
+          child: Scaffold(
+            backgroundColor: theme.backgroundColor,
+            resizeToAvoidBottomInset: false,
+            appBar: const CustomAppBar(
+              title: 'Busca e Mapa',
+              showBackButton: false,
+            ),
           body: Stack(
             children: [
               Positioned.fill(
@@ -481,6 +528,7 @@ class _BuscaMapaViewState extends State<BuscaMapaView>
                 ),
               ),
             ],
+          ),
           ),
         );
       },

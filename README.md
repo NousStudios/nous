@@ -12,7 +12,7 @@
 
 <img src="https://raw.githubusercontent.com/lipis/flag-icons/main/flags/4x3/br.svg" alt="Brasil" width="20" /> An open-source Brazilian SuperApp for commercial and social self-management — built on Brazilian Platformism 🏴‍☠️
 
-🔗 **Links:** [nousstudios.com.br](https://www.nousstudios.com.br) · **Versão atual:** `v1.2.23 (Build 225)` · **Releases:** [GitHub Releases](https://github.com/NousStudios/nous/releases)
+🔗 **Links:** [nousstudios.com.br](https://www.nousstudios.com.br) · **Versão atual:** `v1.2.24 (Build 226)` · **Releases:** [GitHub Releases](https://github.com/NousStudios/nous/releases)
 
 ---
 
@@ -127,8 +127,8 @@ lib/
 
 ## Nerd Trivia & Project Stats
 
-- **Production Codebase (`lib/`):** **289,975 lines of Dart** across **1009 source files**.
-- **Automated Test Suite (`test/`):** **572 automated tests** passing across **93 test files**, covering SQLite WAL persistence, store deletion tombstones, monotonic partial credit (`À Prazo`) and cash drawer closing merging, real-time preference/theme sync, thermal printer hardware/config separation, E2EE/Ed25519 signatures, and concurrent REST/WebSocket stress tests.
+- **Production Codebase (`lib/`):** **294,028 lines of Dart** across **1020 source files**.
+- **Automated Test Suite (`test/`):** **575 automated tests** passing across **93 test files**, covering SQLite WAL persistence, store deletion tombstones, monotonic partial credit (`À Prazo`) and cash drawer closing merging, real-time preference/theme sync, thermal printer hardware/config separation, E2EE/Ed25519 signatures, and concurrent REST/WebSocket stress tests.
 - **Zero-Cloud Runtime:** Runs 100% offline with automatic daily JSON backups, self-healing P2P media mesh, and zero Big Tech API dependencies.
 
 ---
@@ -149,7 +149,7 @@ lib/
 
 <img src="https://raw.githubusercontent.com/lipis/flag-icons/main/flags/4x3/br.svg" alt="Brasil" width="20" /> Um SuperApp brasileiro livre e de código aberto para autogestão comercial e social — construído sobre o Plataformismo Brasileiro 🏴‍☠️
 
-🔗 **Links:** [nousstudios.com.br](https://www.nousstudios.com.br) · **Versão atual:** `v1.2.23 (Build 225)` · **Releases:** [GitHub Releases](https://github.com/NousStudios/nous/releases)
+🔗 **Links:** [nousstudios.com.br](https://www.nousstudios.com.br) · **Versão atual:** `v1.2.24 (Build 226)` · **Releases:** [GitHub Releases](https://github.com/NousStudios/nous/releases)
 
 ---
 
@@ -263,6 +263,6 @@ lib/
 
 ## Curiosidades para Nerds (Nerd Trivia)
 
-- **Tamanho do Código em Produção (`lib/`):** **289.975 linhas de código Dart** distribuídas em **1009 arquivos** dentro de `lib/` (com **63 tabelas SQLite**, **42 rotas REST e WebSocket** e **94 tipos de eventos em tempo real**).
+- **Tamanho do Código em Produção (`lib/`):** **294.028 linhas de código Dart** distribuídas em **1020 arquivos** dentro de `lib/` (com **63 tabelas SQLite**, **42 rotas REST e WebSocket** e **94 tipos de eventos em tempo real**).
 - **Suíte de Testes Automatizados (`test/`):** **572 casos (`test`/`testWidgets`)** em **93 arquivos de teste**, validando persistência SQLite WAL, tombstones de lojas excluídas, soma monotônica de abatimentos parciais no fiado (`À Prazo`) e fechamento de caixa, sincronização em tempo real de preferências e tema, separação entre hardware local e opções compartilhadas de impressora, assinaturas Ed25519 e estresse concorrente REST/WebSocket.
 - **Execução 100% Soberana:** Zero dependência de nuvem no uso diário, backups JSON automáticos locais, autocura simétrica de mídias entre aparelhos na mesma rede Wi-Fi e zero APIs de Big Techs.

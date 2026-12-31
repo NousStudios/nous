@@ -39,14 +39,17 @@ class _ServicosPublicosViewState extends State<ServicosPublicosView> {
                     s.subtitulo.toLowerCase().contains(q);
               }).toList();
 
-        return Scaffold(
-          backgroundColor: theme.backgroundColor,
-          appBar: const CustomAppBar(
-            title: 'Serviços Públicos',
-            showBackButton: true,
-          ),
-          body: SafeArea(
-            child: LayoutBuilder(
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            Scaffold(
+              backgroundColor: theme.backgroundColor,
+              appBar: const CustomAppBar(
+                title: 'Serviços Públicos',
+                showBackButton: true,
+              ),
+              body: SafeArea(
+                child: LayoutBuilder(
               builder: (ctx, constraints) {
                 final colunas = constraints.maxWidth >= 900
                     ? 4
@@ -193,11 +196,18 @@ class _ServicosPublicosViewState extends State<ServicosPublicosView> {
               },
             ),
           ),
-          bottomNavigationBar: const FloatingBottomNavBar(
-            maxWidth: 600,
-            slotSelecionado: 4,
-            subIndiceSelecionado: 1,
-          ),
+        ),
+            const Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: FloatingBottomNavBar(
+                maxWidth: FloatingBottomNavBar.larguraPadrao,
+                slotSelecionado: 4,
+                subIndiceSelecionado: 1,
+              ),
+            ),
+          ],
         );
       },
     );

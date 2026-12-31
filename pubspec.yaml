@@ -3,7 +3,7 @@ description: "Um novo projeto Flutter."
 
 publish_to: 'none'
 
-version: 1.2.23+225
+version: 1.2.24+226
 
 environment:
   sdk: ^3.11.4
@@ -54,6 +54,7 @@ flutter:
     - assets/icons/
     - assets/sounds/
     - assets/hardware/
+    - assets/mapa/
     - CHANGELOG.md
 
   fonts:

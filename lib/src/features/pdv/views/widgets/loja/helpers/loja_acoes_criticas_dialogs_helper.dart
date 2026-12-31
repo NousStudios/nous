@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
+import 'package:nous/src/core/views/casca_navegacao_universal_view.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
-import 'package:nous/src/features/pdv/views/perfis_pdv_view.dart';
 
 /// Helper coeso para diálogos de ações críticas (exclusão de loja e reset de transações).
 class LojaAcoesCriticasDialogsHelper {
@@ -76,16 +76,13 @@ class LojaAcoesCriticasDialogsHelper {
     BuildContext dialogContext,
     String lojaId,
   ) async {
-    final navigator = Navigator.of(dialogContext);
-
     await dialogContext.read<PdvProvider>().excluirLoja(lojaId);
     if (!dialogContext.mounted) return;
 
-    navigator.pop();
-
-    navigator.pushAndRemoveUntil(
-      MaterialPageRoute(builder: (context) => const PerfisPdvView()),
-      (route) => false,
+    CascaNavegacaoUniversalView.abrir(
+      context: dialogContext,
+      slot: 0,
+      subIndice: 1,
     );
   }
 

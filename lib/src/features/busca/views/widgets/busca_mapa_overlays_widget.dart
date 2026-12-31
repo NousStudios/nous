@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
+import 'package:nous/src/core/controllers/navegacao_universal_controller.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/core/widgets/floating_bottom_nav_bar.dart';
 import 'package:nous/src/features/busca/controllers/busca_mapa_controller.dart';
@@ -316,14 +317,15 @@ class BuscaMapaOverlaysWidget extends StatelessWidget {
                   },
                 ),
               ),
-            if (!controller.navegandoAoVivo)
+            if (!controller.navegandoAoVivo &&
+                !DentroDaCascaUniversalScope.de(context))
               const Positioned(
                 left: 0,
                 right: 0,
                 bottom: 0,
                 child: Center(
                   child: FloatingBottomNavBar(
-                    maxWidth: 600,
+                    maxWidth: FloatingBottomNavBar.larguraPadrao,
                     slotSelecionado: 2,
                     subIndiceSelecionado: 0,
                   ),

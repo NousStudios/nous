@@ -184,37 +184,59 @@ class NotificacoesProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  int _sequenciaCarga = 0;
+
   Future<void> carregarParaCpf(String cpf) async {
+    final seqAtual = ++_sequenciaCarga;
     final trocouCpf = _cpfAtual != null && _cpfAtual != cpf;
     _cpfAtual = cpf;
-    _notificacoesDispensadasSessao.clear();
-    if (trocouCpf) {
-      _notificacoesDispensadasPorLoja.clear();
-    }
+    final novasDispensasUsuario = <String>{};
     final cpfLimpo = cpf.replaceAll(RegExp(r'\D'), '');
     if (cpfLimpo.isNotEmpty) {
       try {
         final salvas = await PreferenciasSoberanasService.obterLista(
           'nous_notificacoes_dispensadas_usuario_$cpfLimpo',
         );
-        _notificacoesDispensadasSessao.addAll(salvas);
+        novasDispensasUsuario.addAll(salvas);
       } catch (_) {}
     }
-    // Recarrega dispensas das lojas já abertas em memória sem apagá-las
-    if (!trocouCpf && _notificacoesDispensadasPorLoja.isNotEmpty) {
-      for (final lojaId in _notificacoesDispensadasPorLoja.keys.toList()) {
-        try {
-          final salvasLoja = await PreferenciasSoberanasService.obterLista(
-            'nous_notificacoes_dispensadas_loja_$lojaId',
-          );
-          _notificacoesDispensadasPorLoja[lojaId] = {
-            ...(_notificacoesDispensadasPorLoja[lojaId] ?? const {}),
-            ...salvasLoja,
-          };
-        } catch (_) {}
+    if (seqAtual != _sequenciaCarga) return;
+
+    // Recarrega dispensas das lojas já abertas em memória em paralelo sem apagá-las antes do await.
+    final lojasSnapshot =
+        trocouCpf ? const <String>[] : _notificacoesDispensadasPorLoja.keys.toList();
+    final dispensasPorLojaLidas = <String, Set<String>>{};
+    if (lojasSnapshot.isNotEmpty) {
+      await Future.wait(
+        lojasSnapshot.map((lojaId) async {
+          try {
+            final salvasLoja = await PreferenciasSoberanasService.obterLista(
+              'nous_notificacoes_dispensadas_loja_$lojaId',
+            );
+            dispensasPorLojaLidas[lojaId] = salvasLoja.toSet();
+          } catch (_) {}
+        }),
+      );
+    }
+    if (seqAtual != _sequenciaCarga) return;
+
+    final convitesCarregados = await ConvitesService.carregar(cpf);
+    if (seqAtual != _sequenciaCarga) return;
+
+    _notificacoesDispensadasSessao
+      ..clear()
+      ..addAll(novasDispensasUsuario);
+    if (trocouCpf) {
+      _notificacoesDispensadasPorLoja.clear();
+    } else {
+      for (final entry in dispensasPorLojaLidas.entries) {
+        _notificacoesDispensadasPorLoja[entry.key] = {
+          ...(_notificacoesDispensadasPorLoja[entry.key] ?? const {}),
+          ...entry.value,
+        };
       }
     }
-    _convites = await ConvitesService.carregar(cpf);
+    _convites = convitesCarregados;
     notifyListeners();
   }
 

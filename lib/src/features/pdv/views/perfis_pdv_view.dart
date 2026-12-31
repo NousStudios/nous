@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'package:nous/src/core/controllers/navegacao_universal_controller.dart';
 import 'package:nous/src/core/services/guarda_acao_ui.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/core/services/janela_windows_service.dart';
@@ -471,65 +472,82 @@ class _PerfisPdvViewState extends State<PerfisPdvView> {
                 onLogout: () => _handleLogout(context),
               ),
               body: SafeArea(
-                child: Padding(
-                  padding: const EdgeInsets.all(16.0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(
-                        child: Center(
-                          child: ConstrainedBox(
-                            constraints: BoxConstraints(
-                              maxWidth: expandido
-                                  ? 1200
-                                  : _larguraMaximaConteudo,
-                            ),
-                            child: SingleChildScrollView(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  bannerAvisoModo,
-                                  expandido && !ehVisitante
-                                      ? Row(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Expanded(
-                                              flex: 5,
-                                              child: blocoAdministro,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(
+                            child: Center(
+                              child: ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  maxWidth: expandido
+                                      ? 1200
+                                      : _larguraMaximaConteudo,
+                                ),
+                                child: SingleChildScrollView(
+                                  padding: const EdgeInsets.only(
+                                    bottom: FloatingBottomNavBar
+                                            .espacoReservadoInferior +
+                                        12,
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      bannerAvisoModo,
+                                      expandido && !ehVisitante
+                                          ? Row(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Expanded(
+                                                  flex: 5,
+                                                  child: blocoAdministro,
+                                                ),
+                                                const SizedBox(width: 16),
+                                                Expanded(
+                                                  flex: 5,
+                                                  child: blocoParticipo,
+                                                ),
+                                              ],
+                                            )
+                                          : Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.stretch,
+                                              children: [
+                                                blocoAdministro,
+                                                if (!ehVisitante) ...[
+                                                  const SizedBox(height: 16),
+                                                  blocoParticipo,
+                                                ],
+                                              ],
                                             ),
-                                            const SizedBox(width: 16),
-                                            Expanded(
-                                              flex: 5,
-                                              child: blocoParticipo,
-                                            ),
-                                          ],
-                                        )
-                                      : Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.stretch,
-                                          children: [
-                                            blocoAdministro,
-                                            if (!ehVisitante) ...[
-                                              const SizedBox(height: 16),
-                                              blocoParticipo,
-                                            ],
-                                          ],
-                                        ),
-                                ],
+                                    ],
+                                  ),
+                                ),
                               ),
                             ),
                           ),
+                        ],
+                      ),
+                    ),
+                    if (!DentroDaCascaUniversalScope.de(context))
+                      const Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        child: FloatingBottomNavBar(
+                          maxWidth: FloatingBottomNavBar.larguraPadrao,
+                          slotSelecionado: 0,
+                          subIndiceSelecionado: 1,
                         ),
                       ),
-                    ],
-                  ),
+                  ],
                 ),
-              ),
-              bottomNavigationBar: FloatingBottomNavBar(
-                maxWidth: expandido ? 1200 : _larguraMaximaConteudo,
-                slotSelecionado: 0,
-                subIndiceSelecionado: 1,
               ),
             );
           },

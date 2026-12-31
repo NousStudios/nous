@@ -178,11 +178,12 @@ class GerenciadorWsClienteHelper {
     required ValueNotifier<bool> estaConectado,
     required Future<void> Function(dynamic msg) onMensagem,
     required void Function() onDesconectar,
+    bool omitirLojaInicial = false,
   }) async {
     final wsUrl = ResolvedorUrlRede.montarUrlWs(
       hostOuIp: ipServidor,
       porta: portaServidor,
-      caminho: '/api/ws',
+      caminho: omitirLojaInicial ? '/api/ws?omitirLojaInicial=1' : '/api/ws',
     );
     final wsTimeout = Duration(
       seconds: ResolvedorUrlRede.ehHostNuvem(ipServidor) ? 12 : 4,

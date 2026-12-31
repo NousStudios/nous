@@ -13,8 +13,8 @@ Antes de escrever qualquer linha de código ou roteiro de vídeo, leia:
 1. **Manual Técnico Definitivo da IA:** `D:\Nous\nous-videos\GUIA_IA_PRODUCAO.md` (contém o passo a passo completo, parâmetros exatos do motor, lista de poses/expressões aprovadas e todas as armadilhas já resolvidas no Episódio 1).
 2. **Folha de Estilo Oficial:** `D:\Nous\nous-videos\FOLHA_DE_ESTILO.md`.
 3. **Catálogo do Personagem Leo:**
-   - Posições (`01–72`): `D:\Nous\nous-videos\Personagens\Leo\Sprites Posições\CATALOGO_POSICOES_LEO.md`
-   - Expressões rubber hose (`60/72` recortadas): `D:\Nous\nous-videos\Personagens\Leo\Sprites Expressões Faciais rubber hose\CATALOGO_EXPRESSOES_RUBBER_HOSE.md`
+   - Posições (`01–144` recortadas): `D:\Nous\nous-videos\Personagens\Leo\Sprites Posições\CATALOGO_POSICOES_LEO.md`
+   - Expressões rubber hose (`144/144` recortadas): `D:\Nous\nous-videos\Personagens\Leo\Sprites Expressões Faciais rubber hose\CATALOGO_EXPRESSOES_RUBBER_HOSE.md`
 4. **Referência de código do motor aprovado:** `D:\Nous\nous-videos\studio_ep01\` (`render_runner.mjs`, `leo_animator.js`, `scenes_ep01.js`, `index.html`).
 
 ## 3. Estética Oficial Nous Studios (Inegociável)
@@ -26,7 +26,7 @@ Antes de escrever qualquer linha de código ou roteiro de vídeo, leia:
 
 ## 4. Regras Definitivas do Personagem Leo (Validadas pelo Criador)
 1. **Cor original preservada:** manter o Leo **colorido** sobre o fundo `#000000`, com rim-light branco suave e sombra de contato elíptica.
-2. **100% DE FRENTE em vídeos explicativos:** nunca girar o Leo para perfil ou 3/4 sem motivo de diálogo em cena. Usar apenas poses frontais verificadas (`01, 02, 03, 04, 07, 11, 12, 14, 15, 16, 17, 20, 21, 24, 25, 27, 30, 33, 36, 40, 43, 50, 70, 72`; preferir `27` e `20` quando ele está à esquerda apresentando conteúdo à direita).
+2. **100% DE FRENTE em vídeos explicativos:** nunca girar o Leo para perfil ou 3/4 sem motivo de diálogo em cena. Usar apenas poses frontais verificadas (`01, 02, 03, 04, 07, 11, 12, 14, 15, 16, 17, 20, 21, 24, 25, 27, 30, 33, 36, 40, 43, 50, 70, 72, 73–120, 135, 136, 138, 144`; preferir `27`, `85–90` e `20` quando ele está à esquerda apresentando conteúdo à direita; usar `121–126` / `127–132` para ciclos de caminhada/corrida).
 3. **Corpo 100% FIRME:** **ZERO** balanço lateral, **ZERO** quique de cabeça, **ZERO** squash/stretch gelatinoso ("boneco mole" foi rejeitado).
 4. **Fala na balaclava SEM DESENHAR BOCA:** **NUNCA** desenhar boca, elipse ou linha por cima da máscara. Usar exclusivamente a deformação sutil em 12 faixas horizontais do próprio tecido central da balaclava (`leo_animator.js`) orientada pelo envelope RMS da voz + piscadas naturais (`13 → 14 → 15 → 14 → 13`).
 5. **Tom sério obrigatório:** **PROIBIDO** usar expressões fofinhas/cartoon (`exp_46` lâmpada, `exp_45` interrogação, `exp_68` piscadela, `exp_52` sorrisinho). Usar expressões sérias/firmes/reflexivas (`48, 13, 47, 11, 57, 43, 60, 72`) e sempre auditar visualmente sprites novos (as folhas reais `49–72` diferem da tabela antiga).

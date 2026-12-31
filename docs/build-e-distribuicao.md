@@ -2,16 +2,16 @@
 
 ## 1. Versão
 
-- Fonte da verdade: `pubspec.yaml` (`version:`). Hoje **v1.2.23+225**.
+- Fonte da verdade: `pubspec.yaml` (`version:`). Hoje **v1.2.24+226**.
 - **Regra de incremento de versão (limite 99 por casa):** cada casa semântica (`MAJOR.MINOR.PATCH`) vai de `0` até `99`. Quando o `PATCH` chega em `99`, o próximo ciclo avança o `MINOR` e reinicia o `PATCH` em `0` (ex.: `1.0.99` → `1.1.0`, `1.1.1`, `1.1.2`... até `1.1.99` → `1.2.0`), mantendo o `+build` sempre crescente.
 - O nome dos arquivos em `dist/` utiliza o padrão versionado `Nous_Instalador_v${versao}_Versao_Teste.exe` e `Nous_Android_v${versao}_Versao_Teste.apk`.
 - Ao subir a versão, o `gerar_instalador.ps1` sincroniza `AtualizacaoService.dart` antes de compilar.
 
 ## 2. Pasta `dist/`
 
-- Windows (Instalador): `dist/Nous_Instalador_v${versao}_Versao_Teste.exe` (ex.: `Nous_Instalador_v1.2.23_Versao_Teste.exe` — Inno Setup 6, com ícone, dependências C++ e SQLite, para primeira instalação).
-- Windows (Atualização Transparente In-App): `dist/Nous_Windows_v${versao}.zip` (ex.: `Nous_Windows_v1.2.23.zip` — pacote compactado da pasta Release para auto-update sem instalador, estilo Discord/VS Code).
-- Android: `dist/Nous_Android_v${versao}_Versao_Teste.apk` (ex.: `Nous_Android_v1.2.23_Versao_Teste.apk` — modo Release).
+- Windows (Instalador): `dist/Nous_Instalador_v${versao}_Versao_Teste.exe` (ex.: `Nous_Instalador_v1.2.24_Versao_Teste.exe` — Inno Setup 6, com ícone, dependências C++ e SQLite, para primeira instalação).
+- Windows (Atualização Transparente In-App): `dist/Nous_Windows_v${versao}.zip` (ex.: `Nous_Windows_v1.2.24.zip` — pacote compactado da pasta Release para auto-update sem instalador, estilo Discord/VS Code).
+- Android: `dist/Nous_Android_v${versao}_Versao_Teste.apk` (ex.: `Nous_Android_v1.2.24_Versao_Teste.apk` — modo Release).
 - O pipeline apaga versões antigas e mantém só a mais recente.
 
 ## 3. Scripts (`scripts/`)
@@ -20,7 +20,7 @@
 |---|---|
 | `gerar_instalador.ps1` | Extrai versão e build do `pubspec.yaml`, sincroniza `AtualizacaoService.dart`, atualiza métricas de `README.md` / `docs/build-e-distribuicao.md`, checa `CHANGELOG.md`, executa `flutter build windows --release` → gera `Nous_Windows_v${versao}.zip` → compila o APK Android via `gerar_apk.ps1` → empacota com Inno Setup 6 (`windows/installer.iss`, `ISCC.exe`) e entrega o `.exe` em `dist/`. Remove artefatos antigos de `dist/`. *(Obs.: declara `[switch]$IncluirAndroid`, atualmente sempre incluindo o APK.)* |
 | `gerar_apk.ps1` | Compila `flutter build apk --release` e copia o resultado para `dist/Nous_Android_v${versao}_Versao_Teste.apk`, excluindo APKs de versões antigas. |
-| `deploy_wifi.ps1` | Conecta ao celular por ADB sobre Wi-Fi e instala o APK atualizado. *(Atenção: linha 62 ainda contém referência antiga a `v1.0.0`.)* |
+| `deploy_wifi.ps1` | Conecta ao celular por ADB sobre Wi-Fi e instala o APK mais recente encontrado em `dist/`. |
 | `converter_icone.ps1` | Converte `assets/images/logo.png` em `app_icon.ico` (multirresolução) e, no Android, `ic_launcher.png` com fundo preto sólido `#000000` e o Adaptive Icon oficial (`res/mipmap-anydpi-v26/ic_launcher.xml` e `ic_launcher_foreground.png` centralizado na safe zone), sem halos nos launchers. |
 | `iniciar_tunel_servidor.ps1` | Auxilia na inicialização do túnel externo para o servidor local. |
 | `verificar.ps1` | Executa checagens automatizadas do projeto (análise/testes). |

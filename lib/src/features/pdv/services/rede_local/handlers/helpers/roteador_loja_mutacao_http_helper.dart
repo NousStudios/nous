@@ -197,13 +197,15 @@ class RoteadorLojaMutacaoHttpHelper {
     String Function(T) idOf,
     Map<String, dynamic> Function(T) toJson,
   ) {
-    final mapaAtual = <String, String>{
-      for (final item in atual) idOf(item): jsonEncode(toJson(item)),
+    final mapaAtual = <String, T>{
+      for (final item in atual) idOf(item): item,
     };
     for (final item in remota) {
       final id = idOf(item);
-      final jsonAtual = mapaAtual[id];
-      if (jsonAtual == null || jsonAtual != jsonEncode(toJson(item))) {
+      final existente = mapaAtual[id];
+      if (existente == null) return true;
+      if (identical(existente, item)) continue;
+      if (jsonEncode(toJson(existente)) != jsonEncode(toJson(item))) {
         return true;
       }
     }

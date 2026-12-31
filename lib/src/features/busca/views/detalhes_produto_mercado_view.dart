@@ -546,7 +546,7 @@ class _DetalhesProdutoMercadoViewState
                   right: 0,
                   bottom: 0,
                   child: FloatingBottomNavBar(
-                    maxWidth: 600,
+                    maxWidth: FloatingBottomNavBar.larguraPadrao,
                     slotSelecionado: 2,
                     subIndiceSelecionado: 0,
                   ),

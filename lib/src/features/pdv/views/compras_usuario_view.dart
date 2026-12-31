@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:nous/src/core/controllers/navegacao_universal_controller.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
+import 'package:nous/src/core/views/casca_navegacao_universal_view.dart';
 import 'package:nous/src/core/widgets/card_hover_nous.dart';
 import 'package:nous/src/core/widgets/custom_app_bar.dart';
 import 'package:nous/src/core/widgets/dialog_padrao_nous.dart';
@@ -481,6 +483,15 @@ class _ComprasUsuarioViewState extends State<ComprasUsuarioView> {
   }
 
   void _explorarProdutos() {
+    if (DentroDaCascaUniversalScope.de(context)) {
+      CascaNavegacaoUniversalView.abrir(
+        context: context,
+        slot: 2,
+        subIndice: 0,
+        limparPilha: false,
+      );
+      return;
+    }
     Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => const BuscaMapaView()),
     );
@@ -812,16 +823,17 @@ class _ComprasUsuarioViewState extends State<ComprasUsuarioView> {
                         ),
                       ),
               ),
-              const Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                child: FloatingBottomNavBar(
-                  maxWidth: 600,
-                  slotSelecionado: 0,
-                  subIndiceSelecionado: 0,
+              if (!DentroDaCascaUniversalScope.de(context))
+                const Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: FloatingBottomNavBar(
+                    maxWidth: FloatingBottomNavBar.larguraPadrao,
+                    slotSelecionado: 0,
+                    subIndiceSelecionado: 0,
+                  ),
                 ),
-              ),
             ],
           ),
         );

@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
 
+import 'package:nous/src/core/controllers/navegacao_universal_controller.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/core/widgets/custom_app_bar.dart';
+import 'package:nous/src/core/widgets/floating_bottom_nav_bar.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
 import 'package:nous/src/features/auth/views/perfil_social_view.dart';
 import 'package:nous/src/features/chat/controllers/helpers/mensageria_filtros_helper.dart';
@@ -74,6 +76,8 @@ class _MensageriaViewState extends State<MensageriaView>
   Timer? _debounceAtualizarChat;
   AuthProvider? _authProvider;
   String _ultimoCpfAuth = '';
+  bool _emCascaCache = false;
+  bool? _ultimoOcultoBarra;
 
   @override
   void initState() {
@@ -148,14 +152,37 @@ class _MensageriaViewState extends State<MensageriaView>
     _authProvider?.removeListener(_aoAtualizarAuth);
     ChatService.alteracoesChatNotifier.removeListener(_aoAtualizarChat);
     _controller.removeListener(_aoAtualizarController);
+    if (_emCascaCache) {
+      NavegacaoUniversalController.instancia.definirOcultoPorMotivo(
+        'mensageria_conversa_aberta',
+        false,
+      );
+    }
     GravadorAudioService.instancia.cancelarGravacao();
     _controller.limpar();
     _controller.dispose();
     super.dispose();
   }
 
+  void _sincronizarVisibilidadeBarraUniversal() {
+    if (!_emCascaCache) return;
+    final ocultar = _controller.conversaSelecionada != null;
+    if (_ultimoOcultoBarra == ocultar) return;
+    _ultimoOcultoBarra = ocultar;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      NavegacaoUniversalController.instancia.definirOcultoPorMotivo(
+        'mensageria_conversa_aberta',
+        _controller.conversaSelecionada != null,
+      );
+    });
+  }
+
   void _aoAtualizarController() {
-    if (mounted && !_controller.isDisposed) setState(() {});
+    if (mounted && !_controller.isDisposed) {
+      _sincronizarVisibilidadeBarraUniversal();
+      setState(() {});
+    }
   }
 
   void _aoAtualizarChat() {
@@ -554,6 +581,9 @@ class _MensageriaViewState extends State<MensageriaView>
   @override
   Widget build(BuildContext context) {
     final desktop = _larguraDesktop(context);
+    final emCasca = DentroDaCascaUniversalScope.de(context);
+    _emCascaCache = emCasca;
+    _sincronizarVisibilidadeBarraUniversal();
 
     return ValueListenableBuilder<AppTheme>(
       valueListenable: ThemeController.currentTheme,
@@ -565,7 +595,8 @@ class _MensageriaViewState extends State<MensageriaView>
             desktop && _controller.conversaSelecionada != null;
 
         return PopScope(
-          canPop: _controller.conversaSelecionada == null &&
+          canPop: !emCasca &&
+              _controller.conversaSelecionada == null &&
               _controller.abaAtiva == AbaNavegacaoMensageria.conversas,
           onPopInvokedWithResult: (didPop, result) {
             if (didPop) return;
@@ -574,6 +605,12 @@ class _MensageriaViewState extends State<MensageriaView>
             } else if (_controller.abaAtiva !=
                 AbaNavegacaoMensageria.conversas) {
               _controller.selecionarAba(AbaNavegacaoMensageria.conversas);
+            } else if (emCasca) {
+              NavegacaoUniversalController.instancia.navegarPara(
+                1,
+                0,
+                paraCima: true,
+              );
             }
           },
           child: Scaffold(
@@ -589,6 +626,12 @@ class _MensageriaViewState extends State<MensageriaView>
                 } else if (_controller.abaAtiva !=
                     AbaNavegacaoMensageria.conversas) {
                   _controller.selecionarAba(AbaNavegacaoMensageria.conversas);
+                } else if (emCasca) {
+                  NavegacaoUniversalController.instancia.navegarPara(
+                    1,
+                    0,
+                    paraCima: true,
+                  );
                 } else if (Navigator.of(context).canPop()) {
                   Navigator.of(context).pop();
                 } else {
@@ -735,11 +778,18 @@ class _MensageriaViewState extends State<MensageriaView>
             ),
             bottomNavigationBar: (!desktop &&
                     _controller.conversaSelecionada == null)
-                ? BarraNavegacaoInferiorMensageriaWidget(
-                    theme: theme,
-                    abaAtiva: _controller.abaAtiva,
-                    totalNaoLidas: _controller.totalConversasNaoLidas,
-                    onSelecionarAba: _controller.selecionarAba,
+                ? Padding(
+                    padding: EdgeInsets.only(
+                      bottom: emCasca
+                          ? FloatingBottomNavBar.espacoReservadoInferior - 6
+                          : 0,
+                    ),
+                    child: BarraNavegacaoInferiorMensageriaWidget(
+                      theme: theme,
+                      abaAtiva: _controller.abaAtiva,
+                      totalNaoLidas: _controller.totalConversasNaoLidas,
+                      onSelecionarAba: _controller.selecionarAba,
+                    ),
                   )
                 : null,
           ),

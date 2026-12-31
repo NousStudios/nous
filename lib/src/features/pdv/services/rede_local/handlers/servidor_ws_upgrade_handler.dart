@@ -51,6 +51,8 @@ class ServidorWsUpgradeHandler {
       }
 
       final ipRemoto = SegurancaServidorRelay.extrairIpOrigem(request);
+      final omitirLojaInicial =
+          request.uri.queryParameters['omitirLojaInicial'] == '1';
 
       final ws = await WebSocketTransformer.upgrade(request);
 
@@ -135,8 +137,9 @@ class ServidorWsUpgradeHandler {
           jsonEncode({
             'tipo': 'dados_iniciais',
             'protocoloVersao': 2,
-            'loja': lojaParaEnvio.toVisaoPublica().toJson(),
-            if (lojaNousFiltrada != null)
+            if (!omitirLojaInicial)
+              'loja': lojaParaEnvio.toVisaoPublica().toJson(),
+            if (lojaNousFiltrada != null && !omitirLojaInicial)
               'lojaNousColetiva': lojaNousFiltrada.toJson(),
             'presencas':
                 obterTodasPresencas().map((p) => p.toJson()).toList(),

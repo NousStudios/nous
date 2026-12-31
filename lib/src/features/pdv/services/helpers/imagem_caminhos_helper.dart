@@ -148,6 +148,30 @@ class ImagemCaminhosHelper {
     return dirs;
   }
 
+  static List<Directory>? _diretoriosExistentesCache;
+  static DateTime? _diretoriosExistentesCacheEm;
+
+  /// Cacheia por 60s apenas os diretórios de mídia que realmente existem no disco,
+  /// evitando testar dezenas de pastas legadas inexistentes a cada imagem ausente.
+  static List<Directory> _obterDiretoriosExistentesComCache() {
+    final cache = _diretoriosExistentesCache;
+    final em = _diretoriosExistentesCacheEm;
+    if (cache != null &&
+        em != null &&
+        DateTime.now().difference(em).inSeconds < 60) {
+      return cache;
+    }
+    final existentes = <Directory>[];
+    for (final dir in obterDiretoriosPossiveisSync()) {
+      try {
+        if (dir.existsSync()) existentes.add(dir);
+      } catch (_) {}
+    }
+    _diretoriosExistentesCache = existentes;
+    _diretoriosExistentesCacheEm = DateTime.now();
+    return existentes;
+  }
+
   /// Resolve o caminho físico real de uma imagem ou anexo em diretórios atuais ou legados.
   static String? resolverCaminhoExistente(String? caminhoOriginal) {
     if (caminhoOriginal == null || caminhoOriginal.trim().isEmpty) return null;
@@ -210,10 +234,9 @@ class ImagemCaminhosHelper {
           'remota_${nomeArquivo.hashCode.abs()}.$extFinal',
         ];
 
-        final possiveis = obterDiretoriosPossiveisSync();
+        final possiveis = _obterDiretoriosExistentesComCache();
         for (final dir in possiveis) {
           try {
-            if (!dir.existsSync()) continue;
             for (final n in candidatosNomes) {
               final candidato = File(p.join(dir.path, n));
               if (candidato.existsSync() && candidato.lengthSync() > 0) {

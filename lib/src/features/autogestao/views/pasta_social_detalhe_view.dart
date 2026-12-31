@@ -147,13 +147,16 @@ class _PastaSocialDetalheViewState extends State<PastaSocialDetalheView> {
             (pasta.id == PastasSociaisService.idPastaNous &&
                 cpfLogado.isNotEmpty);
 
-        return Scaffold(
-          backgroundColor: theme.backgroundColor,
-          appBar: CustomAppBar(
-            title: pasta.nome,
-            showBackButton: true,
-          ),
-          body: SafeArea(
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            Scaffold(
+              backgroundColor: theme.backgroundColor,
+              appBar: CustomAppBar(
+                title: pasta.nome,
+                showBackButton: true,
+              ),
+              body: SafeArea(
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 680),
@@ -481,11 +484,18 @@ class _PastaSocialDetalheViewState extends State<PastaSocialDetalheView> {
               ),
             ),
           ),
-          bottomNavigationBar: const FloatingBottomNavBar(
-            maxWidth: 600,
-            slotSelecionado: 4,
-            subIndiceSelecionado: 1,
-          ),
+        ),
+            const Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: FloatingBottomNavBar(
+                maxWidth: FloatingBottomNavBar.larguraPadrao,
+                slotSelecionado: 4,
+                subIndiceSelecionado: 1,
+              ),
+            ),
+          ],
         );
       },
     );

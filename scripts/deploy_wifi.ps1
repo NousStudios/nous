@@ -1,4 +1,4 @@
-# ═════════════════════════════════════════════════════════════════
+﻿# ═════════════════════════════════════════════════════════════════
 # NOUS — SCRIPT DE DEPLOY VIA WI-FI (ADB OVER WI-FI)
 # ═════════════════════════════════════════════════════════════════
 
@@ -59,11 +59,14 @@ if (-not $Endereco) {
 # 3. Verificar se o APK existe
 $workspace = Split-Path -Parent $PSScriptRoot
 Set-Location $workspace
-$apkPath = "dist\Nous_Android_v1.0.0_Versao_Teste.apk"
+$apkEncontrado = Get-ChildItem -Path "dist" -Filter "Nous_Android_v*_Versao_Teste.apk" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+$apkPath = if ($apkEncontrado) { $apkEncontrado.FullName } else { "dist\Nous_Android_Versao_Teste.apk" }
 
 if (-not (Test-Path $apkPath)) {
-    Write-Host "APK nao encontrado em $apkPath. Compilando agora..." -ForegroundColor Yellow
+    Write-Host "APK nao encontrado em dist/. Compilando agora..." -ForegroundColor Yellow
     & "$PSScriptRoot\gerar_apk.ps1"
+    $apkEncontrado = Get-ChildItem -Path "dist" -Filter "Nous_Android_v*_Versao_Teste.apk" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    if ($apkEncontrado) { $apkPath = $apkEncontrado.FullName }
 }
 
 # 4. Conectar via Wi-Fi

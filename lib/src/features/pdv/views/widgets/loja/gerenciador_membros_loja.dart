@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:nous/src/core/views/casca_navegacao_universal_view.dart';
 import 'package:nous/src/features/auth/models/usuario_nous.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
 import 'package:nous/src/features/auth/services/contas_nous_service.dart';
@@ -12,7 +13,6 @@ import 'package:nous/src/features/pdv/models/registro_acao.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
 import 'package:nous/src/features/pdv/services/dados_locais_service.dart';
 import 'package:nous/src/features/pdv/services/rede_local/cliente_rede_local.dart';
-import 'package:nous/src/features/pdv/views/perfis_pdv_view.dart';
 
 /// Controlador desacoplado para a gestão de membros, permissões, papéis,
 /// busca unificada de usuários e convites da loja no PDV.
@@ -370,9 +370,10 @@ class GerenciadorMembrosLoja {
     final context = obterContext();
     await context.read<PdvProvider>().sairDaLoja(lojaId);
     if (!estaMontado()) return;
-    Navigator.of(obterContext()).pushAndRemoveUntil(
-      MaterialPageRoute(builder: (context) => const PerfisPdvView()),
-      (route) => false,
+    CascaNavegacaoUniversalView.abrir(
+      context: obterContext(),
+      slot: 0,
+      subIndice: 1,
     );
   }
 }

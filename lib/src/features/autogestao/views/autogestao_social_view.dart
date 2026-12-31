@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:nous/src/core/controllers/navegacao_universal_controller.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/core/widgets/custom_app_bar.dart';
 import 'package:nous/src/core/widgets/estado_vazio_container.dart';
@@ -81,7 +82,7 @@ class _AutogestaoSocialViewState extends State<AutogestaoSocialView> {
     return ValueListenableBuilder<AppTheme>(
       valueListenable: ThemeController.currentTheme,
       builder: (context, theme, _) {
-        return Scaffold(
+        final scaffold = Scaffold(
           backgroundColor: theme.backgroundColor,
           appBar: const CustomAppBar(
             title: 'Ágora',
@@ -329,11 +330,25 @@ class _AutogestaoSocialViewState extends State<AutogestaoSocialView> {
               },
             ),
           ),
-          bottomNavigationBar: const FloatingBottomNavBar(
-            maxWidth: 600,
-            slotSelecionado: 4,
-            subIndiceSelecionado: 0,
-          ),
+        );
+        if (DentroDaCascaUniversalScope.de(context)) {
+          return scaffold;
+        }
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            scaffold,
+            const Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: FloatingBottomNavBar(
+                maxWidth: FloatingBottomNavBar.larguraPadrao,
+                slotSelecionado: 4,
+                subIndiceSelecionado: 0,
+              ),
+            ),
+          ],
         );
       },
     );

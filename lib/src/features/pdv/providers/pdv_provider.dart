@@ -406,7 +406,7 @@ class PdvProvider extends ChangeNotifier
     _lojas.add(novaLoja);
     _herdarCalibracaoImpressoraEntreLojasLocais();
     notifyListeners();
-    await _salvarLojaNoCofreCorreto(novaLoja);
+    await _enfileirarSalvamentoCofre(novaLoja);
     unawaited(_geocodificarESalvarCoordenadasLoja(novaLoja));
     return novaLoja;
   }
@@ -455,7 +455,7 @@ class PdvProvider extends ChangeNotifier
     );
     _lojas[indice] = atualizada;
     notifyListeners();
-    _salvarLojaNoCofreCorreto(atualizada);
+    _enfileirarSalvamentoCofre(atualizada);
   }
 
   /// Atualiza a configuração do motorista de uma loja Fretes e Viagens.
@@ -483,7 +483,7 @@ class PdvProvider extends ChangeNotifier
             atualizadaEm: agora,
           );
           _lojas[i] = desligada;
-          unawaited(_salvarLojaNoCofreCorreto(desligada));
+          unawaited(_enfileirarSalvamentoCofre(desligada));
         }
       }
     }
@@ -531,7 +531,7 @@ class PdvProvider extends ChangeNotifier
     final lojaConsolidada = PdvGestaoLojaHelper.consolidarEAtualizarLojaNaLista(_lojas, loja);
     if (lojaConsolidada == null) return;
     notifyListeners();
-    await _salvarLojaNoCofreCorreto(lojaConsolidada);
+    await _enfileirarSalvamentoCofre(lojaConsolidada);
   }
 
   /// Registra pedido, ações e gasto opcional de uma rota de fretes/viagens
@@ -613,7 +613,7 @@ class PdvProvider extends ChangeNotifier
     );
     _lojas[indice] = atualizada;
     notifyListeners();
-    _salvarLojaNoCofreCorreto(atualizada);
+    _enfileirarSalvamentoCofre(atualizada);
     if (latitude == null || longitude == null) {
       unawaited(_geocodificarESalvarCoordenadasLoja(atualizada));
     }
@@ -652,7 +652,7 @@ class PdvProvider extends ChangeNotifier
     );
     _lojas[idx] = comCoords;
     notifyListeners();
-    await _salvarLojaNoCofreCorreto(comCoords);
+    await _enfileirarSalvamentoCofre(comCoords);
   }
 
   void atualizarAnexosLoja(
@@ -718,7 +718,7 @@ class PdvProvider extends ChangeNotifier
     if (atualizada != null) {
       final idx = _lojas.indexWhere((l) => l.id == atualizada.id);
       if (idx != -1) _lojas[idx] = atualizada;
-      _salvarLojaNoCofreCorreto(atualizada);
+      _enfileirarSalvamentoCofre(atualizada);
     }
     notifyListeners();
   }
@@ -767,7 +767,7 @@ class PdvProvider extends ChangeNotifier
     if (atualizada != null && idx != -1) {
       _lojas[idx] = atualizada;
       notifyListeners();
-      await _salvarLojaNoCofreCorreto(atualizada);
+      await _enfileirarSalvamentoCofre(atualizada);
     }
   }
 

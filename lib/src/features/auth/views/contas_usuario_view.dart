@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:nous/src/core/controllers/navegacao_universal_controller.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
+import 'package:nous/src/core/views/casca_navegacao_universal_view.dart';
 import 'package:nous/src/core/widgets/floating_bottom_nav_bar.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
 import 'package:nous/src/features/auth/services/google_oauth_service.dart';
@@ -153,14 +155,14 @@ class _ContasUsuarioViewState extends State<ContasUsuarioView> {
       ),
     );
 
-    final telaInicial = await FloatingBottomNavBar.obterTelaInicialPorCpf(cpf);
+    final coord =
+        await FloatingBottomNavBar.obterCoordenadasIniciaisPorCpf(cpf);
     if (!context.mounted) return;
-    Navigator.pushAndRemoveUntil(
-      context,
-      MaterialPageRoute(
-        builder: (context) => telaInicial,
-      ),
-      (route) => false,
+    NavegacaoUniversalController.instancia.resetarParaPadrao();
+    CascaNavegacaoUniversalView.abrir(
+      context: context,
+      slot: coord.slot,
+      subIndice: coord.subIndice,
     );
   }
 

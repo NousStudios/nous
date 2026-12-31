@@ -6,7 +6,9 @@ import 'package:local_auth/local_auth.dart';
 // ignore: depend_on_referenced_packages
 import 'package:local_auth_android/local_auth_android.dart';
 import 'package:provider/provider.dart';
+import 'package:nous/src/core/controllers/navegacao_universal_controller.dart';
 import 'package:nous/src/core/services/preferencias_soberanas_service.dart';
+import 'package:nous/src/core/views/casca_navegacao_universal_view.dart';
 import 'package:nous/src/core/widgets/floating_bottom_nav_bar.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
 import 'package:nous/src/features/auth/services/biometrias_dispositivo_service.dart';
@@ -216,14 +218,16 @@ class BiometriaAuthService {
         conta.emails.length == 1 &&
         conta.emailEstaVerificado(conta.emails.first)) {
       authProvider.definirEmailAtivo(conta.emails.first);
-      final telaInicial =
-          await FloatingBottomNavBar.obterTelaInicialPorCpf(cpfVinculado);
+      final coord = await FloatingBottomNavBar.obterCoordenadasIniciaisPorCpf(
+        cpfVinculado,
+      );
       if (!context.mounted) return false;
       if (ModalRoute.of(context)?.isCurrent == false) return false;
-      Navigator.pushAndRemoveUntil(
-        context,
-        MaterialPageRoute(builder: (_) => telaInicial),
-        (route) => false,
+      NavegacaoUniversalController.instancia.resetarParaPadrao();
+      CascaNavegacaoUniversalView.abrir(
+        context: context,
+        slot: coord.slot,
+        subIndice: coord.subIndice,
       );
       // Dispara sincronização em segundo plano somente após iniciar a transição
       // para não disputar CPU, sockets nem Navigator com a tela inicial.

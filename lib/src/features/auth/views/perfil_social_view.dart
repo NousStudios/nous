@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:nous/src/core/controllers/navegacao_universal_controller.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/core/widgets/custom_app_bar.dart';
 import 'package:nous/src/core/widgets/floating_bottom_nav_bar.dart';
@@ -495,7 +496,7 @@ class _PerfilSocialViewState extends State<PerfilSocialView> {
                         scrollController: _perfilScrollCtrl,
                       ),
 
-                      const SizedBox(height: 80), // Espaço para a barra flutuante
+                      const SizedBox(height: 98), // Espaço para a barra flutuante
                     ],
                   ),
                 ),
@@ -503,20 +504,34 @@ class _PerfilSocialViewState extends State<PerfilSocialView> {
               ),
             ),
           ),
-          bottomNavigationBar: widget.mostrarBotaoVoltar
-              ? null
-              : const FloatingBottomNavBar(
-                  maxWidth: _larguraMaximaConteudo,
-                  slotSelecionado: 1,
-                  subIndiceSelecionado: 0,
-                ),
         );
+
+        final exibirBarraInterna = !widget.mostrarBotaoVoltar &&
+            !DentroDaCascaUniversalScope.de(context);
+        final scaffoldComBarra = exibirBarraInterna
+            ? Stack(
+                fit: StackFit.expand,
+                children: [
+                  perfilScaffold,
+                  const Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: FloatingBottomNavBar(
+                      maxWidth: FloatingBottomNavBar.larguraPadrao,
+                      slotSelecionado: 1,
+                      subIndiceSelecionado: 0,
+                    ),
+                  ),
+                ],
+              )
+            : perfilScaffold;
 
         final habilitarCameraPorArrasto = ehProprioUsuario &&
             !kIsWeb &&
             (Platform.isAndroid || Platform.isIOS);
 
-        if (!habilitarCameraPorArrasto) return perfilScaffold;
+        if (!habilitarCameraPorArrasto) return scaffoldComBarra;
 
         return PageView(
           controller: _pageController,

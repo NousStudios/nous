@@ -363,6 +363,7 @@ class ClienteRedeLocal {
         estaConectado: estaConectado,
         onMensagem: _processarMensagemWs,
         onDesconectar: _aoDesconectar,
+        omitirLojaInicial: resultadoSnapshot.lojaConsolidada != null,
       );
       if (seqAtual != _sequenciaConexao) {
         await desconectar(manual: false);

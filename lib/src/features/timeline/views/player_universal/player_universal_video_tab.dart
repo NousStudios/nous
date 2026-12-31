@@ -50,7 +50,7 @@ class PlayerUniversalVideoTab extends StatelessWidget {
 
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.only(bottom: 18),
+      padding: const EdgeInsets.only(bottom: 108),
       children: [
         buildCabecalhoSecao(
           theme,

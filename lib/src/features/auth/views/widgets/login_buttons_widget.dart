@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:nous/src/core/controllers/navegacao_universal_controller.dart';
 import 'package:nous/src/core/services/guarda_acao_ui.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
+import 'package:nous/src/core/views/casca_navegacao_universal_view.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
 import 'package:nous/src/features/auth/services/biometria_auth_service.dart';
 import 'package:nous/src/features/auth/views/dialogs/dialog_onboarding_identidade_nous.dart';
@@ -9,7 +11,6 @@ import 'package:nous/src/features/auth/views/widgets/cadastrar_nome_usuario_dial
 import 'package:nous/src/features/auth/views/contas_usuario_view.dart';
 import 'package:nous/src/features/notificacoes/providers/notificacoes_provider.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
-import 'package:nous/src/features/pdv/views/perfis_pdv_view.dart';
 import 'package:nous/src/features/pdv/views/widgets/sincronizacao_rede_dialog.dart';
 
 class LoginButtonsWidget extends StatelessWidget {
@@ -134,10 +135,11 @@ class LoginButtonsWidget extends StatelessWidget {
     await context.read<PdvProvider>().entrarComoVisitante();
     if (!context.mounted) return;
     context.read<NotificacoesProvider>().limpar();
-    Navigator.pushAndRemoveUntil(
-      context,
-      MaterialPageRoute(builder: (context) => const PerfisPdvView()),
-      (route) => false,
+    NavegacaoUniversalController.instancia.resetarParaPadrao();
+    CascaNavegacaoUniversalView.abrir(
+      context: context,
+      slot: 0,
+      subIndice: 1,
     );
   }
 
