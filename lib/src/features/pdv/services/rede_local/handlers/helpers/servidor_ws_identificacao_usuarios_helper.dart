@@ -10,6 +10,7 @@ import 'package:nous/src/features/auth/models/usuario_nous.dart';
 import 'package:nous/src/features/auth/services/contas_excluidas_service.dart';
 import 'package:nous/src/features/auth/services/contas_nous_service.dart';
 import 'package:nous/src/features/chat/services/chat_service.dart';
+import 'package:nous/src/features/notificacoes/providers/notificacoes_provider.dart';
 import 'package:nous/src/features/notificacoes/services/convites_service.dart';
 import 'package:nous/src/features/pdv/services/imagem_service.dart';
 import 'package:nous/src/features/pdv/services/lojas_service.dart';
@@ -358,6 +359,53 @@ class ServidorWsIdentificacaoUsuariosHelper {
 
     if (cpfLimpoTerm.isNotEmpty) {
       try {
+        final excluidas = await ContasExcluidasService.carregarTodas();
+        if (excluidas.isNotEmpty) {
+          ws.add(jsonEncode({
+            'tipo': 'contas_excluidas_sync',
+            'excluidos': excluidas.map((e) => e.toJson()).toList(),
+          }));
+        }
+      } catch (_) {}
+
+      if (terminal.tipoConexao == 'membro') {
+        final lojaAtiva = ctx.obterLojaAtiva();
+        if (lojaAtiva != null) {
+          try {
+            final dispensas = NotificacoesProvider.instanciaAtiva
+                    ?.obterDispensadasPorLoja(lojaAtiva.id)
+                    .toList() ??
+                const <String>[];
+            if (dispensas.isNotEmpty) {
+              ws.add(jsonEncode({
+                'tipo': 'notificacoes_dispensadas_sync',
+                'lojaId': lojaAtiva.id,
+                'ids': dispensas,
+              }));
+            }
+          } catch (_) {}
+          try {
+            final fotosAusentes = <String>[];
+            for (final m in lojaAtiva.membros) {
+              final cpfM = m.cpf.replaceAll(RegExp(r'\D'), '');
+              if (cpfM.isEmpty) continue;
+              final contaM = await ContasNousService.buscarPorCpf(cpfM);
+              final temFoto = contaM != null &&
+                  contaM.foto.trim().isNotEmpty &&
+                  ImagemService.resolverCaminhoExistente(contaM.foto) != null;
+              if (!temFoto) fotosAusentes.add(cpfM);
+            }
+            if (fotosAusentes.isNotEmpty) {
+              ws.add(jsonEncode({
+                'tipo': 'fotos_usuarios_ausentes_sync',
+                'cpfs': fotosAusentes,
+              }));
+            }
+          } catch (_) {}
+        }
+      }
+
+      try {
         final convitesPendentes = await ConvitesService.carregar(cpfLimpoTerm);
         if (convitesPendentes.isNotEmpty) {
           final lojasAnexas = <String, dynamic>{};
@@ -444,10 +492,23 @@ class ServidorWsIdentificacaoUsuariosHelper {
     ServidorWsContext ctx,
   ) async {
     if (dados['usuario'] == null) return;
+    final terminal = ctx.terminaisWs[ws];
+    final cpfTerm = (terminal?.cpf ?? '').replaceAll(RegExp(r'\D'), '');
+    if (cpfTerm.length != 11) return;
+    final temSig =
+        (dados['assinaturaEd25519'] as String? ?? '').trim().isNotEmpty ||
+            AssinaturaRedeService.temAssinaturaParcial(dados);
+    if (temSig &&
+        (!AssinaturaRedeService.assinanteConfereComRemetente(dados, cpfTerm) ||
+            !(await AssinaturaRedeService.verificarPayload(dados)))) {
+      return;
+    }
     try {
       var usuario = UsuarioNous.fromJson(
         dados['usuario'] as Map<String, dynamic>,
       );
+      final cpfAlvo = usuario.cpf.replaceAll(RegExp(r'\D'), '');
+      if (cpfAlvo != cpfTerm) return;
       if (await ContasExcluidasService.estaExcluido(usuario.cpf)) {
         return;
       }
@@ -484,8 +545,18 @@ class ServidorWsIdentificacaoUsuariosHelper {
     Map<String, dynamic> dados,
     ServidorWsContext ctx,
   ) async {
+    final terminal = ctx.terminaisWs[ws];
+    final cpfTerm = (terminal?.cpf ?? '').replaceAll(RegExp(r'\D'), '');
     final cpf = (dados['cpf'] as String? ?? '').replaceAll(RegExp(r'\D'), '');
-    if (cpf.isEmpty) return;
+    if (cpf.isEmpty || cpfTerm.length != 11 || cpf != cpfTerm) return;
+    final temSig =
+        (dados['assinaturaEd25519'] as String? ?? '').trim().isNotEmpty ||
+            AssinaturaRedeService.temAssinaturaParcial(dados);
+    if (temSig &&
+        (!AssinaturaRedeService.assinanteConfereComRemetente(dados, cpfTerm) ||
+            !(await AssinaturaRedeService.verificarPayload(dados)))) {
+      return;
+    }
     try {
       final regJson = dados['registro'] as Map<String, dynamic>?;
       if (regJson != null) {
@@ -525,10 +596,20 @@ class ServidorWsIdentificacaoUsuariosHelper {
     Map<String, dynamic> dados,
     ServidorWsContext ctx,
   ) async {
+    final terminal = ctx.terminaisWs[ws];
+    final cpfTerm = (terminal?.cpf ?? '').replaceAll(RegExp(r'\D'), '');
     final autorCpf = (dados['autorCpf'] ?? '').toString().replaceAll(RegExp(r'\D'), '');
     final alvoCpf = (dados['alvoCpf'] ?? '').toString().replaceAll(RegExp(r'\D'), '');
     final seguindo = dados['seguindo'] == true;
-    if (autorCpf.isEmpty || alvoCpf.isEmpty) return;
+    if (autorCpf.isEmpty || alvoCpf.isEmpty || cpfTerm != autorCpf) return;
+    final temSig =
+        (dados['assinaturaEd25519'] as String? ?? '').trim().isNotEmpty ||
+            AssinaturaRedeService.temAssinaturaParcial(dados);
+    if (temSig &&
+        (!AssinaturaRedeService.assinanteConfereComRemetente(dados, cpfTerm) ||
+            !(await AssinaturaRedeService.verificarPayload(dados)))) {
+      return;
+    }
 
     final alvo = await ContasNousService.buscarPorCpf(alvoCpf);
     if (alvo != null) {

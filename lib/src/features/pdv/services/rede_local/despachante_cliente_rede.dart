@@ -4,12 +4,14 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:nous/src/core/services/assinatura_http_helper.dart';
 import 'package:nous/src/core/services/assinatura_rede_service.dart';
 import 'package:nous/src/core/services/atualizacao_service.dart';
 import 'package:nous/src/core/services/changelog_service.dart';
 import 'package:nous/src/core/services/gerador_id.dart';
 import 'package:nous/src/features/chat/models/mensagem_chat.dart';
 import 'package:nous/src/features/chat/services/chat_e2ee_service.dart';
+import 'package:nous/src/features/chat/services/helpers/chat_identidade_helper.dart';
 import 'package:nous/src/features/pdv/models/dispositivo_loja_info.dart';
 import 'package:nous/src/features/pdv/models/mesa_loja.dart';
 import 'package:nous/src/features/pdv/models/movimento_estoque.dart';
@@ -60,6 +62,7 @@ class DespachanteClienteRede {
           lojaId: lojaDestino,
           tipoEvento: 'pedido_atualizado',
           payload: payload,
+          cpfOrigem: cpfRemetente ?? '',
         );
       }
       return false;
@@ -87,6 +90,7 @@ class DespachanteClienteRede {
           lojaId: lojaDestino,
           tipoEvento: 'pedido_atualizado',
           payload: payload,
+          cpfOrigem: cpfRemetente ?? '',
         );
       }
       return ok;
@@ -100,6 +104,7 @@ class DespachanteClienteRede {
           lojaId: lojaDestino,
           tipoEvento: 'pedido_atualizado',
           payload: payload,
+          cpfOrigem: cpfRemetente ?? '',
         );
       }
       return false;
@@ -132,6 +137,7 @@ class DespachanteClienteRede {
           lojaId: lojaDestino,
           tipoEvento: 'movimento_estoque',
           payload: payload,
+          cpfOrigem: cpfRemetente ?? '',
         );
       }
       return false;
@@ -159,6 +165,7 @@ class DespachanteClienteRede {
           lojaId: lojaDestino,
           tipoEvento: 'movimento_estoque',
           payload: payload,
+          cpfOrigem: cpfRemetente ?? '',
         );
       }
       return ok;
@@ -172,6 +179,7 @@ class DespachanteClienteRede {
           lojaId: lojaDestino,
           tipoEvento: 'movimento_estoque',
           payload: payload,
+          cpfOrigem: cpfRemetente ?? '',
         );
       }
       return false;
@@ -204,6 +212,7 @@ class DespachanteClienteRede {
           lojaId: lojaDestino,
           tipoEvento: 'mesa_atualizada',
           payload: payload,
+          cpfOrigem: cpfRemetente ?? '',
         );
       }
       return false;
@@ -231,6 +240,7 @@ class DespachanteClienteRede {
           lojaId: lojaDestino,
           tipoEvento: 'mesa_atualizada',
           payload: payload,
+          cpfOrigem: cpfRemetente ?? '',
         );
       }
       return ok;
@@ -244,6 +254,7 @@ class DespachanteClienteRede {
           lojaId: lojaDestino,
           tipoEvento: 'mesa_atualizada',
           payload: payload,
+          cpfOrigem: cpfRemetente ?? '',
         );
       }
       return false;
@@ -268,7 +279,12 @@ class DespachanteClienteRede {
       'corrida_frete' => '/api/delivery/corrida',
       _ => null,
     };
-    if (caminho == null) return false;
+    if (caminho == null) {
+      throw OutboxErroDefinitivoException(
+        HttpStatus.badRequest,
+        'Entidade Outbox desconhecida: $entidadeTipo',
+      );
+    }
 
     final payload = evento['payload'];
     final Map<String, dynamic> corpo;
@@ -315,10 +331,19 @@ class DespachanteClienteRede {
               cpfLimpo,
             )
           : corpoSemAssinaturaAntiga;
-      request.write(jsonEncode(corpoFinal));
+      final corpoJson = jsonEncode(corpoFinal);
+      if (cpfLimpo.length == 11) {
+        await AssinaturaHttpHelper.assinarRequisicao(
+          request,
+          cpf: cpfLimpo,
+          corpo: corpoJson,
+        );
+      }
+      request.write(corpoJson);
       final response = await request.close().timeout(timeout);
       await response.drain<void>().timeout(const Duration(seconds: 5));
       if (response.statusCode == HttpStatus.badRequest ||
+          response.statusCode == HttpStatus.unauthorized ||
           response.statusCode == HttpStatus.forbidden ||
           response.statusCode == HttpStatus.unprocessableEntity) {
         throw OutboxErroDefinitivoException(
@@ -594,7 +619,14 @@ class DespachanteClienteRede {
         );
         final req = await client.postUrl(uri);
         req.headers.contentType = ContentType.json;
-        req.write(jsonEncode(dadosEnvio));
+        final corpoChat = jsonEncode(dadosEnvio);
+        final cpfChat = await ChatIdentidadeHelper.obterCpfLogadoLocal();
+        await AssinaturaHttpHelper.assinarRequisicao(
+          req,
+          cpf: cpfChat,
+          corpo: corpoChat,
+        );
+        req.write(corpoChat);
         final resp = await req.close();
         await resp.drain<void>();
         if (resp.statusCode == HttpStatus.ok) {

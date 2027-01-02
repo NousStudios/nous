@@ -129,13 +129,12 @@ class _CentralContratoTrabalhadorDialogState
       extensions: ['pdf', 'doc', 'docx', 'jpg', 'png', 'txt'],
     );
     final file = await openFile(acceptedTypeGroups: [typeGroup]);
-    if (file != null) {
-      setState(() {
-        if (!_arquivosContrato.contains(file.path)) {
-          _arquivosContrato.add(file.path);
-        }
-      });
-    }
+    if (!mounted || file == null) return;
+    setState(() {
+      if (!_arquivosContrato.contains(file.path)) {
+        _arquivosContrato.add(file.path);
+      }
+    });
   }
 
   void _salvarContrato() {
@@ -319,7 +318,7 @@ class _CentralContratoTrabalhadorDialogState
                 children: [
                   _botaoAba(0, 'Histórico Financeiro', Icons.monetization_on_outlined),
                   const SizedBox(width: 6),
-                  _botaoAba(1, 'Contrato & Arquivos', Icons.description_outlined),
+                  _botaoAba(1, 'Contrato e Arquivos', Icons.description_outlined),
                   const SizedBox(width: 6),
                   _botaoAba(2, 'Ponto Eletrônico', Icons.access_time_rounded),
                   const SizedBox(width: 6),

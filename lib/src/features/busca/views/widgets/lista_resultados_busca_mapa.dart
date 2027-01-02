@@ -370,7 +370,7 @@ class ListaResultadosBuscaMapa extends StatelessWidget {
           ],
 
           if (produtos.isNotEmpty) ...[
-            _tituloSecao('Produtos & Serviços (${produtos.length})'),
+            _tituloSecao('Produtos e Serviços (${produtos.length})'),
             ...produtos.take(8).map((p) {
               final foto = ImagemService.resolverCaminhoExistente(p.fotoDestaque);
               return ListTile(

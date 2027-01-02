@@ -21,7 +21,11 @@ class ServidorWsChatSocialHelper {
     Map<String, dynamic> dados,
     ServidorWsContext ctx,
   ) async {
+    final cpfTerminal = ChatService.normalizarCpf(
+      ctx.terminaisWs[ws]?.cpf ?? '',
+    );
     if (tipo == 'mensagem_chat') {
+      if (cpfTerminal.length != 11) return true;
       await processarMensagemChat(ws, dados, ctx);
       return true;
     }
@@ -59,11 +63,18 @@ class ServidorWsChatSocialHelper {
       final ids = (dados['ids'] as List<dynamic>? ?? const [])
           .map((e) => e.toString())
           .toList();
+      final lojaLocal = ctx.pdvProvider?.buscarPorId(lojaId);
+      final remetentePertenceLoja = lojaLocal != null &&
+          cpfTerminal.length == 11 &&
+          (lojaLocal.cpfDonoOriginal.replaceAll(RegExp(r'\D'), '') ==
+                  cpfTerminal ||
+              lojaLocal.membros.any(
+                (m) => m.cpf.replaceAll(RegExp(r'\D'), '') == cpfTerminal,
+              ));
+      if (!remetentePertenceLoja) return true;
       final cpfBalcao =
           (ctx.authProvider?.cpf ?? '').replaceAll(RegExp(r'\D'), '');
-      final lojaLocal = ctx.pdvProvider?.buscarPorId(lojaId);
-      final pertenceLoja = lojaLocal != null &&
-          cpfBalcao.isNotEmpty &&
+      final pertenceLoja = cpfBalcao.isNotEmpty &&
           (lojaLocal.cpfDonoOriginal.replaceAll(RegExp(r'\D'), '') ==
                   cpfBalcao ||
               lojaLocal.membros.any(
@@ -83,6 +94,7 @@ class ServidorWsChatSocialHelper {
 
     if (tipo == 'conversa_atualizada') {
       if (dados['conversa'] != null) {
+        if (cpfTerminal.length != 11) return true;
         final cMap = dados['conversa'] as Map<String, dynamic>;
         await ChatService.salvarConversaLocal(cMap);
         ctx.retransmitirParaOutros(jsonEncode(dados), exceto: ws);
@@ -94,6 +106,7 @@ class ServidorWsChatSocialHelper {
       final convId = dados['conversaId'] as String?;
       final novoTit = dados['novoTitulo'] as String?;
       if (convId != null && novoTit != null) {
+        if (cpfTerminal.length != 11) return true;
         await ChatService.renomearConversa(
           convId,
           novoTit,
@@ -106,9 +119,27 @@ class ServidorWsChatSocialHelper {
 
     if (tipo == 'conversa_excluida') {
       final convId = dados['conversaId'] as String?;
+      final cpfExcluiu =
+          ChatService.normalizarCpf(dados['cpfExcluiu']?.toString() ?? '');
       if (convId != null) {
-        await ChatService.excluirConversaLocal(convId, originadoDaRede: true);
-        ctx.retransmitirParaOutros(jsonEncode(dados), exceto: ws);
+        if (cpfTerminal.length != 11) return true;
+        if (!convId.contains(cpfTerminal) &&
+            ctx.terminaisWs[ws]?.tipoConexao != 'membro') {
+          return true;
+        }
+        final cpfServidor = await ChatService.obterCpfLogadoLocal();
+        final mesmoUsuarioServidor =
+            cpfExcluiu.isNotEmpty &&
+            cpfServidor.isNotEmpty &&
+            cpfExcluiu == cpfServidor;
+        if (mesmoUsuarioServidor) {
+          await ChatService.excluirConversaLocal(convId, originadoDaRede: true);
+        }
+        // Retransmite apenas para outros aparelhos do mesmo CPF que excluiu
+        // (cada receptor valida cpfExcluiu == cpfLocal).
+        if (cpfExcluiu.isNotEmpty) {
+          ctx.retransmitirParaOutros(jsonEncode(dados), exceto: ws);
+        }
       }
       return true;
     }
@@ -121,6 +152,7 @@ class ServidorWsChatSocialHelper {
         tipo == 'mensagem_fixada' ||
         tipo == 'mensagem_favoritada' ||
         tipo == 'comanda_atualizada') {
+      if (cpfTerminal.length != 11) return true;
       await ChatService.processarMensagemRecebidaDaRede(
         dados,
         emitirAlertaSonoro: false,
@@ -147,6 +179,17 @@ class ServidorWsChatSocialHelper {
     }
 
     if (tipo != null && tipo.startsWith('timeline_')) {
+      if (cpfTerminal.length != 11) return true;
+      final temSig =
+          (dados['assinaturaEd25519'] as String? ?? '').trim().isNotEmpty ||
+              AssinaturaRedeService.temAssinaturaParcial(dados);
+      if (temSig &&
+          !AssinaturaRedeService.assinanteConfereComRemetente(
+            dados,
+            cpfTerminal,
+          )) {
+        return true;
+      }
       final assinaturaValida = await AssinaturaRedeService.verificarPayload(
         dados,
       );

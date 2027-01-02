@@ -22,6 +22,7 @@ class ListaConversasWidget extends StatefulWidget {
   final void Function(ConversaChat) onAlternarSilenciar;
   final void Function(ConversaChat) onRenomearConversa;
   final void Function(ConversaChat)? onExcluirConversa;
+  final void Function(List<ConversaChat>)? onExcluirConversasEmLote;
 
   const ListaConversasWidget({
     super.key,
@@ -35,6 +36,7 @@ class ListaConversasWidget extends StatefulWidget {
     required this.onAlternarSilenciar,
     required this.onRenomearConversa,
     this.onExcluirConversa,
+    this.onExcluirConversasEmLote,
   });
 
   @override
@@ -43,6 +45,8 @@ class ListaConversasWidget extends StatefulWidget {
 
 class _ListaConversasWidgetState extends State<ListaConversasWidget> {
   final TextEditingController _buscaController = TextEditingController();
+  bool _modoSelecao = false;
+  final Set<String> _idsSelecionados = {};
 
   @override
   void initState() {
@@ -61,6 +65,105 @@ class _ListaConversasWidgetState extends State<ListaConversasWidget> {
     final hora = local.hour.toString().padLeft(2, '0');
     final min = local.minute.toString().padLeft(2, '0');
     return '$hora:$min';
+  }
+
+  void _iniciarModoSelecao(ConversaChat conversa) {
+    setState(() {
+      _modoSelecao = true;
+      _idsSelecionados.add(conversa.id);
+    });
+  }
+
+  void _alternarSelecao(ConversaChat conversa) {
+    setState(() {
+      if (_idsSelecionados.contains(conversa.id)) {
+        _idsSelecionados.remove(conversa.id);
+      } else {
+        _idsSelecionados.add(conversa.id);
+      }
+    });
+  }
+
+  void _cancelarModoSelecao() {
+    setState(() {
+      _modoSelecao = false;
+      _idsSelecionados.clear();
+    });
+  }
+
+  void _alternarSelecionarTodos(List<ConversaChat> visiveis) {
+    final idsVisiveis = visiveis.map((c) => c.id).toSet();
+    final todosSelecionados =
+        idsVisiveis.isNotEmpty && idsVisiveis.every(_idsSelecionados.contains);
+    setState(() {
+      if (todosSelecionados) {
+        _idsSelecionados.removeAll(idsVisiveis);
+      } else {
+        _idsSelecionados.addAll(idsVisiveis);
+      }
+    });
+  }
+
+  Future<void> _confirmarExclusaoSelecionadas(
+    AppTheme theme,
+    List<ConversaChat> filtradas,
+  ) async {
+    final alvos =
+        filtradas.where((c) => _idsSelecionados.contains(c.id)).toList();
+    if (alvos.isEmpty) return;
+
+    final confirmou = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: theme.cardBackgroundColor,
+        title: Text(
+          alvos.length == 1
+              ? 'Excluir conversa selecionada?'
+              : 'Excluir ${alvos.length} conversas selecionadas?',
+          style: theme.getTextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+            color: theme.textColor,
+          ),
+        ),
+        content: Text(
+          'As conversas serão excluídas apenas do seu lado. Para conversas individuais, cada contato receberá um aviso perguntando se também deseja excluir do lado dele.',
+          style: theme.getTextStyle(
+            fontSize: 13,
+            color: theme.secondaryTextColor,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(
+              'Cancelar',
+              style: theme.getTextStyle(color: theme.secondaryTextColor),
+            ),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(
+              'Excluir',
+              style: theme.getTextStyle(
+                color: theme.dangerColor,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (!mounted || confirmou != true) return;
+    _cancelarModoSelecao();
+    if (widget.onExcluirConversasEmLote != null) {
+      widget.onExcluirConversasEmLote!(alvos);
+    } else if (widget.onExcluirConversa != null) {
+      for (final c in alvos) {
+        widget.onExcluirConversa!(c);
+      }
+    }
   }
 
   Future<void> _abrirCriarFiltro(AppTheme theme) async {
@@ -177,7 +280,89 @@ class _ListaConversasWidgetState extends State<ListaConversasWidget> {
 
     return Column(
       children: [
-        // Topo com Barra de Busca e Botões
+        // Topo com Barra de Seleção Múltipla ou Busca e Botões
+        if (_modoSelecao)
+          Container(
+            padding: const EdgeInsets.fromLTRB(8, 10, 8, 10),
+            decoration: BoxDecoration(
+              color: theme.cardBackgroundColor,
+              border: Border(
+                bottom: BorderSide(
+                  color: theme.borderColor.withValues(alpha: 0.5),
+                ),
+              ),
+            ),
+            child: Builder(
+              builder: (_) {
+                final idsVisiveis = filtradas.map((c) => c.id).toSet();
+                final todosSelecionados =
+                    idsVisiveis.isNotEmpty &&
+                    idsVisiveis.every(_idsSelecionados.contains);
+                final qtdSelecionadas = filtradas
+                    .where((c) => _idsSelecionados.contains(c.id))
+                    .length;
+
+                return Row(
+                  children: [
+                    IconButton(
+                      icon: Icon(Icons.close, size: 20, color: theme.textColor),
+                      tooltip: 'Cancelar seleção',
+                      onPressed: _cancelarModoSelecao,
+                    ),
+                    Expanded(
+                      child: Text(
+                        qtdSelecionadas == 1
+                            ? '1 selecionada'
+                            : '$qtdSelecionadas selecionadas',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.getTextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                          color: theme.textColor,
+                        ),
+                      ),
+                    ),
+                    TextButton.icon(
+                      onPressed: filtradas.isEmpty
+                          ? null
+                          : () => _alternarSelecionarTodos(filtradas),
+                      icon: Icon(
+                        todosSelecionados
+                            ? Icons.deselect_outlined
+                            : Icons.select_all_rounded,
+                        size: 16,
+                        color: theme.textColor,
+                      ),
+                      label: Text(
+                        todosSelecionados ? 'Desmarcar' : 'Selecionar todos',
+                        style: theme.getTextStyle(
+                          fontSize: 12,
+                          color: theme.textColor,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    IconButton(
+                      icon: Icon(
+                        Icons.delete_outline_rounded,
+                        size: 20,
+                        color: qtdSelecionadas > 0
+                            ? theme.dangerColor
+                            : theme.secondaryTextColor.withValues(alpha: 0.5),
+                      ),
+                      tooltip: 'Excluir selecionadas',
+                      onPressed: qtdSelecionadas > 0
+                          ? () => _confirmarExclusaoSelecionadas(theme, filtradas)
+                          : null,
+                    ),
+                  ],
+                );
+              },
+            ),
+          )
+        else
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
           child: Row(
@@ -534,6 +719,14 @@ class _ListaConversasWidgetState extends State<ListaConversasWidget> {
                       onExcluir: widget.onExcluirConversa != null
                           ? () => widget.onExcluirConversa!(conversa)
                           : null,
+                      modoSelecao: _modoSelecao,
+                      marcadaSelecao: _idsSelecionados.contains(conversa.id),
+                      onAlternarSelecao: () => _alternarSelecao(conversa),
+                      onIniciarModoSelecao:
+                          (widget.onExcluirConversasEmLote != null ||
+                                  widget.onExcluirConversa != null)
+                              ? () => _iniciarModoSelecao(conversa)
+                              : null,
                       onTap: () => widget.onSelecionarConversa(conversa),
                     );
                   },

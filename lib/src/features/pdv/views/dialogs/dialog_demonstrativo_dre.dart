@@ -48,7 +48,7 @@ class DialogDemonstrativoDRE {
                 fontSize: destaque ? 13 : 12,
                 fontWeight: destaque ? FontWeight.bold : FontWeight.w600,
                 color: negativo
-                    ? Colors.redAccent
+                    ? theme.dangerColor
                     : (destaque ? theme.textColor : theme.textColor),
               ),
             ),
@@ -173,7 +173,7 @@ class DialogDemonstrativoDRE {
                             style: theme.getTextStyle(
                               fontSize: 10,
                               color: resultadoLiquido < 0
-                                  ? Colors.redAccent
+                                  ? theme.dangerColor
                                   : theme.secondaryTextColor,
                             ),
                           ),

@@ -214,7 +214,7 @@ class _ComandaMesaDialogState extends State<ComandaMesaDialog> {
             onPressed: () => Navigator.of(dialogCtx).pop(true),
             child: Text(
               'Remover',
-              style: widget.theme.getTextStyle(color: Colors.redAccent),
+              style: widget.theme.getTextStyle(color: widget.theme.dangerColor),
             ),
           ),
         ],
@@ -517,7 +517,7 @@ class _ComandaMesaDialogState extends State<ComandaMesaDialog> {
                                   child: Icon(
                                     Icons.delete_outline,
                                     size: 18,
-                                    color: Colors.redAccent,
+                                    color: widget.theme.dangerColor,
                                   ),
                                 ),
                               ),
@@ -652,7 +652,7 @@ class _ComandaMesaDialogState extends State<ComandaMesaDialog> {
               'Liberar Mesa sem Consumo',
               style: widget.theme.getTextStyle(
                 fontSize: 12,
-                color: Colors.redAccent,
+                color: widget.theme.dangerColor,
               ),
             ),
           ),

@@ -115,7 +115,7 @@ class _CadastrarLojaViewState extends State<CadastrarLojaView> {
             backgroundColor: theme.cardBackgroundColor,
             content: Text(
               'A logo deve ser uma imagem válida de até meio giga (500MB).',
-              style: theme.getTextStyle(color: Colors.redAccent),
+              style: theme.getTextStyle(color: theme.dangerColor),
             ),
           ),
         );

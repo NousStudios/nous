@@ -231,7 +231,7 @@ class _FornecedoresConteudoState extends State<_FornecedoresConteudo> {
             backgroundColor: theme.cardBackgroundColor,
             content: Text(
               'A foto deve ser uma imagem válida de até meio giga (500MB).',
-              style: theme.getTextStyle(color: Colors.redAccent),
+              style: theme.getTextStyle(color: theme.dangerColor),
             ),
           ),
         );

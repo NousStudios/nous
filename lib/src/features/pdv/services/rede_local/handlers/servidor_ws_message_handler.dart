@@ -119,9 +119,13 @@ class ServidorWsContext {
             if (normCpf(item?['usuarioCpf']) != cpfTerminal) continue;
           } else if (tipo == 'timeline_publicacao') {
             final pub = dados['publicacao'] as Map?;
-            if (pub?['somenteSeguidores'] == true) {
-              final autorNorm = normCpf(pub?['autorCpf']);
-              final ehAutor = autorNorm == cpfTerminal;
+            final vis = (pub?['visibilidade'] ?? '').toString();
+            final autorNorm = normCpf(pub?['autorCpf']);
+            final ehAutor = autorNorm.isNotEmpty && autorNorm == cpfTerminal;
+            if (vis == 'privada') {
+              if (!ehAutor) continue;
+            } else if (vis == 'somenteSeguidores' ||
+                pub?['somenteSeguidores'] == true) {
               final ehCoautor = (pub?['coautoresCpfs'] as List? ?? const [])
                   .any((c) => normCpf(c) == cpfTerminal);
               final contaDest = authProvider?.buscarContaPorCpf(cpfTerminal);
@@ -129,6 +133,20 @@ class ServidorWsContext {
                       .any((c) => normCpf(c) == autorNorm) ??
                   false;
               if (!ehAutor && !ehCoautor && !segueAutor) continue;
+            }
+          } else if (tipo == 'timeline_story') {
+            final story = dados['story'] as Map?;
+            final vis = (story?['visibilidade'] ?? '').toString();
+            final autorNorm = normCpf(story?['autorCpf']);
+            final ehAutor = autorNorm.isNotEmpty && autorNorm == cpfTerminal;
+            if (vis == 'privada') {
+              if (!ehAutor) continue;
+            } else if (vis == 'somenteSeguidores') {
+              final contaDest = authProvider?.buscarContaPorCpf(cpfTerminal);
+              final segueAutor = contaDest?.seguindo
+                      .any((c) => normCpf(c) == autorNorm) ??
+                  false;
+              if (!ehAutor && !segueAutor) continue;
             }
           }
         }
@@ -301,6 +319,25 @@ class ServidorWsMessageHandler {
           'tipo': 'pong',
           'timestamp': DateTime.now().millisecondsSinceEpoch,
         }));
+        return;
+      }
+
+      // Identificação, desidentificação e restauração BG sempre passam antes da trava fail-closed.
+      if (tipo == 'identificacao' ||
+          tipo == 'identificacao_bg' ||
+          tipo == 'logout' ||
+          tipo == 'desidentificacao') {
+        await ServidorWsIdentificacaoUsuariosHelper.tentarProcessar(
+          tipo,
+          ws,
+          dados,
+          ctx,
+        );
+        return;
+      }
+
+      final terminalAtual = ctx.terminaisWs[ws];
+      if (terminalAtual == null || terminalAtual.tipoConexao == 'desconhecido') {
         return;
       }
 

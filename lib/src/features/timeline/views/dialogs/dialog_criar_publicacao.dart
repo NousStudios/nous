@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:nous/src/core/services/preferencias_soberanas_service.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
-import 'package:nous/src/core/widgets/themed_switch.dart';
 import 'package:nous/src/core/widgets/themed_text_field.dart';
 import 'package:nous/src/features/auth/models/usuario_nous.dart';
 import 'package:nous/src/features/auth/services/contas_nous_service.dart';
@@ -15,8 +14,8 @@ import 'package:nous/src/features/timeline/views/dialogs/widgets/criar_publicaca
 import 'package:nous/src/features/timeline/views/dialogs/widgets/criar_publicacao/lista_mencoes_criar_pub_widget.dart';
 import 'package:nous/src/features/timeline/views/dialogs/widgets/criar_publicacao/publicacao_criar_pub_helper.dart';
 import 'package:nous/src/features/timeline/views/dialogs/widgets/criar_publicacao/secao_capa_video_criar_pub_widget.dart';
-import 'package:nous/src/features/timeline/views/dialogs/widgets/criar_publicacao/secao_colaboradores_criar_pub_widget.dart';
 import 'package:nous/src/features/timeline/views/dialogs/widgets/criar_publicacao/secao_midia_criar_pub_widget.dart';
+import 'package:nous/src/features/timeline/views/dialogs/widgets/criar_publicacao/secao_visibilidade_e_avancados_criar_pub_widget.dart';
 import 'package:nous/src/features/timeline/views/dialogs/widgets/criar_publicacao/selecao_arquivos_criar_pub_helper.dart';
 
 class DialogCriarPublicacao extends StatefulWidget {
@@ -36,17 +35,31 @@ class DialogCriarPublicacao extends StatefulWidget {
     required AppTheme theme,
     required UsuarioNous autor,
     TipoFeedSocial tipoInicial = TipoFeedSocial.fotos,
-  }) {
-    return Navigator.of(context).push<PublicacaoSocial>(
-      MaterialPageRoute(
-        builder: (_) => DialogCriarPublicacao(
-          theme: theme,
-          autor: autor,
-          tipoInicial: tipoInicial,
+  }) =>
+      Navigator.of(context).push<PublicacaoSocial>(
+        PageRouteBuilder<PublicacaoSocial>(
+          transitionDuration: const Duration(milliseconds: 280),
+          reverseTransitionDuration: const Duration(milliseconds: 220),
+          pageBuilder: (_, _, _) => DialogCriarPublicacao(
+            theme: theme, autor: autor, tipoInicial: tipoInicial,
+          ),
+          transitionsBuilder: (_, anim, _, child) {
+            final c = CurvedAnimation(
+              parent: anim, curve: Curves.easeOutCubic,
+              reverseCurve: Curves.easeInCubic,
+            );
+            return FadeTransition(
+              opacity: c,
+              child: SlideTransition(
+                position: Tween<Offset>(
+                  begin: const Offset(0, 0.06), end: Offset.zero,
+                ).animate(c),
+                child: child,
+              ),
+            );
+          },
         ),
-      ),
-    );
-  }
+      );
 
   @override
   State<DialogCriarPublicacao> createState() => _DialogCriarPublicacaoState();
@@ -71,7 +84,8 @@ class _DialogCriarPublicacaoState extends State<DialogCriarPublicacao> {
   final Map<int, ({double x, double y, double zoom})> _ajustesPorFoto = {};
   int _etapa = 0;
   bool _permitirDownload = true;
-  bool _somenteSeguidores = false;
+  VisibilidadePublicacao _visibilidade = VisibilidadePublicacao.publica;
+  bool _mostrarOpcoesAvancadas = false;
   bool _rascunhoRestaurado = false;
   Timer? _timerRascunho;
   bool _mostrarBuscaColab = false;
@@ -336,7 +350,9 @@ class _DialogCriarPublicacaoState extends State<DialogCriarPublicacao> {
         proporcaoCustom: proporcaoCustom,
         colunasMosaico: _colunasMosaico,
         permitirDownload: _permitirDownload,
-        somenteSeguidores: _somenteSeguidores,
+        visibilidade: _visibilidade,
+        somenteSeguidores:
+            _visibilidade == VisibilidadePublicacao.somenteSeguidores,
         cifraLetra: _cifraCtrl.text.trim(),
       );
 
@@ -385,9 +401,24 @@ class _DialogCriarPublicacaoState extends State<DialogCriarPublicacao> {
                         ? const NeverScrollableScrollPhysics()
                         : null,
                     padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 240),
+                      switchInCurve: Curves.easeOutCubic,
+                      switchOutCurve: Curves.easeInCubic,
+                      transitionBuilder: (child, anim) => FadeTransition(
+                        opacity: anim,
+                        child: SlideTransition(
+                          position: Tween<Offset>(
+                            begin: const Offset(0.04, 0),
+                            end: Offset.zero,
+                          ).animate(anim),
+                          child: child,
+                        ),
+                      ),
+                      child: Column(
+                        key: ValueKey('${_tipo.name}_$_etapa'),
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
                         if (_etapa == 0 && _tipo != TipoFeedSocial.escritos) ...[
                           _buildSecaoMidia(theme),
                           if (_tipo == TipoFeedSocial.videos) ...[
@@ -536,20 +567,33 @@ class _DialogCriarPublicacaoState extends State<DialogCriarPublicacao> {
                             ),
                           ],
                           const SizedBox(height: 12),
-                          Divider(
-                            height: 1,
-                            color: theme.borderColor.withValues(alpha: 0.3),
-                          ),
-                          SecaoColaboradoresCriarPubWidget(
+                          SecaoVisibilidadeEAvancadosCriarPubWidget(
                             theme: theme,
-                            expandido: _mostrarBuscaColab,
-                            buscaCtrl: _buscaCoautorCtrl,
+                            tipo: _tipo,
+                            visibilidade: _visibilidade,
+                            mostrarOpcoesAvancadas: _mostrarOpcoesAvancadas,
+                            permitirDownload: _permitirDownload,
+                            mostrarBuscaColab: _mostrarBuscaColab,
+                            buscaCoautorCtrl: _buscaCoautorCtrl,
                             todosUsuarios: _todosUsuarios,
-                            selecionados: _coautoresSelecionados,
-                            onAlternarExpandido: () => setState(
+                            coautoresSelecionados: _coautoresSelecionados,
+                            onAlterarVisibilidade: (v) => setState(() {
+                              _visibilidade = v;
+                              if (v == VisibilidadePublicacao.privada) {
+                                _coautoresSelecionados.clear();
+                                _mostrarBuscaColab = false;
+                              }
+                            }),
+                            onAlternarOpcoesAvancadas: () => setState(
+                              () => _mostrarOpcoesAvancadas =
+                                  !_mostrarOpcoesAvancadas,
+                            ),
+                            onAlterarPermitirDownload: (v) =>
+                                setState(() => _permitirDownload = v),
+                            onAlternarExpandidoColab: () => setState(
                               () => _mostrarBuscaColab = !_mostrarBuscaColab,
                             ),
-                            onBuscaAlterada: () => setState(() {}),
+                            onBuscaColabAlterada: () => setState(() {}),
                             onRemoverCoautor: (u) => setState(
                               () => _coautoresSelecionados.remove(u),
                             ),
@@ -566,58 +610,6 @@ class _DialogCriarPublicacaoState extends State<DialogCriarPublicacao> {
                                 }
                               });
                             },
-                          ),
-                          if (_tipo != TipoFeedSocial.escritos)
-                            ListTile(
-                              contentPadding: EdgeInsets.zero,
-                              leading: Icon(
-                                Icons.download_outlined,
-                                color: theme.textColor,
-                                size: 20,
-                              ),
-                              title: Text(
-                                'Permitir download',
-                                style: theme.getTextStyle(
-                                  fontSize: 13,
-                                  color: theme.textColor,
-                                ),
-                              ),
-                              subtitle: Text(
-                                'Outros usuários poderão baixar este arquivo',
-                                style: theme.getTextStyle(
-                                  fontSize: 11,
-                                  color: theme.secondaryTextColor,
-                                ),
-                              ),
-                              trailing: ThemedSwitch(
-                                value: _permitirDownload,
-                                onChanged: (v) =>
-                                    setState(() => _permitirDownload = v),
-                                theme: theme,
-                              ),
-                            ),
-                          ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            title: Text(
-                              'Somente seguidores',
-                              style: theme.getTextStyle(
-                                fontSize: 13,
-                                color: theme.textColor,
-                              ),
-                            ),
-                            subtitle: Text(
-                              'Apenas você, colaboradores e quem segue você verão este post',
-                              style: theme.getTextStyle(
-                                fontSize: 11,
-                                color: theme.secondaryTextColor,
-                              ),
-                            ),
-                            trailing: ThemedSwitch(
-                              value: _somenteSeguidores,
-                              onChanged: (v) =>
-                                  setState(() => _somenteSeguidores = v),
-                              theme: theme,
-                            ),
                           ),
                           if (_rascunhoRestaurado)
                             Padding(
@@ -671,6 +663,7 @@ class _DialogCriarPublicacaoState extends State<DialogCriarPublicacao> {
                         ],
                       ],
                     ),
+                    ),
                   ),
                 ),
                 Padding(
@@ -705,14 +698,22 @@ class _DialogCriarPublicacaoState extends State<DialogCriarPublicacao> {
                               _publicar();
                             }
                           },
-                    child: Text(
-                      (_etapa == 0 && _tipo != TipoFeedSocial.escritos)
-                          ? 'Avançar'
-                          : (_salvando ? 'Publicando...' : 'Publicar'),
-                      style: theme.getTextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                        color: theme.buttonTextColor,
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 160),
+                      child: Text(
+                        (_etapa == 0 && _tipo != TipoFeedSocial.escritos)
+                            ? 'Avançar'
+                            : (_salvando
+                                ? 'Salvando...'
+                                : _visibilidade.textoBotaoPublicar),
+                        key: ValueKey(
+                          '${_etapa}_${_salvando}_${_visibilidade.name}',
+                        ),
+                        style: theme.getTextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color: theme.buttonTextColor,
+                        ),
                       ),
                     ),
                   ),

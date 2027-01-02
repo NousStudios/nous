@@ -22,6 +22,9 @@ class ChatIdentidadeHelper {
     _cpfAtivoSessao = '';
   }
 
+  static String obterCpfLogadoLocalSync() =>
+      _sessaoExplicitaDefinida ? _cpfAtivoSessao : '';
+
   static Future<String> obterCpfLogadoLocal() async {
     if (_sessaoExplicitaDefinida) {
       return _cpfAtivoSessao;

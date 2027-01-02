@@ -16,6 +16,10 @@ class ItemConversaTile extends StatefulWidget {
   final VoidCallback? onAtribuirFiltro;
   final VoidCallback? onRenomear;
   final VoidCallback? onExcluir;
+  final bool modoSelecao;
+  final bool marcadaSelecao;
+  final VoidCallback? onAlternarSelecao;
+  final VoidCallback? onIniciarModoSelecao;
 
   const ItemConversaTile({
     super.key,
@@ -32,6 +36,10 @@ class ItemConversaTile extends StatefulWidget {
     this.onAtribuirFiltro,
     this.onRenomear,
     this.onExcluir,
+    this.modoSelecao = false,
+    this.marcadaSelecao = false,
+    this.onAlternarSelecao,
+    this.onIniciarModoSelecao,
   });
 
   @override
@@ -175,6 +183,27 @@ class _ItemConversaTileState extends State<ItemConversaTile> {
             ],
           ),
         ),
+        if (widget.onIniciarModoSelecao != null && !widget.modoSelecao)
+          PopupMenuItem(
+            value: 'selecionar',
+            child: Row(
+              children: [
+                Icon(
+                  Icons.check_box_outlined,
+                  size: 16,
+                  color: widget.theme.textColor,
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  'Selecionar conversa',
+                  style: widget.theme.getTextStyle(
+                    fontSize: 13,
+                    color: widget.theme.textColor,
+                  ),
+                ),
+              ],
+            ),
+          ),
         if (widget.onExcluir != null)
           PopupMenuItem(
             value: 'excluir',
@@ -211,6 +240,8 @@ class _ItemConversaTileState extends State<ItemConversaTile> {
         widget.onAlternarSilenciar?.call();
       } else if (valor == 'arquivar') {
         widget.onAlternarArquivar?.call();
+      } else if (valor == 'selecionar') {
+        widget.onIniciarModoSelecao?.call();
       } else if (valor == 'excluir') {
         widget.onExcluir?.call();
       }
@@ -223,11 +254,13 @@ class _ItemConversaTileState extends State<ItemConversaTile> {
     final selecionada = widget.selecionada;
     final conversa = widget.conversa;
 
-    final corFundo = selecionada
-        ? theme.cardBackgroundColor.withValues(alpha: 0.95)
-        : (_hovered
-              ? theme.cardBackgroundColor.withValues(alpha: 0.7)
-              : Colors.transparent);
+    final corFundo = (widget.modoSelecao && widget.marcadaSelecao)
+        ? theme.borderColor.withValues(alpha: 0.25)
+        : (selecionada
+            ? theme.cardBackgroundColor.withValues(alpha: 0.95)
+            : (_hovered
+                  ? theme.cardBackgroundColor.withValues(alpha: 0.7)
+                  : Colors.transparent));
 
     final String tituloExibicao;
     if (conversa.titulo.trim().isNotEmpty &&
@@ -303,8 +336,12 @@ class _ItemConversaTileState extends State<ItemConversaTile> {
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
       child: InkWell(
-        onTap: widget.onTap,
-        onLongPress: () => _mostrarMenuContexto(context),
+        onTap: widget.modoSelecao
+            ? (widget.onAlternarSelecao ?? widget.onTap)
+            : widget.onTap,
+        onLongPress: () => widget.modoSelecao
+            ? widget.onAlternarSelecao?.call()
+            : _mostrarMenuContexto(context),
         onSecondaryTapUp: (details) =>
             _mostrarMenuContexto(context, details.globalPosition),
         child: AnimatedContainer(
@@ -349,6 +386,17 @@ class _ItemConversaTileState extends State<ItemConversaTile> {
           ),
           child: Row(
             children: [
+              if (widget.modoSelecao) ...[
+                Checkbox(
+                  value: widget.marcadaSelecao,
+                  onChanged: (_) => widget.onAlternarSelecao?.call(),
+                  activeColor: theme.buttonColor,
+                  checkColor: theme.buttonTextColor,
+                  side: BorderSide(color: theme.borderColor, width: 1.5),
+                  visualDensity: VisualDensity.compact,
+                ),
+                const SizedBox(width: 4),
+              ],
               widget.avatar,
               const SizedBox(width: 10),
               Expanded(

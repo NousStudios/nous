@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:nous/src/core/services/assinatura_http_helper.dart';
 import 'package:nous/src/core/services/assinatura_rede_service.dart';
 import 'package:nous/src/core/services/gerador_id.dart';
+import 'package:nous/src/features/chat/services/helpers/chat_identidade_helper.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/services/outbox_pdv_service.dart';
 import 'package:nous/src/features/pdv/services/rede_local/helpers/resolvedor_url_rede.dart';
@@ -29,8 +30,9 @@ class HistoricoRemotoClienteHelper {
     String termo = '',
   }) async {
     if (ipServidor == null || portaServidor == null) return const [];
+    HttpClient? client;
     try {
-      final client = HttpClient()
+      client = HttpClient()
         ..connectionTimeout = const Duration(seconds: 4);
       final uri = ResolvedorUrlRede.montarUriHttp(
         hostOuIp: ipServidor,
@@ -40,9 +42,6 @@ class HistoricoRemotoClienteHelper {
       final req = await client.postUrl(uri);
       req.headers.contentType = ContentType.json;
       final cpfLimpo = cpfOperador.replaceAll(RegExp(r'\D'), '');
-      if (cpfLimpo.isNotEmpty) {
-        req.headers.set('x-cpf-remetente', cpfLimpo);
-      }
       final bodyMap = await AssinaturaRedeService.assinarPayload({
         'lojaId': lojaId,
         'cpfOperador': cpfOperador,
@@ -56,7 +55,13 @@ class HistoricoRemotoClienteHelper {
         'clienteNome': clienteNome,
         'termo': termo,
       }, cpfLimpo);
-      req.write(jsonEncode(bodyMap));
+      final bodyJson = jsonEncode(bodyMap);
+      await AssinaturaHttpHelper.assinarRequisicao(
+        req,
+        cpf: cpfLimpo,
+        corpo: bodyJson,
+      );
+      req.write(bodyJson);
       final resp = await req.close().timeout(const Duration(seconds: 8));
       if (resp.statusCode == HttpStatus.ok) {
         final body = await utf8.decodeStream(resp);
@@ -70,6 +75,8 @@ class HistoricoRemotoClienteHelper {
     } catch (e) {
       debugPrint(
           '[HistoricoRemotoCliente] Erro ao consultar pedidos remotos: $e');
+    } finally {
+      client?.close(force: true);
     }
     return const [];
   }
@@ -88,8 +95,9 @@ class HistoricoRemotoClienteHelper {
     String? cpfFuncionario,
   }) async {
     if (ipServidor == null || portaServidor == null) return const [];
+    HttpClient? client;
     try {
-      final client = HttpClient()
+      client = HttpClient()
         ..connectionTimeout = const Duration(seconds: 4);
       final uri = ResolvedorUrlRede.montarUriHttp(
         hostOuIp: ipServidor,
@@ -99,9 +107,6 @@ class HistoricoRemotoClienteHelper {
       final req = await client.postUrl(uri);
       req.headers.contentType = ContentType.json;
       final cpfLimpo = cpfOperador.replaceAll(RegExp(r'\D'), '');
-      if (cpfLimpo.isNotEmpty) {
-        req.headers.set('x-cpf-remetente', cpfLimpo);
-      }
       final bodyMap = await AssinaturaRedeService.assinarPayload({
         'lojaId': lojaId,
         'cpfOperador': cpfOperador,
@@ -113,7 +118,13 @@ class HistoricoRemotoClienteHelper {
         'itemId': itemId,
         'cpfFuncionario': cpfFuncionario,
       }, cpfLimpo);
-      req.write(jsonEncode(bodyMap));
+      final bodyJson = jsonEncode(bodyMap);
+      await AssinaturaHttpHelper.assinarRequisicao(
+        req,
+        cpf: cpfLimpo,
+        corpo: bodyJson,
+      );
+      req.write(bodyJson);
       final resp = await req.close().timeout(const Duration(seconds: 8));
       if (resp.statusCode == HttpStatus.ok) {
         final body = await utf8.decodeStream(resp);
@@ -124,6 +135,8 @@ class HistoricoRemotoClienteHelper {
     } catch (e) {
       debugPrint(
           '[HistoricoRemotoCliente] Erro ao consultar $entidade remotos: $e');
+    } finally {
+      client?.close(force: true);
     }
     return const [];
   }
@@ -136,6 +149,7 @@ class HistoricoRemotoClienteHelper {
   }) async {
     final corridaId = (payload['id'] as String? ?? '').trim();
     final lojaId = (payload['lojaSolicitanteId'] as String? ?? '').trim();
+    final cpfAtivo = await ChatIdentidadeHelper.obterCpfLogadoLocal();
 
     Future<void> enfileirar() async {
       if (!enfileirarSeFalhar) return;
@@ -148,6 +162,7 @@ class HistoricoRemotoClienteHelper {
         lojaId: lojaId,
         tipoEvento: 'corrida_frete_atualizada',
         payload: payload,
+        cpfOrigem: cpfAtivo,
       );
     }
 
@@ -166,7 +181,13 @@ class HistoricoRemotoClienteHelper {
       );
       final req = await client.postUrl(uri).timeout(const Duration(seconds: 4));
       req.headers.contentType = ContentType.json;
-      req.write(jsonEncode(payload));
+      final bodyJson = jsonEncode(payload);
+      await AssinaturaHttpHelper.assinarRequisicao(
+        req,
+        cpf: cpfAtivo,
+        corpo: bodyJson,
+      );
+      req.write(bodyJson);
       final resp = await req.close().timeout(const Duration(seconds: 5));
       await resp.drain<void>().timeout(const Duration(seconds: 4));
       final ok = resp.statusCode == HttpStatus.ok;

@@ -556,6 +556,14 @@ class _MensageriaViewState extends State<MensageriaView>
           lojaId: widget.lojaId,
         );
       },
+      onExcluirConversasEmLote: (lista) {
+        MensageriaAcoesDelegate.solicitarExclusaoConversasEmLote(
+          context: context,
+          controller: _controller,
+          conversas: lista,
+          lojaId: widget.lojaId,
+        );
+      },
     );
   }
 

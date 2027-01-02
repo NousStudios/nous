@@ -268,6 +268,8 @@ class BancoDadosService {
     ''');
     await db.execute(
         'CREATE INDEX IF NOT EXISTS idx_referencias_cpf ON referencias_loja (cpf);');
+    await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_referencias_loja_id ON referencias_loja (loja_id);');
 
     await db.execute('''
       CREATE TABLE IF NOT EXISTS convites (
@@ -305,11 +307,19 @@ class BancoDadosService {
         payload_json TEXT NOT NULL,
         criado_em TEXT NOT NULL,
         tentativas INTEGER NOT NULL DEFAULT 0,
-        ultimo_erro TEXT
+        ultimo_erro TEXT,
+        cpf_origem TEXT NOT NULL DEFAULT ''
       );
     ''');
+    try {
+      await db.execute(
+        "ALTER TABLE outbox_eventos ADD COLUMN cpf_origem TEXT NOT NULL DEFAULT '';",
+      );
+    } catch (_) {}
     await db.execute(
-        'CREATE INDEX IF NOT EXISTS idx_outbox_eventos_loja ON outbox_eventos (loja_id, criado_em ASC);');
+        'CREATE INDEX IF NOT EXISTS idx_outbox_eventos_loja_criado ON outbox_eventos (loja_id, criado_em);');
+    await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_outbox_eventos_cpf_criado ON outbox_eventos (cpf_origem, criado_em);');
 
     await db.execute('''
       CREATE TABLE IF NOT EXISTS corridas_frete (
@@ -682,9 +692,11 @@ class BancoDadosService {
       return;
     }
 
-    if (prefs == null) return;
+    final prefsLocal = prefs;
+    if (prefsLocal == null) return;
 
-    final contasTexto = prefs.getString('nous_contas_cpf');
+    await db.transaction((txn) async {
+      final contasTexto = prefsLocal.getString('nous_contas_cpf');
     if (contasTexto != null && contasTexto.isNotEmpty) {
       try {
         final lista = jsonDecode(contasTexto) as List<dynamic>;
@@ -693,7 +705,7 @@ class BancoDadosService {
           final cpf = mapa['cpf']?.toString() ?? '';
           final nome = mapa['nome']?.toString() ?? '';
           if (cpf.isNotEmpty) {
-            await db.insert(
+            await txn.insert(
               'contas_usuarios',
               {
                 'cpf': cpf,
@@ -713,10 +725,10 @@ class BancoDadosService {
     const prefixoRef = 'nous_referencias_';
     const prefixoConvite = 'nous_convites_';
 
-    for (final chave in prefs.getKeys()) {
+    for (final chave in prefsLocal.getKeys()) {
       if (chave.startsWith(prefixoLoja)) {
         final cpf = chave.substring(prefixoLoja.length);
-        final texto = prefs.getString(chave);
+        final texto = prefsLocal.getString(chave);
         if (texto == null || texto.isEmpty) continue;
         try {
           final listaLojas = jsonDecode(texto) as List<dynamic>;
@@ -740,7 +752,7 @@ class BancoDadosService {
               final pValor = (pMap['valor'] as num?)?.toDouble() ?? 0.0;
               final pCliente = pMap['clienteNome']?.toString() ?? '';
               if (pId.isNotEmpty) {
-                await db.insert(
+                await txn.insert(
                   'pedidos',
                   {
                     'id': pId,
@@ -768,7 +780,7 @@ class BancoDadosService {
               final qtd = (eMap['quantidade'] as num?)?.toDouble() ?? 0.0;
               final custo = (eMap['custoUnitario'] as num?)?.toDouble() ?? 0.0;
               if (eId.isNotEmpty) {
-                await db.insert(
+                await txn.insert(
                   'movimentos_estoque',
                   {
                     'id': eId,
@@ -792,7 +804,7 @@ class BancoDadosService {
               final pagData = pagMap['dataHora']?.toString() ?? '';
               final pagValor = (pagMap['valor'] as num?)?.toDouble() ?? 0.0;
               if (pagId.isNotEmpty) {
-                await db.insert(
+                await txn.insert(
                   'pagamentos_funcionarios',
                   {
                     'id': pagId,
@@ -806,7 +818,7 @@ class BancoDadosService {
               }
             }
 
-            await db.insert(
+            await txn.insert(
               'lojas',
               {
                 'id': lojaId,
@@ -822,7 +834,7 @@ class BancoDadosService {
     }
       } else if (chave.startsWith(prefixoRef)) {
         final cpf = chave.substring(prefixoRef.length);
-        final texto = prefs.getString(chave);
+        final texto = prefsLocal.getString(chave);
         if (texto == null || texto.isEmpty) continue;
         try {
           final listaRefs = jsonDecode(texto) as List<dynamic>;
@@ -831,7 +843,7 @@ class BancoDadosService {
             final refLojaId = refMap['lojaId']?.toString() ?? '';
             final refId = '$cpf-$refLojaId';
             if (refLojaId.isNotEmpty) {
-              await db.insert(
+              await txn.insert(
                 'referencias_loja',
                 {
                   'id': refId,
@@ -848,7 +860,7 @@ class BancoDadosService {
     }
       } else if (chave.startsWith(prefixoConvite)) {
         final cpf = chave.substring(prefixoConvite.length);
-        final texto = prefs.getString(chave);
+        final texto = prefsLocal.getString(chave);
         if (texto == null || texto.isEmpty) continue;
         try {
           final listaConvites = jsonDecode(texto) as List<dynamic>;
@@ -856,7 +868,7 @@ class BancoDadosService {
             final cMap = itemConvite as Map<String, dynamic>;
             final cId = cMap['id']?.toString() ?? '';
             if (cId.isNotEmpty) {
-              await db.insert(
+              await txn.insert(
                 'convites',
                 {
                   'id': cId,
@@ -873,8 +885,10 @@ class BancoDadosService {
       }
     }
 
+    });
+
     try {
-      await prefs.setBool(chaveMigracaoConcluida, true);
+      await prefsLocal.setBool(chaveMigracaoConcluida, true);
     } catch (e) {
       debugPrint('[BancoDadosService] Erro não fatal: $e');
     }

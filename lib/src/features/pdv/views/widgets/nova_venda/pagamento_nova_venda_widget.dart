@@ -263,7 +263,7 @@ class BlocoPagamentoNovaVendaWidget extends StatelessWidget {
               textAlign: TextAlign.center,
               style: theme.getTextStyle(
                 fontSize: 12,
-                color: Colors.redAccent,
+                color: theme.dangerColor,
                 fontWeight: FontWeight.w600,
               ),
             )

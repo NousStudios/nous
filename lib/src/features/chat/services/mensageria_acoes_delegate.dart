@@ -604,42 +604,71 @@ class MensageriaAcoesDelegate {
     required ConversaChat conversa,
     required String? lojaId,
   }) {
+    solicitarExclusaoConversasEmLote(
+      context: context,
+      controller: controller,
+      conversas: [conversa],
+      lojaId: lojaId,
+    );
+  }
+
+  static void solicitarExclusaoConversasEmLote({
+    required BuildContext context,
+    required MensageriaController controller,
+    required List<ConversaChat> conversas,
+    required String? lojaId,
+  }) {
+    if (conversas.isEmpty) return;
     final auth = context.read<AuthProvider>();
     final notif = context.read<NotificacoesProvider>();
+    final pdv = context.read<PdvProvider>();
     final contaLogada = auth.contaAtual;
+    final meuCpf = ChatService.normalizarCpf(contaLogada?.cpf ?? '');
+    final agoraMs = DateTime.now().millisecondsSinceEpoch;
 
-    if (!conversa.ehGrupo && !conversa.ehLoja) {
-      final cpfDest = ChatService.normalizarCpf(conversa.identificador);
-      if (cpfDest.isNotEmpty &&
-          cpfDest != ChatService.normalizarCpf(contaLogada?.cpf ?? '')) {
-        final convite = ConviteLoja(
-          id: 'exc_conv_${DateTime.now().millisecondsSinceEpoch}',
-          lojaId: lojaId ?? 'nous_chat',
-          nomeLoja: conversa.titulo,
-          cpfConvidante: contaLogada?.cpf ?? '',
-          nomeConvidante: contaLogada?.nomeExibicao ?? 'Usuário',
-          cpfConvidado: cpfDest,
-          papel: PapelMembro.funcionario,
-          dataHora: DateTime.now(),
-          tipo: TipoNotificacao.solicitacaoExclusaoConversa,
-        );
-        notif.enviarConvite(convite);
+    final idsExcluir = <String>[];
+    for (var i = 0; i < conversas.length; i++) {
+      final conversa = conversas[i];
+      idsExcluir.add(conversa.id);
+      if (!conversa.ehGrupo && !conversa.ehLoja) {
+        final cpfDest = ChatService.normalizarCpf(conversa.identificador);
+        if (cpfDest.length == 11 && cpfDest != meuCpf) {
+          final convite = ConviteLoja(
+            id: 'exc_conv_${agoraMs}_${i}_${conversa.id.hashCode.abs()}',
+            lojaId: conversa.id,
+            nomeLoja: conversa.titulo,
+            cpfConvidante: contaLogada?.cpf ?? '',
+            nomeConvidante: contaLogada?.nomeExibicao ?? 'Usuário',
+            cpfConvidado: cpfDest,
+            papel: PapelMembro.funcionario,
+            dataHora: DateTime.now(),
+            tipo: TipoNotificacao.solicitacaoExclusaoConversa,
+          );
+          notif.enviarConvite(convite);
+        }
       }
     }
 
-    ChatService.excluirConversaLocal(conversa.id).then((_) {
+    final idsSet = idsExcluir.toSet();
+    ChatService.excluirConversasLocalEmLote(
+      idsExcluir,
+      cpfExcluiu: contaLogada?.cpf,
+    ).then((_) {
       if (context.mounted) {
-        if (controller.conversaSelecionada?.id == conversa.id) {
+        final selecionadaId = controller.conversaSelecionada?.id;
+        if (selecionadaId != null && idsSet.contains(selecionadaId)) {
           controller.selecionarConversa(null);
         }
-        final pdv = context.read<PdvProvider>();
         controller.recarregarConversas(
           auth: auth,
           pdv: pdv,
           manterSelecionada: false,
         );
+        final msg = idsExcluir.length == 1
+            ? 'Conversa excluída do seu lado.'
+            : '${idsExcluir.length} conversas excluídas do seu lado.';
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Conversa excluída localmente.')),
+          SnackBar(content: Text(msg)),
         );
       }
     });

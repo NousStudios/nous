@@ -59,9 +59,9 @@ class OpcoesImagemDialog {
               const SizedBox(height: 12),
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: Colors.redAccent,
+                  foregroundColor: theme.dangerColor,
                   side: BorderSide(
-                    color: Colors.redAccent.withValues(alpha: 0.6),
+                    color: theme.dangerColor.withValues(alpha: 0.6),
                   ),
                   minimumSize: const Size(double.infinity, 44),
                   shape: RoundedRectangleBorder(
@@ -72,16 +72,16 @@ class OpcoesImagemDialog {
                   Navigator.of(dialogContext).pop();
                   onRemover();
                 },
-                icon: const Icon(
+                icon: Icon(
                   Icons.delete_outline,
                   size: 18,
-                  color: Colors.redAccent,
+                  color: theme.dangerColor,
                 ),
                 label: Text(
                   'Retirar imagem',
                   style: theme.getTextStyle(
                     fontSize: 13,
-                    color: Colors.redAccent,
+                    color: theme.dangerColor,
                   ),
                 ),
               ),

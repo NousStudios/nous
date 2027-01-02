@@ -120,7 +120,7 @@ class _VisualizadorGaleriaDialogState extends State<VisualizadorGaleriaDialog> {
           backgroundColor: widget.theme.cardBackgroundColor,
           content: Text(
             'Arquivo de imagem não encontrado no disco.',
-            style: widget.theme.getTextStyle(color: Colors.redAccent),
+            style: widget.theme.getTextStyle(color: widget.theme.dangerColor),
           ),
         ),
       );

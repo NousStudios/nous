@@ -14,6 +14,36 @@ enum TipoFeedSocial {
   denuncias,
 }
 
+/// Nível de visibilidade de uma publicação social.
+enum VisibilidadePublicacao {
+  publica,
+  somenteSeguidores,
+  privada,
+}
+
+extension VisibilidadePublicacaoExt on VisibilidadePublicacao {
+  String get rotulo => switch (this) {
+        VisibilidadePublicacao.publica => 'Pública',
+        VisibilidadePublicacao.somenteSeguidores => 'Seguidores',
+        VisibilidadePublicacao.privada => 'Somente eu',
+      };
+
+  String get descricao => switch (this) {
+        VisibilidadePublicacao.publica =>
+          'Qualquer pessoa no Nous pode ver esta publicação.',
+        VisibilidadePublicacao.somenteSeguidores =>
+          'Apenas você, colaboradores e quem segue você.',
+        VisibilidadePublicacao.privada =>
+          'Fica só com você neste aparelho e nunca é enviada a outras contas.',
+      };
+
+  String get textoBotaoPublicar => switch (this) {
+        VisibilidadePublicacao.publica => 'Publicar (Pública)',
+        VisibilidadePublicacao.somenteSeguidores => 'Publicar (Seguidores)',
+        VisibilidadePublicacao.privada => 'Salvar (Somente eu)',
+      };
+}
+
 enum PadraoExibicaoMidia {
   original,
   quadrado1x1,
@@ -133,6 +163,7 @@ class PublicacaoSocial {
   final bool arquivada;
   final bool fixada;
   final bool somenteSeguidores;
+  final VisibilidadePublicacao visibilidade;
   final int ordemManual;
   final int visualizacoes;
   final Map<String, int> visualizacoesPorOrigem;
@@ -173,6 +204,7 @@ class PublicacaoSocial {
     this.arquivada = false,
     this.fixada = false,
     this.somenteSeguidores = false,
+    this.visibilidade = VisibilidadePublicacao.publica,
     this.ordemManual = 0,
     this.visualizacoes = 0,
     this.visualizacoesPorOrigem = const {},
@@ -217,16 +249,35 @@ class PublicacaoSocial {
   /// Total de visualizações únicas (1 por usuário identificado).
   int get totalVisualizacoesUnicas => visualizadoresUnicosCpfs.length;
 
+  /// Visibilidade efetiva, mantendo compatibilidade com o campo legado
+  /// [somenteSeguidores].
+  VisibilidadePublicacao get visibilidadeEfetiva {
+    if (visibilidade == VisibilidadePublicacao.privada) {
+      return VisibilidadePublicacao.privada;
+    }
+    if (visibilidade == VisibilidadePublicacao.somenteSeguidores ||
+        somenteSeguidores) {
+      return VisibilidadePublicacao.somenteSeguidores;
+    }
+    return VisibilidadePublicacao.publica;
+  }
+
+  bool get ehPrivada => visibilidadeEfetiva == VisibilidadePublicacao.privada;
+
+  bool get ehPublica => visibilidadeEfetiva == VisibilidadePublicacao.publica;
+
   /// Verifica se esta publicação pode ser exibida para [cpfVisualizador].
   bool visivelPara(
     String? cpfVisualizador, {
     Iterable<String> seguindoCpfs = const [],
   }) {
-    if (!somenteSeguidores) return true;
+    final vis = visibilidadeEfetiva;
+    if (vis == VisibilidadePublicacao.publica) return true;
     final norm = (cpfVisualizador ?? '').replaceAll(RegExp(r'\D'), '');
     if (norm.isEmpty) return false;
     final autorNorm = autorCpf.replaceAll(RegExp(r'\D'), '');
     if (norm == autorNorm) return true;
+    if (vis == VisibilidadePublicacao.privada) return false;
     if (coautoresCpfs.any((c) => c.replaceAll(RegExp(r'\D'), '') == norm)) {
       return true;
     }
@@ -283,6 +334,7 @@ class PublicacaoSocial {
     bool? arquivada,
     bool? fixada,
     bool? somenteSeguidores,
+    VisibilidadePublicacao? visibilidade,
     int? ordemManual,
     int? visualizacoes,
     Map<String, int>? visualizacoesPorOrigem,
@@ -294,6 +346,23 @@ class PublicacaoSocial {
     List<String>? visualizadoresCpfs,
     Map<String, int>? tempoPorVisualizador,
   }) {
+    final VisibilidadePublicacao visResolvida;
+    final bool somenteSegResolvido;
+    if (visibilidade != null) {
+      visResolvida = visibilidade;
+      somenteSegResolvido =
+          visibilidade == VisibilidadePublicacao.somenteSeguidores;
+    } else if (somenteSeguidores != null) {
+      somenteSegResolvido = somenteSeguidores;
+      visResolvida = somenteSeguidores
+          ? VisibilidadePublicacao.somenteSeguidores
+          : (this.visibilidade == VisibilidadePublicacao.privada
+              ? VisibilidadePublicacao.privada
+              : VisibilidadePublicacao.publica);
+    } else {
+      visResolvida = this.visibilidade;
+      somenteSegResolvido = this.somenteSeguidores;
+    }
     return PublicacaoSocial(
       id: id ?? this.id,
       autorCpf: autorCpf ?? this.autorCpf,
@@ -323,7 +392,8 @@ class PublicacaoSocial {
       excluida: excluida ?? this.excluida,
       arquivada: arquivada ?? this.arquivada,
       fixada: fixada ?? this.fixada,
-      somenteSeguidores: somenteSeguidores ?? this.somenteSeguidores,
+      somenteSeguidores: somenteSegResolvido,
+      visibilidade: visResolvida,
       ordemManual: ordemManual ?? this.ordemManual,
       visualizacoes: visualizacoes ?? this.visualizacoes,
       visualizacoesPorOrigem:
@@ -369,7 +439,9 @@ class PublicacaoSocial {
         'excluida': excluida,
         'arquivada': arquivada,
         'fixada': fixada,
-        'somenteSeguidores': somenteSeguidores,
+        'somenteSeguidores':
+            visibilidadeEfetiva == VisibilidadePublicacao.somenteSeguidores,
+        'visibilidade': visibilidadeEfetiva.name,
         'ordemManual': ordemManual,
         'visualizacoes': visualizacoes,
         'visualizacoesPorOrigem': visualizacoesPorOrigem,
@@ -384,6 +456,19 @@ class PublicacaoSocial {
 
   factory PublicacaoSocial.fromJson(Map<String, dynamic> json) {
     final agora = DateTime.now();
+    final legadoSomenteSeg = json['somenteSeguidores'] == true ||
+        json['somenteSeguidores'] == 1;
+    final visRaw = (json['visibilidade'] as String? ?? '').trim();
+    final visResolvida = visRaw.isNotEmpty
+        ? VisibilidadePublicacao.values.firstWhere(
+            (e) => e.name == visRaw,
+            orElse: () => legadoSomenteSeg
+                ? VisibilidadePublicacao.somenteSeguidores
+                : VisibilidadePublicacao.publica,
+          )
+        : (legadoSomenteSeg
+            ? VisibilidadePublicacao.somenteSeguidores
+            : VisibilidadePublicacao.publica);
     return PublicacaoSocial(
       id: json['id'] as String? ?? '',
       autorCpf: json['autorCpf'] as String? ?? '',
@@ -432,8 +517,9 @@ class PublicacaoSocial {
       excluida: json['excluida'] == true || json['excluida'] == 1,
       arquivada: json['arquivada'] == true || json['arquivada'] == 1,
       fixada: json['fixada'] == true || json['fixada'] == 1,
-      somenteSeguidores: json['somenteSeguidores'] == true ||
-          json['somenteSeguidores'] == 1,
+      somenteSeguidores:
+          visResolvida == VisibilidadePublicacao.somenteSeguidores,
+      visibilidade: visResolvida,
       ordemManual: (json['ordemManual'] as num?)?.toInt() ?? 0,
       visualizacoes: (json['visualizacoes'] as num?)?.toInt() ?? 0,
       visualizacoesPorOrigem:

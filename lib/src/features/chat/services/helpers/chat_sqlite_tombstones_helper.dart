@@ -1,4 +1,5 @@
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:nous/src/core/services/relogio_rede_service.dart';
 
 /// Helper para operações SQLite de tombstones (`conversas_excluidas`) e estado de conversas.
 class ChatSqliteTombstonesHelper {
@@ -12,22 +13,28 @@ class ChatSqliteTombstonesHelper {
         final id = r['id'] as String? ?? '';
         final excluidaEmStr = r['excluida_em'] as String?;
         if (id.isEmpty) continue;
-        if (excluidaEmStr != null) {
-          final resNovas = await db.rawQuery(
-            'SELECT COUNT(*) as qtd FROM mensagens_chat WHERE conversa_id = ? AND data_hora > ?',
-            [id, excluidaEmStr],
+        final excluidaEm =
+            excluidaEmStr != null ? DateTime.tryParse(excluidaEmStr) : null;
+        if (excluidaEm != null) {
+          final msgs = await db.query(
+            'mensagens_chat',
+            columns: ['data_hora'],
+            where: 'conversa_id = ? AND (excluido = 0 OR excluido IS NULL)',
+            whereArgs: [id],
+            orderBy: 'data_hora DESC',
+            limit: 1,
           );
-          final countNovas =
-              (resNovas.isNotEmpty && resNovas.first['qtd'] != null)
-                  ? (resNovas.first['qtd'] as num).toInt()
-                  : 0;
-          if (countNovas > 0) {
-            await db.delete(
-              'conversas_excluidas',
-              where: 'id = ?',
-              whereArgs: [id],
-            );
-            continue;
+          if (msgs.isNotEmpty) {
+            final ultDt =
+                DateTime.tryParse(msgs.first['data_hora'] as String? ?? '');
+            if (ultDt != null && ultDt.isAfter(excluidaEm)) {
+              await db.delete(
+                'conversas_excluidas',
+                where: 'id = ?',
+                whereArgs: [id],
+              );
+              continue;
+            }
           }
         }
         idsExcluidos.add(id);
@@ -35,6 +42,26 @@ class ChatSqliteTombstonesHelper {
       return idsExcluidos;
     } catch (_) {
       return [];
+    }
+  }
+
+  static Future<DateTime?> obterDataExclusaoConversa(
+    Database db,
+    String conversaId,
+  ) async {
+    try {
+      final rows = await db.query(
+        'conversas_excluidas',
+        columns: ['excluida_em'],
+        where: 'id = ?',
+        whereArgs: [conversaId],
+        limit: 1,
+      );
+      if (rows.isEmpty) return null;
+      final raw = rows.first['excluida_em'] as String?;
+      return raw != null ? DateTime.tryParse(raw) : DateTime.fromMillisecondsSinceEpoch(0);
+    } catch (_) {
+      return null;
     }
   }
 
@@ -72,16 +99,39 @@ class ChatSqliteTombstonesHelper {
     Database db,
     String conversaId,
   ) async {
-    await db.insert('conversas_excluidas', {
-      'id': conversaId,
-      'excluida_em': DateTime.now().toIso8601String(),
-    }, conflictAlgorithm: ConflictAlgorithm.replace);
-    await db.delete(
-      'mensagens_chat',
-      where: 'conversa_id = ?',
-      whereArgs: [conversaId],
-    );
-    await db.delete('conversas_chat', where: 'id = ?', whereArgs: [conversaId]);
+    await excluirConversasLocalEmLote(db, [conversaId]);
+  }
+
+  static Future<void> excluirConversasLocalEmLote(
+    Database db,
+    List<String> conversaIds,
+  ) async {
+    final idsLimpos =
+        conversaIds.map((id) => id.trim()).where((id) => id.isNotEmpty).toSet();
+    if (idsLimpos.isEmpty) return;
+    final agoraIso = RelogioRedeService.agora().toIso8601String();
+    await db.transaction((txn) async {
+      for (final conversaId in idsLimpos) {
+        await txn.insert(
+          'conversas_excluidas',
+          {
+            'id': conversaId,
+            'excluida_em': agoraIso,
+          },
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+        await txn.delete(
+          'mensagens_chat',
+          where: 'conversa_id = ?',
+          whereArgs: [conversaId],
+        );
+        await txn.delete(
+          'conversas_chat',
+          where: 'id = ?',
+          whereArgs: [conversaId],
+        );
+      }
+    });
   }
 
   static Future<bool> alternarSilenciarConversa(

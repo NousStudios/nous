@@ -68,7 +68,7 @@ class CarteiraLedgerService {
     ''');
     await db.execute('''
       CREATE INDEX IF NOT EXISTS idx_carteira_lanc_cpf_moeda
-      ON $tabelaLancamentos (cpf_titular, moeda, excluido);
+      ON $tabelaLancamentos (cpf_titular, moeda, excluido, criada_em DESC);
     ''');
 
     await db.execute('''
@@ -95,6 +95,10 @@ class CarteiraLedgerService {
     await db.execute('''
       CREATE INDEX IF NOT EXISTS idx_transacoes_checkout
       ON $tabelaTransacoes (checkout_id, excluido);
+    ''');
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_transacoes_pagador
+      ON $tabelaTransacoes (cpf_pagador, excluido, criada_em DESC);
     ''');
   }
 
@@ -383,7 +387,8 @@ class CarteiraLedgerService {
     return _mapRowParaTransacao(rows.first);
   }
 
-  /// Estorno compensatório (total ou parcial) preservando o débito original.
+  /// Estorno compensatório (total ou parcial) preservando o débito original,
+  /// executado atomicamente em uma única transação SQLite.
   static Future<ResultadoOperacaoCarteira> estornarTransacao({
     required String transacaoId,
     required int valorEstornoCentavos,
@@ -396,57 +401,132 @@ class CarteiraLedgerService {
         erro: 'Valor de estorno deve ser maior que zero.',
       );
     }
-
-    final transacao = await buscarTransacaoPorId(transacaoId);
-    if (transacao == null) {
+    final chave = chaveIdempotencia.trim();
+    if (chave.isEmpty) {
       return const ResultadoOperacaoCarteira(
         sucesso: false,
-        erro: 'Transação não encontrada para estorno.',
+        erro: 'Chave de idempotência obrigatória.',
       );
     }
 
-    if (transacao.status != StatusTransacaoPagamento.confirmado &&
-        transacao.status != StatusTransacaoPagamento.estornadoParcial) {
-      return const ResultadoOperacaoCarteira(
-        sucesso: false,
-        erro: 'Apenas transações confirmadas podem ser estornadas.',
+    final db = await BancoDadosService.db;
+    await garantirTabelas(db);
+
+    return db.transaction<ResultadoOperacaoCarteira>((txn) async {
+      final rowsTx = await txn.query(
+        tabelaTransacoes,
+        where: 'id = ? AND excluido = 0',
+        whereArgs: [transacaoId.trim()],
+        limit: 1,
       );
-    }
+      if (rowsTx.isEmpty) {
+        return const ResultadoOperacaoCarteira(
+          sucesso: false,
+          erro: 'Transação não encontrada para estorno.',
+        );
+      }
+      final transacao = _mapRowParaTransacao(rowsTx.first);
 
-    if (valorEstornoCentavos > transacao.valorLiquidoCentavos) {
-      return const ResultadoOperacaoCarteira(
-        sucesso: false,
-        erro: 'O estorno excede o valor líquido restante da transação.',
+      final existenteLanc = await txn.query(
+        tabelaLancamentos,
+        where: 'chave_idempotencia = ?',
+        whereArgs: [chave],
+        limit: 1,
       );
-    }
+      if (existenteLanc.isNotEmpty) {
+        final saldoAtual = await obterSaldoCentavos(
+          transacao.cpfPagador,
+          moeda: transacao.moeda,
+          executor: txn,
+        );
+        return ResultadoOperacaoCarteira(
+          sucesso: true,
+          duplicadoIdempotente: true,
+          saldoAtualCentavos: saldoAtual,
+          lancamento: _mapRowParaLancamento(existenteLanc.first),
+        );
+      }
 
-    final resCredito = await registrarLancamento(
-      cpfTitular: transacao.cpfPagador,
-      tipo: TipoLancamentoCarteira.creditoEstorno,
-      valorCentavos: valorEstornoCentavos,
-      chaveIdempotencia: chaveIdempotencia,
-      moeda: transacao.moeda,
-      checkoutId: transacao.checkoutId,
-      transacaoId: transacao.id,
-      descricao: motivo,
-      sandbox: transacao.sandbox,
-    );
+      if (transacao.status != StatusTransacaoPagamento.confirmado &&
+          transacao.status != StatusTransacaoPagamento.estornadoParcial) {
+        return const ResultadoOperacaoCarteira(
+          sucesso: false,
+          erro: 'Apenas transações confirmadas podem ser estornadas.',
+        );
+      }
 
-    if (resCredito.sucesso && !resCredito.duplicadoIdempotente) {
+      if (valorEstornoCentavos > transacao.valorLiquidoCentavos) {
+        return const ResultadoOperacaoCarteira(
+          sucesso: false,
+          erro: 'O estorno excede o valor líquido restante da transação.',
+        );
+      }
+
+      final agora = DateTime.now().toUtc();
+      final lanc = LancamentoCarteira(
+        id: 'lc_${agora.microsecondsSinceEpoch}_${chave.hashCode.abs()}',
+        cpfTitular: transacao.cpfPagador,
+        moeda: transacao.moeda,
+        tipo: TipoLancamentoCarteira.creditoEstorno,
+        valorCentavos: valorEstornoCentavos,
+        chaveIdempotencia: chave,
+        checkoutId: transacao.checkoutId,
+        transacaoId: transacao.id,
+        descricao: motivo.trim(),
+        sandbox: transacao.sandbox,
+        excluido: false,
+        criadaEm: agora,
+        atualizadaEm: agora,
+      );
+
+      await txn.insert(
+        tabelaLancamentos,
+        {
+          'id': lanc.id,
+          'cpf_titular': lanc.cpfTitular,
+          'moeda': lanc.moeda,
+          'tipo': lanc.tipo.name,
+          'valor_centavos': lanc.valorCentavos,
+          'chave_idempotencia': lanc.chaveIdempotencia,
+          'checkout_id': lanc.checkoutId,
+          'transacao_id': lanc.transacaoId,
+          'referencia_id': lanc.referenciaId,
+          'descricao': lanc.descricao,
+          'sandbox': lanc.sandbox ? 1 : 0,
+          'excluido': 0,
+          'criada_em': lanc.criadaEm.toIso8601String(),
+          'atualizada_em': lanc.atualizadaEm.toIso8601String(),
+        },
+        conflictAlgorithm: ConflictAlgorithm.abort,
+      );
+
       final novoEstornado =
           transacao.valorEstornadoCentavos + valorEstornoCentavos;
       final novoStatus = novoEstornado >= transacao.valorCentavos
           ? StatusTransacaoPagamento.estornado
           : StatusTransacaoPagamento.estornadoParcial;
-      await salvarTransacao(
-        transacao.copyWith(
-          valorEstornadoCentavos: novoEstornado,
-          status: novoStatus,
-          atualizadaEm: DateTime.now().toUtc(),
-        ),
+      await txn.update(
+        tabelaTransacoes,
+        {
+          'valor_estornado_centavos': novoEstornado,
+          'status': novoStatus.name,
+          'atualizada_em': agora.toIso8601String(),
+        },
+        where: 'id = ?',
+        whereArgs: [transacao.id],
       );
-    }
-    return resCredito;
+
+      final saldoAtual = await obterSaldoCentavos(
+        transacao.cpfPagador,
+        moeda: transacao.moeda,
+        executor: txn,
+      );
+      return ResultadoOperacaoCarteira(
+        sucesso: true,
+        saldoAtualCentavos: saldoAtual,
+        lancamento: lanc,
+      );
+    });
   }
 
   static LancamentoCarteira _mapRowParaLancamento(Map<String, Object?> r) {

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
+import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/features/chat/models/chamada_sessao.dart';
 import 'package:nous/src/features/chat/services/chamada_webrtc_service.dart';
 
@@ -268,9 +269,9 @@ class PalcoChamadaDiscord extends StatelessWidget {
                 ),
                 if (p.mutado) ...[
                   const SizedBox(width: 6),
-                  const Icon(
+                  Icon(
                     Icons.mic_off_rounded,
-                    color: Colors.redAccent,
+                    color: ThemeController.currentTheme.value.dangerColor,
                     size: 13,
                   ),
                 ],
@@ -376,9 +377,9 @@ class PalcoChamadaDiscord extends StatelessWidget {
                       ),
                     ),
                     if (p.mutado)
-                      const Icon(
+                      Icon(
                         Icons.mic_off_rounded,
-                        color: Colors.redAccent,
+                        color: ThemeController.currentTheme.value.dangerColor,
                         size: 12,
                       ),
                   ],

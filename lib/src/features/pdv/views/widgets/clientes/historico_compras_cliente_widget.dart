@@ -268,12 +268,11 @@ class _HistoricoComprasClienteWidgetState
       theme: theme,
       dataInicial: atual,
     );
-    if (selecionada != null) {
-      setState(() {
-        controller.text = _formatarDataBR(selecionada);
-        _filtroData = FiltroDataHistorico.personalizado;
-      });
-    }
+    if (!mounted || selecionada == null) return;
+    setState(() {
+      controller.text = _formatarDataBR(selecionada);
+      _filtroData = FiltroDataHistorico.personalizado;
+    });
   }
 
   Future<void> _exportarExtratoPDF(BuildContext context) async {

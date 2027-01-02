@@ -195,7 +195,7 @@ class _DetalhesMidiaDialogState extends State<DetalhesMidiaDialog> {
           backgroundColor: widget.theme.cardBackgroundColor,
           content: Text(
             'Não foi possível abrir o arquivo no sistema operacional.',
-            style: widget.theme.getTextStyle(color: Colors.redAccent),
+            style: widget.theme.getTextStyle(color: widget.theme.dangerColor),
           ),
         ),
       );

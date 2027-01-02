@@ -6,6 +6,7 @@ import 'package:nous/src/features/chat/models/mensagem_chat.dart';
 import 'package:nous/src/features/chat/services/chat_service.dart';
 import 'package:nous/src/features/pdv/services/rede_local/cliente_rede_local.dart';
 import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.dart';
+import 'package:nous/src/features/timeline/models/publicacao_social.dart';
 import 'package:nous/src/features/timeline/models/story_social.dart';
 import 'package:nous/src/features/timeline/services/outbox_midia_service.dart';
 import 'package:nous/src/features/timeline/services/timeline_midia_service.dart';
@@ -36,6 +37,7 @@ class TimelineStoriesService {
     double offsetXMidia = 0.0,
     double offsetYMidia = 0.0,
     double rotacaoMidia = 0.0,
+    VisibilidadePublicacao visibilidade = VisibilidadePublicacao.publica,
     VoidCallback? onNotificar,
   }) async {
     final agora = DateTime.now();
@@ -62,9 +64,11 @@ class TimelineStoriesService {
       offsetXMidia: offsetXMidia,
       offsetYMidia: offsetYMidia,
       rotacaoMidia: rotacaoMidia,
+      visibilidade: visibilidade,
     );
     await TimelineRepositorioSqlite.salvarStory(story);
     onNotificar?.call();
+    if (story.ehPrivado) return story;
 
     unawaited(() async {
       try {
@@ -123,10 +127,12 @@ class TimelineStoriesService {
     );
     await TimelineRepositorioSqlite.salvarStory(atualizado);
     onNotificar?.call();
-    TimelineSyncService.despacharEventoRede(
-      'timeline_story',
-      {'story': atualizado.toJson()},
-    );
+    if (!atualizado.ehPrivado) {
+      TimelineSyncService.despacharEventoRede(
+        'timeline_story',
+        {'story': atualizado.toJson()},
+      );
+    }
     return atualizado;
   }
 
@@ -140,10 +146,12 @@ class TimelineStoriesService {
     );
     await TimelineRepositorioSqlite.salvarStory(excluido);
     onNotificar?.call();
-    TimelineSyncService.despacharEventoRede(
-      'timeline_story',
-      {'story': excluido.toJson()},
-    );
+    if (!story.ehPrivado) {
+      TimelineSyncService.despacharEventoRede(
+        'timeline_story',
+        {'story': excluido.toJson()},
+      );
+    }
   }
 
   static Future<List<StorySocial>> listarStoriesAtivos24h(String cpf) async {
@@ -179,10 +187,12 @@ class TimelineStoriesService {
     );
     await TimelineRepositorioSqlite.salvarStory(atualizado);
     onNotificar?.call();
-    TimelineSyncService.despacharEventoRede(
-      'timeline_story',
-      {'story': atualizado.toJson()},
-    );
+    if (!atualizado.ehPrivado) {
+      TimelineSyncService.despacharEventoRede(
+        'timeline_story',
+        {'story': atualizado.toJson()},
+      );
+    }
     return atualizado;
   }
 
@@ -201,10 +211,12 @@ class TimelineStoriesService {
     );
     await TimelineRepositorioSqlite.salvarStory(atualizado);
     onNotificar?.call();
-    TimelineSyncService.despacharEventoRede(
-      'timeline_story',
-      {'story': atualizado.toJson()},
-    );
+    if (!atualizado.ehPrivado) {
+      TimelineSyncService.despacharEventoRede(
+        'timeline_story',
+        {'story': atualizado.toJson()},
+      );
+    }
     return atualizado;
   }
 

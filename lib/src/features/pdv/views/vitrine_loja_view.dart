@@ -63,12 +63,31 @@ class _VitrineLojaViewState extends State<VitrineLojaView> {
   Loja? _lojaResolvida;
   List<StorySocial> _storiesLoja24h = [];
   int _totalPostsLoja = 0;
+  String? _ultimoEscopoCarrinho;
+  bool _iniciado = false;
 
   @override
   void initState() {
     super.initState();
     _lojaResolvida = widget.lojaFallback;
-    _carregarCatalogo();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final auth = context.watch<AuthProvider>();
+    final cpfCarrinho =
+        auth.modoVisitante ? null : (auth.contaAtual?.cpf ?? auth.cpf);
+    final escopoAtual = ComprasUsuarioService.escopoCarrinho(cpfCarrinho);
+    if (!_iniciado || _ultimoEscopoCarrinho != escopoAtual) {
+      final trocouConta = _iniciado && _ultimoEscopoCarrinho != escopoAtual;
+      _iniciado = true;
+      _ultimoEscopoCarrinho = escopoAtual;
+      if (trocouConta) {
+        _carrinho.clear();
+      }
+      _carregarCatalogo();
+    }
   }
 
   Future<void> _carregarCatalogo() async {
@@ -99,8 +118,13 @@ class _VitrineLojaViewState extends State<VitrineLojaView> {
       }
     } catch (_) {}
     if (mounted) {
+      final idLojaAtual = (loja ?? _lojaResolvida)?.id ?? widget.lojaId;
       final cpfLoja = VitrineCabecalhoPublicoWidget.cpfSocialDaLoja(
-        (loja ?? _lojaResolvida)?.id ?? widget.lojaId,
+        idLojaAtual,
+      );
+      await TimelineService.curarPublicacoesEStoriesDeLoja(
+        lojaId: idLojaAtual,
+        cpfSocialLoja: cpfLoja,
       );
       final stories = await TimelineService.listarStoriesAtivos24h(cpfLoja);
       final posts = await TimelineService.contarPublicacoesDoUsuario(cpfLoja);

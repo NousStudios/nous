@@ -168,6 +168,7 @@ class AuthContaSincronizacaoHelper {
     MensageriaSolicitacoesHelper.limpar();
     BancoMoedasService.definirCpfAtivo(conta.cpf);
     LeitorPdfRsvpService.definirCpfAtivo(conta.cpf);
+    await ComprasUsuarioService.migrarCarrinhosVisitanteParaCpf(conta.cpf);
     await ThemeController.carregarTemaDoUsuario(conta.cpf);
     ClienteRedeLocal().atualizarIdentidadeUsuario(
       cpf: conta.cpf,

@@ -210,7 +210,7 @@ class WidgetMidiaPublicacao extends StatelessWidget {
                 ),
                 label: Text(
                   publicacao.cifraLetra.trim().isNotEmpty
-                      ? 'Abrir Player & Cifra'
+                      ? 'Abrir Player e Cifra'
                       : 'Abrir no Player',
                   style: theme.getTextStyle(
                     fontSize: 12,

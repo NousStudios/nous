@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/features/timeline/models/interacao_social.dart';
+import 'package:nous/src/features/timeline/views/widgets/botao_acao_social_animado.dart';
 
 /// Coluna lateral direita de ações rápidas do visualizador Reels compacto.
 class ReelsAcoesLateraisWidget extends StatelessWidget {
@@ -36,34 +37,23 @@ class ReelsAcoesLateraisWidget extends StatelessWidget {
     required String? rotulo,
     required VoidCallback? onTap,
     bool ativo = false,
+    bool rotacionarAoTocar = false,
+    bool inclinarAoAtivar = false,
+    Color? corIcone,
   }) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    final contagem = rotulo != null ? int.tryParse(rotulo) : null;
+    return BotaoAcaoSocialAnimado(
+      theme: theme,
+      icone: icone,
+      corIcone: corIcone,
+      tamanhoIcone: 26,
+      ativo: ativo,
+      contagem: contagem,
+      vertical: true,
+      rotacionarAoTocar: rotacionarAoTocar,
+      inclinarAoAtivar: inclinarAoAtivar,
+      padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 6),
       onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 4),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              icone,
-              size: 20,
-              color: theme.textColor,
-            ),
-            if (rotulo != null) ...[
-              const SizedBox(height: 2),
-              Text(
-                rotulo,
-                style: theme.getTextStyle(
-                  fontSize: 10.5,
-                  fontWeight: ativo ? FontWeight.bold : FontWeight.w600,
-                  color: theme.textColor,
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
     );
   }
 
@@ -78,6 +68,7 @@ class ReelsAcoesLateraisWidget extends StatelessWidget {
               : Icons.thumb_up_outlined,
           rotulo: '$likes',
           ativo: minhaReacao == TipoReacaoSocial.like,
+          inclinarAoAtivar: true,
           onTap: () => onReagir(TipoReacaoSocial.like),
         ),
         _botaoAcao(
@@ -86,6 +77,10 @@ class ReelsAcoesLateraisWidget extends StatelessWidget {
               : Icons.thumb_down_outlined,
           rotulo: '$deslikes',
           ativo: minhaReacao == TipoReacaoSocial.deslike,
+          inclinarAoAtivar: true,
+          corIcone: minhaReacao == TipoReacaoSocial.deslike
+              ? theme.dangerColor
+              : null,
           onTap: () => onReagir(TipoReacaoSocial.deslike),
         ),
         _botaoAcao(
@@ -96,6 +91,7 @@ class ReelsAcoesLateraisWidget extends StatelessWidget {
         _botaoAcao(
           icone: Icons.repeat_rounded,
           rotulo: null,
+          rotacionarAoTocar: true,
           onTap: onRepublicar,
         ),
         _botaoAcao(

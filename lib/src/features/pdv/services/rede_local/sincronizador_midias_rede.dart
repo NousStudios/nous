@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:nous/src/core/services/assinatura_http_helper.dart';
+import 'package:nous/src/features/chat/services/helpers/chat_identidade_helper.dart';
 import 'package:nous/src/features/delivery/models/configuracao_motorista.dart';
 import 'package:nous/src/features/delivery/models/registros_veiculo.dart';
 import 'package:nous/src/features/delivery/models/veiculo_motorista.dart';
@@ -113,6 +115,10 @@ class SincronizadorMidiasRede {
             queryParameters: queryParams,
           );
           final req = await clienteHttp.getUrl(uri).timeout(const Duration(seconds: 6));
+          await AssinaturaHttpHelper.assinarRequisicao(
+            req,
+            cpf: await ChatIdentidadeHelper.obterCpfLogadoLocal(),
+          );
           final resp = await req.close().timeout(const Duration(seconds: 10));
 
           if (resp.statusCode == HttpStatus.ok) {

@@ -24,12 +24,18 @@ class ChatOutboxERecibosService {
           tipo TEXT NOT NULL,
           payload_json TEXT NOT NULL,
           criado_em TEXT NOT NULL,
-          cpf_origem TEXT NOT NULL DEFAULT ''
+          cpf_origem TEXT NOT NULL DEFAULT '',
+          tentativas INTEGER NOT NULL DEFAULT 0
         );
       ''');
       try {
         await db.execute(
           "ALTER TABLE outbox_eventos_chat ADD COLUMN cpf_origem TEXT NOT NULL DEFAULT '';",
+        );
+      } catch (_) {}
+      try {
+        await db.execute(
+          'ALTER TABLE outbox_eventos_chat ADD COLUMN tentativas INTEGER NOT NULL DEFAULT 0;',
         );
       } catch (_) {}
       await db.execute(
@@ -85,7 +91,11 @@ class ChatOutboxERecibosService {
   static bool _drenandoEventos = false;
 
   /// Drena eventos pendentes no Outbox pertencentes ao usuário ativo.
-  static Future<int> drenarEventosPendentes({String? cpfLogado}) async {
+  static Future<int> drenarEventosPendentes({
+    String? cpfLogado,
+    bool Function()? sessaoAindaValida,
+    int maxTentativas = 10,
+  }) async {
     if (_drenandoEventos) return 0;
     final servidor = ServidorRedeLocal();
     final cliente = ClienteRedeLocal();
@@ -99,22 +109,38 @@ class ChatOutboxERecibosService {
       final rows = cpfNorm.length == 11
           ? await db.query(
               'outbox_eventos_chat',
-              where: "cpf_origem = ? OR cpf_origem = ''",
-              whereArgs: [cpfNorm],
+              where: 'cpf_origem = ? AND tentativas < ?',
+              whereArgs: [cpfNorm, maxTentativas],
               orderBy: 'criado_em ASC',
               limit: 100,
             )
           : await db.query(
               'outbox_eventos_chat',
+              where: 'tentativas < ?',
+              whereArgs: [maxTentativas],
               orderBy: 'criado_em ASC',
               limit: 100,
             );
       for (final row in rows) {
+        if (sessaoAindaValida != null && !sessaoAindaValida()) {
+          break;
+        }
         final id = row['id']?.toString() ?? '';
         final raw = row['payload_json']?.toString() ?? '';
-        if (id.isEmpty || raw.isEmpty) continue;
+        final tentativas = (row['tentativas'] as num?)?.toInt() ?? 0;
+        if (id.isEmpty || raw.isEmpty) {
+          if (id.isNotEmpty) {
+            await db.delete('outbox_eventos_chat', where: 'id = ?', whereArgs: [id]);
+          }
+          continue;
+        }
         try {
-          final evento = jsonDecode(raw) as Map<String, dynamic>;
+          final decodificado = jsonDecode(raw);
+          if (decodificado is! Map) {
+            await db.delete('outbox_eventos_chat', where: 'id = ?', whereArgs: [id]);
+            continue;
+          }
+          final evento = Map<String, dynamic>.from(decodificado);
           if (servidor.ativo) {
             servidor.notificarTodos(evento);
           } else if (cliente.conectado) {
@@ -134,9 +160,21 @@ class ChatOutboxERecibosService {
             where: 'id = ?',
             whereArgs: [id],
           );
+        } on TypeError {
+          await db.delete(
+            'outbox_eventos_chat',
+            where: 'id = ?',
+            whereArgs: [id],
+          );
         } catch (e) {
-      debugPrint('[ChatOutboxERecibosService] Erro não fatal: $e');
-    }
+          await db.update(
+            'outbox_eventos_chat',
+            {'tentativas': tentativas + 1},
+            where: 'id = ?',
+            whereArgs: [id],
+          );
+          debugPrint('[ChatOutboxERecibosService] Erro não fatal: $e');
+        }
       }
     } catch (e) {
       debugPrint('[ChatOutbox] Erro ao drenar eventos pendentes: $e');

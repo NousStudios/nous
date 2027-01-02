@@ -114,6 +114,29 @@ class MyApp extends StatelessWidget {
               dialogTheme: DialogThemeData(
                 backgroundColor: theme.cardBackgroundColor,
               ),
+              snackBarTheme: SnackBarThemeData(
+                backgroundColor: theme.cardBackgroundColor,
+                contentTextStyle: theme.getTextStyle(
+                  fontSize: 13,
+                  color: theme.textColor,
+                ),
+                actionTextColor: theme.textColor,
+                disabledActionTextColor:
+                    theme.secondaryTextColor.withValues(alpha: 0.5),
+                closeIconColor: theme.secondaryTextColor,
+                elevation: 0,
+                behavior: SnackBarBehavior.floating,
+                insetPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  side: BorderSide(
+                    color: theme.borderColor.withValues(alpha: 0.6),
+                  ),
+                ),
+              ),
               colorScheme: ColorScheme.fromSeed(
                 seedColor: theme.textColor,
                 brightness: getBrightnessFor(theme.backgroundColor),
@@ -121,11 +144,14 @@ class MyApp extends StatelessWidget {
             ),
             home: const LoginView(),
             builder: (context, child) {
-              return Stack(
-                children: [
-                  child ?? const SizedBox.shrink(),
-                  const BarraChamadaMinimizada(),
-                ],
+              return TooltipVisibility(
+                visible: false,
+                child: Stack(
+                  children: [
+                    child ?? const SizedBox.shrink(),
+                    const BarraChamadaMinimizada(),
+                  ],
+                ),
               );
             },
           );

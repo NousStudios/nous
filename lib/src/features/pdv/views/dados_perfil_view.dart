@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -10,6 +11,8 @@ import 'package:nous/src/features/notificacoes/providers/notificacoes_provider.d
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
+import 'package:nous/src/features/pdv/services/rede_local/helpers/servidor_auto_start_service.dart';
+import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.dart';
 import 'package:nous/src/features/pdv/views/dialogs/banners_loja_dialog.dart';
 import 'package:nous/src/features/pdv/views/vitrine_loja_view.dart';
 import 'package:nous/src/features/pdv/views/widgets/abas_loja/barra_acoes_loja_widget.dart';
@@ -132,6 +135,8 @@ class _DadosPerfilViewState extends State<DadosPerfilView> {
   }
 
   void _handleLogout(BuildContext context) {
+    unawaited(ServidorAutoStartService.registrarLogoutExplicito(true));
+    unawaited(ServidorRedeLocal().parar());
     context.read<AuthProvider>().sair();
     context.read<PdvProvider>().limparSessao();
     context.read<NotificacoesProvider>().limpar();

@@ -1,3 +1,5 @@
+import 'package:nous/src/features/timeline/models/publicacao_social.dart';
+
 class CamadaTextoStory {
   final String texto;
   final double x;
@@ -103,6 +105,7 @@ class StorySocial {
   final double offsetXMidia;
   final double offsetYMidia;
   final double rotacaoMidia;
+  final VisibilidadePublicacao visibilidade;
 
   const StorySocial({
     required this.id,
@@ -135,9 +138,29 @@ class StorySocial {
     this.offsetXMidia = 0.0,
     this.offsetYMidia = 0.0,
     this.rotacaoMidia = 0.0,
+    this.visibilidade = VisibilidadePublicacao.publica,
   });
 
   DateTime get atualizadoEfetivo => atualizadoEm ?? criadoEm;
+
+  bool get ehPrivado => visibilidade == VisibilidadePublicacao.privada;
+
+  bool get ehPublico => visibilidade == VisibilidadePublicacao.publica;
+
+  /// Verifica se este story pode ser exibido para [cpfVisualizador].
+  bool visivelPara(
+    String? cpfVisualizador, {
+    Iterable<String> seguindoCpfs = const [],
+  }) {
+    if (visibilidade == VisibilidadePublicacao.publica) return true;
+    final norm = (cpfVisualizador ?? '').replaceAll(RegExp(r'\D'), '');
+    if (norm.isEmpty) return false;
+    final autorNorm = autorCpf.replaceAll(RegExp(r'\D'), '');
+    if (norm == autorNorm) return true;
+    if (visibilidade == VisibilidadePublicacao.privada) return false;
+    return seguindoCpfs
+        .any((c) => c.replaceAll(RegExp(r'\D'), '') == autorNorm);
+  }
 
   bool get estaAtivo {
     if (excluido || arquivado) return false;
@@ -176,6 +199,7 @@ class StorySocial {
     double? offsetXMidia,
     double? offsetYMidia,
     double? rotacaoMidia,
+    VisibilidadePublicacao? visibilidade,
   }) {
     return StorySocial(
       id: id ?? this.id,
@@ -208,6 +232,7 @@ class StorySocial {
       offsetXMidia: offsetXMidia ?? this.offsetXMidia,
       offsetYMidia: offsetYMidia ?? this.offsetYMidia,
       rotacaoMidia: rotacaoMidia ?? this.rotacaoMidia,
+      visibilidade: visibilidade ?? this.visibilidade,
     );
   }
 
@@ -242,6 +267,7 @@ class StorySocial {
         'offsetXMidia': offsetXMidia,
         'offsetYMidia': offsetYMidia,
         'rotacaoMidia': rotacaoMidia,
+        'visibilidade': visibilidade.name,
       };
 
   factory StorySocial.fromJson(Map<String, dynamic> json) {
@@ -297,6 +323,10 @@ class StorySocial {
       offsetXMidia: (json['offsetXMidia'] as num?)?.toDouble() ?? 0.0,
       offsetYMidia: (json['offsetYMidia'] as num?)?.toDouble() ?? 0.0,
       rotacaoMidia: (json['rotacaoMidia'] as num?)?.toDouble() ?? 0.0,
+      visibilidade: VisibilidadePublicacao.values.firstWhere(
+        (e) => e.name == json['visibilidade'],
+        orElse: () => VisibilidadePublicacao.publica,
+      ),
     );
   }
 }

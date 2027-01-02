@@ -317,6 +317,18 @@ class ChatRepositorioSqlite {
     }
   }
 
+  static Future<DateTime?> obterDataExclusaoConversa(String conversaId) async {
+    try {
+      final db = await obterDb();
+      return await ChatSqliteTombstonesHelper.obterDataExclusaoConversa(
+        db,
+        conversaId,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
   static Future<bool> isConversaExcluida(String conversaId) async {
     try {
       final db = await obterDb();
@@ -339,6 +351,16 @@ class ChatRepositorioSqlite {
   static Future<void> excluirConversaLocal(String conversaId) async {
     final db = await obterDb();
     await ChatSqliteTombstonesHelper.excluirConversaLocal(db, conversaId);
+  }
+
+  static Future<void> excluirConversasLocalEmLote(
+    List<String> conversaIds,
+  ) async {
+    final db = await obterDb();
+    await ChatSqliteTombstonesHelper.excluirConversasLocalEmLote(
+      db,
+      conversaIds,
+    );
   }
 
   /// Alterna o status de favorita de uma mensagem

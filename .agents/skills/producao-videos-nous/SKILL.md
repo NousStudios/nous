@@ -16,6 +16,7 @@ Antes de escrever qualquer linha de código ou roteiro de vídeo, leia:
    - Posições (`01–144` recortadas): `D:\Nous\nous-videos\Personagens\Leo\Sprites Posições\CATALOGO_POSICOES_LEO.md`
    - Expressões rubber hose (`144/144` recortadas): `D:\Nous\nous-videos\Personagens\Leo\Sprites Expressões Faciais rubber hose\CATALOGO_EXPRESSOES_RUBBER_HOSE.md`
 4. **Referência de código do motor aprovado:** `D:\Nous\nous-videos\studio_ep01\` (`render_runner.mjs`, `leo_animator.js`, `scenes_ep01.js`, `index.html`).
+5. **Organização obrigatória por episódio (`epXX/`):** sempre separe arquivos em subpastas relativas ao episódio (`gravacoes/epXX/`, `audio/epXX/`, `legendas/epXX/`, `imagens/epXX/`, `scripts/epXX/`, `exportados/EP XX - .../`) e limpe resquícios brutos/temporários (`_tmp_*`, `__pycache__/`, transcrições brutas antigas) mantendo apenas o conteúdo já lapidado e concluído.
 
 ## 3. Estética Oficial Nous Studios (Inegociável)
 1. **Paleta:** fundo preto absoluto `#000000`, superfícies grafite `#0A0A0C` / `#121216`, texto principal branco puro `#FFFFFF`, texto secundário cinza editorial `#A3A3A3`, bordas finas `1px` em `rgba(255,255,255,0.22)`. **Proibido** vermelho gritante ou grades tecnológicas genéricas.

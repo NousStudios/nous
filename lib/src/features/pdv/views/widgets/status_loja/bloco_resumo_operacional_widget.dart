@@ -298,10 +298,10 @@ class _BlocoResumoOperacionalWidgetState
                 decoration: BoxDecoration(
                   color: caixaAberto
                       ? theme.borderColor.withValues(alpha: 0.25)
-                      : Colors.redAccent.withValues(alpha: 0.15),
+                      : theme.dangerColor.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(
-                    color: caixaAberto ? theme.borderColor : Colors.redAccent,
+                    color: caixaAberto ? theme.borderColor : theme.dangerColor,
                   ),
                 ),
                 child: Row(
@@ -310,7 +310,7 @@ class _BlocoResumoOperacionalWidgetState
                     Icon(
                       caixaAberto ? Icons.lock_open : Icons.lock_outline,
                       size: 13,
-                      color: caixaAberto ? theme.textColor : Colors.redAccent,
+                      color: caixaAberto ? theme.textColor : theme.dangerColor,
                     ),
                     const SizedBox(width: 4),
                     Text(
@@ -318,7 +318,7 @@ class _BlocoResumoOperacionalWidgetState
                       style: theme.getTextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.bold,
-                        color: caixaAberto ? theme.textColor : Colors.redAccent,
+                        color: caixaAberto ? theme.textColor : theme.dangerColor,
                       ),
                     ),
                   ],

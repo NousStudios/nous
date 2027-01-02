@@ -528,7 +528,7 @@ class UsuarioNous {
       'apelido': apelidoPublico.trim().isNotEmpty ? apelidoPublico.trim() : apelido,
       'nomeDeUsuario': nomeDeUsuario,
       'dataNascimento': '',
-      'foto': fotoPublica.trim().isNotEmpty ? fotoPublica.trim() : foto,
+      'foto': fotoPublica.trim(),
       'biografia': biografia,
       'nomePublico': nomePublico,
       'apelidoPublico': apelidoPublico,

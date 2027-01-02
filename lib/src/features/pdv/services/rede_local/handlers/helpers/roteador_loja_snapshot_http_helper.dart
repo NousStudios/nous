@@ -44,18 +44,28 @@ class RoteadorLojaSnapshotHttpHelper {
       return true;
     }
 
+    final lojaIdParam = request.uri.queryParameters['lojaId'];
+    final lojaRetorno = (lojaIdParam != null && lojaIdParam.trim().isNotEmpty)
+        ? AutorizadorLojaBalcao.obterLojaHospedada(
+            lojaIdBruto: lojaIdParam.trim(),
+            lojaAtiva: servidor.lojaAtiva,
+            pdvProvider: servidor.pdvProvider,
+            cpfOperadorBalcao: servidor.authProvider?.contaAtual?.cpf,
+          )
+        : servidor.lojaAtiva;
+
     final cpfParamLimpo =
         (cpfParam != null) ? ChatService.normalizarCpf(cpfParam) : '';
     final cpfAutenticado = authHttp.autenticadoComChave &&
         authHttp.cpfRemetente.length == 11 &&
         authHttp.cpfRemetente == cpfParamLimpo;
-    final ehDono = servidor.lojaAtiva != null &&
+    final ehDono = lojaRetorno != null &&
         cpfParamLimpo.isNotEmpty &&
-        ChatService.normalizarCpf(servidor.lojaAtiva!.cpfDonoOriginal) ==
+        ChatService.normalizarCpf(lojaRetorno.cpfDonoOriginal) ==
             cpfParamLimpo;
-    final jaEhMembro = servidor.lojaAtiva != null &&
+    final jaEhMembro = lojaRetorno != null &&
         cpfParamLimpo.isNotEmpty &&
-        servidor.lojaAtiva!.membros.any(
+        lojaRetorno.membros.any(
           (m) => ChatService.normalizarCpf(m.cpf) == cpfParamLimpo,
         );
 
@@ -73,9 +83,10 @@ class RoteadorLojaSnapshotHttpHelper {
 
     final ehUsuarioNous = cpfParamLimpo.length == 11;
     // Fail-closed: snapshot privado exige loopback local OU assinatura Ed25519 válida
-    // do próprio CPF membro/dono (evita acesso via ?cpf= forjado).
+    // do próprio CPF membro/dono da loja SOLICITADA (previne vazamento cross-tenant via ?lojaId=).
     final podeVerPrivado = ehLocal ||
-        (cpfAutenticado && (ehMesmaConta || ehDono || jaEhMembro));
+        (cpfAutenticado &&
+            (ehDono || jaEhMembro || (lojaRetorno == null && ehMesmaConta)));
     final decisao = podeVerPrivado
         ? ResultadoAutorizacaoConexao.autorizadoMembro
         : ResultadoAutorizacaoConexao.autorizadoCliente;
@@ -104,16 +115,6 @@ class RoteadorLojaSnapshotHttpHelper {
       );
       servidor.consolidarContaTerminal(terminalTemp);
     }
-
-    final lojaIdParam = request.uri.queryParameters['lojaId'];
-    final lojaRetorno = (lojaIdParam != null && lojaIdParam.trim().isNotEmpty)
-        ? AutorizadorLojaBalcao.obterLojaHospedada(
-            lojaIdBruto: lojaIdParam.trim(),
-            lojaAtiva: servidor.lojaAtiva,
-            pdvProvider: servidor.pdvProvider,
-            cpfOperadorBalcao: servidor.authProvider?.contaAtual?.cpf,
-          )
-        : servidor.lojaAtiva;
 
     if (lojaRetorno == null ||
         LojasService.ehLojaHostFalsa(

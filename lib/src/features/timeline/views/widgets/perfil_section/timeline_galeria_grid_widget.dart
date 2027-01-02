@@ -33,6 +33,7 @@ class TimelineGaleriaGridWidget extends StatelessWidget {
   final UsuarioNous? usuarioLogado;
   final bool ehProprioUsuario;
   final bool modoGaleria3Colunas;
+  final String contaPerfilCpf;
   final Future<void> Function() onRecarregar;
 
   const TimelineGaleriaGridWidget({
@@ -42,6 +43,7 @@ class TimelineGaleriaGridWidget extends StatelessWidget {
     required this.usuarioLogado,
     required this.ehProprioUsuario,
     required this.modoGaleria3Colunas,
+    this.contaPerfilCpf = '',
     required this.onRecarregar,
   });
 
@@ -60,14 +62,22 @@ class TimelineGaleriaGridWidget extends StatelessWidget {
       itemBuilder: (_, index) {
         final pub = publicacoes[index];
         final tile = GestureDetector(
-          onTap: () => DialogDetalhesPublicacao.mostrar(
-            context,
-            theme: theme,
-            publicacao: pub,
-            usuarioLogado: usuarioLogado,
-            listaPublicacoes: publicacoes,
-            indiceInicial: index,
-          ),
+          onTap: () {
+            final perfilNorm = contaPerfilCpf.replaceAll(RegExp(r'\D'), '');
+            final autorPubNorm = pub.autorCpf.replaceAll(RegExp(r'\D'), '');
+            final podeGerenciarPub = ehProprioUsuario &&
+                perfilNorm.isNotEmpty &&
+                autorPubNorm == perfilNorm;
+            DialogDetalhesPublicacao.mostrar(
+              context,
+              theme: theme,
+              publicacao: pub,
+              usuarioLogado: usuarioLogado,
+              listaPublicacoes: publicacoes,
+              indiceInicial: index,
+              podeGerenciarComoAutor: podeGerenciarPub,
+            );
+          },
           child: _buildTileGaleria(pub),
         );
 

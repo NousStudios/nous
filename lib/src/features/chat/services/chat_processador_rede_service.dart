@@ -45,7 +45,9 @@ class ChatProcessadorRedeService {
         final gid = (grupoMap?['id'] as String? ?? '').trim();
         if (gid.isNotEmpty) {
           final db = await ChatRepositorioSqlite.obterDb();
-          await ChatRepositorioSqlite.desmarcarConversaExcluida(gid);
+          final excluido =
+              await ChatRepositorioSqlite.isConversaExcluida(gid);
+          if (excluido) return;
           final titulo = (grupoMap?['titulo'] as String? ??
                   grupoMap?['nomeGrupo'] as String? ??
                   'Grupo')
@@ -276,7 +278,17 @@ class ChatProcessadorRedeService {
       }
 
       final db = await ChatRepositorioSqlite.obterDb();
-      await ChatRepositorioSqlite.desmarcarConversaExcluida(mensagem.conversaId);
+      final excluidaEm = await ChatRepositorioSqlite.obterDataExclusaoConversa(
+        mensagem.conversaId,
+      );
+      if (excluidaEm != null) {
+        if (!mensagem.dataHora.isAfter(excluidaEm)) {
+          return;
+        }
+        await ChatRepositorioSqlite.desmarcarConversaExcluida(
+          mensagem.conversaId,
+        );
+      }
 
       if (mensagem.conversaId.startsWith('grupo_')) {
         final gTitulo = payloadMensagem['nomeGrupo'] as String? ??

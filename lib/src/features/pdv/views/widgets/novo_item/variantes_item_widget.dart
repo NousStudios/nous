@@ -67,9 +67,9 @@ class VariantesItemWidget extends StatelessWidget {
                   ),
                 ),
                 IconButton(
-                  icon: const Icon(
+                  icon: Icon(
                     Icons.close,
-                    color: Colors.redAccent,
+                    color: theme.dangerColor,
                     size: 20,
                   ),
                   tooltip: 'Remover variante',

@@ -19,6 +19,34 @@ class CardMensagemComanda extends StatelessWidget {
   final AppTheme theme;
   final VoidCallback onVerComanda;
 
+  static final Map<String, ({PedidoLoja? pedido, bool aguardando, bool recusado})>
+      _cacheParsePedido = {};
+
+  static ({PedidoLoja? pedido, bool aguardando, bool recusado})
+      _parsePedidoComCache(String jsonStr) {
+    final cached = _cacheParsePedido[jsonStr];
+    if (cached != null) return cached;
+    PedidoLoja? pedido;
+    bool aguardando = false;
+    bool recusado = false;
+    try {
+      final mapa = jsonDecode(jsonStr) as Map<String, dynamic>;
+      pedido = PedidoLoja.fromJson(mapa);
+      aguardando = mapa['aguardandoAprovacaoCliente'] == true;
+      recusado = mapa['recusadoPeloCliente'] == true;
+    } catch (_) {}
+    final resultado = (
+      pedido: pedido,
+      aguardando: aguardando,
+      recusado: recusado,
+    );
+    if (_cacheParsePedido.length >= 200) {
+      _cacheParsePedido.remove(_cacheParsePedido.keys.first);
+    }
+    _cacheParsePedido[jsonStr] = resultado;
+    return resultado;
+  }
+
   const CardMensagemComanda({
     super.key,
     required this.msg,
@@ -43,17 +71,14 @@ class CardMensagemComanda extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final pdv = context.watch<PdvProvider?>();
     PedidoLoja? pedido;
     bool aguardandoAprovacao = false;
     bool recusadoPeloCliente = false;
     if (msg.dadosPedidoJson.isNotEmpty) {
-      try {
-        final mapa = jsonDecode(msg.dadosPedidoJson) as Map<String, dynamic>;
-        pedido = PedidoLoja.fromJson(mapa);
-        aguardandoAprovacao = mapa['aguardandoAprovacaoCliente'] == true;
-        recusadoPeloCliente = mapa['recusadoPeloCliente'] == true;
-      } catch (_) {}
+      final parsed = _parsePedidoComCache(msg.dadosPedidoJson);
+      pedido = parsed.pedido;
+      aguardandoAprovacao = parsed.aguardando;
+      recusadoPeloCliente = parsed.recusado;
     }
 
     String lojaIdAlvo = pedido?.lojaId ?? '';
@@ -66,32 +91,27 @@ class CardMensagemComanda extends StatelessWidget {
       );
     }
 
-    Loja? lojaViva;
-    if (pdv != null && msg.pedidoId.isNotEmpty) {
-      lojaViva = lojaIdAlvo.isNotEmpty ? pdv.buscarPorId(lojaIdAlvo) : null;
-      if (lojaViva != null) {
-        final pVivo = lojaViva.pedidosLoja
-            .where((p) => p.id == msg.pedidoId)
-            .firstOrNull;
-        if (pVivo != null) {
-          pedido = pVivo;
-          lojaIdAlvo = lojaViva.id;
-          aguardandoAprovacao = false;
-        }
-      } else {
-        for (final l in pdv.lojas) {
-          final pVivo = l.pedidosLoja
-              .where((p) => p.id == msg.pedidoId)
-              .firstOrNull;
-          if (pVivo != null) {
-            pedido = pVivo;
-            lojaViva = l;
-            lojaIdAlvo = l.id;
-            aguardandoAprovacao = false;
-            break;
-          }
-        }
+    final lojaPedidoVivo = context.select<PdvProvider?, ({Loja? loja, PedidoLoja? pedido})>((pdv) {
+      if (pdv == null || msg.pedidoId.isEmpty) {
+        return (loja: null, pedido: null);
       }
+      final alvo = lojaIdAlvo.isNotEmpty ? pdv.buscarPorId(lojaIdAlvo) : null;
+      if (alvo != null) {
+        final pVivo = alvo.pedidosLoja.where((p) => p.id == msg.pedidoId).firstOrNull;
+        return (loja: alvo, pedido: pVivo);
+      }
+      for (final l in pdv.lojas) {
+        final pVivo = l.pedidosLoja.where((p) => p.id == msg.pedidoId).firstOrNull;
+        if (pVivo != null) return (loja: l, pedido: pVivo);
+      }
+      return (loja: null, pedido: null);
+    });
+
+    final Loja? lojaViva = lojaPedidoVivo.loja;
+    if (lojaPedidoVivo.pedido != null && lojaViva != null) {
+      pedido = lojaPedidoVivo.pedido;
+      lojaIdAlvo = lojaViva.id;
+      aguardandoAprovacao = false;
     }
 
     Cliente? clienteDaLoja;

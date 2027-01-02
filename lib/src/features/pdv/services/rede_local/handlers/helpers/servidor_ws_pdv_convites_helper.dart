@@ -95,7 +95,8 @@ class ServidorWsPdvConvitesHelper {
     if (lojaAtual != null) {
       final pedidos = List<PedidoLoja>.from(lojaAtual.pedidosLoja);
       final idx = pedidos.indexWhere((p) => p.id == pedido.id);
-      final ehClienteWs = terminal?.tipoConexao == 'cliente';
+      final ehMembroWs = terminal?.tipoConexao == 'membro';
+      final ehClienteWs = !ehMembroWs;
       if (ehClienteWs && idx != -1) {
         return;
       }
@@ -202,7 +203,7 @@ class ServidorWsPdvConvitesHelper {
     final cliente = Cliente.fromJson(
       dados['cliente'] as Map<String, dynamic>,
     );
-    if (terminal?.tipoConexao == 'cliente') {
+    if (terminal?.tipoConexao != 'membro') {
       final cpfTerminal = (terminal?.cpf ?? '').replaceAll(RegExp(r'\D'), '');
       final cpfCliente = cliente.cnpj.replaceAll(RegExp(r'\D'), '');
       if (cpfTerminal.isEmpty || cpfTerminal != cpfCliente) {
@@ -308,11 +309,15 @@ class ServidorWsPdvConvitesHelper {
     ServidorWsContext ctx,
   ) async {
     if (dados['convite'] == null) return;
+    final terminal = ctx.terminaisWs[ws];
+    final cpfTerm = (terminal?.cpf ?? '').replaceAll(RegExp(r'\D'), '');
+    if (cpfTerm.length != 11) return;
     final temAssinaturaConvite =
         (dados['assinaturaEd25519'] as String? ?? '').trim().isNotEmpty ||
             AssinaturaRedeService.temAssinaturaParcial(dados);
     if (temAssinaturaConvite &&
-        !(await AssinaturaRedeService.verificarPayload(dados))) {
+        (!AssinaturaRedeService.assinanteConfereComRemetente(dados, cpfTerm) ||
+            !(await AssinaturaRedeService.verificarPayload(dados)))) {
       return;
     }
     try {
@@ -321,6 +326,16 @@ class ServidorWsPdvConvitesHelper {
       );
       if (await LojasExcluidasService.estaExcluida(convite.lojaId)) {
         return;
+      }
+      final lojaHospedada = ctx.pdvProvider?.buscarPorId(convite.lojaId);
+      if (lojaHospedada != null) {
+        final ehDono = lojaHospedada.cpfDonoOriginal
+                .replaceAll(RegExp(r'\D'), '') ==
+            cpfTerm;
+        final ehMembro = lojaHospedada.membros.any(
+          (m) => m.cpf.replaceAll(RegExp(r'\D'), '') == cpfTerm,
+        );
+        if (!ehDono && !ehMembro) return;
       }
       Loja? lojaAnexa;
       if (dados['loja'] != null) {
@@ -359,15 +374,23 @@ class ServidorWsPdvConvitesHelper {
     Map<String, dynamic> dados,
     ServidorWsContext ctx,
   ) async {
+    final terminal = ctx.terminaisWs[ws];
+    final cpfTerm = (terminal?.cpf ?? '').replaceAll(RegExp(r'\D'), '');
+    if (cpfTerm.length != 11) return;
     final temAssinaturaRem =
         (dados['assinaturaEd25519'] as String? ?? '').trim().isNotEmpty ||
             AssinaturaRedeService.temAssinaturaParcial(dados);
     if (temAssinaturaRem &&
-        !(await AssinaturaRedeService.verificarPayload(dados))) {
+        (!AssinaturaRedeService.assinanteConfereComRemetente(dados, cpfTerm) ||
+            !(await AssinaturaRedeService.verificarPayload(dados)))) {
       return;
     }
     final cpf = dados['cpf'] as String?;
     final conviteId = dados['conviteId'] as String?;
+    final cpfAlvo = (cpf ?? '').replaceAll(RegExp(r'\D'), '');
+    if (cpfAlvo.isEmpty || (cpfAlvo != cpfTerm && terminal?.tipoConexao != 'membro')) {
+      return;
+    }
     if (cpf != null && conviteId != null) {
       await ConvitesService.remover(cpf, conviteId, originadoDaRede: true);
       NotificacoesProvider.instanciaAtiva?.recarregarSeuCpf();

@@ -57,7 +57,7 @@ class PreviewComandaTermicaWidget extends StatelessWidget {
       valor: soma,
       formaPagamento: 'Crédito Mútuo / Autogestão',
       itens: itens,
-      nomeVendedor: 'NOUS COMÉRCIO & SERVIÇOS',
+      nomeVendedor: 'NOUS COMÉRCIO E SERVIÇOS',
       cnpjVendedor: '12.345.678/0001-90',
     );
   }

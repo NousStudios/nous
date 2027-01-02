@@ -19,7 +19,9 @@ import 'package:nous/src/features/auth/services/contas_nous_service.dart';
 import 'package:nous/src/features/auth/services/cpf_validator.dart';
 import 'package:nous/src/features/banco/services/banco_moedas_service.dart';
 import 'package:nous/src/features/chat/controllers/helpers/mensageria_solicitacoes_helper.dart';
+import 'package:nous/src/features/chat/services/chamada_webrtc_service.dart';
 import 'package:nous/src/features/chat/services/chat_rascunhos_service.dart';
+import 'package:nous/src/features/chat/services/chat_service.dart';
 import 'package:nous/src/features/chat/services/helpers/chat_identidade_helper.dart';
 import 'package:nous/src/features/chat/services/helpers/chat_notificacoes_helper.dart';
 import 'package:nous/src/features/chat/services/notificacao_android_service.dart';
@@ -29,6 +31,8 @@ import 'package:nous/src/features/pdv/services/rede_local/cliente_rede_local.dar
 import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.dart';
 import 'package:nous/src/features/timeline/controllers/player_universal_controller.dart';
 import 'package:nous/src/features/timeline/services/leitor_pdf_rsvp_service.dart';
+import 'package:nous/src/features/timeline/views/widgets/avatar_com_story_widget.dart';
+import 'package:nous/src/features/timeline/views/widgets/cabecalho_autor_colaboradores_widget.dart';
 
 class AuthProvider extends ChangeNotifier {
   static const String _chaveUltimoCpf = 'ultimo_cpf_login';
@@ -44,6 +48,7 @@ class AuthProvider extends ChangeNotifier {
   }
 
   AuthProvider() {
+    ChatIdentidadeHelper.definirCpfAtivoSessao('');
     limparSessao();
     carregarCacheContas();
     ClienteRedeLocal().vincularAuthProvider(this);
@@ -693,13 +698,22 @@ class AuthProvider extends ChangeNotifier {
     ChatIdentidadeHelper.definirCpfAtivoSessao('');
     ChatRascunhosService.definirCpfAtivo('');
     ChatNotificacoesHelper.definirCpfAtivo('');
+    ChatService.idConversaAtiva = null;
     MensageriaSolicitacoesHelper.limpar();
     BancoMoedasService.definirCpfAtivo('');
     LeitorPdfRsvpService.definirCpfAtivo('');
     CarrinhoComprasService.resetarEstadoEmMemoria();
+    AvatarComStoryWidget.invalidarCacheGlobal();
+    CabecalhoAutorColaboradoresWidget.invalidarCacheGlobal();
+    if (ChamadaWebRtcService.instancia.sessaoAtiva.value != null) {
+      unawaited(
+        ChamadaWebRtcService.instancia.encerrarChamada(notificarRede: false),
+      );
+    }
     unawaited(PlayerUniversalController.instancia.limparAoSair());
     unawaited(NotificacaoAndroidService.limparEstadoSessao());
     DeliveryService.cpfsMotoristasOfflineRecentes.clear();
+    DeliveryService.motoristasOnlineGpsNotifier.value = const {};
     NotificacoesProvider.instanciaAtiva?.limpar();
   }
 

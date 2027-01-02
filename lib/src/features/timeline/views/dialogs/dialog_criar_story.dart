@@ -6,10 +6,12 @@ import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/core/widgets/themed_switch.dart';
 import 'package:nous/src/core/widgets/themed_text_field.dart';
 import 'package:nous/src/features/auth/models/usuario_nous.dart';
+import 'package:nous/src/features/timeline/models/publicacao_social.dart';
 import 'package:nous/src/features/timeline/models/story_social.dart';
 import 'package:nous/src/features/timeline/services/timeline_service.dart';
 import 'package:nous/src/features/timeline/views/widgets/animacao_story_sugado_overlay.dart';
 import 'package:nous/src/features/timeline/views/widgets/editor_story_view.dart';
+import 'package:nous/src/features/timeline/views/widgets/visibilidade_publicacao_widgets.dart';
 
 /// Tela cheia animada para criação de novo Story (24h) ou Destaque permanente.
 class DialogCriarStory extends StatefulWidget {
@@ -30,7 +32,7 @@ class DialogCriarStory extends StatefulWidget {
     return Navigator.of(context).push<StorySocial>(
       PageRouteBuilder<StorySocial>(
         opaque: false,
-        barrierColor: Colors.black.withValues(alpha: 0.85),
+        barrierColor: theme.backgroundColor.withValues(alpha: 0.85),
         transitionDuration: const Duration(milliseconds: 300),
         reverseTransitionDuration: const Duration(milliseconds: 240),
         pageBuilder: (_, _, _) => DialogCriarStory(theme: theme, autor: autor),
@@ -61,6 +63,7 @@ class _DialogCriarStoryState extends State<DialogCriarStory> {
   final TextEditingController _textoCtrl = TextEditingController();
   String _caminhoImagem = '';
   bool _destaquePermanente = false;
+  VisibilidadePublicacao _visibilidade = VisibilidadePublicacao.publica;
   bool _salvando = false;
 
   @override
@@ -104,6 +107,7 @@ class _DialogCriarStoryState extends State<DialogCriarStory> {
       tipoMidia: caminhoRelativo.isNotEmpty ? 'imagem' : 'texto',
       texto: _textoCtrl.text.trim(),
       ehDestaquePermanente: _destaquePermanente,
+      visibilidade: _visibilidade,
     );
 
     if (mounted) {
@@ -173,135 +177,141 @@ class _DialogCriarStoryState extends State<DialogCriarStory> {
                               border: Border.all(color: theme.borderColor),
                             ),
                             clipBehavior: Clip.antiAlias,
-                            child: _caminhoImagem.isNotEmpty
-                                ? Stack(
-                                    fit: StackFit.expand,
-                                    children: [
-                                      Image.file(
-                                        File(_caminhoImagem),
-                                        fit: BoxFit.cover,
-                                      ),
-                                      Positioned(
-                                        bottom: 12,
-                                        left: 12,
-                                        child: InkWell(
-                                          onTap: () async {
-                                            final nav = Navigator.of(context);
-                                            final overlay = Overlay.maybeOf(
-                                              context,
-                                              rootOverlay: true,
-                                            );
-                                            final publicado =
-                                                await EditorStoryView.mostrar(
-                                              context,
-                                              theme: theme,
-                                              autor: widget.autor,
-                                              caminhoArquivo: _caminhoImagem,
-                                            );
-                                            if (publicado != null && mounted) {
-                                              nav.pop(true);
-                                              AnimacaoStorySugadoOverlay
-                                                  .disparar(
-                                                overlay,
-                                                theme: theme,
-                                                caminhoMidiaLocal:
-                                                    _caminhoImagem,
-                                                fotoPerfil:
-                                                    widget.autor.fotoExibicao,
+                            child: AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 220),
+                              switchInCurve: Curves.easeOutCubic,
+                              switchOutCurve: Curves.easeInCubic,
+                              child: _caminhoImagem.isNotEmpty
+                                  ? Stack(
+                                      key: ValueKey(_caminhoImagem),
+                                      fit: StackFit.expand,
+                                      children: [
+                                        Image.file(
+                                          File(_caminhoImagem),
+                                          fit: BoxFit.cover,
+                                        ),
+                                        Positioned(
+                                          bottom: 12,
+                                          left: 12,
+                                          child: InkWell(
+                                            onTap: () async {
+                                              final nav = Navigator.of(context);
+                                              final overlay = Overlay.maybeOf(
+                                                context,
+                                                rootOverlay: true,
                                               );
-                                            }
-                                          },
+                                              final publicado =
+                                                  await EditorStoryView.mostrar(
+                                                context,
+                                                theme: theme,
+                                                autor: widget.autor,
+                                                caminhoArquivo: _caminhoImagem,
+                                              );
+                                              if (publicado != null && mounted) {
+                                                nav.pop(true);
+                                                AnimacaoStorySugadoOverlay
+                                                    .disparar(
+                                                  overlay,
+                                                  theme: theme,
+                                                  caminhoMidiaLocal:
+                                                      _caminhoImagem,
+                                                  fotoPerfil:
+                                                      widget.autor.fotoExibicao,
+                                                );
+                                              }
+                                            },
+                                            child: Container(
+                                              padding: const EdgeInsets.symmetric(
+                                                horizontal: 10,
+                                                vertical: 6,
+                                              ),
+                                              decoration: BoxDecoration(
+                                                color: theme.backgroundColor
+                                                    .withValues(alpha: 0.78),
+                                                borderRadius:
+                                                    BorderRadius.circular(16),
+                                              ),
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  Icon(
+                                                    Icons.title_rounded,
+                                                    size: 14,
+                                                    color: theme.textColor,
+                                                  ),
+                                                  const SizedBox(width: 4),
+                                                  Text(
+                                                    'Texto e Estilo',
+                                                    style: theme.getTextStyle(
+                                                      fontSize: 12,
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                      color: theme.textColor,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                        Positioned(
+                                          bottom: 12,
+                                          right: 12,
                                           child: Container(
                                             padding: const EdgeInsets.symmetric(
-                                              horizontal: 10,
+                                              horizontal: 12,
                                               vertical: 6,
                                             ),
                                             decoration: BoxDecoration(
-                                              color: Colors.black.withValues(
-                                                alpha: 0.65,
-                                              ),
+                                              color: theme.backgroundColor
+                                                  .withValues(alpha: 0.78),
                                               borderRadius:
                                                   BorderRadius.circular(16),
                                             ),
-                                            child: Row(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                const Icon(
-                                                  Icons.title_rounded,
-                                                  size: 14,
-                                                  color: Colors.white,
-                                                ),
-                                                const SizedBox(width: 4),
-                                                Text(
-                                                  'Texto & Estilo',
-                                                  style: theme.getTextStyle(
-                                                    fontSize: 12,
-                                                    fontWeight: FontWeight.w600,
-                                                    color: Colors.white,
-                                                  ),
-                                                ),
-                                              ],
+                                            child: Text(
+                                              'Trocar foto',
+                                              style: theme.getTextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w600,
+                                                color: theme.textColor,
+                                              ),
                                             ),
                                           ),
                                         ),
-                                      ),
-                                      Positioned(
-                                        bottom: 12,
-                                        right: 12,
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 12,
-                                            vertical: 6,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: Colors.black.withValues(
-                                              alpha: 0.65,
-                                            ),
-                                            borderRadius: BorderRadius.circular(
-                                              16,
-                                            ),
-                                          ),
-                                          child: Text(
-                                            'Trocar foto',
-                                            style: theme.getTextStyle(
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w600,
-                                              color: Colors.white,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  )
-                                : Column(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Icon(
-                                        Icons.add_a_photo_outlined,
-                                        size: 42,
-                                        color: theme.textColor,
-                                      ),
-                                      const SizedBox(height: 10),
-                                      Text(
-                                        'Toque para escolher uma foto para o Story',
-                                        textAlign: TextAlign.center,
-                                        style: theme.getTextStyle(
-                                          fontSize: 13.5,
-                                          fontWeight: FontWeight.w600,
+                                      ],
+                                    )
+                                  : Column(
+                                      key: const ValueKey('story_vazio'),
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        Icon(
+                                          Icons.add_a_photo_outlined,
+                                          size: 42,
                                           color: theme.textColor,
                                         ),
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        'Visível por 24 horas no perfil e na barra de chat',
-                                        textAlign: TextAlign.center,
-                                        style: theme.getTextStyle(
-                                          fontSize: 11.5,
-                                          color: theme.secondaryTextColor,
+                                        const SizedBox(height: 10),
+                                        Text(
+                                          'Toque para escolher uma foto para o Story',
+                                          textAlign: TextAlign.center,
+                                          style: theme.getTextStyle(
+                                            fontSize: 13.5,
+                                            fontWeight: FontWeight.w600,
+                                            color: theme.textColor,
+                                          ),
                                         ),
-                                      ),
-                                    ],
-                                  ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          'Visível por 24 horas no perfil e na barra de chat',
+                                          textAlign: TextAlign.center,
+                                          style: theme.getTextStyle(
+                                            fontSize: 11.5,
+                                            color: theme.secondaryTextColor,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                            ),
                           ),
                         ),
                         const SizedBox(height: 14),
@@ -318,7 +328,14 @@ class _DialogCriarStoryState extends State<DialogCriarStory> {
                           linhas: 3,
                           label: 'Legenda ou frase do story (opcional)',
                         ),
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 12),
+                        SeletorVisibilidadePublicacaoWidget(
+                          theme: theme,
+                          titulo: 'Quem pode ver este story',
+                          visibilidade: _visibilidade,
+                          onChanged: (v) => setState(() => _visibilidade = v),
+                        ),
+                        const SizedBox(height: 12),
                         Row(
                           children: [
                             Expanded(
@@ -367,12 +384,23 @@ class _DialogCriarStoryState extends State<DialogCriarStory> {
                       ),
                     ),
                     onPressed: _salvando ? null : _salvar,
-                    child: Text(
-                      _salvando ? 'Publicando...' : 'Compartilhar no Story',
-                      style: theme.getTextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                        color: theme.buttonTextColor,
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 160),
+                      child: Text(
+                        _salvando
+                            ? 'Publicando...'
+                            : _visibilidade == VisibilidadePublicacao.privada
+                                ? 'Salvar Story (Somente eu)'
+                                : _visibilidade ==
+                                        VisibilidadePublicacao.somenteSeguidores
+                                    ? 'Compartilhar Story (Seguidores)'
+                                    : 'Compartilhar Story (Pública)',
+                        key: ValueKey('${_salvando}_${_visibilidade.name}'),
+                        style: theme.getTextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                          color: theme.buttonTextColor,
+                        ),
                       ),
                     ),
                   ),

@@ -3,7 +3,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:nous/src/core/services/assinatura_http_helper.dart';
 import 'package:nous/src/features/chat/services/chat_service.dart';
+import 'package:nous/src/features/chat/services/helpers/chat_identidade_helper.dart';
 import 'package:nous/src/features/chat/services/resolvedor_foto_chat.dart';
 import 'package:nous/src/features/pdv/services/imagem_service.dart';
 import 'package:nous/src/features/pdv/services/rede_local/helpers/resolvedor_url_rede.dart';
@@ -87,6 +89,10 @@ class TransferenciaArquivosRede {
           )
           .timeout(const Duration(seconds: 10));
       req.headers.contentType = ContentType.binary;
+      await AssinaturaHttpHelper.assinarRequisicao(
+        req,
+        cpf: await ChatIdentidadeHelper.obterCpfLogadoLocal(),
+      );
       await req.addStream(arquivo.openRead()).timeout(const Duration(seconds: 20));
       final resp = await req.close().timeout(const Duration(seconds: 15));
       if (resp.statusCode == HttpStatus.ok) {
@@ -153,6 +159,10 @@ class TransferenciaArquivosRede {
           )
           .timeout(const Duration(seconds: 15));
       req.headers.contentType = ContentType.binary;
+      await AssinaturaHttpHelper.assinarRequisicao(
+        req,
+        cpf: await ChatIdentidadeHelper.obterCpfLogadoLocal(),
+      );
       await req.addStream(arquivo.openRead()).timeout(const Duration(seconds: 120));
       final resp = await req.close().timeout(const Duration(seconds: 30));
       if (resp.statusCode == HttpStatus.ok) {
@@ -271,6 +281,10 @@ class TransferenciaArquivosRede {
           queryParameters: queryParams,
         );
         final req = await clienteHttp.getUrl(uri).timeout(const Duration(seconds: 6));
+        await AssinaturaHttpHelper.assinarRequisicao(
+          req,
+          cpf: await ChatIdentidadeHelper.obterCpfLogadoLocal(),
+        );
         final resp = await req.close().timeout(const Duration(seconds: 10));
 
         if (resp.statusCode == HttpStatus.notFound) {

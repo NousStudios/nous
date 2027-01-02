@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
+import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/features/chat/models/chamada_sessao.dart';
 import 'package:nous/src/features/chat/services/chamada_webrtc_service.dart';
 
@@ -264,9 +265,9 @@ class _PipCameraLocalArrastavelState extends State<PipCameraLocalArrastavel> {
                     ),
                   ),
                   if (widget.service.microfoneMutado)
-                    const Icon(
+                    Icon(
                       Icons.mic_off_rounded,
-                      color: Colors.redAccent,
+                      color: ThemeController.currentTheme.value.dangerColor,
                       size: 12,
                     ),
                 ],

@@ -66,6 +66,7 @@ class _SlotDuploGiratorioWidgetState extends State<SlotDuploGiratorioWidget>
   double _sinalDirecao = 1.0;
 
   bool _emArraste = false;
+  bool _emHover = false;
   double _progressoArraste = 0.0;
   DateTime? _ultimoGiroPorRoda;
 
@@ -281,7 +282,9 @@ class _SlotDuploGiratorioWidgetState extends State<SlotDuploGiratorioWidget>
               size: 24,
               color: selecionado
                   ? widget.theme.textColor
-                  : widget.theme.secondaryTextColor,
+                  : (_emHover
+                      ? widget.theme.textColor.withValues(alpha: 0.88)
+                      : widget.theme.secondaryTextColor),
             ),
             if (mostrarBadgeCarrinho)
               Positioned(
@@ -331,7 +334,9 @@ class _SlotDuploGiratorioWidgetState extends State<SlotDuploGiratorioWidget>
         color: ativo
             ? (widget.selecionado
                 ? widget.theme.buttonColor
-                : widget.theme.secondaryTextColor.withValues(alpha: 0.65))
+                : (_emHover
+                    ? widget.theme.buttonColor.withValues(alpha: 0.65)
+                    : widget.theme.secondaryTextColor.withValues(alpha: 0.65)))
             : widget.theme.secondaryTextColor.withValues(alpha: 0.22),
         borderRadius: BorderRadius.circular(2),
       ),
@@ -343,33 +348,56 @@ class _SlotDuploGiratorioWidgetState extends State<SlotDuploGiratorioWidget>
     final rotuloAtual =
         widget.subIndice == 0 ? widget.label0 : widget.label1;
 
-    return Listener(
-      onPointerSignal: (sinal) {
-        if (sinal is PointerScrollEvent) {
-          _aoRolarMouse(sinal);
-        }
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) {
+        if (!_emHover) setState(() => _emHover = true);
       },
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onVerticalDragStart: _aoIniciarArraste,
-        onVerticalDragUpdate: _aoAtualizarArraste,
-        onVerticalDragEnd: _aoFinalizarArraste,
-        onVerticalDragCancel: () {
-          if (_emArraste && _progressoArraste > 0.0) {
-            _animarRetornoOrigem(_progressoArraste);
-          } else {
-            _emArraste = false;
+      onExit: (_) {
+        if (_emHover) setState(() => _emHover = false);
+      },
+      child: Listener(
+        onPointerSignal: (sinal) {
+          if (sinal is PointerScrollEvent) {
+            _aoRolarMouse(sinal);
           }
         },
-        onTap: () {
-          unawaited(HapticFeedback.selectionClick());
-          widget.onTocar();
-        },
-        child: Tooltip(
-          message: '$rotuloAtual (Deslize para alternar)',
-          child: SizedBox(
-            height: 58,
-            child: Column(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onVerticalDragStart: _aoIniciarArraste,
+          onVerticalDragUpdate: _aoAtualizarArraste,
+          onVerticalDragEnd: _aoFinalizarArraste,
+          onVerticalDragCancel: () {
+            if (_emArraste && _progressoArraste > 0.0) {
+              _animarRetornoOrigem(_progressoArraste);
+            } else {
+              _emArraste = false;
+            }
+          },
+          onTap: () {
+            unawaited(HapticFeedback.selectionClick());
+            widget.onTocar();
+          },
+          child: Tooltip(
+            message: '$rotuloAtual (Deslize para alternar)',
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  curve: Curves.easeOutCubic,
+                  margin: const EdgeInsets.symmetric(horizontal: 4),
+                  height: 46,
+                  decoration: BoxDecoration(
+                    color: _emHover && !widget.selecionado
+                        ? widget.theme.textColor.withValues(alpha: 0.055)
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(23),
+                  ),
+                ),
+                SizedBox(
+                  height: 58,
+                  child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 _construirIndicador(ativo: widget.subIndice == 0),
@@ -447,6 +475,9 @@ class _SlotDuploGiratorioWidgetState extends State<SlotDuploGiratorioWidget>
                 ),
                 const SizedBox(height: 3),
                 _construirIndicador(ativo: widget.subIndice == 1),
+              ],
+            ),
+          ),
               ],
             ),
           ),

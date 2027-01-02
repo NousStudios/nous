@@ -31,9 +31,19 @@ class SigiloE2eeService {
         texto == '[Mensagem Cifrada Protegida]';
   }
 
-  static Future<String> _obterChaveTrocaOutro(String outroCpf) async {
+  static Future<String> _obterChaveTrocaOutro(
+    String outroCpf, {
+    Map<String, Future<String>>? memoLote,
+  }) {
     final limpo = ValidadoresDocumentosBr.normalizarCpf(outroCpf);
-    if (limpo.length != 11) return '';
+    if (limpo.length != 11) return Future.value('');
+    if (memoLote != null) {
+      return memoLote.putIfAbsent(limpo, () => _buscarChaveTrocaOutroSemCache(limpo));
+    }
+    return _buscarChaveTrocaOutroSemCache(limpo);
+  }
+
+  static Future<String> _buscarChaveTrocaOutroSemCache(String limpo) async {
     var conta = await ContasNousService.buscarPorCpf(limpo);
     var chave = conta?.chaveTrocaPublica.trim() ?? '';
     if (chave.isEmpty && ClienteRedeLocal().conectado) {
@@ -47,6 +57,14 @@ class SigiloE2eeService {
     }
     return chave;
   }
+
+  /// Permite que serviços em lote compartilhem o cache de chaves públicas X25519
+  /// durante a decifragem de múltiplos registros (evita HTTP sequencial repetido).
+  static Future<String> obterChaveTrocaPublicaMemoizada(
+    String outroCpf, {
+    required Map<String, Future<String>> memoLote,
+  }) =>
+      _obterChaveTrocaOutro(outroCpf, memoLote: memoLote);
 
   static Future<String> _cifrarCampoEstrito(
     String texto,
@@ -241,12 +259,14 @@ class SigiloE2eeService {
     if (visLimpo.length != 11) return const [];
 
     final resultado = <NotaAvaliacaoAluno>[];
+    final memoChaves = <String, Future<String>>{};
     for (final n in notas) {
       if (!CriptografiaService.ehTextoCifrado(n.parecerProfessor)) {
         resultado.add(n);
         continue;
       }
       final outroCpf = visLimpo == profLimpo ? n.alunoCpf : profLimpo;
+      await _obterChaveTrocaOutro(outroCpf, memoLote: memoChaves);
       final parecerDecifrado = await decifrarParecerNota(
         n.parecerProfessor,
         meuCpf: visLimpo,

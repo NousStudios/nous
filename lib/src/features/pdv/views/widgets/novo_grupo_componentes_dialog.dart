@@ -181,7 +181,7 @@ class _NovoGrupoComponentesDialogState
             backgroundColor: widget.theme.cardBackgroundColor,
             content: Text(
               'A imagem deve ser um arquivo válido de até meio giga (500MB).',
-              style: widget.theme.getTextStyle(color: Colors.redAccent),
+              style: widget.theme.getTextStyle(color: widget.theme.dangerColor),
             ),
           ),
         );

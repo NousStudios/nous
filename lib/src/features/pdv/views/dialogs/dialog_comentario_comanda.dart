@@ -240,7 +240,8 @@ class _DialogComentarioComandaConteudoState
                 Flexible(
                   child: Scrollbar(
                     controller: _previewScrollController,
-                    thumbVisibility: true,
+                    thumbVisibility: false,
+                    thickness: 0,
                     child: SingleChildScrollView(
                       controller: _previewScrollController,
                       child: Center(

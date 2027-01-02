@@ -406,17 +406,20 @@ class PreferenciasSoberanasService {
     String chave,
     String valor,
   ) async {
-    try {
-      final decoded = jsonDecode(valor);
-      if (decoded is List) {
-        await prefs.setStringList(
-          chave,
-          decoded.map((e) => e.toString()).toList(),
-        );
-        return;
+    final limpo = valor.trimLeft();
+    if (limpo.startsWith('[')) {
+      try {
+        final decoded = jsonDecode(valor);
+        if (decoded is List) {
+          await prefs.setStringList(
+            chave,
+            decoded.map((e) => e.toString()).toList(),
+          );
+          return;
+        }
+      } catch (e) {
+        debugPrint('[PreferenciasSoberanasService] Erro não fatal: $e');
       }
-    } catch (e) {
-      debugPrint('[PreferenciasSoberanasService] Erro não fatal: $e');
     }
     await prefs.setString(chave, valor);
   }

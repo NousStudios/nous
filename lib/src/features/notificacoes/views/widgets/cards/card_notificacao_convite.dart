@@ -86,9 +86,9 @@ class CardNotificacaoConvite extends StatelessWidget {
         ehAvisoInformativo = false;
         break;
       case TipoNotificacao.solicitacaoExclusaoConversa:
-        titulo = 'Consentimento para excluir conversa';
+        titulo = 'Conversa excluída por ${c.nomeConvidante}';
         descricao =
-            '${c.nomeConvidante} propôs excluir o histórico da conversa "${c.nomeLoja}". Você concorda?';
+            '${c.nomeConvidante} excluiu a conversa "${c.nomeLoja}" do lado dele(a). Deseja excluir do seu lado também?';
         ehAvisoInformativo = false;
         break;
       case TipoNotificacao.solicitacaoExclusaoPasta:

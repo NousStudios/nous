@@ -81,11 +81,13 @@ class _DialogChavesCriptograficasState
         cpf: widget.cpf,
         senhaMestre: senha,
       );
+      if (!mounted) return;
       setState(() {
         _resultadoExportacao = envelope;
         _exportando = false;
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _erroExportar = 'Erro ao exportar cofre: $e';
         _exportando = false;
@@ -122,7 +124,7 @@ class _DialogChavesCriptograficasState
         payloadCifrado: payload,
         senhaMestre: senha,
       );
-
+      if (!mounted) return;
       setState(() {
         _importando = false;
         _sucessoImportar = sucesso;
@@ -131,6 +133,7 @@ class _DialogChavesCriptograficasState
             : 'Senha mestre incorreta ou pacote corrompido.';
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _importando = false;
         _sucessoImportar = false;
@@ -172,7 +175,7 @@ class _DialogChavesCriptograficasState
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Cofre Criptográfico & Chaves E2EE',
+                      'Cofre Criptográfico e Chaves E2EE',
                       style: theme.getTextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.bold,
@@ -253,7 +256,7 @@ class _DialogChavesCriptograficasState
                         ),
                         child: Center(
                           child: Text(
-                            'Importar & Restaurar',
+                            'Importar e Restaurar',
                             style: theme.getTextStyle(
                               fontSize: 12,
                               fontWeight: _abaAtiva == 1

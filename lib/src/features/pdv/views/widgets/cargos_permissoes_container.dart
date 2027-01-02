@@ -447,10 +447,10 @@ class _CargosEPermissoesContainerState
                 ),
                 IconButton(
                   tooltip: 'Excluir cargo',
-                  icon: const Icon(
+                  icon: Icon(
                     Icons.delete_outline_rounded,
                     size: 18,
-                    color: Colors.redAccent,
+                    color: theme.dangerColor,
                   ),
                   onPressed: () =>
                       DialogsGerenciarCargo.confirmarExcluirCargo(

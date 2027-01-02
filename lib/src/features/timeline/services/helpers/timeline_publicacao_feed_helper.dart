@@ -98,10 +98,12 @@ class TimelinePublicacaoFeedHelper {
           atualizadaEm: agora,
         );
         await TimelineRepositorioSqlite.salvarPublicacao(atualizada);
-        TimelineSyncService.despacharEventoRede(
-          'timeline_publicacao',
-          {'publicacao': atualizada.toJson()},
-        );
+        if (!atualizada.ehPrivada) {
+          TimelineSyncService.despacharEventoRede(
+            'timeline_publicacao',
+            {'publicacao': atualizada.toJson()},
+          );
+        }
       }
     }
     onNotificar?.call();

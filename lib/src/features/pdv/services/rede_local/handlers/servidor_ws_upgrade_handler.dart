@@ -26,13 +26,7 @@ class ServidorWsUpgradeHandler {
     try {
       final ipBruto = request.connectionInfo?.remoteAddress.address ?? '127.0.0.1';
       final ehLoopback = request.connectionInfo?.remoteAddress.isLoopback ?? false;
-      final cfIp = request.headers.value('cf-connecting-ip')?.trim() ?? '';
-      final xff =
-          request.headers.value('x-forwarded-for')?.split(',').first.trim() ?? '';
-      final veioViaTunel = ehLoopback &&
-          (cfIp.isNotEmpty ||
-              xff.isNotEmpty ||
-              request.headers.value('cf-ray') != null);
+      final veioViaTunel = SegurancaServidorRelay.veioViaTunel(request);
       final ehIpLocal = ipBruto == '127.0.0.1' ||
           ipBruto == '::1' ||
           (ipServidor != null && ipBruto == ipServidor);

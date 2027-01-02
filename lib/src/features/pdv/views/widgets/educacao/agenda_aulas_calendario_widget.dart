@@ -513,7 +513,8 @@ class _AgendaAulasCalendarioWidgetState
             height: 440,
             child: Scrollbar(
               controller: _scroll24hController,
-              thumbVisibility: true,
+              thumbVisibility: false,
+              thickness: 0,
               child: SingleChildScrollView(
                 controller: _scroll24hController,
                 child: SizedBox(

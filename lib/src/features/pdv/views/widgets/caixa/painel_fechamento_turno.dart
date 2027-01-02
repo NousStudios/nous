@@ -102,7 +102,7 @@ class PainelFechamentoTurno extends StatelessWidget {
                           fontWeight: FontWeight.bold,
                           color: bateu
                               ? theme.textColor
-                              : (diferenca < 0 ? Colors.redAccent : theme.textColor),
+                              : (diferenca < 0 ? theme.dangerColor : theme.textColor),
                         ),
                       ),
                       Text(
@@ -112,7 +112,7 @@ class PainelFechamentoTurno extends StatelessWidget {
                           fontWeight: FontWeight.bold,
                           color: bateu
                               ? theme.textColor
-                              : (diferenca < 0 ? Colors.redAccent : theme.textColor),
+                              : (diferenca < 0 ? theme.dangerColor : theme.textColor),
                         ),
                       ),
                     ],

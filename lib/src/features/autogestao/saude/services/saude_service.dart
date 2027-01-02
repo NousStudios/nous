@@ -47,6 +47,15 @@ class SaudeService {
           atualizada_em TEXT NOT NULL
         )
       ''');
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_agendas_saude_medico ON agendas_saude (medico_cpf, atualizada_em DESC);',
+      );
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_consultas_saude_medico ON consultas_saude (medico_cpf, atualizada_em DESC);',
+      );
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_consultas_saude_paciente ON consultas_saude (paciente_cpf, atualizada_em DESC);',
+      );
       _tabelasGarantidas = true;
     }
     return db;
@@ -185,10 +194,15 @@ class SaudeService {
     final filtradas =
         todas.where((c) => c.podeVerDadosClinicos(cpfUsuario)).toList();
     final decifradas = <ConsultaSaude>[];
+    final memoChaves = <String, Future<String>>{};
     for (final c in filtradas) {
       final ehMedico =
           ValidadoresDocumentosBr.mesmoCpf(cpfUsuario, c.medicoCpf);
       final outroCpf = ehMedico ? c.pacienteCpf : c.medicoCpf;
+      await SigiloE2eeService.obterChaveTrocaPublicaMemoizada(
+        outroCpf,
+        memoLote: memoChaves,
+      );
       final dadosDecifrados = await SigiloE2eeService.decifrarDadosClinicos(
         c.dadosClinicos,
         meuCpf: cpfUsuario,

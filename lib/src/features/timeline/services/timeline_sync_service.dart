@@ -82,7 +82,8 @@ class TimelineSyncService {
 
       int offset = 0;
       bool temMais = true;
-      String? ultimoGeradoEm;
+      final inicioSyncIso = DateTime.now().toIso8601String();
+      bool recebeuSnapshotValido = false;
       int paginas = 0;
       bool jaFezFullFallback = false;
       final publicacoesExtrasParaEnviar = <Map<String, dynamic>>[];
@@ -159,8 +160,7 @@ class TimelineSyncService {
             cpfLogado: cpfNorm,
           );
           _preAquecerMidiasSnapshotRemoto(snapRemoto);
-          ultimoGeradoEm = snapRemoto['geradoEm'] as String? ??
-              DateTime.now().toIso8601String();
+          recebeuSnapshotValido = true;
 
           if (offset == 0 && !jaFezFullFallback) {
             final ativasRemotas =
@@ -195,11 +195,15 @@ class TimelineSyncService {
         }
       }
 
-      if (ultimoGeradoEm != null) {
-        await PreferenciasSoberanasService.salvarTexto(
-          chaveUltimaSync,
-          ultimoGeradoEm,
-        );
+      if (recebeuSnapshotValido) {
+        // Só avança o cursor quando toda a paginação terminou sem truncation;
+        // usa o timestamp capturado antes da página 1 para não pular escritas concorrentes.
+        if (!temMais) {
+          await PreferenciasSoberanasService.salvarTexto(
+            chaveUltimaSync,
+            inicioSyncIso,
+          );
+        }
         aoConcluir?.call();
         unawaited(_curarMidiasAusentesEmDisco());
         return true;
@@ -272,6 +276,10 @@ class TimelineSyncService {
         final pub = PublicacaoSocial.fromJson(
           Map<String, dynamic>.from(dados['publicacao'] as Map),
         );
+        final autorNorm = TimelineRepositorioSqlite.normalizarCpf(pub.autorCpf);
+        if (filtrarPrivados && pub.ehPrivada && autorNorm != cpfLogadoNorm) {
+          return;
+        }
         if (pub.id.isNotEmpty) {
           final locais =
               await TimelineRepositorioSqlite.buscarPublicacoesPorIds(
@@ -356,6 +364,11 @@ class TimelineSyncService {
         final story = StorySocial.fromJson(
           Map<String, dynamic>.from(dados['story'] as Map),
         );
+        final autorNorm =
+            TimelineRepositorioSqlite.normalizarCpf(story.autorCpf);
+        if (filtrarPrivados && story.ehPrivado && autorNorm != cpfLogadoNorm) {
+          return;
+        }
         if (story.id.isNotEmpty) {
           final local = await TimelineRepositorioSqlite.buscarStoryPorId(
             story.id,

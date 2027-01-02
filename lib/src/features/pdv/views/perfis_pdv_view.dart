@@ -26,6 +26,8 @@ import 'package:nous/src/features/delivery/models/veiculo_motorista.dart';
 import 'package:nous/src/features/pdv/services/educacao_perfil_catalogo.dart';
 import 'package:nous/src/features/pdv/services/imagem_service.dart';
 import 'package:nous/src/features/pdv/services/rede_local/cliente_rede_local.dart';
+import 'package:nous/src/features/pdv/services/rede_local/helpers/servidor_auto_start_service.dart';
+import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.dart';
 import 'package:nous/src/features/pdv/views/widgets/educacao/icone_perfil_educacao_widget.dart';
 
 class PerfisPdvView extends StatefulWidget {
@@ -200,6 +202,8 @@ class _PerfisPdvViewState extends State<PerfisPdvView> {
   }
 
   void _handleLogout(BuildContext context) {
+    unawaited(ServidorAutoStartService.registrarLogoutExplicito(true));
+    unawaited(ServidorRedeLocal().parar());
     context.read<AuthProvider>().sair();
     context.read<PdvProvider>().limparSessao();
     context.read<NotificacoesProvider>().limpar();

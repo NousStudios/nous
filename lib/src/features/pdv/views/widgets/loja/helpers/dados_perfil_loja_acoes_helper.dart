@@ -243,7 +243,7 @@ class DadosPerfilLojaAcoesHelper {
         theme: ThemeController.currentTheme.value,
         lojaNome: lojaAtual.nome,
       );
-      if (acao == AcaoAberturaCaixa.cancelar) {
+      if (!c.estaMontado() || acao == AcaoAberturaCaixa.cancelar) {
         return;
       }
       c.setState(() => c.lojaOnline = true);

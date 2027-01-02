@@ -7,6 +7,7 @@ import 'package:nous/src/features/timeline/views/dialogs/dialog_enviar_publicaca
 import 'package:nous/src/features/timeline/views/dialogs/dialog_opcoes_publicacao.dart';
 import 'package:nous/src/features/timeline/views/dialogs/dialog_republicar_opcoes.dart';
 import 'package:nous/src/features/timeline/views/dialogs/dialog_salvar_publicacao.dart';
+import 'package:nous/src/features/timeline/views/widgets/botao_acao_social_animado.dart';
 
 /// Rodapé do card de escrito com visualizações, contadores clicáveis
 /// e barra inferior de ações (like, deslike, comentar, republicar, enviar e salvar).
@@ -178,53 +179,50 @@ class CardEscritoRodapeWidget extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceAround,
           children: [
-            IconButton(
-              visualDensity: VisualDensity.compact,
+            BotaoAcaoSocialAnimado(
+              theme: theme,
               tooltip: 'Like',
-              icon: Icon(
-                minhaReacao?.tipo == TipoReacaoSocial.like
-                    ? Icons.thumb_up_alt_rounded
-                    : Icons.thumb_up_off_alt_rounded,
-                size: 18,
-                color: minhaReacao?.tipo == TipoReacaoSocial.like
-                    ? theme.textColor
-                    : theme.secondaryTextColor,
-              ),
-              onPressed: () => onReagir(TipoReacaoSocial.like),
+              tamanhoIcone: 22,
+              ativo: minhaReacao?.tipo == TipoReacaoSocial.like,
+              inclinarAoAtivar: true,
+              icone: minhaReacao?.tipo == TipoReacaoSocial.like
+                  ? Icons.thumb_up_alt_rounded
+                  : Icons.thumb_up_off_alt_rounded,
+              corIcone: minhaReacao?.tipo == TipoReacaoSocial.like
+                  ? theme.textColor
+                  : theme.secondaryTextColor,
+              onTap: () => onReagir(TipoReacaoSocial.like),
             ),
-            IconButton(
-              visualDensity: VisualDensity.compact,
+            BotaoAcaoSocialAnimado(
+              theme: theme,
               tooltip: 'Deslike',
-              icon: Icon(
-                minhaReacao?.tipo == TipoReacaoSocial.deslike
-                    ? Icons.thumb_down_alt_rounded
-                    : Icons.thumb_down_off_alt_rounded,
-                size: 18,
-                color: minhaReacao?.tipo == TipoReacaoSocial.deslike
-                    ? theme.dangerColor
-                    : theme.secondaryTextColor,
-              ),
-              onPressed: () => onReagir(TipoReacaoSocial.deslike),
+              tamanhoIcone: 22,
+              ativo: minhaReacao?.tipo == TipoReacaoSocial.deslike,
+              inclinarAoAtivar: true,
+              icone: minhaReacao?.tipo == TipoReacaoSocial.deslike
+                  ? Icons.thumb_down_alt_rounded
+                  : Icons.thumb_down_off_alt_rounded,
+              corIcone: minhaReacao?.tipo == TipoReacaoSocial.deslike
+                  ? theme.dangerColor
+                  : theme.secondaryTextColor,
+              onTap: () => onReagir(TipoReacaoSocial.deslike),
             ),
-            IconButton(
-              visualDensity: VisualDensity.compact,
+            BotaoAcaoSocialAnimado(
+              theme: theme,
               tooltip: 'Comentar',
-              icon: Icon(
-                Icons.mode_comment_outlined,
-                size: 18,
-                color: theme.secondaryTextColor,
-              ),
-              onPressed: onAbrirDetalhes,
+              tamanhoIcone: 22,
+              icone: Icons.mode_comment_outlined,
+              corIcone: theme.secondaryTextColor,
+              onTap: onAbrirDetalhes,
             ),
-            IconButton(
-              visualDensity: VisualDensity.compact,
+            BotaoAcaoSocialAnimado(
+              theme: theme,
               tooltip: 'Republicar',
-              icon: Icon(
-                Icons.repeat_rounded,
-                size: 19,
-                color: theme.secondaryTextColor,
-              ),
-              onPressed: u == null
+              tamanhoIcone: 23,
+              rotacionarAoTocar: true,
+              icone: Icons.repeat_rounded,
+              corIcone: theme.secondaryTextColor,
+              onTap: u == null
                   ? null
                   : () => DialogRepublicarOpcoes.mostrar(
                         context,
@@ -234,30 +232,26 @@ class CardEscritoRodapeWidget extends StatelessWidget {
                       ),
             ),
             if (u != null) ...[
-              IconButton(
-                visualDensity: VisualDensity.compact,
+              BotaoAcaoSocialAnimado(
+                theme: theme,
                 tooltip: 'Enviar no Chat',
-                icon: Icon(
-                  Icons.send_rounded,
-                  size: 17,
-                  color: theme.secondaryTextColor,
-                ),
-                onPressed: () => DialogEnviarPublicacaoChat.mostrar(
+                tamanhoIcone: 21,
+                icone: Icons.send_rounded,
+                corIcone: theme.secondaryTextColor,
+                onTap: () => DialogEnviarPublicacaoChat.mostrar(
                   context,
                   theme: theme,
                   publicacao: publicacao,
                   remetente: u,
                 ),
               ),
-              IconButton(
-                visualDensity: VisualDensity.compact,
+              BotaoAcaoSocialAnimado(
+                theme: theme,
                 tooltip: 'Salvar',
-                icon: Icon(
-                  Icons.bookmark_border_rounded,
-                  size: 19,
-                  color: theme.secondaryTextColor,
-                ),
-                onPressed: () => DialogSalvarPublicacao.mostrar(
+                tamanhoIcone: 23,
+                icone: Icons.bookmark_border_rounded,
+                corIcone: theme.secondaryTextColor,
+                onTap: () => DialogSalvarPublicacao.mostrar(
                   context,
                   theme: theme,
                   publicacaoId: publicacao.id,

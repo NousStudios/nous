@@ -204,7 +204,7 @@ class _RegistrarPagamentoConteudoState
         textAlign: TextAlign.center,
         style: theme.getTextStyle(
           fontSize: 11,
-          color: Colors.redAccent,
+          color: theme.dangerColor,
         ),
       );
     }

@@ -137,16 +137,17 @@ class CardapioWebClienteSyncHelper {
 
     if (idxCli != -1) {
       final antigo = clientes[idxCli];
-      final confirmado = atualizarDadosPrincipais &&
-          CardapioWebFreteClienteHelper.ultimos4DigitosBatem(
-            antigo,
-            confirmacaoUlt4,
-          );
+      final confirmado = CardapioWebFreteClienteHelper.ultimos4DigitosBatem(
+        antigo,
+        confirmacaoUlt4,
+      );
+      final podeAtualizarPrincipais = atualizarDadosPrincipais && confirmado;
       var comDados = antigo.copyWith(
-        nome:
-            (antigo.nome.trim().isEmpty || confirmado) ? nomeCli : antigo.nome,
+        nome: (antigo.nome.trim().isEmpty || podeAtualizarPrincipais)
+            ? nomeCli
+            : antigo.nome,
         cnpj: antigo.cnpj.trim().isNotEmpty ? antigo.cnpj : cpfCli,
-        telefone: (antigo.telefone.trim().isEmpty || confirmado) &&
+        telefone: (antigo.telefone.trim().isEmpty || podeAtualizarPrincipais) &&
                 telefoneCli.isNotEmpty
             ? telefoneCli
             : antigo.telefone,
@@ -155,29 +156,33 @@ class CardapioWebClienteSyncHelper {
             : antigo.descricao,
         atualizadaEm: agora.toUtc(),
       );
-      if (telefoneCli.isNotEmpty) {
-        comDados = comDados.adicionarTelefoneSeNovo(
-          telefoneCli,
-          atualizadaEm: agora.toUtc(),
-        );
+      // Só muta contatos/endereços da ficha existente após confirmar os 4 últimos dígitos,
+      // impedindo sequestro de ficha para passar na validação de /api/web/ultimo-pedido.
+      if (confirmado) {
+        if (telefoneCli.isNotEmpty) {
+          comDados = comDados.adicionarTelefoneSeNovo(
+            telefoneCli,
+            atualizadaEm: agora.toUtc(),
+          );
+        }
+        if (emailCli.isNotEmpty) {
+          comDados = comDados.adicionarEmailSeNovo(
+            emailCli,
+            atualizadaEm: agora.toUtc(),
+          );
+        }
+        comDados = tipoEntrega == 'entrega'
+            ? comDados.adicionarEnderecoSeNovo(
+                endereco: enderecoBaseCli,
+                numero: numeroCli,
+                complemento: complementoCli,
+                cep: cepCli,
+                atualizadaEm: agora.toUtc(),
+              )
+            : comDados;
       }
-      if (emailCli.isNotEmpty) {
-        comDados = comDados.adicionarEmailSeNovo(
-          emailCli,
-          atualizadaEm: agora.toUtc(),
-        );
-      }
-      final atualizado = tipoEntrega == 'entrega'
-          ? comDados.adicionarEnderecoSeNovo(
-              endereco: enderecoBaseCli,
-              numero: numeroCli,
-              complemento: complementoCli,
-              cep: cepCli,
-              atualizadaEm: agora.toUtc(),
-            )
-          : comDados;
-      clientes[idxCli] = atualizado;
-      return (clientes: clientes, cliente: atualizado, clienteId: antigo.id);
+      clientes[idxCli] = comDados;
+      return (clientes: clientes, cliente: comDados, clienteId: antigo.id);
     }
 
     final outro =

@@ -402,11 +402,13 @@ class RoteadorCardapioWeb {
       }
 
       final cpf = (dados['cpf']?.toString() ?? '').trim();
+      final ult4 = (dados['confirmacaoUltimosDigitos']?.toString() ?? '').trim();
       final perfil =
           await CardapioWebFreteClienteHelper.buscarPerfilAutopreenchimentoPorCpf(
         loja: loja,
         todasLojas: servidor.pdvProvider?.lojas ?? [loja],
         cpfBruto: cpf,
+        confirmacaoUltimosDigitos: ult4,
       );
 
       if (perfil == null) {

@@ -1,6 +1,6 @@
-import 'dart:convert';
 import 'dart:io';
 
+import 'package:nous/src/core/services/assinatura_http_helper.dart';
 import 'package:nous/src/core/services/assinatura_rede_service.dart';
 import 'package:nous/src/core/utils/json_isolate_utils.dart';
 import 'package:nous/src/features/chat/services/chat_service.dart';
@@ -13,6 +13,7 @@ import 'package:nous/src/features/pdv/services/loja/pagamentos_repositorio_loja.
 import 'package:nous/src/features/pdv/services/loja/pedidos_repositorio_loja.dart';
 import 'package:nous/src/features/pdv/services/loja/turnos_repositorio_loja.dart';
 import 'package:nous/src/features/pdv/services/rede_local/handlers/autorizador_loja_balcao.dart';
+import 'package:nous/src/features/pdv/services/rede_local/seguranca_servidor_relay.dart';
 import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.dart';
 
 /// Roteador responsável por consultas sob demanda de histórico completo no SQLite do balcão
@@ -20,23 +21,13 @@ import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.da
 class RoteadorHistoricoRemoto {
   RoteadorHistoricoRemoto._();
 
-  static bool _ehLoopbackDiretoSemProxy(HttpRequest request) {
-    final ehLoopback = request.connectionInfo?.remoteAddress.isLoopback ?? false;
-    if (!ehLoopback) return false;
-    final temProxyHeader =
-        (request.headers.value('cf-connecting-ip')?.trim().isNotEmpty ?? false) ||
-            (request.headers.value('x-forwarded-for')?.trim().isNotEmpty ?? false) ||
-            request.headers.value('cf-ray') != null;
-    return !temProxyHeader;
-  }
-
   static bool _operadorAutorizado(
     HttpRequest request,
     Loja loja,
     ServidorRedeLocal servidor,
     String cpfOperador,
   ) {
-    if (_ehLoopbackDiretoSemProxy(request)) {
+    if (AssinaturaHttpHelper.ehLoopbackDireto(request)) {
       return true;
     }
     final cpfLimpo = ChatService.normalizarCpf(cpfOperador);
@@ -73,10 +64,60 @@ class RoteadorHistoricoRemoto {
     }
 
     try {
-      final body = await utf8.decodeStream(request);
+      final body = await SegurancaServidorRelay.lerBodyTextoComLimite(request);
+      if (body == null) return true;
       final dados = await decodificarJsonMapaSeguro(body);
       final lojaIdAlvo = (dados['lojaId'] as String? ?? '').trim();
-      final cpfOperador = (dados['cpfOperador'] as String? ?? '').trim();
+      final cpfBody = ChatService.normalizarCpf(dados['cpfOperador'] as String? ?? '');
+      final viaTunel = AssinaturaHttpHelper.veioViaTunel(request);
+      final ehLoopback = AssinaturaHttpHelper.ehLoopbackDireto(request);
+
+      final authHttp = await AssinaturaHttpHelper.verificarRequisicao(
+        request,
+        corpo: body,
+        exigirAssinatura: viaTunel || !ehLoopback,
+        exigirChavePublica: viaTunel,
+        cpfEsperado: cpfBody.length == 11 ? cpfBody : null,
+      );
+      final temAssinaturaPayload =
+          (dados['assinaturaEd25519'] as String? ?? '').trim().isNotEmpty ||
+              AssinaturaRedeService.temAssinaturaParcial(dados);
+
+      // Aceita autenticação HTTP Ed25519 OU assinatura Ed25519 válida no payload (legado).
+      if (!authHttp.autorizado && !temAssinaturaPayload) {
+        ServidorRedeLocal.responderJson(
+          request,
+          {'sucesso': false, 'erro': authHttp.motivo},
+          statusCode: authHttp.statusErro,
+        );
+        return true;
+      }
+
+      if (temAssinaturaPayload) {
+        final okPayload = AssinaturaRedeService.assinanteConfereComRemetente(
+              dados,
+              request.headers.value('x-cpf-remetente') ?? cpfBody,
+            ) &&
+            await AssinaturaRedeService.verificarPayload(
+              dados,
+              exigirAssinatura: viaTunel || !ehLoopback,
+            );
+        if (!okPayload) {
+          ServidorRedeLocal.responderJson(
+            request,
+            {
+              'sucesso': false,
+              'erro': 'Assinatura Ed25519 inválida para consulta de histórico.',
+            },
+            statusCode: HttpStatus.forbidden,
+          );
+          return true;
+        }
+      }
+
+      final cpfOperador = authHttp.cpfRemetente.length == 11
+          ? authHttp.cpfRemetente
+          : cpfBody;
 
       final lojaAtual = AutorizadorLojaBalcao.obterLojaHospedada(
         lojaIdBruto: lojaIdAlvo,
@@ -105,26 +146,6 @@ class RoteadorHistoricoRemoto {
         return true;
       }
 
-      final temAssinatura =
-          (dados['assinaturaEd25519'] as String? ?? '').trim().isNotEmpty ||
-              AssinaturaRedeService.temAssinaturaParcial(dados);
-      if (temAssinatura &&
-          (!AssinaturaRedeService.assinanteConfereComRemetente(
-                dados,
-                request.headers.value('x-cpf-remetente') ?? cpfOperador,
-              ) ||
-              !(await AssinaturaRedeService.verificarPayload(dados)))) {
-        ServidorRedeLocal.responderJson(
-          request,
-          {
-            'sucesso': false,
-            'erro': 'Assinatura Ed25519 inválida para consulta de histórico.',
-          },
-          statusCode: HttpStatus.forbidden,
-        );
-        return true;
-      }
-
       final dataInicio = _parseData(dados['dataInicio']);
       final dataFim = _parseData(dados['dataFim']);
       final limiteBruto = dados['limite'];
@@ -133,7 +154,6 @@ class RoteadorHistoricoRemoto {
       final offset = (dados['offset'] as num?)?.toInt() ?? 0;
 
       if (path == '/api/historico/pedidos') {
-        final ehLoopback = _ehLoopbackDiretoSemProxy(request);
         if (!ehLoopback &&
             !AutorizadorLojaBalcao.cpfTemPermissao(
               cpfOperador,
@@ -192,7 +212,6 @@ class RoteadorHistoricoRemoto {
       }
 
       final entidade = (dados['entidade'] as String? ?? '').trim();
-      final ehLoopback = _ehLoopbackDiretoSemProxy(request);
       if (!ehLoopback &&
           (entidade == 'pagamentos' || entidade == 'turnos') &&
           !AutorizadorLojaBalcao.cpfTemPermissao(

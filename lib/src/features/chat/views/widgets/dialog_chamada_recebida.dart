@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:nous/src/core/services/som_service.dart';
+import 'package:nous/src/core/theme/theme_controller.dart';
 import 'package:nous/src/features/chat/models/chamada_sessao.dart';
 import 'package:nous/src/features/chat/services/chamada_webrtc_service.dart';
 import 'package:nous/src/features/chat/views/chamada_ativa_view.dart';
@@ -164,11 +165,11 @@ class _DialogChamadaRecebidaState extends State<DialogChamadaRecebida> {
                         width: 58,
                         height: 58,
                         decoration: BoxDecoration(
-                          color: Colors.redAccent.withValues(alpha: 0.9),
+                          color: ThemeController.currentTheme.value.dangerColor.withValues(alpha: 0.9),
                           shape: BoxShape.circle,
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.redAccent.withValues(alpha: 0.4),
+                              color: ThemeController.currentTheme.value.dangerColor.withValues(alpha: 0.4),
                               blurRadius: 12,
                               offset: const Offset(0, 4),
                             ),

@@ -376,6 +376,20 @@ class TimelineRepositorioSqlite {
     return (rows.first['total'] as int?) ?? 0;
   }
 
+  static Future<int> contarRepublicacoes(String publicacaoId) async {
+    if (publicacaoId.isEmpty) return 0;
+    final db = await obterDb();
+    final rows = await db.rawQuery('''
+      SELECT COUNT(*) AS total
+      FROM publicacoes_sociais
+      WHERE excluida = 0
+        AND COALESCE(arquivada, 0) = 0
+        AND publicacao_original_id = ?;
+    ''', [publicacaoId]);
+    if (rows.isEmpty) return 0;
+    return (rows.first['total'] as int?) ?? 0;
+  }
+
   static Future<void> salvarFeedPersonalizado(FeedPersonalizado feed) async =>
       TimelineFeedsConfigSqliteHelper.salvarFeedPersonalizado(
         await obterDb(),
@@ -469,23 +483,28 @@ class TimelineRepositorioSqlite {
     final unicos = ids.where((id) => id.trim().isNotEmpty).toSet().toList();
     if (unicos.isEmpty) return {};
     final db = await obterDb();
-    final placeholders = List.filled(unicos.length, '?').join(', ');
-    final rows = await db.query(
-      'publicacoes_sociais',
-      where: 'id IN ($placeholders)',
-      whereArgs: unicos,
-    );
     final mapa = <String, PublicacaoSocial>{};
-    for (final r in rows) {
-      try {
-        final pub = PublicacaoSocial.fromJson(
-          jsonDecode(r['dados_json'] as String? ?? '{}')
-              as Map<String, dynamic>,
-        );
-        if (pub.id.isEmpty) continue;
-        if (!incluirExcluidas && (pub.excluida || pub.arquivada)) continue;
-        mapa[pub.id] = pub;
-      } catch (_) {}
+    const tamanhoLote = 350;
+    for (var i = 0; i < unicos.length; i += tamanhoLote) {
+      final fim = (i + tamanhoLote > unicos.length) ? unicos.length : i + tamanhoLote;
+      final lote = unicos.sublist(i, fim);
+      final placeholders = List.filled(lote.length, '?').join(', ');
+      final rows = await db.query(
+        'publicacoes_sociais',
+        where: 'id IN ($placeholders)',
+        whereArgs: lote,
+      );
+      for (final r in rows) {
+        try {
+          final pub = PublicacaoSocial.fromJson(
+            jsonDecode(r['dados_json'] as String? ?? '{}')
+                as Map<String, dynamic>,
+          );
+          if (pub.id.isEmpty) continue;
+          if (!incluirExcluidas && (pub.excluida || pub.arquivada)) continue;
+          mapa[pub.id] = pub;
+        } catch (_) {}
+      }
     }
     return mapa;
   }
@@ -583,4 +602,82 @@ class TimelineRepositorioSqlite {
         cpf,
         abas,
       );
+
+  /// Autocura publicações e stories antigos de uma loja que foram gravados com
+  /// `autorCpf` igual ao `loja.id` (ou seus dígitos) em vez do `cpfSocialDaLoja`.
+  /// Retorna os tipos de timeline encontrados para garantir que fiquem visíveis.
+  static Future<Set<TipoFeedSocial>> curarPublicacoesEStoriesDeLoja({
+    required String lojaId,
+    required String cpfSocialLoja,
+  }) async {
+    final tiposCurados = <TipoFeedSocial>{};
+    final idLimpo = lojaId.trim();
+    final cpfDestino = normalizarCpf(cpfSocialLoja);
+    final cpfLegado = normalizarCpf(idLimpo);
+    if (idLimpo.isEmpty || cpfDestino.isEmpty) return tiposCurados;
+
+    final db = await obterDb();
+
+    final rowsPubs = await db.query(
+      'publicacoes_sociais',
+      columns: ['id', 'autor_cpf', 'dados_json'],
+      where: 'autor_cpf != ?',
+      whereArgs: [cpfDestino],
+    );
+    for (final row in rowsPubs) {
+      final jsonStr = row['dados_json'] as String? ?? '{}';
+      PublicacaoSocial pub;
+      try {
+        pub = PublicacaoSocial.fromJson(
+          jsonDecode(jsonStr) as Map<String, dynamic>,
+        );
+      } catch (_) {
+        continue;
+      }
+      final autorRow = (row['autor_cpf'] as String? ?? '').trim();
+      final mesmaLojaTag = pub.lojaIdTag.trim() == idLimpo;
+      final mesmoCpfLegado = cpfLegado.isNotEmpty &&
+          cpfLegado != cpfDestino &&
+          autorRow == cpfLegado;
+      if (!mesmaLojaTag && !mesmoCpfLegado) continue;
+
+      final pubCurada = pub.copyWith(
+        autorCpf: cpfDestino,
+        atualizadaEm: DateTime.now(),
+      );
+      await salvarPublicacao(pubCurada);
+      if (!pubCurada.excluida) {
+        tiposCurados.add(pubCurada.tipo);
+      }
+    }
+
+    if (cpfLegado.isNotEmpty && cpfLegado != cpfDestino) {
+      final rowsStories = await db.query(
+        'stories_sociais',
+        columns: ['id', 'autor_cpf', 'dados_json'],
+        where: 'autor_cpf = ?',
+        whereArgs: [cpfLegado],
+      );
+      for (final row in rowsStories) {
+        final jsonStr = row['dados_json'] as String? ?? '{}';
+        try {
+          final map = Map<String, dynamic>.from(
+            jsonDecode(jsonStr) as Map<String, dynamic>,
+          );
+          map['autorCpf'] = cpfDestino;
+          await db.update(
+            'stories_sociais',
+            {
+              'autor_cpf': cpfDestino,
+              'dados_json': jsonEncode(map),
+            },
+            where: 'id = ?',
+            whereArgs: [row['id']],
+          );
+        } catch (_) {}
+      }
+    }
+
+    return tiposCurados;
+  }
 }

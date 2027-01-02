@@ -237,6 +237,15 @@ class TimelineSyncRepositorio {
       return destNorm == destNotif;
     }).toList();
 
+    final storiesExportados = decodificar(
+      stories,
+      (d) => (d['atualizadoEm'] ?? d['criadoEm'])?.toString(),
+    ).where((d) {
+      if (!filtrarPrivacidadeParaDestinatario) return true;
+      final s = StorySocial.fromJson(d);
+      return s.visivelPara(destNorm, seguindoCpfs: seguindoNorm);
+    }).toList();
+
     return {
       'geradoEm': DateTime.now().toIso8601String(),
       'incremental': desde != null,
@@ -249,10 +258,7 @@ class TimelineSyncRepositorio {
       'idsStoriesExcluidos': idsStoriesExcluidos,
       'idsComentariosExcluidos': idsComentariosExcluidos,
       'publicacoes': pubsExportadas,
-      'stories': decodificar(
-        stories,
-        (d) => (d['atualizadoEm'] ?? d['criadoEm'])?.toString(),
-      ),
+      'stories': storiesExportados,
       'reacoes': decodificar(
         reacoes,
         (d) => (d['atualizadaEm'] ?? d['criadaEm'])?.toString(),

@@ -26,6 +26,7 @@ class DialogDetalhesPublicacao extends StatefulWidget {
   final UsuarioNous? usuarioLogado;
   final List<PublicacaoSocial>? listaPublicacoes;
   final int indiceInicial;
+  final bool podeGerenciarComoAutor;
 
   const DialogDetalhesPublicacao({
     super.key,
@@ -34,6 +35,7 @@ class DialogDetalhesPublicacao extends StatefulWidget {
     required this.usuarioLogado,
     this.listaPublicacoes,
     this.indiceInicial = 0,
+    this.podeGerenciarComoAutor = false,
   });
 
   static Future<void> mostrar(
@@ -43,6 +45,7 @@ class DialogDetalhesPublicacao extends StatefulWidget {
     required UsuarioNous? usuarioLogado,
     List<PublicacaoSocial>? listaPublicacoes,
     int indiceInicial = 0,
+    bool podeGerenciarComoAutor = false,
   }) {
     return Navigator.of(context).push<void>(
       MaterialPageRoute(
@@ -52,6 +55,7 @@ class DialogDetalhesPublicacao extends StatefulWidget {
           usuarioLogado: usuarioLogado,
           listaPublicacoes: listaPublicacoes,
           indiceInicial: indiceInicial,
+          podeGerenciarComoAutor: podeGerenciarComoAutor,
         ),
       ),
     );
@@ -363,9 +367,9 @@ class _DialogDetalhesPublicacaoState extends State<DialogDetalhesPublicacao> {
     final pub = _pub;
     final usuarioEfetivo = _obterUsuarioEfetivo();
     final meuCpf = (usuarioEfetivo?.cpf ?? '').replaceAll(RegExp(r'\D'), '');
-    final ehAutor =
-        meuCpf.isNotEmpty &&
-        meuCpf == pub.autorCpf.replaceAll(RegExp(r'\D'), '');
+    final ehAutor = widget.podeGerenciarComoAutor ||
+        (meuCpf.isNotEmpty &&
+            meuCpf == pub.autorCpf.replaceAll(RegExp(r'\D'), ''));
 
     final likes = _reacoes.where((r) => r.tipo == TipoReacaoSocial.like).length;
     final deslikes =

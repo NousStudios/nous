@@ -180,7 +180,7 @@ void main() {
       expect(lojaAtual.clientesLoja.first.endereco, 'Rua das Flores, 100');
       expect(lojaAtual.clientesLoja.first.descricao, contains('15000-000'));
 
-      // Segundo pedido do mesmo CPF com endereço novo deve acrescentar sem sobrescrever o principal.
+      // Segundo pedido do mesmo CPF com confirmação e endereço novo acrescenta sem sobrescrever o principal.
       final req2 = await client.postUrl(Uri.parse('http://127.0.0.1:$porta/api/web/pedido'));
       req2.headers.contentType = ContentType.json;
       req2.write(jsonEncode({
@@ -188,6 +188,7 @@ void main() {
           'nome': 'João da Silva',
           'cpf': '52998224725',
           'telefone': '(17) 99999-1234',
+          'confirmacaoUltimosDigitos': '1234',
           'tipoEntrega': 'entrega',
           'endereco': 'Avenida Brasil, 250 (Sala 4)',
           'enderecoBase': 'Avenida Brasil',
@@ -216,6 +217,7 @@ void main() {
       expect(cli.enderecosAdicionais.first.endereco, 'Avenida Brasil');
       expect(cli.enderecosAdicionais.first.numero, '250');
 
+      // Sem os 4 últimos dígitos, /api/web/cliente-por-cpf NÃO vaza PII nem endereços.
       final reqBusca = await client.postUrl(Uri.parse('http://127.0.0.1:$porta/api/web/cliente-por-cpf'));
       reqBusca.headers.contentType = ContentType.json;
       reqBusca.write(jsonEncode({'cpf': '529.982.247-25'}));
@@ -223,11 +225,27 @@ void main() {
       expect(respBusca.statusCode, HttpStatus.ok);
       final buscaBody = jsonDecode(await utf8.decodeStream(respBusca)) as Map<String, dynamic>;
       expect(buscaBody['encontrado'], isTrue);
-      expect((buscaBody['enderecos'] as List<dynamic>).length, 2);
+      expect(buscaBody['requerConfirmacao'], isTrue);
+      expect(buscaBody.containsKey('enderecos'), isFalse);
+      expect(buscaBody.containsKey('telefone'), isFalse);
+
+      // Com os 4 últimos dígitos corretos do telefone da loja, retorna o autopreenchimento.
+      final reqBuscaOk = await client.postUrl(Uri.parse('http://127.0.0.1:$porta/api/web/cliente-por-cpf'));
+      reqBuscaOk.headers.contentType = ContentType.json;
+      reqBuscaOk.write(jsonEncode({
+        'cpf': '529.982.247-25',
+        'confirmacaoUltimosDigitos': '1234',
+      }));
+      final respBuscaOk = await reqBuscaOk.close();
+      expect(respBuscaOk.statusCode, HttpStatus.ok);
+      final buscaOkBody = jsonDecode(await utf8.decodeStream(respBuscaOk)) as Map<String, dynamic>;
+      expect(buscaOkBody['encontrado'], isTrue);
+      expect(buscaOkBody['requerConfirmacao'], isFalse);
+      expect((buscaOkBody['enderecos'] as List<dynamic>).length, 2);
       expect(lojaDepois.pedidosLoja.first.enderecoEntrega, contains('Avenida Brasil'));
 
       // Terceiro pedido com nome/telefone diferentes SEM confirmação:
-      // preserva dados principais e adiciona o novo telefone e e-mail como extras.
+      // preserva dados principais e NÃO injeta telefone/e-mail na ficha existente.
       final req3 = await client.postUrl(Uri.parse('http://127.0.0.1:$porta/api/web/pedido'));
       req3.headers.contentType = ContentType.json;
       req3.write(jsonEncode({
@@ -254,8 +272,8 @@ void main() {
       final cliProtegido = pdvProvider.buscarPorId(lojaId)!.clientesLoja.first;
       expect(cliProtegido.nome, 'João da Silva');
       expect(cliProtegido.telefone, '(17) 99999-1234');
-      expect(cliProtegido.telefonesAdicionais, contains('(17) 97777-4321'));
-      expect(cliProtegido.todosEmails, contains('extra@joao.com'));
+      expect(cliProtegido.telefonesAdicionais, isNot(contains('(17) 97777-4321')));
+      expect(cliProtegido.todosEmails, isNot(contains('extra@joao.com')));
 
       // Endpoint /api/web/ultimo-pedido exige os 4 últimos dígitos do telefone.
       final reqUltNegado = await client.postUrl(Uri.parse('http://127.0.0.1:$porta/api/web/ultimo-pedido'));

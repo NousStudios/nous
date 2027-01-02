@@ -611,17 +611,26 @@ class DeliveryService {
     } catch (_) {}
   }
 
-  static Future<void> drenarOutboxCorridas() async {
+  static Future<void> drenarOutboxCorridas({String? cpfLogado}) async {
     try {
       if (ClienteRedeLocal().estaConectado.value) {
         final db = await BancoDadosService.db;
-        final pendentes = await db.query(
-          'outbox_eventos',
-          where: 'entidade_tipo = ?',
-          whereArgs: ['corrida_frete'],
-          orderBy: 'criado_em ASC',
-          limit: 50,
-        );
+        final cpfNorm = (cpfLogado ?? '').replaceAll(RegExp(r'\D'), '');
+        final pendentes = cpfNorm.length == 11
+            ? await db.query(
+                'outbox_eventos',
+                where: 'entidade_tipo = ? AND cpf_origem = ?',
+                whereArgs: ['corrida_frete', cpfNorm],
+                orderBy: 'criado_em ASC',
+                limit: 50,
+              )
+            : await db.query(
+                'outbox_eventos',
+                where: 'entidade_tipo = ?',
+                whereArgs: ['corrida_frete'],
+                orderBy: 'criado_em ASC',
+                limit: 50,
+              );
         for (final row in pendentes) {
           final idEvento = row['id'] as String? ?? '';
           final payloadStr = row['payload_json'] as String? ?? '';
@@ -664,6 +673,10 @@ class DeliveryService {
     if (!enviou && tipo == 'corrida_frete_atualizada') {
       final idCorrida = payload['id']?.toString() ?? '';
       if (idCorrida.isNotEmpty) {
+        final cpfOrigem = (payload['motoristaCpf']?.toString() ??
+                payload['solicitanteCpf']?.toString() ??
+                '')
+            .replaceAll(RegExp(r'\D'), '');
         unawaited(
           OutboxPdvService.enfileirarEvento(
             id: 'outbox_frete_${idCorrida}_${DateTime.now().millisecondsSinceEpoch}',
@@ -672,6 +685,7 @@ class DeliveryService {
             lojaId: payload['motoristaLojaId']?.toString() ?? '',
             tipoEvento: 'corrida_frete_atualizada',
             payload: payload,
+            cpfOrigem: cpfOrigem,
           ),
         );
       }

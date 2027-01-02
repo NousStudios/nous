@@ -212,5 +212,16 @@ class TimelineSchemaSqlite {
     await db.execute(
       'CREATE INDEX IF NOT EXISTS idx_notif_soc_dest ON notificacoes_sociais (destinatario_cpf, lida, criada_em DESC);',
     );
+    for (final sql in const [
+      'CREATE INDEX IF NOT EXISTS idx_notif_soc_criada ON notificacoes_sociais (criada_em);',
+      'CREATE INDEX IF NOT EXISTS idx_pubs_feed_ativo ON publicacoes_sociais (excluida, arquivada, criada_em DESC);',
+      'CREATE INDEX IF NOT EXISTS idx_stories_ativo_data ON stories_sociais (excluido, criado_em DESC);',
+      'CREATE INDEX IF NOT EXISTS idx_reacoes_pub_usuario ON reacoes_sociais (publicacao_id, usuario_cpf);',
+      'CREATE INDEX IF NOT EXISTS idx_itens_salvos_lista_data ON itens_salvos_sociais (lista_id, salvo_em DESC);',
+    ]) {
+      try {
+        await db.execute(sql);
+      } catch (_) {}
+    }
   }
 }

@@ -197,7 +197,8 @@ class _LogDiagnosticoDialogState extends State<LogDiagnosticoDialog> {
                             ),
                             child: Scrollbar(
                               controller: _scrollController,
-                              thumbVisibility: true,
+                              thumbVisibility: false,
+                              thickness: 0,
                               child: ListView.separated(
                                 controller: _scrollController,
                                 shrinkWrap: true,

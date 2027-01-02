@@ -121,7 +121,7 @@ class OutboxPdvService {
         args.add(lojaId.trim());
       }
       if (cpfLimpo.length == 11) {
-        clausulas.add("(cpf_origem = ? OR cpf_origem = '')");
+        clausulas.add('cpf_origem = ?');
         args.add(cpfLimpo);
       }
       final rows = await db.query(
@@ -220,6 +220,7 @@ class OutboxPdvService {
     required Future<bool> Function(Map<String, dynamic> evento) despachante,
     String? lojaId,
     String? cpfOrigem,
+    bool Function()? sessaoAindaValida,
     int maxTentativas = 100,
   }) async {
     if (_drenando) return (entregues: 0, falhas: 0);
@@ -228,6 +229,7 @@ class OutboxPdvService {
     int falhas = 0;
     try {
       for (int rodada = 0; rodada < 20; rodada++) {
+        if (sessaoAindaValida != null && !sessaoAindaValida()) break;
         final pendentes = await listarPendentes(
           lojaId: lojaId,
           cpfOrigem: cpfOrigem,
@@ -236,6 +238,7 @@ class OutboxPdvService {
         if (pendentes.isEmpty) break;
         int entreguesNaRodada = 0;
         for (final evento in pendentes) {
+          if (sessaoAindaValida != null && !sessaoAindaValida()) break;
           final id = evento['id']?.toString() ?? '';
           if (id.isEmpty) continue;
           final tentativas = (evento['tentativas'] as num?)?.toInt() ?? 0;
@@ -284,8 +287,8 @@ class OutboxPdvService {
         'outbox_eventos',
         {'tentativas': 0},
         where: temLoja
-            ? "loja_id = ? AND tentativas >= ? AND (ultimo_erro IS NULL OR ultimo_erro NOT LIKE 'QUARENTENA:%')"
-            : "tentativas >= ? AND (ultimo_erro IS NULL OR ultimo_erro NOT LIKE 'QUARENTENA:%')",
+            ? "loja_id = ? AND tentativas >= ? AND (ultimo_erro IS NULL OR (ultimo_erro NOT LIKE 'QUARENTENA:%' AND ultimo_erro NOT LIKE '%401%' AND ultimo_erro NOT LIKE '%404%'))"
+            : "tentativas >= ? AND (ultimo_erro IS NULL OR (ultimo_erro NOT LIKE 'QUARENTENA:%' AND ultimo_erro NOT LIKE '%401%' AND ultimo_erro NOT LIKE '%404%'))",
         whereArgs: temLoja ? [lojaId.trim(), maxTentativas] : [maxTentativas],
       );
     } catch (e) {

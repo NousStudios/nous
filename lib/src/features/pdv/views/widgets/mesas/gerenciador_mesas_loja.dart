@@ -356,7 +356,7 @@ class GerenciadorMesasLoja {
       mensagem:
           'Tem certeza que deseja excluir a Mesa "${mesa.numero}"? Essa ação não pode ser desfeita.',
     );
-    if (!confirmou) return;
+    if (!confirmou || !estaMontado()) return;
 
     final mesas = obterMesas();
     final idx = mesas.indexWhere((m) => m.id == mesa.id);

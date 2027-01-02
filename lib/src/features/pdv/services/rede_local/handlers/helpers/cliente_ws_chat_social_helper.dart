@@ -117,7 +117,18 @@ class ClienteWsChatSocialHelper {
 
     if (tipo == 'conversa_excluida') {
       final convId = dados['conversaId'] as String?;
+      final cpfExcluiu =
+          ChatService.normalizarCpf(dados['cpfExcluiu']?.toString() ?? '');
+      final cpfLocal = ChatService.normalizarCpf(
+        ctx.authProvider?.contaAtual?.cpf ?? ctx.authProvider?.cpf ?? '',
+      );
       if (convId != null) {
+        // Exclusão só vale para aparelhos do mesmo CPF que excluiu.
+        // O outro contato recebe uma notificação para decidir se exclui do lado dele.
+        if (cpfExcluiu.isEmpty ||
+            (cpfLocal.isNotEmpty && cpfExcluiu != cpfLocal)) {
+          return true;
+        }
         await ChatService.excluirConversaLocal(
           convId,
           originadoDaRede: true,

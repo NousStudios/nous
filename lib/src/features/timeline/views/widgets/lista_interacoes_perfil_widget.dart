@@ -22,6 +22,7 @@ class ListaInteracoesPerfilWidget extends StatefulWidget {
   final String nomePerfil;
   final String fotoPerfil;
   final UsuarioNous? usuarioLogado;
+  final bool podeGerenciarComoAutor;
 
   const ListaInteracoesPerfilWidget({
     super.key,
@@ -32,6 +33,7 @@ class ListaInteracoesPerfilWidget extends StatefulWidget {
     this.nomePerfil = '',
     this.fotoPerfil = '',
     required this.usuarioLogado,
+    this.podeGerenciarComoAutor = false,
   });
 
   @override
@@ -303,11 +305,21 @@ class _ListaInteracoesPerfilWidgetState
                     ),
                     onPressed: () {
                       Navigator.of(ctx).pop();
+                      final pub = grupo.publicacao!;
+                      final perfilNorm =
+                          widget.cpfPerfil.replaceAll(RegExp(r'\D'), '');
+                      final autorPubNorm =
+                          pub.autorCpf.replaceAll(RegExp(r'\D'), '');
+                      final podeGerenciarPub =
+                          widget.podeGerenciarComoAutor &&
+                              perfilNorm.isNotEmpty &&
+                              autorPubNorm == perfilNorm;
                       DialogDetalhesPublicacao.mostrar(
                         context,
                         theme: theme,
-                        publicacao: grupo.publicacao!,
+                        publicacao: pub,
                         usuarioLogado: widget.usuarioLogado,
+                        podeGerenciarComoAutor: podeGerenciarPub,
                       );
                     },
                     child: const Text('Abrir publicação'),

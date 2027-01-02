@@ -47,7 +47,7 @@ class FotosItemWidget extends StatelessWidget {
             backgroundColor: theme.cardBackgroundColor,
             content: Text(
               '$ignorados imagem(ns) foram ignoradas por tamanho superior a meio giga (500MB) ou formato inválido.',
-              style: theme.getTextStyle(color: Colors.redAccent),
+              style: theme.getTextStyle(color: theme.dangerColor),
             ),
           ),
         );
@@ -110,7 +110,7 @@ class FotosItemWidget extends StatelessWidget {
             child: Text(
               'Remover',
               style: theme.getTextStyle(
-                color: Colors.redAccent,
+                color: theme.dangerColor,
                 fontWeight: FontWeight.bold,
               ),
             ),
@@ -247,9 +247,9 @@ class FotosItemWidget extends StatelessWidget {
                                 shape: BoxShape.circle,
                               ),
                               padding: const EdgeInsets.all(4),
-                              child: const Icon(
+                              child: Icon(
                                 Icons.close,
-                                color: Colors.redAccent,
+                                color: theme.dangerColor,
                                 size: 13,
                               ),
                             ),

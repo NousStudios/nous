@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:nous/src/core/services/assinatura_http_helper.dart';
 import 'package:nous/src/core/utils/json_isolate_utils.dart';
 import 'package:nous/src/core/services/assinatura_rede_service.dart';
 import 'package:nous/src/features/pdv/models/cargo_loja.dart';
@@ -356,13 +357,35 @@ class RoteadorLojaMutacaoHttpHelper {
           (dados['cpf'] as String? ?? '').replaceAll(RegExp(r'\D'), '');
       final lojaId = dados['lojaId'] as String? ?? '';
 
-      if ((dados['assinaturaEd25519'] as String? ?? '').trim().isNotEmpty ||
-          AssinaturaRedeService.temAssinaturaParcial(dados)) {
+      final ehLocal = AssinaturaHttpHelper.ehLoopbackDireto(request);
+      final viaTunel = AssinaturaHttpHelper.veioViaTunel(request);
+      final temSigPayload =
+          (dados['assinaturaEd25519'] as String? ?? '').trim().isNotEmpty ||
+              AssinaturaRedeService.temAssinaturaParcial(dados);
+      final authHttp = await AssinaturaHttpHelper.verificarRequisicao(
+        request,
+        corpo: body,
+        exigirAssinatura: (viaTunel || !ehLocal) && !temSigPayload,
+        exigirChavePublica: viaTunel,
+      );
+      if (!authHttp.autorizado) {
+        ServidorRedeLocal.responderJson(
+          request,
+          {'sucesso': false, 'erro': authHttp.motivo},
+          statusCode: authHttp.statusErro,
+        );
+        return true;
+      }
+
+      if (temSigPayload) {
         if (!AssinaturaRedeService.assinanteConfereComRemetente(
               dados,
               request.headers.value('x-cpf-remetente'),
             ) ||
-            !(await AssinaturaRedeService.verificarPayload(dados))) {
+            !(await AssinaturaRedeService.verificarPayload(
+              dados,
+              exigirAssinatura: viaTunel || !ehLocal,
+            ))) {
           ServidorRedeLocal.responderJson(
             request,
             {'sucesso': false, 'erro': 'Assinatura Ed25519 inválida.'},
@@ -375,10 +398,25 @@ class RoteadorLojaMutacaoHttpHelper {
       if (cpf.isNotEmpty && lojaId.isNotEmpty) {
         final loja = await LojasService.carregarLojaPorId(lojaId);
         if (loja != null) {
-          final cpfRemetente = AutorizadorLojaBalcao.extrairCpfRemetente(request);
-          if (cpfRemetente != null && cpfRemetente != cpf) {
-            if (!AutorizadorLojaBalcao.remetenteTemPermissao(
+          final cpfRemetente = authHttp.cpfRemetente.isNotEmpty
+              ? authHttp.cpfRemetente
+              : (AutorizadorLojaBalcao.extrairCpfRemetente(request) ??
+                  (dados['assinanteCpf'] as String? ?? '')
+                      .replaceAll(RegExp(r'\D'), ''));
+          if (!ehLocal && cpfRemetente.isEmpty) {
+            ServidorRedeLocal.responderJson(
               request,
+              {
+                'sucesso': false,
+                'erro': 'Identificação do remetente obrigatória para sair ou remover membro.',
+              },
+              statusCode: HttpStatus.unauthorized,
+            );
+            return true;
+          }
+          if (cpfRemetente.isNotEmpty && cpfRemetente != cpf) {
+            if (!AutorizadorLojaBalcao.cpfTemPermissao(
+              cpfRemetente,
               loja,
               PermissaoLojaConst.gerenciarMembros,
             )) {

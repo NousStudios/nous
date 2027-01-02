@@ -43,23 +43,23 @@ class ChatSqliteSchemaHelper {
     ''');
 
     const alteracoesMensagens = [
-      'ALTER TABLE mensagens_chat ADD COLUMN tipo TEXT DEFAULT "texto";',
+      "ALTER TABLE mensagens_chat ADD COLUMN tipo TEXT DEFAULT 'texto';",
       'ALTER TABLE mensagens_chat ADD COLUMN caminho_anexo TEXT;',
       'ALTER TABLE mensagens_chat ADD COLUMN nome_anexo TEXT;',
       'ALTER TABLE mensagens_chat ADD COLUMN tamanho_anexo INTEGER DEFAULT 0;',
       'ALTER TABLE mensagens_chat ADD COLUMN pedido_id TEXT;',
       'ALTER TABLE mensagens_chat ADD COLUMN dados_pedido_json TEXT;',
       'ALTER TABLE mensagens_chat ADD COLUMN editada INTEGER DEFAULT 0;',
-      'ALTER TABLE mensagens_chat ADD COLUMN historico_edicoes TEXT DEFAULT "[]";',
-      'ALTER TABLE mensagens_chat ADD COLUMN status_envio TEXT DEFAULT "enviada";',
+      "ALTER TABLE mensagens_chat ADD COLUMN historico_edicoes TEXT DEFAULT '[]';",
+      "ALTER TABLE mensagens_chat ADD COLUMN status_envio TEXT DEFAULT 'enviada';",
       'ALTER TABLE mensagens_chat ADD COLUMN entregue INTEGER DEFAULT 0;',
       'ALTER TABLE mensagens_chat ADD COLUMN favorita INTEGER DEFAULT 0;',
       'ALTER TABLE mensagens_chat ADD COLUMN fixada INTEGER DEFAULT 0;',
-      'ALTER TABLE mensagens_chat ADD COLUMN reacoes_json TEXT DEFAULT "{}";',
-      'ALTER TABLE mensagens_chat ADD COLUMN assinatura TEXT DEFAULT "";',
-      'ALTER TABLE mensagens_chat ADD COLUMN resposta_a_id TEXT DEFAULT "";',
-      'ALTER TABLE mensagens_chat ADD COLUMN resposta_a_texto TEXT DEFAULT "";',
-      'ALTER TABLE mensagens_chat ADD COLUMN resposta_a_autor TEXT DEFAULT "";',
+      "ALTER TABLE mensagens_chat ADD COLUMN reacoes_json TEXT DEFAULT '{}';",
+      "ALTER TABLE mensagens_chat ADD COLUMN assinatura TEXT DEFAULT '';",
+      "ALTER TABLE mensagens_chat ADD COLUMN resposta_a_id TEXT DEFAULT '';",
+      "ALTER TABLE mensagens_chat ADD COLUMN resposta_a_texto TEXT DEFAULT '';",
+      "ALTER TABLE mensagens_chat ADD COLUMN resposta_a_autor TEXT DEFAULT '';",
       'ALTER TABLE mensagens_chat ADD COLUMN excluido INTEGER NOT NULL DEFAULT 0;',
       'ALTER TABLE mensagens_chat ADD COLUMN atualizada_em TEXT;',
     ];
@@ -105,12 +105,12 @@ class ChatSqliteSchemaHelper {
     const alteracoesConversas = [
       'ALTER TABLE conversas_chat ADD COLUMN loja_id TEXT;',
       'ALTER TABLE conversas_chat ADD COLUMN atualizado_em TEXT;',
-      'ALTER TABLE conversas_chat ADD COLUMN ultima_mensagem TEXT DEFAULT "";',
+      "ALTER TABLE conversas_chat ADD COLUMN ultima_mensagem TEXT DEFAULT '';",
       'ALTER TABLE conversas_chat ADD COLUMN data_hora_ultima_mensagem TEXT;',
       'ALTER TABLE conversas_chat ADD COLUMN arquivada INTEGER DEFAULT 0;',
       'ALTER TABLE conversas_chat ADD COLUMN fixada INTEGER DEFAULT 0;',
-      'ALTER TABLE conversas_chat ADD COLUMN nome_grupo TEXT DEFAULT "";',
-      'ALTER TABLE conversas_chat ADD COLUMN titulo_conversa TEXT DEFAULT "";',
+      "ALTER TABLE conversas_chat ADD COLUMN nome_grupo TEXT DEFAULT '';",
+      "ALTER TABLE conversas_chat ADD COLUMN titulo_conversa TEXT DEFAULT '';",
       'ALTER TABLE conversas_chat ADD COLUMN silenciada INTEGER DEFAULT 0;',
       'ALTER TABLE conversas_chat ADD COLUMN favorita INTEGER DEFAULT 0;',
     ];
@@ -182,10 +182,12 @@ class ChatSqliteSchemaHelper {
       'CREATE INDEX IF NOT EXISTS idx_chat_conversa ON mensagens_chat (conversa_id);',
       'CREATE INDEX IF NOT EXISTS idx_chat_destinatario ON mensagens_chat (destinatario_id);',
       'CREATE INDEX IF NOT EXISTS idx_chat_conversa_data ON mensagens_chat (conversa_id, data_hora);',
+      'CREATE INDEX IF NOT EXISTS idx_chat_conversa_exc_data ON mensagens_chat (conversa_id, excluido, data_hora);',
       'CREATE INDEX IF NOT EXISTS idx_chat_status ON mensagens_chat (status_envio);',
       'CREATE INDEX IF NOT EXISTS idx_chat_lida ON mensagens_chat (conversa_id, lida);',
       'CREATE INDEX IF NOT EXISTS idx_conversas_loja ON conversas_chat (loja_id);',
       'CREATE INDEX IF NOT EXISTS idx_conversas_atualizado ON conversas_chat (atualizado_em);',
+      'CREATE INDEX IF NOT EXISTS idx_comunidades_criador ON comunidades_usuario_chat (criador_cpf);',
     ];
     for (final sql in indices) {
       try {

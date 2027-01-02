@@ -14,6 +14,7 @@ import 'package:nous/src/features/busca/services/projetos_comunitarios_service.d
 import 'package:nous/src/features/notificacoes/providers/notificacoes_provider.dart';
 import 'package:nous/src/features/notificacoes/services/convites_service.dart';
 import 'package:nous/src/features/chat/services/chat_service.dart';
+import 'package:nous/src/features/chat/services/helpers/chat_identidade_helper.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/referencia_loja.dart';
 import 'package:nous/src/features/pdv/providers/pdv_provider.dart';
@@ -160,13 +161,24 @@ class ClientePosConexaoOrquestrador {
           return const [];
         },
       );
-      await ChatService.drenarFilaDeSaida();
+      String cpfAtivoPosSync() => ChatIdentidadeHelper.obterCpfLogadoLocalSync()
+          .replaceAll(RegExp(r'\D'), '');
+      bool sessaoContinuaValida() =>
+          cpfLogado.isEmpty || cpfAtivoPosSync() == cpfLogado;
+
+      if (!sessaoContinuaValida()) return;
+      await ChatService.drenarFilaDeSaida(
+        cpfLogado: cpfLogado,
+        sessaoAindaValida: sessaoContinuaValida,
+      );
+      if (!sessaoContinuaValida()) return;
       await ConvitesService.drenarPendenciasOffline(cpfLogado: cpfLogado);
       await NotificacoesProvider.instanciaAtiva?.drenarDispensasOffline();
       await OutboxPdvService.reativarEsgotados();
       unawaited(
         OutboxPdvService.drenarPendentes(
           cpfOrigem: cpfLogado,
+          sessaoAindaValida: sessaoContinuaValida,
           despachante: (evento) => DespachanteClienteRede.despacharEventoOutbox(
             ipServidor: ipServidor,
             portaServidor: portaServidor,

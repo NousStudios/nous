@@ -19,6 +19,7 @@ class TimelinePublicacaoMidiaHelper {
     required List<MidiaPublicacao> midias,
     required String capaCaminho,
   }) {
+    if (publicacao.ehPrivada) return;
     unawaited(() async {
       try {
         if (!ClienteRedeLocal().conectado && !ServidorRedeLocal().ativo) {

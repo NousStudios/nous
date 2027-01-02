@@ -32,6 +32,7 @@ class TimelinePublicacoesService {
     int colunasMosaico = 3,
     bool permitirDownload = true,
     bool somenteSeguidores = false,
+    VisibilidadePublicacao? visibilidade,
     double alinhamentoX = 0.0,
     double alinhamentoY = 0.0,
     double escalaZoom = 1.0,
@@ -48,11 +49,17 @@ class TimelinePublicacoesService {
     final agora = DateTime.now();
     final textoLimpo = texto.trim();
     final autorNorm = TimelineRepositorioSqlite.normalizarCpf(autorCpf);
-    final convidadosPendentes = coautoresCpfs
-        .map(TimelineRepositorioSqlite.normalizarCpf)
-        .where((c) => c.isNotEmpty && c != autorNorm)
-        .toSet()
-        .toList();
+    final visEfetiva = visibilidade ??
+        (somenteSeguidores
+            ? VisibilidadePublicacao.somenteSeguidores
+            : VisibilidadePublicacao.publica);
+    final convidadosPendentes = visEfetiva == VisibilidadePublicacao.privada
+        ? const <String>[]
+        : coautoresCpfs
+            .map(TimelineRepositorioSqlite.normalizarCpf)
+            .where((c) => c.isNotEmpty && c != autorNorm)
+            .toSet()
+            .toList();
     final pub = PublicacaoSocial(
       id: 'pub_${gerarIdUnico()}',
       autorCpf: autorNorm,
@@ -67,7 +74,9 @@ class TimelinePublicacoesService {
       proporcaoCustom: proporcaoCustom,
       colunasMosaico: colunasMosaico.clamp(1, 6),
       permitirDownload: permitirDownload,
-      somenteSeguidores: somenteSeguidores,
+      somenteSeguidores:
+          visEfetiva == VisibilidadePublicacao.somenteSeguidores,
+      visibilidade: visEfetiva,
       alinhamentoX: alinhamentoX.clamp(-1.0, 1.0),
       alinhamentoY: alinhamentoY.clamp(-1.0, 1.0),
       escalaZoom: escalaZoom.clamp(1.0, 3.5),
@@ -91,32 +100,33 @@ class TimelinePublicacoesService {
       onNotificar: onNotificar,
     );
     onNotificar?.call();
-    unawaited(
-      TimelineInteracoesService.processarMencoesTexto(
-        texto: textoLimpo,
-        autorCpf: autorCpf,
-        autorNome: autorNome,
-        autorFoto: autorFoto,
-        publicacaoId: pub.id,
-      ),
-    );
-    if (convidadosPendentes.isNotEmpty) {
+    if (!pub.ehPrivada) {
       unawaited(
-        TimelinePublicacaoColaboracaoHelper.notificarConvitesColaboracao(
-          convidadosCpfs: convidadosPendentes,
+        TimelineInteracoesService.processarMencoesTexto(
+          texto: textoLimpo,
           autorCpf: autorCpf,
           autorNome: autorNome,
           autorFoto: autorFoto,
           publicacaoId: pub.id,
         ),
       );
+      if (convidadosPendentes.isNotEmpty) {
+        unawaited(
+          TimelinePublicacaoColaboracaoHelper.notificarConvitesColaboracao(
+            convidadosCpfs: convidadosPendentes,
+            autorCpf: autorCpf,
+            autorNome: autorNome,
+            autorFoto: autorFoto,
+            publicacaoId: pub.id,
+          ),
+        );
+      }
+      TimelinePublicacaoMidiaHelper.agendarSincronizacaoMidiasECapa(
+        publicacao: pub,
+        midias: midias,
+        capaCaminho: capaCaminho,
+      );
     }
-
-    TimelinePublicacaoMidiaHelper.agendarSincronizacaoMidiasECapa(
-      publicacao: pub,
-      midias: midias,
-      capaCaminho: capaCaminho,
-    );
 
     return pub;
   }
@@ -137,10 +147,12 @@ class TimelinePublicacoesService {
     );
     await TimelineRepositorioSqlite.salvarPublicacao(excluida);
     onNotificar?.call();
-    TimelineSyncService.despacharEventoRede(
-      'timeline_publicacao',
-      {'publicacao': excluida.toJson()},
-    );
+    if (!pub.ehPrivada) {
+      TimelineSyncService.despacharEventoRede(
+        'timeline_publicacao',
+        {'publicacao': excluida.toJson()},
+      );
+    }
   }
 
   static Future<void> arquivarPublicacao(
@@ -155,10 +167,12 @@ class TimelinePublicacoesService {
     );
     await TimelineRepositorioSqlite.salvarPublicacao(atualizada);
     onNotificar?.call();
-    TimelineSyncService.despacharEventoRede(
-      'timeline_publicacao',
-      {'publicacao': atualizada.toJson()},
-    );
+    if (!atualizada.ehPrivada) {
+      TimelineSyncService.despacharEventoRede(
+        'timeline_publicacao',
+        {'publicacao': atualizada.toJson()},
+      );
+    }
   }
 
   static Future<void> restaurarPublicacaoExcluida(
@@ -173,10 +187,12 @@ class TimelinePublicacoesService {
     );
     await TimelineRepositorioSqlite.salvarPublicacao(restaurada);
     onNotificar?.call();
-    TimelineSyncService.despacharEventoRede(
-      'timeline_publicacao',
-      {'publicacao': restaurada.toJson()},
-    );
+    if (!restaurada.ehPrivada) {
+      TimelineSyncService.despacharEventoRede(
+        'timeline_publicacao',
+        {'publicacao': restaurada.toJson()},
+      );
+    }
   }
 
   static Future<void> registrarVisualizacaoPublicacao(
@@ -227,10 +243,12 @@ class TimelinePublicacoesService {
     );
     await TimelineRepositorioSqlite.salvarPublicacao(atualizada);
     onNotificar?.call();
-    TimelineSyncService.despacharEventoRede(
-      'timeline_publicacao',
-      {'publicacao': atualizada.toJson()},
-    );
+    if (!atualizada.ehPrivada) {
+      TimelineSyncService.despacharEventoRede(
+        'timeline_publicacao',
+        {'publicacao': atualizada.toJson()},
+      );
+    }
   }
 
   /// Acumula o tempo real (em segundos) que um usuário permaneceu vendo a publicação
@@ -271,16 +289,19 @@ class TimelinePublicacoesService {
     );
     await TimelineRepositorioSqlite.salvarPublicacao(atualizada);
     onNotificar?.call();
-    TimelineSyncService.despacharEventoRede(
-      'timeline_publicacao',
-      {'publicacao': atualizada.toJson()},
-    );
+    if (!atualizada.ehPrivada) {
+      TimelineSyncService.despacharEventoRede(
+        'timeline_publicacao',
+        {'publicacao': atualizada.toJson()},
+      );
+    }
   }
 
   static Future<PublicacaoSocial> editarPublicacao(
     PublicacaoSocial pub, {
     required String novoTexto,
     bool? permitirDownload,
+    VisibilidadePublicacao? visibilidade,
     List<String>? coautoresCpfs,
     List<MidiaPublicacao>? midias,
     PadraoExibicaoMidia? padraoExibicao,
@@ -288,18 +309,27 @@ class TimelinePublicacoesService {
     VoidCallback? onNotificar,
   }) async {
     final textoLimpo = novoTexto.trim();
+    final novaVis = visibilidade ?? pub.visibilidadeEfetiva;
+    final virouPrivada = !pub.ehPrivada && novaVis == VisibilidadePublicacao.privada;
     final coautores =
         TimelinePublicacaoColaboracaoHelper.resolverCoautoresEdicao(
       pub: pub,
-      coautoresCpfs: coautoresCpfs,
+      coautoresCpfs: novaVis == VisibilidadePublicacao.privada
+          ? const <String>[]
+          : coautoresCpfs,
     );
+    final aceitosFinais =
+        novaVis == VisibilidadePublicacao.privada ? const <String>[] : coautores.aceitos;
+    final pendentesFinais =
+        novaVis == VisibilidadePublicacao.privada ? const <String>[] : coautores.pendentes;
 
     final atualizada = pub.copyWith(
       texto: textoLimpo,
       tags: PublicacaoSocial.extrairTags(textoLimpo),
       permitirDownload: permitirDownload ?? pub.permitirDownload,
-      coautoresCpfs: coautores.aceitos,
-      coautoresPendentesCpfs: coautores.pendentes,
+      visibilidade: novaVis,
+      coautoresCpfs: aceitosFinais,
+      coautoresPendentesCpfs: pendentesFinais,
       midias: midias ?? pub.midias,
       padraoExibicao: padraoExibicao ?? pub.padraoExibicao,
       proporcaoCustom: proporcaoCustom ?? pub.proporcaoCustom,
@@ -307,11 +337,15 @@ class TimelinePublicacoesService {
     );
     await TimelineRepositorioSqlite.salvarPublicacao(atualizada);
     onNotificar?.call();
-    TimelineSyncService.despacharEventoRede(
-      'timeline_publicacao',
-      {'publicacao': atualizada.toJson()},
-    );
-    if (coautores.novosConvidados.isNotEmpty) {
+    // Se acabou de virar privada, envia uma última vez para o servidor ocultar
+    // de outros usuários. Se já era privada, nunca sai do aparelho.
+    if (!atualizada.ehPrivada || virouPrivada) {
+      TimelineSyncService.despacharEventoRede(
+        'timeline_publicacao',
+        {'publicacao': atualizada.toJson()},
+      );
+    }
+    if (!atualizada.ehPrivada && coautores.novosConvidados.isNotEmpty) {
       unawaited(
         TimelinePublicacaoColaboracaoHelper.notificarConvitesColaboracao(
           convidadosCpfs: coautores.novosConvidados,
@@ -398,10 +432,12 @@ class TimelinePublicacoesService {
     );
     await TimelineRepositorioSqlite.salvarPublicacao(atualizada);
     onNotificar?.call();
-    TimelineSyncService.despacharEventoRede(
-      'timeline_publicacao',
-      {'publicacao': atualizada.toJson()},
-    );
+    if (!atualizada.ehPrivada) {
+      TimelineSyncService.despacharEventoRede(
+        'timeline_publicacao',
+        {'publicacao': atualizada.toJson()},
+      );
+    }
     return atualizada;
   }
 

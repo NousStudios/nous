@@ -14,6 +14,7 @@ import 'package:nous/src/features/timeline/views/dialogs/dialog_opcoes_publicaca
 import 'package:nous/src/features/timeline/views/dialogs/dialog_republicar_opcoes.dart';
 import 'package:nous/src/features/timeline/views/dialogs/dialog_salvar_publicacao.dart';
 import 'package:nous/src/features/timeline/views/insights_publicacao_view.dart';
+import 'package:nous/src/features/timeline/views/widgets/botao_acao_social_animado.dart';
 import 'package:nous/src/features/timeline/views/widgets/cabecalho_autor_colaboradores_widget.dart';
 import 'package:nous/src/features/timeline/views/widgets/texto_com_hashtags_widget.dart';
 import 'package:nous/src/features/timeline/views/widgets/carrossel_fotos_publicacao.dart';
@@ -31,6 +32,7 @@ class CardPublicacaoCompletoWidget extends StatefulWidget {
   final int indiceInicial;
   final bool abrirDetalhesAoTocarCabecalho;
   final String? subtituloRepublicadoPor;
+  final bool podeGerenciarComoAutor;
 
   const CardPublicacaoCompletoWidget({
     super.key,
@@ -42,6 +44,7 @@ class CardPublicacaoCompletoWidget extends StatefulWidget {
     this.indiceInicial = 0,
     this.abrirDetalhesAoTocarCabecalho = false,
     this.subtituloRepublicadoPor,
+    this.podeGerenciarComoAutor = false,
   });
 
   @override
@@ -130,6 +133,7 @@ class _CardPublicacaoCompletoWidgetState
       usuarioLogado: _obterUsuarioEfetivo(),
       listaPublicacoes: widget.listaPublicacoes,
       indiceInicial: widget.indiceInicial,
+      podeGerenciarComoAutor: widget.podeGerenciarComoAutor,
     );
   }
 
@@ -299,40 +303,22 @@ class _CardPublicacaoCompletoWidgetState
     required AppTheme theme,
     required IconData icone,
     required int contagem,
+    required bool ativo,
+    Color? corIcone,
     required VoidCallback onTapIcone,
     required VoidCallback onTapContagem,
   }) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          InkWell(
-            borderRadius: BorderRadius.circular(14),
-            onTap: onTapIcone,
-            child: Padding(
-              padding: const EdgeInsets.all(2),
-              child: Icon(icone, size: 18, color: theme.textColor),
-            ),
-          ),
-          const SizedBox(width: 3),
-          InkWell(
-            borderRadius: BorderRadius.circular(10),
-            onTap: onTapContagem,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
-              child: Text(
-                '$contagem',
-                style: theme.getTextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: theme.textColor,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
+    return BotaoAcaoSocialAnimado(
+      theme: theme,
+      icone: icone,
+      corIcone: corIcone,
+      tamanhoIcone: 23,
+      ativo: ativo,
+      contagem: contagem,
+      inclinarAoAtivar: true,
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 7),
+      onTap: onTapIcone,
+      onTapContagem: onTapContagem,
     );
   }
 
@@ -342,9 +328,9 @@ class _CardPublicacaoCompletoWidgetState
     final pub = _pub;
     final u = _obterUsuarioEfetivo();
     final meuCpf = (u?.cpf ?? '').replaceAll(RegExp(r'\D'), '');
-    final ehAutor =
-        meuCpf.isNotEmpty &&
-        meuCpf == pub.autorCpf.replaceAll(RegExp(r'\D'), '');
+    final ehAutor = widget.podeGerenciarComoAutor ||
+        (meuCpf.isNotEmpty &&
+            meuCpf == pub.autorCpf.replaceAll(RegExp(r'\D'), ''));
 
     final likes = _reacoes.where((r) => r.tipo == TipoReacaoSocial.like).length;
     final deslikes =
@@ -458,6 +444,7 @@ class _CardPublicacaoCompletoWidgetState
                               ? Icons.thumb_up_alt_rounded
                               : Icons.thumb_up_off_alt_rounded,
                           contagem: likes,
+                          ativo: minhaReacao?.tipo == TipoReacaoSocial.like,
                           onTapIcone: () => _reagir(TipoReacaoSocial.like),
                           onTapContagem: () =>
                               DialogOpcoesPublicacao.mostrarListaReacoes(
@@ -474,6 +461,11 @@ class _CardPublicacaoCompletoWidgetState
                               ? Icons.thumb_down_alt_rounded
                               : Icons.thumb_down_off_alt_rounded,
                           contagem: deslikes,
+                          ativo: minhaReacao?.tipo == TipoReacaoSocial.deslike,
+                          corIcone:
+                              minhaReacao?.tipo == TipoReacaoSocial.deslike
+                                  ? theme.dangerColor
+                                  : null,
                           onTapIcone: () => _reagir(TipoReacaoSocial.deslike),
                           onTapContagem: () =>
                               DialogOpcoesPublicacao.mostrarListaReacoes(
@@ -483,46 +475,26 @@ class _CardPublicacaoCompletoWidgetState
                             tipo: TipoReacaoSocial.deslike,
                           ),
                         ),
-                        InkWell(
-                          borderRadius: BorderRadius.circular(14),
+                        BotaoAcaoSocialAnimado(
+                          theme: theme,
+                          icone: Icons.mode_comment_outlined,
+                          tamanhoIcone: 22,
+                          contagem: _totalComentarios,
+                          tooltip: 'Comentar',
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 7,
+                          ),
                           onTap: _abrirDetalhes,
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 4,
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.mode_comment_outlined,
-                                  size: 17,
-                                  color: theme.textColor,
-                                ),
-                                const SizedBox(width: 3),
-                                Text(
-                                  '$_totalComentarios',
-                                  style: theme.getTextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: theme.textColor,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
                         ),
-                        IconButton(
-                          visualDensity: VisualDensity.compact,
-                          constraints: const BoxConstraints(),
-                          padding: const EdgeInsets.all(6),
+                        BotaoAcaoSocialAnimado(
+                          theme: theme,
+                          icone: Icons.repeat_rounded,
+                          tamanhoIcone: 23,
                           tooltip: 'Republicar',
-                          icon: Icon(
-                            Icons.repeat_rounded,
-                            size: 18,
-                            color: theme.textColor,
-                          ),
-                          onPressed: u == null
+                          rotacionarAoTocar: true,
+                          padding: const EdgeInsets.all(8),
+                          onTap: u == null
                               ? null
                               : () => DialogRepublicarOpcoes.mostrar(
                                     context,
@@ -532,17 +504,13 @@ class _CardPublicacaoCompletoWidgetState
                                   ),
                         ),
                         if (u != null)
-                          IconButton(
-                            visualDensity: VisualDensity.compact,
-                            constraints: const BoxConstraints(),
-                            padding: const EdgeInsets.all(6),
+                          BotaoAcaoSocialAnimado(
+                            theme: theme,
+                            icone: Icons.bookmark_border_rounded,
+                            tamanhoIcone: 23,
                             tooltip: 'Salvar',
-                            icon: Icon(
-                              Icons.bookmark_border_rounded,
-                              size: 18,
-                              color: theme.textColor,
-                            ),
-                            onPressed: () async {
+                            padding: const EdgeInsets.all(8),
+                            onTap: () async {
                               final salvo =
                                   await DialogSalvarPublicacao.mostrar(
                                 context,

@@ -110,7 +110,7 @@ class AbaContratoTrabalhadorWidget extends StatelessWidget {
           children: [
             Expanded(
               child: TextoRolante(
-                texto: 'Arquivos & Documentos Anexados (${arquivosContrato.length}):',
+                texto: 'Arquivos e Documentos Anexados (${arquivosContrato.length}):',
                 style: theme.getTextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: theme.secondaryTextColor),
               ),
             ),

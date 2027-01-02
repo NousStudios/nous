@@ -75,6 +75,80 @@ class ComprasUsuarioService {
     await PreferenciasSoberanasService.removerPorPrefixo(prefixoEscopo);
   }
 
+  /// Transfere/mescla itens adicionados no modo visitante para o CPF recém-autenticado,
+  /// removendo as chaves `visitante` para nunca vazar para outra conta depois.
+  static Future<int> migrarCarrinhosVisitanteParaCpf(String cpfUsuario) async {
+    final cpfLimpo = cpfUsuario.replaceAll(RegExp(r'\D'), '');
+    if (cpfLimpo.length != 11) return 0;
+    const prefixoVisitante = '${prefixoCarrinho}visitante_';
+    final prefixoDestino = '$prefixoCarrinho${cpfLimpo}_';
+    var migrados = 0;
+    try {
+      final db = await BancoDadosService.db;
+      final rows = await db.query(
+        'preferencias_usuario',
+        columns: ['chave', 'valor'],
+        where: 'chave LIKE ?',
+        whereArgs: ['$prefixoVisitante%'],
+      );
+      for (final row in rows) {
+        final chaveVis = row['chave']?.toString() ?? '';
+        final rawVis = row['valor']?.toString() ?? '';
+        if (!chaveVis.startsWith(prefixoVisitante) || rawVis.trim().isEmpty) {
+          continue;
+        }
+        final lojaId = chaveVis.substring(prefixoVisitante.length);
+        if (lojaId.isEmpty) continue;
+        final decodedVis = jsonDecode(rawVis);
+        if (decodedVis is! List || decodedVis.isEmpty) continue;
+        final itensVis = decodedVis
+            .whereType<Map>()
+            .map((m) => ItemVendido.fromJson(Map<String, dynamic>.from(m)))
+            .toList();
+        if (itensVis.isEmpty) continue;
+
+        final chaveDest = '$prefixoDestino$lojaId';
+        final rawDest = await PreferenciasSoberanasService.obterTexto(chaveDest);
+        final itensDest = <ItemVendido>[];
+        if (rawDest != null && rawDest.trim().isNotEmpty) {
+          final decodedDest = jsonDecode(rawDest);
+          if (decodedDest is List) {
+            itensDest.addAll(
+              decodedDest
+                  .whereType<Map>()
+                  .map((m) => ItemVendido.fromJson(Map<String, dynamic>.from(m))),
+            );
+          }
+        }
+        for (final iv in itensVis) {
+          final idx = itensDest.indexWhere(
+            (d) =>
+                d.itemId == iv.itemId &&
+                d.varianteNome == iv.varianteNome &&
+                d.observacao == iv.observacao &&
+                jsonEncode(d.acompanhamentos.map((a) => a.toJson()).toList()) ==
+                    jsonEncode(
+                      iv.acompanhamentos.map((a) => a.toJson()).toList(),
+                    ),
+          );
+          if (idx == -1) {
+            itensDest.add(iv);
+          } else {
+            itensDest[idx] = itensDest[idx].copyWith(
+              quantidade: itensDest[idx].quantidade + iv.quantidade,
+            );
+          }
+        }
+        await salvarCarrinhoPendente(lojaId, itensDest, cpfUsuario: cpfLimpo);
+        migrados++;
+      }
+      if (rows.isNotEmpty) {
+        await PreferenciasSoberanasService.removerPorPrefixo(prefixoVisitante);
+      }
+    } catch (_) {}
+    return migrados;
+  }
+
   static Future<List<CarrinhoPendenteLoja>> carregarCarrinhosPendentes(
     PdvProvider pdv, {
     String? cpfUsuario,

@@ -119,6 +119,7 @@ class ConsolidadorLojaLocal {
       logo: logoFinal,
       categoriasLoja: categoriasConsolidadas,
       itensLoja: itensConsolidados,
+      gruposComponentesLoja: gruposConsolidados,
       clientesLoja: clientesConsolidados,
       fornecedoresLoja: fornecedoresConsolidados,
       galeria: galeriaConsolidada,

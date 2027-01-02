@@ -155,7 +155,7 @@ class CardResumoFinanceiroTurno extends StatelessWidget {
                   subtitulo:
                       '${t.movimentacoes.where((m) => m.tipo == TipoMovimentoCaixa.sangria).length} saídas',
                   icone: Icons.arrow_downward,
-                  corValor: t.totalSangrias > 0 ? Colors.redAccent : null,
+                  corValor: t.totalSangrias > 0 ? theme.dangerColor : null,
                 ),
               ),
             ],
@@ -241,7 +241,7 @@ class CardResumoFinanceiroTurno extends StatelessWidget {
                                     : Icons.add_circle_outline,
                             size: 13,
                             color: diferencaQuebra < 0
-                                ? Colors.redAccent
+                                ? theme.dangerColor
                                 : theme.textColor,
                           ),
                           const SizedBox(width: 4),
@@ -253,7 +253,7 @@ class CardResumoFinanceiroTurno extends StatelessWidget {
                               fontSize: 13,
                               fontWeight: FontWeight.bold,
                               color: diferencaQuebra < 0
-                                  ? Colors.redAccent
+                                  ? theme.dangerColor
                                   : theme.textColor,
                             ),
                           ),

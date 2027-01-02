@@ -80,14 +80,17 @@ class GerenciadorAcoesNotificacao {
     }
 
     if (convite.tipo == TipoNotificacao.solicitacaoExclusaoConversa) {
-      await ChatService.excluirConversaLocal(convite.lojaId);
+      await ChatService.excluirConversaLocal(
+        convite.lojaId,
+        cpfExcluiu: conta.cpf,
+      );
       await notificacoes.aceitar(convite.id);
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           backgroundColor: theme.cardBackgroundColor,
           content: Text(
-            'Você concordou com a exclusão da conversa "${convite.nomeLoja}".',
+            'Você excluiu a conversa "${convite.nomeLoja}" do seu lado também.',
             style: theme.getTextStyle(color: theme.textColor),
           ),
         ),

@@ -67,8 +67,15 @@ class ChatRecursosExtrasService {
         'historico_chamadas_chat',
       ]) {
         try {
+          final cols = await db.rawQuery('PRAGMA table_info($tabela)');
+          final temDono = cols.any((c) => c['name']?.toString() == 'dono_cpf');
+          if (!temDono) {
+            await db.execute(
+              "ALTER TABLE $tabela ADD COLUMN dono_cpf TEXT NOT NULL DEFAULT '';",
+            );
+          }
           await db.execute(
-            "ALTER TABLE $tabela ADD COLUMN dono_cpf TEXT NOT NULL DEFAULT '';",
+            'CREATE INDEX IF NOT EXISTS idx_${tabela}_dono ON $tabela (dono_cpf);',
           );
         } catch (_) {}
       }
@@ -123,8 +130,20 @@ class ChatRecursosExtrasService {
     );
   }
 
-  static Future<void> excluirFiltro(String filtroId) async {
+  static Future<void> excluirFiltro(
+    String filtroId, {
+    String? donoCpf,
+  }) async {
     final db = await _obterDbComDono();
+    final cpfNorm = _normCpf(donoCpf);
+    if (cpfNorm.length == 11) {
+      await db.delete(
+        'filtros_chat_personalizados',
+        where: 'id = ? AND dono_cpf = ?',
+        whereArgs: [filtroId, cpfNorm],
+      );
+      return;
+    }
     await db.delete(
       'filtros_chat_personalizados',
       where: 'id = ?',
@@ -195,8 +214,20 @@ class ChatRecursosExtrasService {
     );
   }
 
-  static Future<void> excluirListaTransmissao(String listaId) async {
+  static Future<void> excluirListaTransmissao(
+    String listaId, {
+    String? donoCpf,
+  }) async {
     final db = await _obterDbComDono();
+    final cpfNorm = _normCpf(donoCpf);
+    if (cpfNorm.length == 11) {
+      await db.delete(
+        'listas_transmissao_chat',
+        where: 'id = ? AND dono_cpf = ?',
+        whereArgs: [listaId, cpfNorm],
+      );
+      return;
+    }
     await db.delete(
       'listas_transmissao_chat',
       where: 'id = ?',
@@ -257,8 +288,20 @@ class ChatRecursosExtrasService {
     );
   }
 
-  static Future<void> excluirRegistroChamada(String id) async {
+  static Future<void> excluirRegistroChamada(
+    String id, {
+    String? donoCpf,
+  }) async {
     final db = await _obterDbComDono();
+    final cpfNorm = _normCpf(donoCpf);
+    if (cpfNorm.length == 11) {
+      await db.delete(
+        'historico_chamadas_chat',
+        where: 'id = ? AND (dono_cpf = ? OR participantes_json LIKE ?)',
+        whereArgs: [id, cpfNorm, '%$cpfNorm%'],
+      );
+      return;
+    }
     await db.delete(
       'historico_chamadas_chat',
       where: 'id = ?',

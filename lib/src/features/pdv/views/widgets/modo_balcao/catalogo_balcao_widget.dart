@@ -129,7 +129,7 @@ class CatalogoBalcaoWidget extends StatelessWidget {
                                           horizontal: 5, vertical: 2),
                                       decoration: BoxDecoration(
                                         color: esgotado
-                                            ? Colors.redAccent
+                                            ? theme.dangerColor
                                                 .withValues(alpha: 0.85)
                                             : theme.cardBackgroundColor
                                                 .withValues(alpha: 0.85),

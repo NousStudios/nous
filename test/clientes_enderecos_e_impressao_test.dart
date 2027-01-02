@@ -158,10 +158,23 @@ void main() {
       clientesLoja: [cliente],
     );
 
+    final perfilProtegido =
+        await CardapioWebFreteClienteHelper.buscarPerfilAutopreenchimentoPorCpf(
+      loja: loja,
+      todasLojas: [loja],
+      cpfBruto: '11.222.333/0001-81',
+    );
+    expect(perfilProtegido, isNotNull);
+    expect(perfilProtegido!['encontrado'], isTrue);
+    expect(perfilProtegido['requerConfirmacao'], isTrue);
+    expect(perfilProtegido.containsKey('nome'), isFalse);
+    expect(perfilProtegido.containsKey('enderecos'), isFalse);
+
     final perfil = await CardapioWebFreteClienteHelper.buscarPerfilAutopreenchimentoPorCpf(
       loja: loja,
       todasLojas: [loja],
       cpfBruto: '11.222.333/0001-81',
+      confirmacaoUltimosDigitos: '0000',
     );
     expect(perfil, isNotNull);
     expect(perfil!['encontrado'], isTrue);

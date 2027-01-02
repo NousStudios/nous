@@ -55,9 +55,15 @@ class _EstoqueContainerState extends State<EstoqueContainer> {
   @override
   void didUpdateWidget(covariant EstoqueContainer oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.lojaId != widget.lojaId ||
-        oldWidget.movimentos.length != widget.movimentos.length ||
-        oldWidget.movimentos != widget.movimentos) {
+    final mudouId = oldWidget.lojaId != widget.lojaId;
+    final mudouQtd = oldWidget.movimentos.length != widget.movimentos.length;
+    final mudouUltimo = !mudouQtd &&
+        widget.movimentos.isNotEmpty &&
+        (oldWidget.movimentos.first.id != widget.movimentos.first.id ||
+            oldWidget.movimentos.last.id != widget.movimentos.last.id ||
+            oldWidget.movimentos.last.atualizadaEm !=
+                widget.movimentos.last.atualizadaEm);
+    if (mudouId || mudouQtd || mudouUltimo) {
       _carregarSaldosReaisSqlite();
     }
   }
@@ -284,7 +290,7 @@ class _EstoqueContainerState extends State<EstoqueContainer> {
                 style: theme.getTextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.bold,
-                  color: abaixoDoMinimo ? Colors.redAccent : theme.textColor,
+                  color: abaixoDoMinimo ? theme.dangerColor : theme.textColor,
                 ),
               ),
             ],

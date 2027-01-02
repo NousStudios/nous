@@ -79,6 +79,7 @@ class TimelineService {
     int colunasMosaico = 3,
     bool permitirDownload = true,
     bool somenteSeguidores = false,
+    VisibilidadePublicacao? visibilidade,
     double alinhamentoX = 0.0,
     double alinhamentoY = 0.0,
     double escalaZoom = 1.0,
@@ -97,6 +98,7 @@ class TimelineService {
         proporcaoCustom: proporcaoCustom, colunasMosaico: colunasMosaico,
         permitirDownload: permitirDownload,
         somenteSeguidores: somenteSeguidores,
+        visibilidade: visibilidade,
         alinhamentoX: alinhamentoX,
         alinhamentoY: alinhamentoY, escalaZoom: escalaZoom,
         lojaIdTag: lojaIdTag, itemLojaIdTag: itemLojaIdTag,
@@ -142,12 +144,14 @@ class TimelineService {
     PublicacaoSocial pub, {
     required String novoTexto,
     bool? permitirDownload,
+    VisibilidadePublicacao? visibilidade,
     List<String>? coautoresCpfs,
     List<MidiaPublicacao>? midias,
     PadraoExibicaoMidia? padraoExibicao,
     double? proporcaoCustom,
   }) => TimelinePublicacoesService.editarPublicacao(
         pub, novoTexto: novoTexto, permitirDownload: permitirDownload,
+        visibilidade: visibilidade,
         coautoresCpfs: coautoresCpfs, midias: midias,
         padraoExibicao: padraoExibicao, proporcaoCustom: proporcaoCustom,
         onNotificar: notificarAlteracao,
@@ -359,6 +363,7 @@ class TimelineService {
     double offsetXMidia = 0.0,
     double offsetYMidia = 0.0,
     double rotacaoMidia = 0.0,
+    VisibilidadePublicacao visibilidade = VisibilidadePublicacao.publica,
   }) => TimelineStoriesService.criarStory(
         autorCpf: autorCpf, autorNome: autorNome, autorFoto: autorFoto,
         tituloDestaque: tituloDestaque, caminhoMidia: caminhoMidia,
@@ -368,7 +373,9 @@ class TimelineService {
         camadasTexto: camadasTexto, storyOriginalId: storyOriginalId,
         autorOriginalNome: autorOriginalNome, escalaMidia: escalaMidia,
         offsetXMidia: offsetXMidia, offsetYMidia: offsetYMidia,
-        rotacaoMidia: rotacaoMidia, onNotificar: notificarAlteracao,
+        rotacaoMidia: rotacaoMidia,
+        visibilidade: visibilidade,
+        onNotificar: notificarAlteracao,
       );
 
   static Future<StorySocial> votarEnqueteStory(
@@ -474,6 +481,23 @@ class TimelineService {
       TimelinePublicacoesService.salvarTimelinesVisiveis(
         cpf, tipos, onNotificar: notificarAlteracao,
       );
+
+  static Future<Set<TipoFeedSocial>> curarPublicacoesEStoriesDeLoja({
+    required String lojaId,
+    required String cpfSocialLoja,
+  }) async {
+    final tipos = await TimelineRepositorioSqlite.curarPublicacoesEStoriesDeLoja(
+      lojaId: lojaId,
+      cpfSocialLoja: cpfSocialLoja,
+    );
+    for (final tipo in tipos) {
+      await ativarTimelineAutomaticamente(cpfSocialLoja, tipo);
+    }
+    if (tipos.isNotEmpty) {
+      notificarAlteracao();
+    }
+    return tipos;
+  }
 
   // --- Conteúdos Salvos e Denúncias ---
 

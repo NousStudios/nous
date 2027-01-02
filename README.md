@@ -12,7 +12,7 @@
 
 <img src="https://raw.githubusercontent.com/lipis/flag-icons/main/flags/4x3/br.svg" alt="Brasil" width="20" /> An open-source Brazilian SuperApp for commercial and social self-management — built on Brazilian Platformism 🏴‍☠️
 
-🔗 **Links:** [nousstudios.com.br](https://www.nousstudios.com.br) · **Versão atual:** `v1.2.25 (Build 227)` · **Releases:** [GitHub Releases](https://github.com/NousStudios/nous/releases)
+🔗 **Links:** [nousstudios.com.br](https://www.nousstudios.com.br) · **Versão atual:** `v1.2.26 (Build 228)` · **Releases:** [GitHub Releases](https://github.com/NousStudios/nous/releases)
 
 ---
 
@@ -127,8 +127,8 @@ lib/
 
 ## Nerd Trivia & Project Stats
 
-- **Production Codebase (`lib/`):** **296,145 lines of Dart** across **1022 source files**.
-- **Automated Test Suite (`test/`):** **582 automated tests** passing across **94 test files**, covering SQLite WAL persistence, per-CPF data isolation, HTTP Ed25519 authentication, fail-closed E2EE health/education records, store deletion tombstones, monotonic partial credit (`À Prazo`) and cash drawer closing merging, real-time preference/theme sync, thermal printer hardware/config separation, and concurrent REST/WebSocket stress tests.
+- **Production Codebase (`lib/`):** **298,856 lines of Dart** across **1028 source files**.
+- **Automated Test Suite (`test/`):** **603 automated tests** passing across **96 test files**, covering SQLite WAL persistence, per-CPF data isolation, HTTP Ed25519 authentication, fail-closed E2EE health/education records, store deletion tombstones, monotonic partial credit (`À Prazo`) and cash drawer closing merging, real-time preference/theme sync, thermal printer hardware/config separation, and concurrent REST/WebSocket stress tests.
 - **Zero-Cloud Runtime:** Runs 100% offline with automatic daily JSON backups, self-healing P2P media mesh, and zero Big Tech API dependencies.
 
 ---
@@ -149,7 +149,7 @@ lib/
 
 <img src="https://raw.githubusercontent.com/lipis/flag-icons/main/flags/4x3/br.svg" alt="Brasil" width="20" /> Um SuperApp brasileiro livre e de código aberto para autogestão comercial e social — construído sobre o Plataformismo Brasileiro 🏴‍☠️
 
-🔗 **Links:** [nousstudios.com.br](https://www.nousstudios.com.br) · **Versão atual:** `v1.2.25 (Build 227)` · **Releases:** [GitHub Releases](https://github.com/NousStudios/nous/releases)
+🔗 **Links:** [nousstudios.com.br](https://www.nousstudios.com.br) · **Versão atual:** `v1.2.26 (Build 228)` · **Releases:** [GitHub Releases](https://github.com/NousStudios/nous/releases)
 
 ---
 
@@ -263,6 +263,6 @@ lib/
 
 ## Curiosidades para Nerds (Nerd Trivia)
 
-- **Tamanho do Código em Produção (`lib/`):** **296.145 linhas de código Dart** distribuídas em **1022 arquivos** dentro de `lib/` (com **63 tabelas SQLite**, **42 rotas REST e WebSocket** e **102 tipos de eventos em tempo real**).
-- **Suíte de Testes Automatizados (`test/`):** **582 casos (`test`/`testWidgets`)** em **94 arquivos de teste**, validando persistência SQLite WAL, isolamento estrito por CPF entre contas, autenticação HTTP Ed25519, sigilo E2EE fail-closed em Saúde e Educação, tombstones de lojas excluídas, soma monotônica de abatimentos parciais no fiado (`À Prazo`) e fechamento de caixa, sincronização em tempo real de preferências e tema, separação entre hardware local e opções compartilhadas de impressora e estresse concorrente REST/WebSocket.
+- **Tamanho do Código em Produção (`lib/`):** **298.856 linhas de código Dart** (316.412 incluindo linhas em branco) distribuídas em **1028 arquivos** dentro de `lib/` (com **63 tabelas SQLite**, **43 rotas REST e WebSocket** e **106 tipos de eventos em tempo real**).
+- **Suíte de Testes Automatizados (`test/`):** **603 casos (`test`/`testWidgets`)** em **96 arquivos de teste**, validando persistência SQLite WAL, isolamento estrito por CPF entre contas, autenticação HTTP Ed25519, sigilo E2EE fail-closed em Saúde e Educação, tombstones de lojas excluídas, soma monotônica de abatimentos parciais no fiado (`À Prazo`) e fechamento de caixa, sincronização em tempo real de preferências e tema, separação entre hardware local e opções compartilhadas de impressora e estresse concorrente REST/WebSocket.
 - **Execução 100% Soberana:** Zero dependência de nuvem no uso diário, backups JSON automáticos locais, autocura simétrica de mídias entre aparelhos na mesma rede Wi-Fi e zero APIs de Big Techs.

@@ -1,5 +1,4 @@
 import 'package:latlong2/latlong.dart';
-import 'package:nous/src/features/auth/services/contas_nous_service.dart';
 import 'package:nous/src/features/busca/services/mapa_geo_service.dart';
 import 'package:nous/src/features/delivery/services/calculo_tarifa_frete_helper.dart';
 import 'package:nous/src/features/pdv/models/cliente.dart';
@@ -280,25 +279,34 @@ class CardapioWebFreteClienteHelper {
     required Loja loja,
     required List<Loja> todasLojas,
     required String cpfBruto,
+    String confirmacaoUltimosDigitos = '',
   }) async {
     if (!validarCpfOuCnpj(cpfBruto)) return null;
     final docLimpo = somenteDigitos(cpfBruto);
 
+    // Por privacidade e isolamento multi-loja, nunca expõe dados de outras lojas
+    // nem de Contas Nous diretamente na rota pública do Catálogo Web.
     final idxLoja = loja.clientesLoja.indexWhere(
       (c) => !c.excluido && somenteDigitos(c.cnpj) == docLimpo,
     );
     final clienteLoja = idxLoja != -1 ? loja.clientesLoja[idxLoja] : null;
-    final clienteOutraLoja = buscarClientePorCpfEmOutrasLojas(
-      todasLojas,
-      lojaAtualId: loja.id,
-      cpf: docLimpo,
-    );
-    final contaNous = docLimpo.length == 11
-        ? await ContasNousService.buscarPorCpf(docLimpo)
-        : null;
-
-    if (clienteLoja == null && clienteOutraLoja == null && contaNous == null) {
+    if (clienteLoja == null) {
       return null;
+    }
+
+    final confirmado = ultimos4DigitosBatem(
+      clienteLoja,
+      confirmacaoUltimosDigitos,
+    );
+    if (!confirmado) {
+      return {
+        'encontrado': true,
+        'requerConfirmacao': true,
+        'contaNous': false,
+        'ehCnpj': docLimpo.length == 14,
+        'origem': 'loja',
+        'telefoneMascarado': mascararTelefone(clienteLoja.telefone),
+      };
     }
 
     String primeiroNaoVazio(List<String> opcoes) {
@@ -309,24 +317,9 @@ class CardapioWebFreteClienteHelper {
       return '';
     }
 
-    final nome = primeiroNaoVazio([
-      clienteLoja?.nome ?? '',
-      clienteOutraLoja?.nome ?? '',
-      contaNous?.nome ?? '',
-      contaNous?.nomeExibicao ?? '',
-    ]);
-
-    final telefone = primeiroNaoVazio([
-      clienteLoja?.telefone ?? '',
-      clienteOutraLoja?.telefone ?? '',
-    ]);
-
     final cepPrincipal = primeiroNaoVazio([
-      _extrairCepDeTexto(clienteLoja?.descricao ?? ''),
-      _extrairCepDeTexto(clienteLoja?.endereco ?? ''),
-      _extrairCepDeTexto(clienteOutraLoja?.descricao ?? ''),
-      _extrairCepDeTexto(clienteOutraLoja?.endereco ?? ''),
-      contaNous?.cepResidencial ?? '',
+      _extrairCepDeTexto(clienteLoja.descricao),
+      _extrairCepDeTexto(clienteLoja.endereco),
     ]);
 
     final enderecosMap = <Map<String, dynamic>>[];
@@ -363,91 +356,44 @@ class CardapioWebFreteClienteHelper {
       });
     }
 
-    if (clienteLoja != null) {
+    adicionarEnderecoLista(
+      id: 'principal',
+      enderecoBruto: clienteLoja.endereco,
+      numero: clienteLoja.numero,
+      cep: primeiroNaoVazio([
+        _extrairCepDeTexto(clienteLoja.endereco),
+        _extrairCepDeTexto(clienteLoja.descricao),
+        cepPrincipal,
+      ]),
+      rotulo: 'Principal',
+      principal: true,
+    );
+    for (final extra in clienteLoja.enderecosAdicionais) {
       adicionarEnderecoLista(
-        id: 'principal',
-        enderecoBruto: clienteLoja.endereco,
-        numero: clienteLoja.numero,
-        cep: primeiroNaoVazio([
-          _extrairCepDeTexto(clienteLoja.endereco),
-          _extrairCepDeTexto(clienteLoja.descricao),
-          cepPrincipal,
-        ]),
-        rotulo: 'Principal',
-        principal: true,
-      );
-      for (final extra in clienteLoja.enderecosAdicionais) {
-        adicionarEnderecoLista(
-          id: extra.id,
-          enderecoBruto: extra.endereco,
-          numero: extra.numero,
-          complemento: extra.complemento,
-          cep: extra.cep,
-          rotulo: extra.rotulo,
-          freteFixo: extra.freteFixo,
-        );
-      }
-    }
-
-    if (clienteOutraLoja != null) {
-      adicionarEnderecoLista(
-        id: 'rede_principal',
-        enderecoBruto: clienteOutraLoja.endereco,
-        numero: clienteOutraLoja.numero,
-        cep: primeiroNaoVazio([
-          _extrairCepDeTexto(clienteOutraLoja.endereco),
-          _extrairCepDeTexto(clienteOutraLoja.descricao),
-        ]),
-        principal: enderecosMap.isEmpty,
-      );
-      for (final extra in clienteOutraLoja.enderecosAdicionais) {
-        adicionarEnderecoLista(
-          id: extra.id,
-          enderecoBruto: extra.endereco,
-          numero: extra.numero,
-          complemento: extra.complemento,
-          cep: extra.cep,
-          rotulo: extra.rotulo,
-          freteFixo: extra.freteFixo,
-        );
-      }
-    }
-
-    if (contaNous != null && contaNous.enderecoResidencial.trim().isNotEmpty) {
-      adicionarEnderecoLista(
-        id: 'conta_nous',
-        enderecoBruto: contaNous.enderecoResidencial,
-        numero: contaNous.numeroResidencial,
-        cep: contaNous.cepResidencial,
-        rotulo: 'Conta Nous',
-        principal: enderecosMap.isEmpty,
+        id: extra.id,
+        enderecoBruto: extra.endereco,
+        numero: extra.numero,
+        complemento: extra.complemento,
+        cep: extra.cep,
+        rotulo: extra.rotulo,
+        freteFixo: extra.freteFixo,
       );
     }
 
     final primeiroEnd = enderecosMap.isNotEmpty ? enderecosMap.first : null;
-    final origem = clienteLoja != null
-        ? 'loja'
-        : (clienteOutraLoja != null ? 'rede' : 'conta_nous');
-    final telefonesLista = <String>{
-      if (clienteLoja != null) ...clienteLoja.todosTelefones,
-      if (clienteOutraLoja != null) ...clienteOutraLoja.todosTelefones,
-    }.toList();
-    final emailsLista = <String>{
-      if (clienteLoja != null) ...clienteLoja.todosEmails,
-      if (clienteOutraLoja != null) ...clienteOutraLoja.todosEmails,
-      if (contaNous != null && contaNous.emails.isNotEmpty)
-        ...contaNous.emails.map((e) => e.trim()).where((e) => e.isNotEmpty),
-    }.toList();
+    final telefonesLista = clienteLoja.todosTelefones.toList();
+    final emailsLista = clienteLoja.todosEmails.toList();
     final emailPrincipal = emailsLista.isNotEmpty ? emailsLista.first : '';
 
     return {
       'encontrado': true,
-      'contaNous': contaNous != null,
+      'requerConfirmacao': false,
+      'contaNous': false,
       'ehCnpj': docLimpo.length == 14,
-      'origem': origem,
-      'nome': nome,
-      'telefone': telefone,
-      'telefoneMascarado': mascararTelefone(telefone),
+      'origem': 'loja',
+      'nome': clienteLoja.nome.trim(),
+      'telefone': clienteLoja.telefone.trim(),
+      'telefoneMascarado': mascararTelefone(clienteLoja.telefone),
       'telefones': telefonesLista,
       'email': emailPrincipal,
       'emails': emailsLista,

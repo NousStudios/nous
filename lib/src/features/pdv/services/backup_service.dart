@@ -8,7 +8,6 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:nous/src/core/services/banco_dados_service.dart';
 import 'package:nous/src/core/services/cofre_mestre_nativo_service.dart';
-import 'package:nous/src/core/services/cripto_service.dart';
 import 'package:nous/src/core/services/criptografia_service.dart';
 import 'package:nous/src/core/services/preferencias_soberanas_service.dart';
 import 'package:nous/src/features/auth/models/usuario_nous.dart';
@@ -20,6 +19,7 @@ import 'package:nous/src/features/notificacoes/models/convite_loja.dart';
 import 'package:nous/src/features/notificacoes/services/convites_service.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/referencia_loja.dart';
+import 'package:nous/src/features/pdv/services/backup_integridade_e_desduplicacao_helper.dart';
 import 'package:nous/src/features/pdv/services/backup_merge_helper.dart';
 import 'package:nous/src/features/pdv/services/imagem_service.dart';
 import 'package:nous/src/features/pdv/services/loja/lojas_excluidas_service.dart';
@@ -62,6 +62,7 @@ class BackupService {
 
   static Future<Map<String, dynamic>> gerarJson({
     bool incluirMidias = true,
+    bool incluirChavesPrivadas = true,
     String? cpfAssinante,
   }) async {
     final contas = await ContasNousService.carregarTodas();
@@ -124,37 +125,39 @@ class BackupService {
     } catch (e) {
       debugPrint('[BackupService] Erro não fatal: $e');
     }
-    try {
-      final rawSeguras = await db.query('cofre_chaves_seguras');
-      chavesSeguras = [
-        for (final r in rawSeguras)
-          {
-            ...r,
-            if ((r['chave_privada_hex']?.toString() ?? '').isNotEmpty)
-              'chave_privada_hex':
-                  await CofreMestreNativoService.decifrarChavePrivada(
-                r['chave_privada_hex'].toString(),
-              ),
-          },
-      ];
-    } catch (e) {
-      debugPrint('[BackupService] Erro não fatal: $e');
-    }
-    try {
-      final rawTroca = await db.query('cofre_chaves_troca');
-      chavesTroca = [
-        for (final r in rawTroca)
-          {
-            ...r,
-            if ((r['chave_privada_hex']?.toString() ?? '').isNotEmpty)
-              'chave_privada_hex':
-                  await CofreMestreNativoService.decifrarChavePrivada(
-                r['chave_privada_hex'].toString(),
-              ),
-          },
-      ];
-    } catch (e) {
-      debugPrint('[BackupService] Erro não fatal: $e');
+    if (incluirChavesPrivadas) {
+      try {
+        final rawSeguras = await db.query('cofre_chaves_seguras');
+        chavesSeguras = [
+          for (final r in rawSeguras)
+            {
+              ...r,
+              if ((r['chave_privada_hex']?.toString() ?? '').isNotEmpty)
+                'chave_privada_hex':
+                    await CofreMestreNativoService.decifrarChavePrivada(
+                  r['chave_privada_hex'].toString(),
+                ),
+            },
+        ];
+      } catch (e) {
+        debugPrint('[BackupService] Erro não fatal: $e');
+      }
+      try {
+        final rawTroca = await db.query('cofre_chaves_troca');
+        chavesTroca = [
+          for (final r in rawTroca)
+            {
+              ...r,
+              if ((r['chave_privada_hex']?.toString() ?? '').isNotEmpty)
+                'chave_privada_hex':
+                    await CofreMestreNativoService.decifrarChavePrivada(
+                  r['chave_privada_hex'].toString(),
+                ),
+            },
+        ];
+      } catch (e) {
+        debugPrint('[BackupService] Erro não fatal: $e');
+      }
     }
     List<Map<String, dynamic>> corridasFrete = [];
     try {
@@ -167,6 +170,23 @@ class BackupService {
     } catch (e) {
       debugPrint('[BackupService] Erro não fatal: $e');
     }
+    Future<List<Map<String, dynamic>>> lerTabelaOpcional(String tabela) async {
+      try {
+        return await db.query(tabela);
+      } catch (_) {
+        return const [];
+      }
+    }
+    final consultasSaude = await lerTabelaOpcional('consultas_saude');
+    final agendasSaude = await lerTabelaOpcional('agendas_saude');
+    final cursosAutogeridos = await lerTabelaOpcional('cursos_autogeridos');
+    final publicacoesSociais = await lerTabelaOpcional('publicacoes_sociais');
+    final storiesSociais = await lerTabelaOpcional('stories_sociais');
+    final pastasSociais = await lerTabelaOpcional('pastas_sociais');
+    final projetosComunitarios = await lerTabelaOpcional('projetos_comunitarios');
+    final atuacoesCargosPublicos = await lerTabelaOpcional('atuacoes_cargos_publicos');
+    final carteiraLancamentos = await lerTabelaOpcional('carteira_lancamentos');
+    final transacoesPagamento = await lerTabelaOpcional('transacoes_pagamento');
 
     // Exportação de Mídias Físicas (Fotos, Logos, Áudios) em Base64
     final midias = <String, String>{};
@@ -190,11 +210,13 @@ class BackupService {
               if (tamanho > 0 &&
                   tamanho <= 8 * 1024 * 1024 &&
                   bytesAcumulados + tamanho <= limiteTotalMidiasBytes) {
-                final nome = p.basename(item.path);
-                if (!midias.containsKey(nome)) {
+                final rel = p
+                    .relative(item.path, from: baseDir.path)
+                    .replaceAll('\\', '/');
+                if (!midias.containsKey(rel)) {
                   try {
                     final bytes = await item.readAsBytes();
-                    midias[nome] = base64Encode(bytes);
+                    midias[rel] = base64Encode(bytes);
                     bytesAcumulados += tamanho;
                   } catch (e) {
       debugPrint('[BackupService] Erro não fatal: $e');
@@ -226,6 +248,16 @@ class BackupService {
       'chavesTroca': chavesTroca,
       'validacoesIdentidade': validacoesIdentidade,
       'corridasFrete': corridasFrete,
+      'consultasSaude': consultasSaude,
+      'agendasSaude': agendasSaude,
+      'cursosAutogeridos': cursosAutogeridos,
+      'publicacoesSociais': publicacoesSociais,
+      'storiesSociais': storiesSociais,
+      'pastasSociais': pastasSociais,
+      'projetosComunitarios': projetosComunitarios,
+      'atuacoesCargosPublicos': atuacoesCargosPublicos,
+      'carteiraLancamentos': carteiraLancamentos,
+      'transacoesPagamento': transacoesPagamento,
       'preferenciasUsuario': preferenciasUsuario,
       'midias': midias,
     };
@@ -252,48 +284,21 @@ class BackupService {
   }
 
   /// Calcula o checksum SHA-256 canônico do conteúdo do backup, ignorando os campos de lacre/assinatura.
-  static String calcularIntegridadeSha256(Map<String, dynamic> dados) {
-    final copia = Map<String, dynamic>.from(dados)
-      ..remove('integridadeSha256')
-      ..remove('assinanteCpfBackup')
-      ..remove('assinanteChavePubBackup')
-      ..remove('assinaturaBackupEd25519');
-    return CriptoService.sha256(jsonEncode(copia));
-  }
+  static String calcularIntegridadeSha256(Map<String, dynamic> dados) =>
+      BackupIntegridadeEDesduplicacaoHelper.calcularIntegridadeSha256(dados);
 
   /// Verifica se o checksum SHA-256 presente no backup confere com o conteúdo.
   /// Backups legados sem o campo `integridadeSha256` retornam `true`.
-  static bool verificarIntegridadeBackup(Map<String, dynamic> dados) {
-    final hashInformado = (dados['integridadeSha256'] as String? ?? '').trim();
-    if (hashInformado.isEmpty) return true;
-    return hashInformado == calcularIntegridadeSha256(dados);
-  }
+  static bool verificarIntegridadeBackup(Map<String, dynamic> dados) =>
+      BackupIntegridadeEDesduplicacaoHelper.verificarIntegridadeBackup(dados);
 
   /// Verifica tanto o SHA-256 quanto eventual assinatura Ed25519 do backup.
   static Future<bool> verificarIntegridadeCompletaBackup(
     Map<String, dynamic> dados,
-  ) async {
-    if (!verificarIntegridadeBackup(dados)) return false;
-    final sig = (dados['assinaturaBackupEd25519'] as String? ?? '').trim();
-    final pub = (dados['assinanteChavePubBackup'] as String? ?? '').trim();
-    final cpfAssinante =
-        (dados['assinanteCpfBackup'] as String? ?? '').replaceAll(RegExp(r'\D'), '');
-    final sha = (dados['integridadeSha256'] as String? ?? '').trim();
-    if (sig.isEmpty && pub.isEmpty) return true;
-    if (sig.isEmpty || pub.isEmpty || sha.isEmpty) return false;
-    if (cpfAssinante.length == 11) {
-      final contaLocal = await ContasNousService.buscarPorCpf(cpfAssinante);
-      final pubLocal = contaLocal?.chavePublica.trim() ?? '';
-      if (pubLocal.isNotEmpty && pubLocal != pub) {
-        return false;
-      }
-    }
-    return CriptografiaService.verificarAssinatura(
-      mensagem: sha,
-      assinaturaHex: sig,
-      chavePublicaHex: pub,
-    );
-  }
+  ) =>
+      BackupIntegridadeEDesduplicacaoHelper.verificarIntegridadeCompletaBackup(
+        dados,
+      );
 
   static Future<void> realizarBackupAutomaticoSeNecessario() async {
     try {
@@ -420,6 +425,8 @@ class BackupService {
           'preferencias_usuario',
           'conversas_chat',
           'mensagens_chat',
+          'conversas_excluidas',
+          'recibos_leitura_chat',
           'cofre_chaves_seguras',
           'cofre_chaves_troca',
           'validacoes_identidade',
@@ -431,6 +438,25 @@ class BackupService {
           } catch (e) {
       debugPrint('[BackupService] Erro não fatal: $e');
     }
+        }
+        // Limpa tabelas extras somente quando o backup efetivamente as exportou (compatível com v1).
+        for (final par in const <String, String>{
+          'consultasSaude': 'consultas_saude',
+          'agendasSaude': 'agendas_saude',
+          'cursosAutogeridos': 'cursos_autogeridos',
+          'publicacoesSociais': 'publicacoes_sociais',
+          'storiesSociais': 'stories_sociais',
+          'pastasSociais': 'pastas_sociais',
+          'projetosComunitarios': 'projetos_comunitarios',
+          'atuacoesCargosPublicos': 'atuacoes_cargos_publicos',
+          'carteiraLancamentos': 'carteira_lancamentos',
+          'transacoesPagamento': 'transacoes_pagamento',
+        }.entries) {
+          if (json.containsKey(par.key)) {
+            try {
+              await txn.delete(par.value);
+            } catch (_) {}
+          }
         }
       });
     }
@@ -499,7 +525,7 @@ class BackupService {
           continue;
         }
         final indice = lojasMescladas.indexWhere((l) {
-          return _ehMesmaLojaParaDesduplicar(l, nova);
+          return BackupIntegridadeEDesduplicacaoHelper.ehMesmaLojaParaDesduplicar(l, nova);
         });
 
         if (indice == -1) {
@@ -602,8 +628,8 @@ class BackupService {
           await pastaImagens.create(recursive: true);
         }
         for (final entry in midiasJson.entries) {
-          final nomeBruto = entry.key.trim();
-          final nome = p.basename(nomeBruto);
+          final relBruto = entry.key.trim().replaceAll('\\', '/');
+          final nome = p.basename(relBruto);
           final ext = p.extension(nome).replaceFirst('.', '').toLowerCase();
           const extsProibidas = {
             'exe', 'bat', 'cmd', 'ps1', 'sh', 'msi', 'vbs', 'js', 'com', 'scr', 'pif', 'dll', 'db'
@@ -612,10 +638,20 @@ class BackupService {
           if (nome.isNotEmpty &&
               nome != '.' &&
               nome != '..' &&
-              !nomeBruto.contains('..') &&
+              !relBruto.contains('..') &&
+              !relBruto.startsWith('/') &&
               !extsProibidas.contains(ext) &&
               b64.isNotEmpty) {
-            final destino = File(p.join(pastaImagens.path, nome));
+            final temSubpasta = relBruto.contains('/') &&
+                (relBruto.startsWith('imagens/') ||
+                    relBruto.startsWith('audios/') ||
+                    relBruto.startsWith('anexos/'));
+            final destino = temSubpasta
+                ? File(p.joinAll([pastaBase.path, ...relBruto.split('/')]))
+                : File(p.join(pastaImagens.path, nome));
+            if (!await destino.parent.exists()) {
+              await destino.parent.create(recursive: true);
+            }
             if (!destino.existsSync()) {
               try {
                 final bytes = base64Decode(b64);
@@ -706,7 +742,9 @@ class BackupService {
             await db.insert(
               tabela,
               dados,
-              conflictAlgorithm: ConflictAlgorithm.ignore,
+              conflictAlgorithm: substituir
+                  ? ConflictAlgorithm.replace
+                  : ConflictAlgorithm.ignore,
             );
           } catch (e) {
       debugPrint('[BackupService] Erro não fatal: $e');
@@ -726,6 +764,16 @@ class BackupService {
       cifrarChavePrivada: true,
     );
     await restaurarTabela('validacoes_identidade', 'validacoesIdentidade');
+    await restaurarTabela('consultas_saude', 'consultasSaude');
+    await restaurarTabela('agendas_saude', 'agendasSaude');
+    await restaurarTabela('cursos_autogeridos', 'cursosAutogeridos');
+    await restaurarTabela('publicacoes_sociais', 'publicacoesSociais');
+    await restaurarTabela('stories_sociais', 'storiesSociais');
+    await restaurarTabela('pastas_sociais', 'pastasSociais');
+    await restaurarTabela('projetos_comunitarios', 'projetosComunitarios');
+    await restaurarTabela('atuacoes_cargos_publicos', 'atuacoesCargosPublicos');
+    await restaurarTabela('carteira_lancamentos', 'carteiraLancamentos');
+    await restaurarTabela('transacoes_pagamento', 'transacoesPagamento');
     await PreferenciasSoberanasService.importarTodas(
       json['preferenciasUsuario'] as List<dynamic>? ?? const [],
     );
@@ -741,68 +789,11 @@ class BackupService {
     );
   }
 
-  static bool mesmoDocumento(String? docA, String? docB) {
-    if (docA == null || docB == null) return false;
-    final dA = docA.replaceAll(RegExp(r'\D'), '');
-    final dB = docB.replaceAll(RegExp(r'\D'), '');
-    return dA.isNotEmpty && dB.isNotEmpty && dA == dB;
-  }
+  static bool mesmoDocumento(String? docA, String? docB) =>
+      BackupIntegridadeEDesduplicacaoHelper.mesmoDocumento(docA, docB);
 
-  static bool _ehDocumentoPlaceholder(String? doc) {
-    if (doc == null) return true;
-    final digitos = doc.replaceAll(RegExp(r'\D'), '');
-    if (digitos.isEmpty) return true;
-    if (digitos == '00000000000100' || digitos == '00000000000000') {
-      return true;
-    }
-    final primeiro = digitos[0];
-    return digitos.split('').every((c) => c == primeiro);
-  }
-
-  static bool _ehMesmaLojaParaDesduplicar(Loja a, Loja b) {
-    if (a.id == b.id) return true;
-    if (!mesmoDocumento(a.cnpj, b.cnpj) || _ehDocumentoPlaceholder(a.cnpj)) {
-      return false;
-    }
-    final nomeA = a.nome.trim().toLowerCase();
-    final nomeB = b.nome.trim().toLowerCase();
-    return nomeA.isNotEmpty && nomeA == nomeB;
-  }
-
-  static List<Loja> desduplicarLojas(List<Loja> lista) {
-    if (lista.length <= 1) return lista;
-
-    final resultado = <Loja>[];
-    final processadas = <int>{};
-
-    for (int i = 0; i < lista.length; i++) {
-      if (processadas.contains(i)) continue;
-      Loja base = lista[i];
-
-      for (int j = i + 1; j < lista.length; j++) {
-        if (processadas.contains(j)) continue;
-        final comparada = lista[j];
-
-        if (_ehMesmaLojaParaDesduplicar(base, comparada)) {
-          processadas.add(j);
-          final baseEhRestaurante =
-              base.categorias.toLowerCase().contains('restaurante');
-          final compEhRestaurante =
-              comparada.categorias.toLowerCase().contains('restaurante');
-
-          if (!baseEhRestaurante && compEhRestaurante) {
-            base = mesclarLojas(existente: comparada, importada: base);
-          } else {
-            base = mesclarLojas(existente: base, importada: comparada);
-          }
-        }
-      }
-      processadas.add(i);
-      resultado.add(base);
-    }
-
-    return resultado;
-  }
+  static List<Loja> desduplicarLojas(List<Loja> lista) =>
+      BackupIntegridadeEDesduplicacaoHelper.desduplicarLojas(lista);
 
   static Loja mesclarLojas({
     required Loja existente,

@@ -218,7 +218,7 @@ class _ModoBalcaoWidgetState extends State<ModoBalcaoWidget> {
         theme: theme,
         item: item,
       );
-      if (varianteEscolhida == null) return;
+      if (!mounted || varianteEscolhida == null) return;
       _adicionarItemAoCarrinho(item, variante: varianteEscolhida);
     } else {
       _adicionarItemAoCarrinho(item);
@@ -290,6 +290,7 @@ class _ModoBalcaoWidgetState extends State<ModoBalcaoWidget> {
       itens: widget.itens,
     );
 
+    if (!mounted) return;
     if (itemAtualizado != null) {
       setState(() {
         _carrinho[indice] = itemAtualizado;
@@ -310,6 +311,7 @@ class _ModoBalcaoWidgetState extends State<ModoBalcaoWidget> {
       item: item,
     );
 
+    if (!mounted) return;
     if (novaObs != null) {
       setState(() {
         final atualizado = item.copyWith(observacao: novaObs);

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
@@ -35,6 +36,8 @@ class _PlayerUniversalViewState extends State<PlayerUniversalView> {
   // 0 = PDF, 1 = Música, 2 = Vídeo
   int _abaSelecionada = 1;
   bool _carregando = true;
+  Timer? _debounceRecarga;
+  int _sequenciaCarga = 0;
 
   List<PublicacaoSocial> _musicas = [];
   List<PublicacaoSocial> _pdfs = [];
@@ -54,16 +57,21 @@ class _PlayerUniversalViewState extends State<PlayerUniversalView> {
 
   @override
   void dispose() {
+    _debounceRecarga?.cancel();
     TimelineService.alteracoesTimelineNotifier.removeListener(_aoAtualizarTimeline);
     EducacaoService.versaoAtualizacao.removeListener(_aoAtualizarTimeline);
     super.dispose();
   }
 
   void _aoAtualizarTimeline() {
-    if (mounted) _carregarMidias(silencioso: true);
+    _debounceRecarga?.cancel();
+    _debounceRecarga = Timer(const Duration(milliseconds: 120), () {
+      if (mounted) _carregarMidias(silencioso: true);
+    });
   }
 
   Future<void> _carregarMidias({bool silencioso = false}) async {
+    final seq = ++_sequenciaCarga;
     if (!silencioso || (_musicas.isEmpty && _pdfs.isEmpty && _videos.isEmpty)) {
       setState(() => _carregando = true);
     }
@@ -127,7 +135,7 @@ class _PlayerUniversalViewState extends State<PlayerUniversalView> {
         }
       }
 
-      if (!mounted) return;
+      if (!mounted || seq != _sequenciaCarga) return;
       setState(() {
         _musicas = musicas;
         _pdfs = pdfs;
@@ -138,7 +146,7 @@ class _PlayerUniversalViewState extends State<PlayerUniversalView> {
         _carregando = false;
       });
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || seq != _sequenciaCarga) return;
       setState(() => _carregando = false);
     }
   }

@@ -75,7 +75,10 @@ void main() {
 
       expect(conversas.any((c) => c['id'] == convId), true);
       expect(mensagens.any((m) => m['id'] == msg.id), true);
-      expect(midias.containsKey('foto_teste_backup.jpg'), true);
+      expect(
+        midias.containsKey('imagens/foto_teste_backup.jpg'),
+        true,
+      );
 
       // 4. Apaga o arquivo de mídia para testar a autocura e restauração
       if (arquivoMidia.existsSync()) {

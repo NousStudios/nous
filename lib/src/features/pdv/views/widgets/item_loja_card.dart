@@ -173,7 +173,7 @@ class _ItemLojaCardState extends State<ItemLojaCard> {
                     const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
                 decoration: BoxDecoration(
                   color: widget.saldoEstoque! <= 0
-                      ? Colors.redAccent.withValues(alpha: 0.85)
+                      ? theme.dangerColor.withValues(alpha: 0.85)
                       : theme.cardBackgroundColor.withValues(alpha: 0.85),
                   borderRadius: BorderRadius.circular(4),
                 ),

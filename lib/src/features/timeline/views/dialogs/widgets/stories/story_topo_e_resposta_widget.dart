@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:nous/src/core/theme/theme_controller.dart';
-import 'package:nous/src/features/auth/models/usuario_nous.dart';
-import 'package:nous/src/features/auth/services/contas_nous_service.dart';
 import 'package:nous/src/features/timeline/models/story_social.dart';
+import 'package:nous/src/features/timeline/views/widgets/botao_acao_social_animado.dart';
+import 'package:nous/src/features/timeline/views/widgets/visibilidade_publicacao_widgets.dart';
 
 /// Cabeçalho do visualizador de Stories: barras de progresso segmentadas,
 /// dados do autor, botão de pausa/retomada e botão de fechar.
@@ -157,6 +157,12 @@ class StoryTopoWidget extends StatelessWidget {
                                             .withValues(alpha: 0.72),
                                       ),
                                     ),
+                                    const SizedBox(width: 6),
+                                    SeloVisibilidadePublicacaoWidget(
+                                      theme: theme,
+                                      visibilidade: story.visibilidade,
+                                      mostrarTexto: false,
+                                    ),
                                   ],
                                 ),
                                 if (story.storyOriginalId.isNotEmpty)
@@ -253,11 +259,10 @@ class StoryRodapeAutorWidget extends StatelessWidget {
                 child: Row(
                   children: [
                     Expanded(
-                      child: FutureBuilder<List<UsuarioNous>>(
-                        future: ContasNousService.carregarTodas(),
-                        builder: (context, snap) {
-                          final cpfs = story.visualizadoPorCpfs;
-                          if (cpfs.isEmpty) {
+                      child: Builder(
+                        builder: (context) {
+                          final total = story.visualizadoPorCpfs.length;
+                          if (total == 0) {
                             return Row(
                               children: [
                                 Icon(
@@ -289,7 +294,7 @@ class StoryRodapeAutorWidget extends StatelessWidget {
                               ),
                               const SizedBox(width: 6),
                               Text(
-                                '${cpfs.length} visualizações',
+                                '$total ${total == 1 ? "visualização" : "visualizações"}',
                                 style: theme.getTextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.bold,
@@ -457,26 +462,28 @@ class StoryRodapeRespostaWidget extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(width: 6),
-            IconButton(
+            const SizedBox(width: 4),
+            BotaoAcaoSocialAnimado(
+              theme: theme,
               tooltip: 'Curtir story',
-              icon: Icon(
-                curtiu
-                    ? Icons.favorite_rounded
-                    : Icons.favorite_border_rounded,
-                color: curtiu ? theme.dangerColor : theme.textColor,
-                size: 24,
-              ),
-              onPressed: onCurtir,
+              ativo: curtiu,
+              inclinarAoAtivar: true,
+              tamanhoIcone: 26,
+              padding: const EdgeInsets.all(8),
+              icone: curtiu
+                  ? Icons.favorite_rounded
+                  : Icons.favorite_border_rounded,
+              corIcone: curtiu ? theme.dangerColor : theme.textColor,
+              onTap: onCurtir,
             ),
-            IconButton(
+            BotaoAcaoSocialAnimado(
+              theme: theme,
               tooltip: 'Enviar no chat',
-              icon: Icon(
-                Icons.send_rounded,
-                color: theme.textColor,
-                size: 22,
-              ),
-              onPressed: () {
+              tamanhoIcone: 24,
+              padding: const EdgeInsets.all(8),
+              icone: Icons.send_rounded,
+              corIcone: theme.textColor,
+              onTap: () {
                 if (respostaCtrl.text.trim().isNotEmpty) {
                   onEnviarResposta(respostaCtrl.text);
                 } else {
@@ -484,14 +491,15 @@ class StoryRodapeRespostaWidget extends StatelessWidget {
                 }
               },
             ),
-            IconButton(
+            BotaoAcaoSocialAnimado(
+              theme: theme,
               tooltip: 'Repostar no meu Story',
-              icon: Icon(
-                Icons.repeat_rounded,
-                color: theme.textColor,
-                size: 22,
-              ),
-              onPressed: onRepostar,
+              tamanhoIcone: 24,
+              rotacionarAoTocar: true,
+              padding: const EdgeInsets.all(8),
+              icone: Icons.repeat_rounded,
+              corIcone: theme.textColor,
+              onTap: onRepostar,
             ),
           ],
         ),

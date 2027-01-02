@@ -8,6 +8,7 @@ import 'package:nous/src/core/services/relogio_rede_service.dart';
 import 'package:nous/src/features/auth/models/usuario_nous.dart';
 import 'package:nous/src/features/auth/providers/auth_provider.dart';
 import 'package:nous/src/features/auth/services/contas_nous_service.dart';
+import 'package:nous/src/features/chat/services/helpers/chat_identidade_helper.dart';
 import 'package:nous/src/features/pdv/models/dispositivo_loja_info.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/pedido_loja.dart';
@@ -130,6 +131,7 @@ class EnvioHttpClienteHelper {
       lojaId: loja.id,
       tipoEvento: 'loja_atualizada',
       payload: DeltaLojaHelper.compactarParaRede(loja).toJson(),
+      cpfOrigem: await ChatIdentidadeHelper.obterCpfLogadoLocal(),
     );
   }
 

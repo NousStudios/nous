@@ -13,6 +13,7 @@ import 'package:nous/src/features/pdv/models/banner_loja.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/services/imagem_service.dart';
 import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.dart';
+import 'package:nous/src/features/pdv/views/widgets/vitrine/vitrine_cabecalho_publico_widget.dart';
 import 'package:nous/src/features/timeline/models/publicacao_social.dart';
 import 'package:nous/src/features/timeline/services/timeline_service.dart';
 
@@ -141,8 +142,10 @@ class _CompartilharBannerDialogState extends State<CompartilharBannerDialog> {
   }
 
   Future<void> _acaoStory(AppTheme theme) async {
+    final cpfLoja =
+        VitrineCabecalhoPublicoWidget.cpfSocialDaLoja(widget.loja.id);
     await TimelineService.criarStory(
-      autorCpf: widget.loja.id,
+      autorCpf: cpfLoja,
       autorNome: widget.loja.nome,
       autorFoto: widget.loja.logo,
       tituloDestaque: widget.banner.titulo.trim(),
@@ -156,8 +159,10 @@ class _CompartilharBannerDialogState extends State<CompartilharBannerDialog> {
   }
 
   Future<void> _acaoTimeline(AppTheme theme) async {
+    final cpfLoja =
+        VitrineCabecalhoPublicoWidget.cpfSocialDaLoja(widget.loja.id);
     await TimelineService.criarPublicacao(
-      autorCpf: widget.loja.id,
+      autorCpf: cpfLoja,
       autorNome: widget.loja.nome,
       autorFoto: widget.loja.logo,
       tipo: TipoFeedSocial.escritos,

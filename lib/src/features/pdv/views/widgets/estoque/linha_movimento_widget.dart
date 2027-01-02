@@ -108,7 +108,7 @@ class _LinhaMovimentoWidgetState extends State<LinhaMovimentoWidget> {
             Icon(
               ehEntrada ? Icons.arrow_downward : Icons.arrow_upward,
               size: 18,
-              color: ehEntrada ? theme.textColor : Colors.redAccent,
+              color: ehEntrada ? theme.textColor : theme.dangerColor,
             ),
             const SizedBox(width: 8),
             Expanded(

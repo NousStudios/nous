@@ -537,7 +537,10 @@ class _DialogOnboardingIdentidadeNousState
                                 style: theme.getTextStyle(
                                   fontSize: 11.5,
                                   fontWeight: FontWeight.bold,
-                                  color: theme.buttonColor,
+                                  color: theme.textColor,
+                                ).copyWith(
+                                  decoration: TextDecoration.underline,
+                                  decorationColor: theme.textColor,
                                 ),
                               ),
                             ),

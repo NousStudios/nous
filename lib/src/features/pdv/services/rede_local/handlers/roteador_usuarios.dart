@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -7,6 +6,7 @@ import 'package:nous/src/core/utils/json_isolate_utils.dart';
 import 'package:nous/src/features/auth/models/usuario_nous.dart';
 import 'package:nous/src/features/auth/services/contas_excluidas_service.dart';
 import 'package:nous/src/features/auth/services/contas_nous_service.dart';
+import 'package:nous/src/features/chat/services/chat_service.dart';
 import 'package:nous/src/features/pdv/models/loja.dart';
 import 'package:nous/src/features/pdv/models/referencia_loja.dart';
 import 'package:nous/src/features/pdv/services/dados_locais_service.dart';
@@ -16,6 +16,7 @@ import 'package:nous/src/features/pdv/services/loja/lojas_excluidas_service.dart
 import 'package:nous/src/features/pdv/services/loja/pedidos_repositorio_loja.dart';
 import 'package:nous/src/features/pdv/services/lojas_service.dart';
 import 'package:nous/src/features/pdv/services/rede_local/helpers/sincronizador_usuarios_mesclagem_helper.dart';
+import 'package:nous/src/features/pdv/services/rede_local/seguranca_servidor_relay.dart';
 import 'package:nous/src/features/pdv/services/rede_local/servidor_rede_local.dart';
 import 'package:nous/src/features/timeline/services/timeline_service.dart';
 
@@ -37,6 +38,22 @@ class RoteadorUsuarios {
           request,
           {'sucesso': false, 'mensagem': 'CPF não informado'},
           statusCode: HttpStatus.badRequest,
+        );
+        return true;
+      }
+
+      final viaTunel = AssinaturaHttpHelper.veioViaTunel(request);
+      final ehLocal = AssinaturaHttpHelper.ehLoopbackDireto(request);
+      final authHttp = await AssinaturaHttpHelper.verificarRequisicao(
+        request,
+        exigirAssinatura: viaTunel,
+        exigirChavePublica: viaTunel,
+      );
+      if (!authHttp.autorizado) {
+        ServidorRedeLocal.responderJson(
+          request,
+          {'sucesso': false, 'mensagem': authHttp.motivo},
+          statusCode: authHttp.statusErro,
         );
         return true;
       }
@@ -84,22 +101,6 @@ class RoteadorUsuarios {
         return true;
       }
 
-      final viaTunel = AssinaturaHttpHelper.veioViaTunel(request);
-      final ehLocal = AssinaturaHttpHelper.ehLoopbackDireto(request);
-      final authHttp = await AssinaturaHttpHelper.verificarRequisicao(
-        request,
-        exigirAssinatura: viaTunel,
-        exigirChavePublica: viaTunel,
-      );
-      if (!authHttp.autorizado) {
-        ServidorRedeLocal.responderJson(
-          request,
-          {'sucesso': false, 'mensagem': authHttp.motivo},
-          statusCode: authHttp.statusErro,
-        );
-        return true;
-      }
-
       if (conta.foto.isNotEmpty) {
         final resolvida = ImagemService.resolverCaminhoExistente(conta.foto);
         if (resolvida != null && resolvida != conta.foto) {
@@ -123,7 +124,8 @@ class RoteadorUsuarios {
     if ((path == '/api/usuario' || path == '/api/usuario/atualizar') &&
         request.method == 'POST') {
       try {
-        final body = await utf8.decodeStream(request);
+        final body = await SegurancaServidorRelay.lerBodyTextoComLimite(request);
+        if (body == null) return true;
         final dados = await decodificarJsonMapaSeguro(body);
         var usuario = UsuarioNous.fromJson(dados);
         final contaExistente =
@@ -134,11 +136,14 @@ class RoteadorUsuarios {
             (!ehLocal &&
                 contaExistente != null &&
                 contaExistente.chavePublica.trim().isNotEmpty);
+        final permitirTofu = contaExistente == null &&
+            viaTunel &&
+            usuario.chavePublica.trim().isNotEmpty;
         final authHttp = await AssinaturaHttpHelper.verificarRequisicao(
           request,
           corpo: body,
           exigirAssinatura: exigeSig,
-          exigirChavePublica: viaTunel,
+          exigirChavePublica: viaTunel && !permitirTofu,
           cpfEsperado: usuario.cpf,
         );
         if (!authHttp.autorizado) {
@@ -264,8 +269,10 @@ class RoteadorUsuarios {
     // 4. Sincronização em massa de contas de usuários (POST)
     if (path == '/api/usuarios' && request.method == 'POST') {
       try {
-        final body = await utf8.decodeStream(request);
+        final body = await SegurancaServidorRelay.lerBodyTextoComLimite(request);
+        if (body == null) return true;
         final viaTunel = AssinaturaHttpHelper.veioViaTunel(request);
+        final ehLocal = AssinaturaHttpHelper.ehLoopbackDireto(request);
         final authHttp = await AssinaturaHttpHelper.verificarRequisicao(
           request,
           corpo: body,
@@ -281,16 +288,23 @@ class RoteadorUsuarios {
           return true;
         }
         final dados = await decodificarJsonMapaSeguro(body);
+        final cpfAuth = authHttp.cpfRemetente;
         final excluidosRecebidos = (dados['excluidos'] as List<dynamic>?) ?? [];
         var houveExclusao = false;
         for (final ex in excluidosRecebidos) {
           if (ex is Map<String, dynamic>) {
+            final cpfEx = ChatService.normalizarCpf(ex['cpf']?.toString() ?? '');
+            if (cpfEx.length != 11) continue;
+            // Impede exclusão de contas de terceiros pela rede.
+            if (!ehLocal && (!authHttp.autenticadoComChave || cpfEx != cpfAuth)) {
+              continue;
+            }
             await ContasExcluidasService.salvarRegistro(
               ContaExcluidaNous.fromMap(ex),
             );
             servidor.notificarTodos({
               'tipo': 'usuario_nous_excluido',
-              'cpf': ex['cpf']?.toString() ?? '',
+              'cpf': cpfEx,
               'registro': ex,
             });
             houveExclusao = true;
@@ -304,9 +318,15 @@ class RoteadorUsuarios {
         for (final item in lista) {
           if (item is Map<String, dynamic>) {
             final u = UsuarioNous.fromJson(item);
-            final cpfLimpo = u.cpf.replaceAll(RegExp(r'\D'), '');
+            final cpfLimpo = ChatService.normalizarCpf(u.cpf);
             if (cpfLimpo.length == 11 && u.nome.toLowerCase() != 'blackview') {
               final existente = await ContasNousService.buscarPorCpf(u.cpf);
+              // Fora de loopback, só permite alterar conta existente do próprio CPF autenticado.
+              if (existente != null &&
+                  !ehLocal &&
+                  (!authHttp.autenticadoComChave || cpfLimpo != cpfAuth)) {
+                continue;
+              }
               if (existente == null) {
                 await ContasNousService.salvar(u);
                 servidor.pdvProvider?.sincronizarDadosUsuarioEmLojas(u);
@@ -337,7 +357,8 @@ class RoteadorUsuarios {
     // 5. Sincronização Pan-Dispositivo de Perfis e Lojas por CPF
     if (path == '/api/sincronizar_perfis_usuario' && request.method == 'POST') {
       try {
-        final body = await utf8.decodeStream(request);
+        final body = await SegurancaServidorRelay.lerBodyTextoComLimite(request);
+        if (body == null) return true;
         final dados = await decodificarJsonMapaSeguro(body);
         final cpf =
             (dados['cpf'] as String? ?? '').replaceAll(RegExp(r'\D'), '');
@@ -372,6 +393,17 @@ class RoteadorUsuarios {
             if (exJson is! Map<String, dynamic>) continue;
             final reg = LojaExcluidaNous.fromMap(exJson);
             if (reg.lojaId.isEmpty) continue;
+            final lojaAlvo = await LojasService.carregarLojaPorId(reg.lojaId);
+            final donoLoja = ChatService.normalizarCpf(
+              lojaAlvo?.cpfDonoOriginal ?? reg.cpfDono,
+            );
+            // Só permite excluir fisicamente uma loja se for loopback ou dono autenticado.
+            if (!ehLocal &&
+                (!authHttp.autenticadoComChave ||
+                    donoLoja.isEmpty ||
+                    donoLoja != authHttp.cpfRemetente)) {
+              continue;
+            }
             await LojasExcluidasService.salvarRegistro(reg);
             await LojasService.excluirLojaFisicamenteDoBanco(reg.lojaId);
             await servidor.pdvProvider?.excluirLoja(
@@ -395,6 +427,18 @@ class RoteadorUsuarios {
               }
               final lojaExistente =
                   await LojasService.carregarLojaPorId(loja.id);
+              if (lojaExistente != null && !ehLocal) {
+                final cpfAuth = authHttp.cpfRemetente;
+                final ehDono = ChatService.normalizarCpf(
+                        lojaExistente.cpfDonoOriginal) ==
+                    cpfAuth;
+                final ehMembro = lojaExistente.membros.any(
+                  (m) => ChatService.normalizarCpf(m.cpf) == cpfAuth,
+                );
+                if (!authHttp.autenticadoComChave || (!ehDono && !ehMembro)) {
+                  continue;
+                }
+              }
               final lojaMesclada =
                   LojasService.consolidarLojaComImagensLocais(
                 loja,
@@ -576,7 +620,8 @@ class RoteadorUsuarios {
       try {
         final viaTunel = AssinaturaHttpHelper.veioViaTunel(request);
         final ehLocal = AssinaturaHttpHelper.ehLoopbackDireto(request);
-        final corpo = await utf8.decoder.bind(request).join();
+        final corpo = await SegurancaServidorRelay.lerBodyTextoComLimite(request);
+        if (corpo == null) return true;
         final authHttp = await AssinaturaHttpHelper.verificarRequisicao(
           request,
           corpo: corpo,

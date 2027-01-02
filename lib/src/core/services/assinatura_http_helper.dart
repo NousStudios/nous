@@ -40,6 +40,7 @@ class AssinaturaHttpHelper {
   static final Map<String, DateTime> _noncesVistos = <String, DateTime>{};
   static const Duration _toleranciaFuturo = Duration(minutes: 5);
   static const Duration _janelaNonce = Duration(minutes: 30);
+  static const int _maxNoncesEmMemoria = 5000;
 
   @visibleForTesting
   static void limparNoncesParaTestes() => _noncesVistos.clear();
@@ -59,15 +60,25 @@ class AssinaturaHttpHelper {
     return hash.bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
   }
 
+  static String _normalizarQuery(Map<String, String> queryParams) {
+    if (queryParams.isEmpty) return '';
+    final chaves = queryParams.keys.toList()..sort();
+    return chaves
+        .map((k) =>
+            '${Uri.encodeQueryComponent(k)}=${Uri.encodeQueryComponent(queryParams[k] ?? '')}')
+        .join('&');
+  }
+
   static Future<String> _mensagemCanonica({
     required String metodo,
     required String path,
+    required String queryNormalizada,
     required String cpf,
     required String assinadoEm,
     required String nonce,
     required String corpo,
   }) async =>
-      '${metodo.toUpperCase()}|$path|$cpf|$assinadoEm|$nonce|${await _hashCorpo(corpo)}';
+      '${metodo.toUpperCase()}|$path|$queryNormalizada|$cpf|$assinadoEm|$nonce|${await _hashCorpo(corpo)}';
 
   static bool veioViaTunel(HttpRequest request) {
     final ehLoopback = request.connectionInfo?.remoteAddress.isLoopback ?? false;
@@ -99,6 +110,7 @@ class AssinaturaHttpHelper {
       final msg = await _mensagemCanonica(
         metodo: request.method,
         path: request.uri.path,
+        queryNormalizada: _normalizarQuery(request.uri.queryParameters),
         cpf: cpfLimpo,
         assinadoEm: assinadoEm,
         nonce: nonce,
@@ -180,6 +192,14 @@ class AssinaturaHttpHelper {
       _noncesVistos.removeWhere(
         (_, dt) => agoraUtc.difference(dt) > _janelaNonce,
       );
+      if (_noncesVistos.length >= _maxNoncesEmMemoria) {
+        final excedente = _noncesVistos.length - _maxNoncesEmMemoria + 1;
+        final ordenados = _noncesVistos.entries.toList()
+          ..sort((a, b) => a.value.compareTo(b.value));
+        for (var i = 0; i < excedente && i < ordenados.length; i++) {
+          _noncesVistos.remove(ordenados[i].key);
+        }
+      }
     }
     final chaveReplay = '$cpf|$nonce';
     final vistoEm = _noncesVistos[chaveReplay];
@@ -201,13 +221,14 @@ class AssinaturaHttpHelper {
           motivo: 'Chave pública não sincronizada para o CPF remetente.',
         );
       }
-      _noncesVistos[chaveReplay] = agoraUtc;
+      // Sem verificação criptográfica não gravamos nonce para evitar DoS de memória.
       return ResultadoAuthHttp(autorizado: true, cpfRemetente: cpf);
     }
 
     final msg = await _mensagemCanonica(
       metodo: request.method,
       path: request.uri.path,
+      queryNormalizada: _normalizarQuery(request.uri.queryParameters),
       cpf: cpf,
       assinadoEm: assinadoEm,
       nonce: nonce,

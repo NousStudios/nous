@@ -32,6 +32,9 @@ class AvatarComStoryWidget extends StatefulWidget {
     this.onTapSemStory,
   });
 
+  static void invalidarCacheGlobal() =>
+      _AvatarComStoryWidgetState.invalidarCacheGlobal();
+
   @override
   State<AvatarComStoryWidget> createState() => _AvatarComStoryWidgetState();
 }
@@ -41,6 +44,14 @@ class _AvatarComStoryWidgetState extends State<AvatarComStoryWidget> {
   static Map<String, UsuarioNous>? _cacheContasPorCpf;
   static Future<void>? _carregamentoEmCurso;
   static int _ultimaVersaoNotifier = -1;
+
+  /// Limpa caches estáticos em memória ao encerrar sessão.
+  static void invalidarCacheGlobal() {
+    _cacheStoriesAtivos = null;
+    _cacheContasPorCpf = null;
+    _carregamentoEmCurso = null;
+    _ultimaVersaoNotifier = -1;
+  }
 
   List<StorySocial> _storiesAtivos = const [];
   String _corHex = '#2E7D32';

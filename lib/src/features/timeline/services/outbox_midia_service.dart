@@ -51,10 +51,19 @@ class OutboxMidiaService {
     return db;
   }
 
-  static Future<void> atualizarContagemPendencias() async {
+  static Future<void> atualizarContagemPendencias({String? cpfLogado}) async {
     try {
       final db = await _obterDb();
-      final res = await db.rawQuery('SELECT COUNT(*) as total FROM outbox_midias');
+      final cpfLimpo = (cpfLogado ?? '').replaceAll(RegExp(r'\D'), '');
+      final res = cpfLimpo.length == 11
+          ? await db.rawQuery(
+              'SELECT COUNT(*) as total FROM outbox_midias WHERE autor_cpf = ? AND tentativas < ?',
+              [cpfLimpo, 10],
+            )
+          : await db.rawQuery(
+              'SELECT COUNT(*) as total FROM outbox_midias WHERE tentativas < ?',
+              [10],
+            );
       final total = (res.firstOrNull?['total'] as num?)?.toInt() ?? 0;
       if (pendenciasNotifier.value != total) {
         pendenciasNotifier.value = total;
@@ -102,12 +111,55 @@ class OutboxMidiaService {
     }
   }
 
+  static Future<void> _tentarBackfillAutorCpfLegado(Database db) async {
+    try {
+      final orfaos = await db.query(
+        'outbox_midias',
+        columns: ['id', 'entidade_tipo', 'entidade_id'],
+        where: "autor_cpf = ''",
+        limit: 50,
+      );
+      for (final row in orfaos) {
+        final id = row['id'] as String;
+        final tipo = row['entidade_tipo'] as String? ?? '';
+        final entId = row['entidade_id'] as String? ?? '';
+        var autor = '';
+        if (tipo == 'publicacao') {
+          final pub = await TimelineRepositorioSqlite.buscarPublicacaoPorId(entId);
+          autor = (pub?.autorCpf ?? '').replaceAll(RegExp(r'\D'), '');
+        } else if (tipo == 'story') {
+          final rows = await db.query(
+            'stories_sociais',
+            columns: ['autor_cpf'],
+            where: 'id = ?',
+            whereArgs: [entId],
+            limit: 1,
+          );
+          autor = (rows.firstOrNull?['autor_cpf']?.toString() ?? '')
+              .replaceAll(RegExp(r'\D'), '');
+        } else if (tipo == 'avatar_usuario') {
+          autor = entId.replaceAll(RegExp(r'\D'), '');
+        }
+        if (autor.length == 11) {
+          await db.update(
+            'outbox_midias',
+            {'autor_cpf': autor},
+            where: 'id = ?',
+            whereArgs: [id],
+          );
+        }
+      }
+    } catch (_) {}
+  }
+
   /// Drena a fila enviando apenas as mídias pertencentes ao [cpfLogado]
   /// (quando informado), evitando que outra conta envie mídias offline alheias.
   static Future<int> drenarFila({
     required String ip,
     required int porta,
     String? cpfLogado,
+    bool Function()? sessaoAindaValida,
+    int maxTentativas = 10,
   }) async {
     if (_drenando || ip.trim().isEmpty || porta <= 0) return 0;
     _drenando = true;
@@ -115,27 +167,33 @@ class OutboxMidiaService {
 
     try {
       final db = await _obterDb();
+      await _tentarBackfillAutorCpfLegado(db);
       final cpfLimpo = (cpfLogado ?? '').replaceAll(RegExp(r'\D'), '');
       final rows = cpfLimpo.length == 11
           ? await db.query(
               'outbox_midias',
-              where: 'autor_cpf = ?',
-              whereArgs: [cpfLimpo],
+              where: 'autor_cpf = ? AND tentativas < ?',
+              whereArgs: [cpfLimpo, maxTentativas],
               orderBy: 'criado_em ASC',
               limit: 50,
             )
           : await db.query(
               'outbox_midias',
+              where: 'tentativas < ?',
+              whereArgs: [maxTentativas],
               orderBy: 'criado_em ASC',
               limit: 50,
             );
       if (rows.isEmpty) {
-        await atualizarContagemPendencias();
+        await atualizarContagemPendencias(cpfLogado: cpfLimpo);
         return 0;
       }
 
       final transfer = TransferenciaArquivosRede();
       for (final row in rows) {
+        if (sessaoAindaValida != null && !sessaoAindaValida()) {
+          break;
+        }
         final id = row['id'] as String;
         final tipo = row['entidade_tipo'] as String;
         final entidadeId = row['entidade_id'] as String;

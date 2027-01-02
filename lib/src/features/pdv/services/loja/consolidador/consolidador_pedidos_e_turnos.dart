@@ -166,7 +166,11 @@ class ConsolidadorPedidosETurnos {
       statusFinal = a.status;
     }
 
-    final comandaFinal = b.comanda.isNotEmpty ? b.comanda : a.comanda;
+    final comandaFinal = (lww == true)
+        ? b.comanda
+        : (lww == false
+            ? a.comanda
+            : (b.comanda.isNotEmpty ? b.comanda : a.comanda));
 
     String comentarioFinal = a.comentario;
     String cpfAutorFinal = a.comentarioAutorCpf;

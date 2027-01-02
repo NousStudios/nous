@@ -366,8 +366,8 @@ class ComandaBalcaoWidget extends StatelessWidget {
                                   ),
                                   const SizedBox(width: 6),
                                   IconButton(
-                                    icon: const Icon(Icons.delete_outline,
-                                        size: 20, color: Colors.redAccent),
+                                    icon: Icon(Icons.delete_outline,
+                                        size: 20, color: theme.dangerColor),
                                     padding: EdgeInsets.zero,
                                     constraints: const BoxConstraints(),
                                     onPressed: () => onRemoverItem(index),
@@ -565,7 +565,7 @@ class ComandaBalcaoWidget extends StatelessWidget {
             textAlign: TextAlign.center,
             style: theme.getTextStyle(
               fontSize: 12,
-              color: Colors.redAccent,
+              color: theme.dangerColor,
               fontWeight: FontWeight.bold,
             ),
           ),

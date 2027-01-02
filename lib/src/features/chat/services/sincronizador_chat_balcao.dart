@@ -149,9 +149,18 @@ class SincronizadorChatBalcao {
               ? ChatService.normalizarCpf(cpfUsuario)
               : await ChatService.obterCpfLogadoLocal();
           int mensagensNovas = 0;
+          final cacheExclusoes = <String, DateTime?>{};
           for (final item in lista) {
             if (item is Map<String, dynamic>) {
               var msg = MensagemChat.fromJson(item);
+              if (!cacheExclusoes.containsKey(msg.conversaId)) {
+                cacheExclusoes[msg.conversaId] =
+                    await ChatService.obterDataExclusaoConversa(msg.conversaId);
+              }
+              final excluidaEm = cacheExclusoes[msg.conversaId];
+              if (excluidaEm != null && !msg.dataHora.isAfter(excluidaEm)) {
+                continue;
+              }
               if (msg.excluido) {
                 final db = await ChatService.obterDb();
                 final atzIso =

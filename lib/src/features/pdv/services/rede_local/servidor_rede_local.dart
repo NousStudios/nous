@@ -294,19 +294,31 @@ class ServidorRedeLocal {
     // Aplica cabeçalhos defensivos do Nous Sovereign Relay
     SegurancaServidorRelay.aplicarHeadersSeguranca(request.response);
 
-    // Permite CORS para terminais locais
-    request.response.headers.add('Access-Control-Allow-Origin', '*');
-    request.response.headers.add(
-      'Access-Control-Allow-Methods',
-      'GET, POST, OPTIONS',
-    );
-    request.response.headers.add(
-      'Access-Control-Allow-Headers',
-      'Content-Type, Authorization, x-cpf-remetente, x-assinatura-ed25519, x-assinado-em, x-nonce',
-    );
+    final path = request.uri.path;
+
+    // CORS wildcard restrito às rotas públicas do Catálogo Web e metadados básicos,
+    // evitando que sites abertos no navegador local chamem APIs privadas em 127.0.0.1.
+    final ehRotaPublicaCors = path.startsWith('/api/web/') ||
+        path == '/api/imagem' ||
+        path == '/api/relogio' ||
+        path == '/api/versao' ||
+        path == '/catalogo' ||
+        path == '/cardapio';
+    if (ehRotaPublicaCors) {
+      request.response.headers.add('Access-Control-Allow-Origin', '*');
+      request.response.headers.add(
+        'Access-Control-Allow-Methods',
+        'GET, POST, OPTIONS',
+      );
+      request.response.headers.add(
+        'Access-Control-Allow-Headers',
+        'Content-Type, Authorization, x-cpf-remetente, x-assinatura-ed25519, x-assinado-em, x-nonce',
+      );
+    }
 
     if (request.method == 'OPTIONS') {
-      request.response.statusCode = HttpStatus.ok;
+      request.response.statusCode =
+          ehRotaPublicaCors ? HttpStatus.ok : HttpStatus.forbidden;
       await request.response.close();
       return;
     }
@@ -315,8 +327,6 @@ class ServidorRedeLocal {
     if (!SegurancaServidorRelay.verificarRequisicaoHttpPermitida(request)) {
       return;
     }
-
-    final path = request.uri.path;
 
     // Sincronização de relógio e tempo soberano da rede local (Uníssono)
     if (path == '/api/relogio' && request.method == 'GET') {

@@ -178,7 +178,7 @@ class CompartilharPerfilDialog {
 
                 const SizedBox(height: 14),
                 Text(
-                  'Identificador & Link Nous',
+                  'Identificador e Link Nous',
                   textAlign: TextAlign.center,
                   style: theme.getTextStyle(
                     fontSize: 12,

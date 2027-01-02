@@ -552,6 +552,8 @@ class ThemeController {
       const ColorOption(color: Color(0xFFE11D48)),
     ];
     final prefs = await SharedPreferences.getInstance();
+    // Evita corrida se uma nova conta entrou em sessão enquanto o logout lia prefs.
+    if (_cpfAtivo != null) return;
     final rawThemeJson = prefs.getString(_currentThemePrefsKey);
     if (rawThemeJson != null && rawThemeJson.isNotEmpty) {
       try {
@@ -565,6 +567,7 @@ class ThemeController {
     }
 
     final rawList = prefs.getStringList(_savedThemesPrefsKey);
+    if (_cpfAtivo != null) return;
     if (rawList != null) {
       savedThemes.value = rawList
           .map((jsonText) => SavedTheme.fromJson(

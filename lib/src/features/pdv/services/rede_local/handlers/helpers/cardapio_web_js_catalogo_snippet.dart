@@ -249,6 +249,14 @@ class CardapioWebJsCatalogoSnippet {
         if (atualDig !== cpfDig) return;
         ultimoCpfConsultado = cpfDig;
         if (data.sucesso && data.encontrado) {
+          if (data.requerConfirmacao) {
+            if (infoEl) {
+              infoEl.textContent = 'Cadastro encontrado nesta loja' +
+                (data.telefoneMascarado ? ' (tel. ' + data.telefoneMascarado + ')' : '') +
+                '. Para autopreencher, informe os 4 últimos dígitos do telefone cadastrado.';
+            }
+            return;
+          }
           const inpNome = document.getElementById('cliNome');
           const inpTel = document.getElementById('cliTelefone');
           const inpEmail = document.getElementById('cliEmail');

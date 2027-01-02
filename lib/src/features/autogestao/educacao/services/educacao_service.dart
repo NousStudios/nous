@@ -41,6 +41,9 @@ class EducacaoService {
           atualizada_em TEXT NOT NULL
         )
       ''');
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_cursos_autogeridos_prof ON cursos_autogeridos (professor_cpf, atualizada_em DESC);',
+      );
       _tabelaGarantida = true;
     }
     return db;

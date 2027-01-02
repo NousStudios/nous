@@ -67,7 +67,7 @@ class BlocoMovimentacoesTurno extends StatelessWidget {
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(
                       color: ehSangria
-                          ? Colors.redAccent.withValues(alpha: 0.4)
+                          ? theme.dangerColor.withValues(alpha: 0.4)
                           : theme.borderColor.withValues(alpha: 0.5),
                     ),
                   ),
@@ -78,7 +78,7 @@ class BlocoMovimentacoesTurno extends StatelessWidget {
                             ? Icons.remove_circle_outline
                             : Icons.add_circle_outline,
                         size: 16,
-                        color: ehSangria ? Colors.redAccent : theme.buttonColor,
+                        color: ehSangria ? theme.dangerColor : theme.buttonColor,
                       ),
                       const SizedBox(width: 8),
                       Expanded(
@@ -91,7 +91,7 @@ class BlocoMovimentacoesTurno extends StatelessWidget {
                                 fontSize: 12,
                                 fontWeight: FontWeight.bold,
                                 color: ehSangria
-                                    ? Colors.redAccent
+                                    ? theme.dangerColor
                                     : theme.textColor,
                               ),
                             ),

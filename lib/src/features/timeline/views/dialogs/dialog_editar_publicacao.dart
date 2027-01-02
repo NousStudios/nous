@@ -8,6 +8,7 @@ import 'package:nous/src/features/timeline/models/publicacao_social.dart';
 import 'package:nous/src/features/timeline/services/timeline_service.dart';
 import 'package:nous/src/features/timeline/views/dialogs/widgets/editar_publicacao/secao_colaboradores_editar_pub_widget.dart';
 import 'package:nous/src/features/timeline/views/dialogs/widgets/editar_publicacao/secao_midia_editar_pub_widget.dart';
+import 'package:nous/src/features/timeline/views/widgets/visibilidade_publicacao_widgets.dart';
 
 /// Diálogo para editar uma publicação existente, seguindo a ordem visual:
 /// Imagem (dimensão atual) -> Enquadramento -> Música -> Colaboradores ->
@@ -46,6 +47,7 @@ class _DialogEditarPublicacaoState extends State<DialogEditarPublicacao> {
   late List<MidiaPublicacao> _midias;
   late PadraoExibicaoMidia _padrao;
   late bool _permitirDownload;
+  late VisibilidadePublicacao _visibilidade;
   List<UsuarioNous> _todasContas = const [];
   int _indiceFotoAtiva = 0;
   bool _interacaoFotoAtiva = false;
@@ -59,6 +61,7 @@ class _DialogEditarPublicacaoState extends State<DialogEditarPublicacao> {
     _midias = List<MidiaPublicacao>.from(widget.publicacao.midias);
     _padrao = widget.publicacao.padraoExibicao;
     _permitirDownload = widget.publicacao.permitirDownload;
+    _visibilidade = widget.publicacao.visibilidadeEfetiva;
     _carregarContas();
   }
 
@@ -108,7 +111,10 @@ class _DialogEditarPublicacaoState extends State<DialogEditarPublicacao> {
       widget.publicacao,
       novoTexto: _textoCtrl.text,
       permitirDownload: _permitirDownload,
-      coautoresCpfs: _coautoresCpfs,
+      visibilidade: _visibilidade,
+      coautoresCpfs: _visibilidade == VisibilidadePublicacao.privada
+          ? const []
+          : _coautoresCpfs,
       midias: _midias,
       padraoExibicao: _padrao,
     );
@@ -237,14 +243,23 @@ class _DialogEditarPublicacaoState extends State<DialogEditarPublicacao> {
                 const SizedBox(height: 14),
 
                 // 4. Colaboradores
-                SecaoColaboradoresEditarPubWidget(
-                  theme: theme,
-                  autorCpf: widget.publicacao.autorCpf,
-                  coautoresCpfs: _coautoresCpfs,
-                  todasContas: _todasContas,
-                  onAlterarCoautores: (novos) =>
-                      setState(() => _coautoresCpfs = novos),
-                ),
+                if (_visibilidade != VisibilidadePublicacao.privada)
+                  SecaoColaboradoresEditarPubWidget(
+                    theme: theme,
+                    autorCpf: widget.publicacao.autorCpf,
+                    coautoresCpfs: _coautoresCpfs,
+                    todasContas: _todasContas,
+                    onAlterarCoautores: (novos) =>
+                        setState(() => _coautoresCpfs = novos),
+                  )
+                else
+                  Text(
+                    'Publicações "Somente eu" ficam ocultas de colaboradores e de outras contas.',
+                    style: theme.getTextStyle(
+                      fontSize: 11.5,
+                      color: theme.secondaryTextColor,
+                    ),
+                  ),
                 const SizedBox(height: 14),
 
                 // 5. Legenda
@@ -253,6 +268,19 @@ class _DialogEditarPublicacaoState extends State<DialogEditarPublicacao> {
                   controller: _textoCtrl,
                   linhas: 3,
                   label: 'Legenda',
+                ),
+                const SizedBox(height: 12),
+
+                // 6. Quem pode ver
+                SeletorVisibilidadePublicacaoWidget(
+                  theme: theme,
+                  visibilidade: _visibilidade,
+                  onChanged: (v) => setState(() {
+                    _visibilidade = v;
+                    if (v == VisibilidadePublicacao.privada) {
+                      _coautoresCpfs = [];
+                    }
+                  }),
                 ),
 
                 // 6. Permitir download (por último)

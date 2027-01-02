@@ -149,7 +149,10 @@ class ChatSincronizacaoService {
   }
 
   /// Drena mensagens e eventos Outbox pendentes na fila offline assim que uma conexão for restabelecida
-  static Future<bool> drenarFilaDeSaida() async {
+  static Future<bool> drenarFilaDeSaida({
+    String? cpfLogado,
+    bool Function()? sessaoAindaValida,
+  }) async {
     try {
       final servidor = ServidorRedeLocal();
       final cliente = ClienteRedeLocal();
@@ -158,15 +161,26 @@ class ChatSincronizacaoService {
       }
 
       final db = await ChatRepositorioSqlite.obterDb();
-      final rows = await db.query(
-        'mensagens_chat',
-        where: 'status_envio = ?',
-        whereArgs: ['pendente'],
-        orderBy: 'data_hora ASC',
-      );
+      final cpfNorm = (cpfLogado ?? '').replaceAll(RegExp(r'\D'), '');
+      final rows = cpfNorm.length == 11
+          ? await db.query(
+              'mensagens_chat',
+              where: "status_envio = ? AND (remetente_id = ? OR remetente_id = ?)",
+              whereArgs: ['pendente', cpfNorm, 'user_$cpfNorm'],
+              orderBy: 'data_hora ASC',
+            )
+          : await db.query(
+              'mensagens_chat',
+              where: 'status_envio = ?',
+              whereArgs: ['pendente'],
+              orderBy: 'data_hora ASC',
+            );
 
       bool alterou = false;
       for (final r in rows) {
+        if (sessaoAindaValida != null && !sessaoAindaValida()) {
+          break;
+        }
         final msg = MensagemChat.fromJson(r);
         final enviado = await despacharMensagemParaRede(msg);
         if (enviado) {
@@ -180,8 +194,11 @@ class ChatSincronizacaoService {
         }
       }
 
-      final drenouOutbox =
-          (await ChatOutboxERecibosService.drenarEventosPendentes()) > 0;
+      final drenouOutbox = (await ChatOutboxERecibosService.drenarEventosPendentes(
+            cpfLogado: cpfNorm.length == 11 ? cpfNorm : null,
+            sessaoAindaValida: sessaoAindaValida,
+          )) >
+          0;
       return alterou || drenouOutbox;
     } catch (e) {
       debugPrint('[ChatSincronizacaoService] Erro ao drenar fila de saída: $e');

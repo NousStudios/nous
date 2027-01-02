@@ -129,7 +129,7 @@ class _CadastroClienteRapidoMesaDialogState
                   _erro!,
                   style: theme.getTextStyle(
                     fontSize: 12,
-                    color: Colors.redAccent,
+                    color: theme.dangerColor,
                   ),
                 ),
               ],

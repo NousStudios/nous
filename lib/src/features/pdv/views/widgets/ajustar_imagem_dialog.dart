@@ -109,7 +109,7 @@ class _AjustarImagemDialogState extends State<AjustarImagemDialog> {
             backgroundColor: theme.cardBackgroundColor,
             content: Text(
               'Erro ao salvar recorte: $e',
-              style: theme.getTextStyle(color: Colors.redAccent),
+              style: theme.getTextStyle(color: theme.dangerColor),
             ),
           ),
         );

@@ -201,8 +201,19 @@ class ServidorWsAutogestaoServicosHelper {
     // 3. Educação (notas individuais protegidas por CPF destinatário)
     if (tipo == 'curso_autogerido_salvo') {
       final raw = dados['curso'];
-      if (raw is Map<String, dynamic>) {
+      if (raw is Map<String, dynamic> &&
+          cpfSolicitante != null &&
+          cpfSolicitante.isNotEmpty) {
         final curso = CursoAutogerido.fromJson(raw);
+        final existente = await EducacaoService.obterPorId(curso.id);
+        final cpfNorm = cpfSolicitante.replaceAll(RegExp(r'\D'), '');
+        if (existente != null &&
+            existente.professorCpf.replaceAll(RegExp(r'\D'), '') != cpfNorm &&
+            !existente.alunosMatriculadosCpfs.any(
+              (a) => a.replaceAll(RegExp(r'\D'), '') == cpfNorm,
+            )) {
+          return true;
+        }
         await EducacaoService.mesclarRemotos([curso]);
         final consolidado =
             await EducacaoService.obterPorId(curso.id) ?? curso;
@@ -251,14 +262,18 @@ class ServidorWsAutogestaoServicosHelper {
       final raw = dados['consulta'];
       if (raw is Map<String, dynamic>) {
         final consulta = ConsultaSaude.fromJson(raw);
+        // Fail-closed: exige identificação e participação clínica tanto para criar quanto para atualizar.
+        if (cpfSolicitante == null ||
+            cpfSolicitante.isEmpty ||
+            !consulta.podeVerDadosClinicos(cpfSolicitante)) {
+          return true;
+        }
         final todas = await SaudeService.listarTodasConsultasInterno(
           incluirExcluidas: true,
         );
         final existente = todas.where((c) => c.id == consulta.id).firstOrNull;
-        // Impede terceiro não autorizado de alterar/excluir consulta alheia
         if (existente != null &&
-            (cpfSolicitante == null ||
-                !existente.podeVerDadosClinicos(cpfSolicitante))) {
+            !existente.podeVerDadosClinicos(cpfSolicitante)) {
           return true;
         }
         await SaudeService.mesclarConsultasRemotas([consulta]);

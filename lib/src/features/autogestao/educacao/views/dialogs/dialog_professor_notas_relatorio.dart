@@ -128,7 +128,9 @@ class DialogProfessorNotasRelatorio {
                         );
                         if (ctx.mounted) Navigator.of(ctx).pop(true);
                       } catch (e) {
-                        setStateDialog(() => erro = e.toString());
+                        if (ctx.mounted) {
+                          setStateDialog(() => erro = e.toString());
+                        }
                       }
                     },
                     child: Text(

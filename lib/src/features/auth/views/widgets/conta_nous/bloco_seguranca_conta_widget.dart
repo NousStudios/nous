@@ -183,7 +183,7 @@ class BlocoSegurancaContaWidget extends StatelessWidget {
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    'Cofre Criptográfico & Chaves E2EE',
+                    'Cofre Criptográfico e Chaves E2EE',
                     style: theme.getTextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.bold,

@@ -139,7 +139,17 @@ class ChatMensagensService {
     required VoidCallback aoNotificar,
   }) async {
     final db = await ChatRepositorioSqlite.obterDb();
-    await ChatRepositorioSqlite.desmarcarConversaExcluida(mensagem.conversaId);
+    final excluidaEm = await ChatRepositorioSqlite.obterDataExclusaoConversa(
+      mensagem.conversaId,
+    );
+    if (excluidaEm != null) {
+      // Padrão WhatsApp: mensagens antigas (<= excluida_em) nunca ressuscitam
+      // uma conversa excluída. Apenas mensagens realmente novas a reabrem.
+      if (originadaDaRede && !mensagem.dataHora.isAfter(excluidaEm)) {
+        return false;
+      }
+      await ChatRepositorioSqlite.desmarcarConversaExcluida(mensagem.conversaId);
+    }
     final meuCpf = await obterCpfLogadoLocal();
 
     if (originadaDaRede) {

@@ -378,7 +378,7 @@ class _GestaoEducacaoPerfilViewState extends State<GestaoEducacaoPerfilView> {
               const SizedBox(width: 8),
               _chipAba(2, 'Agenda de Aulas', Icons.event_note_outlined),
               const SizedBox(width: 8),
-              _chipAba(3, 'Contratos & Finanças', Icons.handshake_outlined),
+              _chipAba(3, 'Contratos e Finanças', Icons.handshake_outlined),
             ],
           ),
         ),

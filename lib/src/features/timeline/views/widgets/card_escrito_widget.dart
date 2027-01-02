@@ -31,6 +31,7 @@ class CardEscritoWidget extends StatefulWidget {
   final int indiceInicial;
   final ValueChanged<String>? onTapTag;
   final bool abrirDetalhesAoTocarCabecalho;
+  final bool podeGerenciarComoAutor;
 
   const CardEscritoWidget({
     super.key,
@@ -41,6 +42,7 @@ class CardEscritoWidget extends StatefulWidget {
     this.indiceInicial = 0,
     this.onTapTag,
     this.abrirDetalhesAoTocarCabecalho = false,
+    this.podeGerenciarComoAutor = false,
   });
 
   @override
@@ -72,6 +74,10 @@ class _CardEscritoWidgetState extends State<CardEscritoWidget> {
         oldWidget.publicacao.fixada != widget.publicacao.fixada ||
         oldWidget.publicacao.atualizadaEm != widget.publicacao.atualizadaEm ||
         oldWidget.publicacao.visualizacoes != widget.publicacao.visualizacoes ||
+        oldWidget.publicacao.publicacaoOriginalId !=
+            widget.publicacao.publicacaoOriginalId ||
+        oldWidget.publicacao.autorNome != widget.publicacao.autorNome ||
+        oldWidget.publicacao.autorFoto != widget.publicacao.autorFoto ||
         oldWidget.publicacao.midias.length != widget.publicacao.midias.length ||
         oldWidget.publicacao.tags.length != widget.publicacao.tags.length ||
         oldWidget.publicacao.coautoresCpfs.length !=
@@ -108,20 +114,22 @@ class _CardEscritoWidgetState extends State<CardEscritoWidget> {
   }
 
   Future<void> _carregarDados() async {
-    final reacoes = await TimelineService.listarReacoes(_pub.id);
-    final comentarios = await TimelineService.listarComentarios(_pub.id);
-    final totalReps = (widget.listaPublicacoes ?? const [])
-        .where((p) => !p.excluida && p.publicacaoOriginalId == _pub.id)
-        .length;
+    final pubBanco =
+        await TimelineRepositorioSqlite.buscarPublicacaoPorId(_pub.id);
+    final pubEfetiva = pubBanco ?? _pub;
+    final reacoes = await TimelineService.listarReacoes(pubEfetiva.id);
+    final comentarios = await TimelineService.listarComentarios(pubEfetiva.id);
+    final totalReps =
+        await TimelineRepositorioSqlite.contarRepublicacoes(pubEfetiva.id);
 
-    final cpfAutor = _pub.autorCpf.replaceAll(RegExp(r'\D'), '');
+    final cpfAutor = pubEfetiva.autorCpf.replaceAll(RegExp(r'\D'), '');
     final autor = cpfAutor.isNotEmpty
         ? await ContasNousService.buscarPorCpf(cpfAutor)
         : null;
 
     final coautores = <UsuarioNous>[];
-    if (_pub.coautoresCpfs.isNotEmpty) {
-      for (final cpf in _pub.coautoresCpfs) {
+    if (pubEfetiva.coautoresCpfs.isNotEmpty) {
+      for (final cpf in pubEfetiva.coautoresCpfs) {
         final limpo = cpf.replaceAll(RegExp(r'\D'), '');
         final u = limpo.isNotEmpty
             ? await ContasNousService.buscarPorCpf(limpo)
@@ -137,14 +145,15 @@ class _CardEscritoWidgetState extends State<CardEscritoWidget> {
       }
     }
 
-    final PublicacaoSocial? citada = _pub.publicacaoOriginalId.isNotEmpty
+    final PublicacaoSocial? citada = pubEfetiva.publicacaoOriginalId.isNotEmpty
         ? await TimelineRepositorioSqlite.buscarPublicacaoPorId(
-            _pub.publicacaoOriginalId,
+            pubEfetiva.publicacaoOriginalId,
           )
         : null;
 
     if (!mounted) return;
     setState(() {
+      _pub = pubEfetiva;
       _reacoes = reacoes;
       _totalComentarios = comentarios.where((c) => !c.excluido).length;
       _totalRepublicacoes = totalReps;
@@ -175,6 +184,7 @@ class _CardEscritoWidgetState extends State<CardEscritoWidget> {
       usuarioLogado: _obterUsuarioEfetivo(),
       listaPublicacoes: widget.listaPublicacoes,
       indiceInicial: widget.indiceInicial,
+      podeGerenciarComoAutor: widget.podeGerenciarComoAutor,
     );
   }
 
@@ -303,9 +313,9 @@ class _CardEscritoWidgetState extends State<CardEscritoWidget> {
     final pub = _pub;
     final u = _obterUsuarioEfetivo();
     final meuCpf = (u?.cpf ?? '').replaceAll(RegExp(r'\D'), '');
-    final ehAutor =
-        meuCpf.isNotEmpty &&
-        meuCpf == pub.autorCpf.replaceAll(RegExp(r'\D'), '');
+    final ehAutor = widget.podeGerenciarComoAutor ||
+        (meuCpf.isNotEmpty &&
+            meuCpf == pub.autorCpf.replaceAll(RegExp(r'\D'), ''));
 
     return Card(
       color: theme.cardBackgroundColor,

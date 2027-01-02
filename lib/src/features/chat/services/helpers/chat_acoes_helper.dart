@@ -9,15 +9,40 @@ class ChatAcoesHelper {
   static Future<void> excluirConversaLocal(
     String conversaId, {
     bool originadoDaRede = false,
+    String? cpfExcluiu,
     required VoidCallback aoNotificar,
   }) async {
     await ChatRepositorioSqlite.excluirConversaLocal(conversaId);
     aoNotificar();
-    if (!originadoDaRede) {
+    if (!originadoDaRede && cpfExcluiu != null && cpfExcluiu.isNotEmpty) {
       ChatSincronizacaoService.despacharEventoRede({
         'tipo': 'conversa_excluida',
         'conversaId': conversaId,
+        'cpfExcluiu': ChatRepositorioSqlite.normalizarCpf(cpfExcluiu),
       });
+    }
+  }
+
+  static Future<void> excluirConversasLocalEmLote(
+    List<String> conversaIds, {
+    bool originadoDaRede = false,
+    String? cpfExcluiu,
+    required VoidCallback aoNotificar,
+  }) async {
+    final idsLimpos =
+        conversaIds.map((id) => id.trim()).where((id) => id.isNotEmpty).toSet().toList();
+    if (idsLimpos.isEmpty) return;
+    await ChatRepositorioSqlite.excluirConversasLocalEmLote(idsLimpos);
+    aoNotificar();
+    if (!originadoDaRede && cpfExcluiu != null && cpfExcluiu.isNotEmpty) {
+      final cpfNorm = ChatRepositorioSqlite.normalizarCpf(cpfExcluiu);
+      for (final conversaId in idsLimpos) {
+        ChatSincronizacaoService.despacharEventoRede({
+          'tipo': 'conversa_excluida',
+          'conversaId': conversaId,
+          'cpfExcluiu': cpfNorm,
+        });
+      }
     }
   }
 

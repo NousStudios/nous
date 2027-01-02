@@ -136,8 +136,14 @@ class ChatService {
         notificarAlteracao,
       );
 
-  static Future<void> drenarFilaDeSaida() async {
-    final alterou = await ChatSincronizacaoService.drenarFilaDeSaida();
+  static Future<void> drenarFilaDeSaida({
+    String? cpfLogado,
+    bool Function()? sessaoAindaValida,
+  }) async {
+    final alterou = await ChatSincronizacaoService.drenarFilaDeSaida(
+      cpfLogado: cpfLogado,
+      sessaoAindaValida: sessaoAindaValida,
+    );
     if (alterou) notificarAlteracao();
   }
 
@@ -525,6 +531,9 @@ class ChatService {
   static Future<List<String>> obterIdsConversasExcluidas() =>
       ChatRepositorioSqlite.obterIdsConversasExcluidas();
 
+  static Future<DateTime?> obterDataExclusaoConversa(String conversaId) =>
+      ChatRepositorioSqlite.obterDataExclusaoConversa(conversaId);
+
   static Future<bool> isConversaExcluida(String conversaId) =>
       ChatRepositorioSqlite.isConversaExcluida(conversaId);
 
@@ -534,10 +543,24 @@ class ChatService {
   static Future<void> excluirConversaLocal(
     String conversaId, {
     bool originadoDaRede = false,
+    String? cpfExcluiu,
   }) =>
       ChatAcoesHelper.excluirConversaLocal(
         conversaId,
         originadoDaRede: originadoDaRede,
+        cpfExcluiu: cpfExcluiu,
+        aoNotificar: notificarAlteracao,
+      );
+
+  static Future<void> excluirConversasLocalEmLote(
+    List<String> conversaIds, {
+    bool originadoDaRede = false,
+    String? cpfExcluiu,
+  }) =>
+      ChatAcoesHelper.excluirConversasLocalEmLote(
+        conversaIds,
+        originadoDaRede: originadoDaRede,
+        cpfExcluiu: cpfExcluiu,
         aoNotificar: notificarAlteracao,
       );
 

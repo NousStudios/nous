@@ -8,6 +8,7 @@ import 'package:nous/src/features/timeline/views/dialogs/dialog_denuncia_social.
 import 'package:nous/src/features/timeline/views/dialogs/dialog_editar_publicacao.dart';
 import 'package:nous/src/features/timeline/views/dialogs/dialog_opcoes_publicacao.dart';
 import 'package:nous/src/features/timeline/views/dialogs/dialog_salvar_publicacao.dart';
+import 'package:nous/src/features/timeline/views/widgets/botao_acao_social_animado.dart';
 import 'package:nous/src/features/timeline/views/insights_publicacao_view.dart';
 
 class DetalhesPubAcoesWidget extends StatelessWidget {
@@ -61,40 +62,22 @@ class DetalhesPubAcoesWidget extends StatelessWidget {
   Widget _buildBotaoReacaoSemBorda({
     required IconData icone,
     required int contagem,
+    required bool ativo,
+    Color? corIcone,
     required VoidCallback onTapIcone,
     required VoidCallback onTapContagem,
   }) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          InkWell(
-            borderRadius: BorderRadius.circular(14),
-            onTap: onTapIcone,
-            child: Padding(
-              padding: const EdgeInsets.all(2),
-              child: Icon(icone, size: 19, color: theme.textColor),
-            ),
-          ),
-          const SizedBox(width: 4),
-          InkWell(
-            borderRadius: BorderRadius.circular(10),
-            onTap: onTapContagem,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
-              child: Text(
-                '$contagem',
-                style: theme.getTextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                  color: theme.textColor,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
+    return BotaoAcaoSocialAnimado(
+      theme: theme,
+      icone: icone,
+      corIcone: corIcone,
+      tamanhoIcone: 23,
+      ativo: ativo,
+      contagem: contagem,
+      inclinarAoAtivar: true,
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 7),
+      onTap: onTapIcone,
+      onTapContagem: onTapContagem,
     );
   }
 
@@ -114,68 +97,58 @@ class DetalhesPubAcoesWidget extends StatelessWidget {
                       ? Icons.thumb_up_alt_rounded
                       : Icons.thumb_up_off_alt_rounded,
                   contagem: likes,
+                  ativo: minhaReacao?.tipo == TipoReacaoSocial.like,
                   onTapIcone: () => onReagir(TipoReacaoSocial.like),
                   onTapContagem: () =>
                       _mostrarListaReacoes(context, TipoReacaoSocial.like),
                 ),
-                const SizedBox(width: 4),
+                const SizedBox(width: 2),
                 _buildBotaoReacaoSemBorda(
                   icone: minhaReacao?.tipo == TipoReacaoSocial.deslike
                       ? Icons.thumb_down_alt_rounded
                       : Icons.thumb_down_off_alt_rounded,
                   contagem: deslikes,
+                  ativo: minhaReacao?.tipo == TipoReacaoSocial.deslike,
+                  corIcone: minhaReacao?.tipo == TipoReacaoSocial.deslike
+                      ? theme.dangerColor
+                      : null,
                   onTapIcone: () => onReagir(TipoReacaoSocial.deslike),
                   onTapContagem: () =>
                       _mostrarListaReacoes(context, TipoReacaoSocial.deslike),
                 ),
-                IconButton(
-                  visualDensity: VisualDensity.compact,
-                  constraints: const BoxConstraints(),
-                  padding: const EdgeInsets.all(6),
+                BotaoAcaoSocialAnimado(
+                  theme: theme,
                   tooltip: 'Comentar',
-                  icon: Icon(
-                    Icons.mode_comment_outlined,
-                    size: 18,
-                    color: theme.textColor,
-                  ),
-                  onPressed: onFocarComentario,
+                  tamanhoIcone: 22,
+                  icone: Icons.mode_comment_outlined,
+                  padding: const EdgeInsets.all(8),
+                  onTap: onFocarComentario,
                 ),
-                IconButton(
-                  visualDensity: VisualDensity.compact,
-                  constraints: const BoxConstraints(),
-                  padding: const EdgeInsets.all(6),
+                BotaoAcaoSocialAnimado(
+                  theme: theme,
                   tooltip: 'Republicar no meu perfil',
-                  icon: Icon(
-                    Icons.repeat_rounded,
-                    size: 19,
-                    color: theme.textColor,
-                  ),
-                  onPressed: onRepublicar,
+                  tamanhoIcone: 23,
+                  rotacionarAoTocar: true,
+                  icone: Icons.repeat_rounded,
+                  padding: const EdgeInsets.all(8),
+                  onTap: onRepublicar,
                 ),
-                IconButton(
-                  visualDensity: VisualDensity.compact,
-                  constraints: const BoxConstraints(),
-                  padding: const EdgeInsets.all(6),
+                BotaoAcaoSocialAnimado(
+                  theme: theme,
                   tooltip: 'Enviar pelo chat',
-                  icon: Icon(
-                    Icons.send_rounded,
-                    size: 18,
-                    color: theme.textColor,
-                  ),
-                  onPressed: onEnviarNoChat,
+                  tamanhoIcone: 22,
+                  icone: Icons.send_rounded,
+                  padding: const EdgeInsets.all(8),
+                  onTap: onEnviarNoChat,
                 ),
                 if (usuario != null)
-                  IconButton(
-                    visualDensity: VisualDensity.compact,
-                    constraints: const BoxConstraints(),
-                    padding: const EdgeInsets.all(6),
+                  BotaoAcaoSocialAnimado(
+                    theme: theme,
                     tooltip: 'Salvar conteúdo',
-                    icon: Icon(
-                      Icons.bookmark_border_rounded,
-                      size: 19,
-                      color: theme.textColor,
-                    ),
-                    onPressed: () async {
+                    tamanhoIcone: 23,
+                    icone: Icons.bookmark_border_rounded,
+                    padding: const EdgeInsets.all(8),
+                    onTap: () async {
                       final salvo = await DialogSalvarPublicacao.mostrar(
                         context,
                         theme: theme,

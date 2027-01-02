@@ -337,7 +337,15 @@ class ImagemService {
       final nomeFinal = nomeSugerido != null && nomeSugerido.trim().isNotEmpty
           ? nomeSugerido.trim()
           : 'img_${gerarIdUnico()}.$ext';
-      final destino = File('${pasta.path}/$nomeFinal');
+      var destino = File('${pasta.path}/$nomeFinal');
+      if (await destino.exists()) {
+        final existentes = await destino.length();
+        if (existentes != bytes.length) {
+          destino = File('${pasta.path}/${gerarIdUnico()}_$nomeFinal');
+        } else {
+          return destino.path;
+        }
+      }
 
       if (bytes.length > 250 * 1024 && extensoesImagem.contains(ext)) {
         try {
@@ -401,7 +409,15 @@ class ImagemService {
       final nomeBase = nomeSugerido != null && nomeSugerido.trim().isNotEmpty
           ? p.basename(nomeSugerido.trim())
           : '${gerarIdUnico()}_anexo';
-      final destino = File('${pasta.path}/$nomeBase');
+      var destino = File('${pasta.path}/$nomeBase');
+      if (await destino.exists()) {
+        final existentes = await destino.length();
+        if (existentes != bytes.length) {
+          destino = File('${pasta.path}/${gerarIdUnico()}_$nomeBase');
+        } else {
+          return destino.path;
+        }
+      }
 
       await destino.writeAsBytes(bytes);
       invalidarCache();

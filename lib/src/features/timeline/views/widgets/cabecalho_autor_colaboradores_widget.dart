@@ -9,6 +9,7 @@ import 'package:nous/src/features/pdv/services/imagem_service.dart';
 import 'package:nous/src/features/timeline/models/publicacao_social.dart';
 import 'package:nous/src/features/timeline/views/dialogs/dialog_colaboradores_publicacao.dart';
 import 'package:nous/src/features/timeline/views/widgets/avatar_com_story_widget.dart';
+import 'package:nous/src/features/timeline/views/widgets/visibilidade_publicacao_widgets.dart';
 
 /// Cabeçalho da publicação mostrando o avatar do autor + até 2 mini-avatares
 /// dos colaboradores e os nomes de todos ao lado (com toque para abrir
@@ -29,6 +30,9 @@ class CabecalhoAutorColaboradoresWidget extends StatefulWidget {
     this.onTapCabecalho,
   });
 
+  static void invalidarCacheGlobal() =>
+      _CabecalhoAutorColaboradoresWidgetState.invalidarCacheGlobal();
+
   @override
   State<CabecalhoAutorColaboradoresWidget> createState() =>
       _CabecalhoAutorColaboradoresWidgetState();
@@ -37,6 +41,10 @@ class CabecalhoAutorColaboradoresWidget extends StatefulWidget {
 class _CabecalhoAutorColaboradoresWidgetState
     extends State<CabecalhoAutorColaboradoresWidget> {
   static final Map<String, UsuarioNous> _cacheContas = {};
+
+  /// Limpa cache estático de coautores ao encerrar sessão ou atualizar perfil.
+  static void invalidarCacheGlobal() => _cacheContas.clear();
+
   List<UsuarioNous> _coautores = const [];
 
   @override
@@ -48,8 +56,10 @@ class _CabecalhoAutorColaboradoresWidgetState
   @override
   void didUpdateWidget(covariant CabecalhoAutorColaboradoresWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
+    final idsAntigos = oldWidget.coautoresResolvidos.map((u) => u.cpf).join(',');
+    final idsNovos = widget.coautoresResolvidos.map((u) => u.cpf).join(',');
     if (oldWidget.publicacao.id != widget.publicacao.id ||
-        oldWidget.coautoresResolvidos != widget.coautoresResolvidos ||
+        idsAntigos != idsNovos ||
         oldWidget.publicacao.coautoresCpfs.length !=
             widget.publicacao.coautoresCpfs.length) {
       _sincronizarCoautores(notificarSync: false);
@@ -276,14 +286,25 @@ class _CabecalhoAutorColaboradoresWidgetState
                     color: theme.textColor,
                   ),
                 ),
-                if (temColabs)
-                  Text(
-                    'Toque para ver colaboradores',
-                    style: theme.getTextStyle(
-                      fontSize: 10.5,
-                      color: theme.secondaryTextColor,
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 2,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    SeloVisibilidadePublicacaoWidget(
+                      theme: theme,
+                      visibilidade: publicacao.visibilidadeEfetiva,
                     ),
-                  ),
+                    if (temColabs)
+                      Text(
+                        'Toque para ver colaboradores',
+                        style: theme.getTextStyle(
+                          fontSize: 10.5,
+                          color: theme.secondaryTextColor,
+                        ),
+                      ),
+                  ],
+                ),
               ],
             ),
           ),

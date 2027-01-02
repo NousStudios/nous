@@ -210,3 +210,9 @@ Cada conta Nous acessa apenas os dados vinculados ao seu CPF (ou explicitamente 
   - `ServidorWsUpgradeHandler` envia apenas `toVisaoPublica()` da loja e listas vazias de presenças, fotos ausentes, dispensas e contas excluídas em `dados_iniciais` antes da identificação do socket.
   - `GET /api/imagem?cpf=` expõe apenas `fotoPublica` quando não autenticado (preservando logos e produtos públicos do Catálogo Web), enquanto uploads (`/api/upload_imagem`, `/api/upload_anexo`) exigem autenticação via túnel.
   - `SigiloE2eeService` opera em modo estritamente fail-closed: busca chave pública X25519 remotamente se ausente localmente, lança `SigiloE2eeException` em `cifrarTextoParaEstrito` quando não há chave (sem gravar texto puro) e nunca retorna ciphertext bruto na interface.
+- **Blindagem residual (pós-`v1.2.25`):**
+  - `AssinaturaHttpHelper` assina também a query string normalizada, mantém teto rígido de `5.000` nonces em memória e não grava nonces sem verificação criptográfica.
+  - Todos os clientes HTTP de mídia, fallback REST de chat e delivery assinam requisições com `AssinaturaHttpHelper` (compatível com Túnel Cloudflare).
+  - `POST /api/web/cliente-por-cpf` e `POST /api/web/pedido` exigem `confirmacaoUltimosDigitos` para revelar/mutar contatos e endereços da ficha existente apenas na loja solicitada.
+  - `RoteadorHistoricoRemoto`, `RoteadorLojaSnapshotHttpHelper`, `RoteadorLojaMutacaoHttpHelper.atenderSair`, `RoteadorChat`, `RoteadorDeliveryRede`, `RoteadorUsuarios` e `ManipuladorMidiaServidor` aplicam validação de vínculo/dono/subpasta de mídia e `lerBodyTextoComLimite`, enquanto `ServidorRedeLocal` restringe CORS wildcard às rotas públicas.
+  - WebSocket (`ServidorWsMessageHandler` e helpers) bloqueia sockets `tipoConexao == 'desconhecido'` para eventos privados/mutadores, aplica `!= 'membro'` (fail-closed) e reenvia `contas_excluidas_sync`, `notificacoes_dispensadas_sync` e `fotos_usuarios_ausentes_sync` após `identificacao`.

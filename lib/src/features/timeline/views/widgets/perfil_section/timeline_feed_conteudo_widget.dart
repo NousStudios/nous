@@ -74,6 +74,7 @@ class TimelineFeedConteudoWidget extends StatelessWidget {
         nomePerfil: contaPerfil.nomeExibicao,
         fotoPerfil: contaPerfil.fotoExibicao,
         usuarioLogado: usuarioLogado,
+        podeGerenciarComoAutor: ehProprioUsuario,
       );
     }
 
@@ -130,6 +131,7 @@ class TimelineFeedConteudoWidget extends StatelessWidget {
         usuarioLogado: usuarioLogado,
         ehProprioUsuario: ehProprioUsuario,
         modoGaleria3Colunas: modoGaleria3Colunas,
+        contaPerfilCpf: contaPerfil.cpf,
         onRecarregar: onRecarregar,
       );
     }
@@ -137,6 +139,8 @@ class TimelineFeedConteudoWidget extends StatelessWidget {
     return Column(
       children: publicacoes.asMap().entries.map((entry) {
         final pub = entry.value;
+        final ehDoPerfilAtual = pub.autorCpf.replaceAll(RegExp(r'\D'), '') ==
+            contaPerfil.cpf.replaceAll(RegExp(r'\D'), '');
         final ehEscrito = pub.tipo == TipoFeedSocial.escritos ||
             (tipoSelecionado == TipoFeedSocial.republicacoes &&
                 pub.midias.isEmpty);
@@ -149,6 +153,7 @@ class TimelineFeedConteudoWidget extends StatelessWidget {
             listaPublicacoes: publicacoes,
             indiceInicial: entry.key,
             abrirDetalhesAoTocarCabecalho: true,
+            podeGerenciarComoAutor: ehProprioUsuario && ehDoPerfilAtual,
           );
         }
         return CardPublicacaoCompletoWidget(
@@ -159,6 +164,7 @@ class TimelineFeedConteudoWidget extends StatelessWidget {
           listaPublicacoes: publicacoes,
           indiceInicial: entry.key,
           abrirDetalhesAoTocarCabecalho: true,
+          podeGerenciarComoAutor: ehProprioUsuario && ehDoPerfilAtual,
           subtituloRepublicadoPor:
               tipoSelecionado == TipoFeedSocial.republicacoes
                   ? contaPerfil.nomeExibicao

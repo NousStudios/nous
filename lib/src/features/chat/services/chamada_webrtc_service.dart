@@ -310,11 +310,17 @@ class ChamadaWebRtcService {
       _foiConectada = false;
       _foiRejeitada = false;
       _ehChamadorLocal = false;
-      renderizadorLocal.srcObject = null;
-      renderizadorRemoto.srcObject = null;
+      try {
+        renderizadorLocal.srcObject = null;
+      } catch (_) {}
+      try {
+        renderizadorRemoto.srcObject = null;
+      } catch (_) {}
       _streamRemoto = null;
       for (final item in streamsVideoRemotos.value) {
-        item.renderer.srcObject = null;
+        try {
+          item.renderer.srcObject = null;
+        } catch (_) {}
         unawaited(item.renderer.dispose());
       }
       streamsVideoRemotos.value = const [];
